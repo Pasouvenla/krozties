@@ -2,7 +2,20 @@
   "versions": [
     {
       "version": "prochaine",
-      "rubriques": []
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "Nouvelle classe : le Bellaphone, tiré de la version 3.8 du jeu. Sa Bellaura est comptée à sa taille de départ ; sa lignée draconique et ce que la Bellaura change en combat ne sont pas encore comptés."
+          ]
+        },
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "Les zones en croix sans centre (Piège Scélérat, Afflux et 47 autres sorts) suivent les lignes de déplacement, comme en jeu : elles étaient dessinées sur les diagonales."
+          ]
+        }
+      ]
     },
     {
       "version": "0.15.2",

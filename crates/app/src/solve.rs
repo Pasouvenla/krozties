@@ -11,7 +11,7 @@ use dofus_engine::{
 use dofus_ruleset::{snapshot::Snapshot, Ruleset};
 use serde::Deserialize;
 
-/// Les 19 classes, par identifiant de classe : en ajouter une, c'est une ligne
+/// Les 20 classes, par identifiant de classe : en ajouter une, c'est une ligne
 /// ici et un fichier YAML.
 pub const CLASSES: &[(u32, &str, &str)] = &[
     (1, "feca", "Féca"),
@@ -33,6 +33,7 @@ pub const CLASSES: &[(u32, &str, &str)] = &[
     (17, "huppermage", "Huppermage"),
     (18, "ouginak", "Ouginak"),
     (20, "forgelance", "Forgelance"),
+    (21, "bellaphone", "Bellaphone"),
 ];
 
 /// Le placement tel que la page l'envoie : des paires de coordonnées dans le
@@ -4155,7 +4156,7 @@ mod tests {
 
     #[test]
     fn every_class_can_be_named() {
-        let sans_nom: Vec<u32> = (1..=20)
+        let sans_nom: Vec<u32> = (1..=21)
             .filter(|id| *id != 19)
             .filter(|id| class_name(*id).is_none())
             .collect();

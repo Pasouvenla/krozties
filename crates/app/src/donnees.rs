@@ -142,6 +142,7 @@ pub(crate) fn instantane_compile(breed: u32) -> Option<&'static str> {
         17 => include_str!("../../../data/snapshots/breed-17.json"),
         18 => include_str!("../../../data/snapshots/breed-18.json"),
         20 => include_str!("../../../data/snapshots/breed-20.json"),
+        21 => include_str!("../../../data/snapshots/breed-21.json"),
         _ => return None,
     })
 }
@@ -168,6 +169,7 @@ pub(crate) fn regles_compilees(nom: &str) -> Option<&'static str> {
         "huppermage" => include_str!("../../../data/rulesets/huppermage.yaml"),
         "ouginak" => include_str!("../../../data/rulesets/ouginak.yaml"),
         "forgelance" => include_str!("../../../data/rulesets/forgelance.yaml"),
+        "bellaphone" => include_str!("../../../data/rulesets/bellaphone.yaml"),
         _ => return None,
     })
 }
@@ -277,8 +279,11 @@ mod tests {
         const RELEVE: &str = "3.6.12";
         for (id, nom, _) in crate::solve::CLASSES {
             let v: serde_json::Value = serde_json::from_str(instantane(*id).unwrap()).unwrap();
-            assert_eq!(v["game_version"], RELEVE, "instantané de {nom}");
-            assert!(regles(nom).unwrap().contains(&format!("game_version: \"{RELEVE}\"")), "règles de {nom}");
+            // Une classe venue après le relevé est tirée des fichiers du jeu, à leur
+            // version, et ses règles la portent aussi.
+            let version = if v["source"] == "fichiers du jeu" { v["game_version"].as_str().unwrap_or_default() } else { RELEVE };
+            assert_eq!(v["game_version"], version, "instantané de {nom}");
+            assert!(regles(nom).unwrap().contains(&format!("game_version: \"{version}\"")), "règles de {nom}");
         }
         let objets: serde_json::Value = serde_json::from_str(OBJETS).unwrap();
         assert_eq!(objets["game_version"], RELEVE);

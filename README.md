@@ -5,7 +5,7 @@ qui fait le plus de dégâts sur plusieurs tours dans Dofus 3. Ses outils
 (KrozTools) couvrent aussi les zones, les réseaux de pièges du Sram, les
 bombes du Roublard, les portails de l'Eliotrope et la ligne de vue.
 
-Données du jeu : version 3.7.
+Données du jeu : version 3.7, et 3.8 pour le Bellaphone.
 
 ## Comment Krozties est fait
 
