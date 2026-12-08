@@ -104,14 +104,16 @@ pub fn cases_de_zone(
                 }
             }
         }
-        // Croix en diagonale : quatre bras, de la distance `taille2` à
-        // `taille`, et le centre seulement quand `taille2` vaut zéro.
-        'Q' => {
+        // `Q` est la croix de `X` sans son centre, `#` celle de `+` : quatre bras, de
+        // la distance `taille2` à `taille`, et le centre seulement quand `taille2`
+        // vaut zéro. Les pièges du Sram frappent en `X` et poussent ou attirent en
+        // `Q` sur les mêmes cases.
+        'Q' | '#' => {
             let debut = i16::try_from(taille2.max(1)).unwrap_or(1);
             if taille2 == 0 {
                 out.push(impact);
             }
-            for (dx, dy) in DIAGONALES {
+            for (dx, dy) in if forme == 'Q' { DIRECTIONS } else { DIAGONALES } {
                 for i in debut..=r {
                     out.push(impact.plus(dx * i, dy * i));
                 }

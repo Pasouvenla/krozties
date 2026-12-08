@@ -14,6 +14,8 @@ obtenu se compare a l'empreinte du fichier de leur release.
     python3 tools/extraire_le_jeu.py 3.8.2.5 /chemin/jeu-3.8.2.5
     python3 tools/import_jeu.py /chemin/jeu-3.8.2.5/data
 
+Avec `--icones`, seules les icones des sorts sont tirees, sans la donnee.
+
 Demande git et Go 1.26 ou plus. Rien ne s'ecrit dans le depot : doduda et ses
 modules vont dans le cache de l'utilisateur, les donnees dans le dossier donne,
 qui doit etre hors du depot.
@@ -40,6 +42,10 @@ API = "https://api.github.com/repos/"
 HOTES_CONNUS = {"cytrus.cdn.ankama.com", "api.github.com", "github.com"}
 URL = re.compile(r"https?://([A-Za-z0-9.-]+)")
 COMMENTAIRE = re.compile(r"(?<!:)//")
+# Les categories que doduda ignore : toutes les images, ou bien tout sauf les
+# icones des sorts.
+SANS_IMAGES = "images-*"
+ICONES_SEULES = r"^(data-|images-(?!spells$)).*"
 
 
 def cache() -> pathlib.Path:
@@ -176,6 +182,7 @@ def main() -> int:
     parser.add_argument("dossier", type=pathlib.Path, help="ou deposer les donnees, hors du depot")
     parser.add_argument("--jobs", type=int, default=4, help="travaux en parallele")
     parser.add_argument("--accepter", metavar="ETIQUETTE", help="accepte cette version de doduda, la derniere stable")
+    parser.add_argument("--icones", action="store_true", help="les seules icones des sorts, sans la donnee")
     args = parser.parse_args()
     dossier = args.dossier.resolve()
     if dossier == ROOT or ROOT in dossier.parents:
@@ -189,11 +196,14 @@ def main() -> int:
     subprocess.run(
         [
             str(binaire), "--headless", "--jobs", str(args.jobs), "--dofus-version", args.version,
-            "-i", "images-*", "--output", str(sortie),
+            "-i", ICONES_SEULES if args.icones else SANS_IMAGES, "--output", str(sortie),
         ],
         cwd=dossier,
         check=True,
     )
+    if args.icones:
+        print(f"Icones des sorts dans {sortie}")
+        return 0
     for attendu in ("spells.json", "spell_levels.json"):
         if not (sortie / attendu).exists():
             print(f"{attendu} manque dans {sortie}.", file=sys.stderr)

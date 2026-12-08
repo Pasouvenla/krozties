@@ -350,9 +350,9 @@ fn chaque_outil_s_affiche_sans_erreur() {
         "{r}"
     );
     // L'exemple de KrozPortal : deux portails à huit cases, 2 % par case ; et
-    // les dix-neuf classes au choix du lanceur.
+    // les vingt classes au choix du lanceur.
     assert_eq!(r["portail"]["bonus"], "+16 % de dommages finaux", "{r}");
-    assert_eq!(r["portail"]["classes"], 19, "{r}");
+    assert_eq!(r["portail"]["classes"], 20, "{r}");
     // Le poison se chiffre : deux coups, et le moment où ils tombent.
     let etiquettes = r["poison"]["etiquettes"].as_array().cloned().unwrap_or_default();
     assert!(

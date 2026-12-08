@@ -4584,15 +4584,15 @@ mod tests {
     /// ⚠️ LE SCÉLÉRAT AMÈNE LES AUTRES VERS CELUI QUI L'A DÉCLENCHÉ.
     ///
     /// Il part quand on entre sur sa seule case et attire de 3 sur les quatre
-    /// bras de sa croix. La cible, sur le centre, ne bouge pas ; l'allié posé
-    /// en (6,2), sur un bras, vient d'un pas diagonal et bute contre elle en
-    /// (5,1).
+    /// bras de sa croix, ceux de ses dommages. La cible, sur le centre, ne bouge
+    /// pas ; l'allié posé en (7,0), au bout d'un bras, vient de deux cases et
+    /// bute contre elle en (5,0).
     #[test]
     fn le_scelerat_amene_les_autres_vers_celui_qui_l_a_declenche() {
-        let c = avec_entites(&[("piege_scelerat", (4, 0))], (4, 0), (0, 0), &[(6, 2)], &[]);
+        let c = avec_entites(&[("piege_scelerat", (4, 0))], (4, 0), (0, 0), &[(7, 0)], &[]);
         assert!(de(&c, "deplace", 0).is_empty(), "la cible reste sur le centre : {c}");
         let allie = &de(&c, "deplace", 2)[0];
-        assert_eq!(allie["vers"], serde_json::json!([5, 1]), "{c}");
+        assert_eq!(allie["vers"], serde_json::json!([5, 0]), "{c}");
         assert_eq!(etapes(&c, "fin")[0]["case"], serde_json::json!([4, 0]));
     }
 

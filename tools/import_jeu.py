@@ -12,13 +12,19 @@ version du releve) est garde tel quel.
     python3 tools/import_jeu.py <dossier de la version> --ecrire
 
 Sans `--ecrire`, rien n'est ecrit : la sortie dit chaque valeur qui changerait.
+`--classe N --version V` cree la fiche d'une classe absente des instantanes ;
+`--icones` copie dans `data/icons` les icones qui manquent, tirees par
+`tools/extraire_le_jeu.py --icones`.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import pathlib
+import re
+import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -113,9 +119,9 @@ def zone_cells(forme: str, r: int, p2: int = 0) -> int | None:
         return 8 * r + 1
     if forme == "F":
         return 3 * (r + 1) + 1
-    if forme == "Q":
-        # Une croix en diagonale de `p2` a `r` cases de l'impact, l'impact
-        # compris quand `p2` vaut zero.
+    if forme in ("Q", "#"):
+        # La croix de `X` (`Q`) ou de `+` (`#`), de `p2` a `r` cases de l'impact,
+        # l'impact compris quand `p2` vaut zero.
         return 4 * max(r - max(p2, 1) + 1, 0) + (1 if p2 == 0 else 0)
     # `l`, du lanceur a la case visee, se borne a la portee du sort.
     return None
@@ -295,6 +301,54 @@ def refaire(fiche: dict, jeu: Jeu) -> dict:
     return out
 
 
+def fiche_neuve(jeu: Jeu, dossier: pathlib.Path, classe: int, version: str, date: str) -> dict:
+    """La fiche d'une classe que les instantanes n'ont pas encore, tiree du jeu."""
+    textes = {}
+    for langue in ("fr", "en"):
+        with open(dossier / "languages" / f"{langue}.json", encoding="utf-8") as f:
+            textes[langue] = json.load(f)["entries"]
+    breed = next(b for b in references(dossier / "breeds.json") if b["id"] == classe)
+    variantes = [v for v in references(dossier / "spell_variants.json") if v["breedId"] == classe]
+    groupes = {s: v["id"] for v in variantes for s in tableau(v["spellIds"])}
+    sorts = [jeu.sorts[i] for i in sorted(groupes)]
+    detaille = pose_quelque_chose([n for s in sorts for n in jeu.niveaux_du_sort(s)])
+    return {
+        "source": "fichiers du jeu",
+        "fetched_at": date,
+        "game_version": version,
+        "breed": {"id": classe, "name": textes["fr"][str(breed["shortNameId"])]},
+        "variants": [{"id": v["id"], "spell_ids": tableau(v["spellIds"])} for v in variantes],
+        "spells": [
+            {
+                "id": s["id"],
+                "name": {langue: textes[langue].get(str(s["nameId"]), "") for langue in ("fr", "en")},
+                "description_fr": textes["fr"].get(str(s["descriptionId"]), ""),
+                "icon_id": s.get("iconId"),
+                "variant_group": groupes[s["id"]],
+                "levels": [niveau(jeu, n, detaille) for n in jeu.niveaux_du_sort(s)],
+            }
+            for s in sorts
+        ],
+    }
+
+
+def icones_manquantes(dossier: pathlib.Path) -> list[tuple[pathlib.Path, pathlib.Path | None]]:
+    """Chaque sort que les regles modelisent sans icone dans `data/icons`, et
+    l'icone 96 px du jeu qui lui revient, quand l'extraction l'a."""
+    modelises = {
+        int(m) for r in (ROOT / "data" / "rulesets").glob("*.yaml")
+        for m in re.findall(r"^\s*dofusdb_id:\s*(\d+)", r.read_text(encoding="utf-8"), re.M)
+    }
+    out = []
+    for chemin in sorted((ROOT / "data" / "snapshots").glob("breed-*.json")):
+        for sort in json.loads(chemin.read_text(encoding="utf-8"))["spells"]:
+            cible = ROOT / "data" / "icons" / f"{sort['id']}.png"
+            if sort["id"] in modelises and not cible.exists():
+                source = dossier / "img" / "spell" / "2x" / f"sort_{sort['icon_id']}-96.png"
+                out.append((cible, source if source.exists() else None))
+    return out
+
+
 def ecarts(avant, apres, chemin: str = "") -> list[tuple[str, object, object]]:
     """Chaque valeur qui differe entre deux fiches."""
     if isinstance(avant, dict) and isinstance(apres, dict):
@@ -325,8 +379,33 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("dossier", type=pathlib.Path, help="les fichiers d'une version du jeu")
     parser.add_argument("--ecrire", action="store_true", help="recrire les fiches")
+    parser.add_argument("--classe", type=int, help="cree la fiche de cette classe, absente des instantanes")
+    parser.add_argument("--version", help="la version du jeu de ces fichiers, que porte une fiche creee")
+    parser.add_argument("--icones", action="store_true", help="copie les icones manquantes des sorts des fiches")
     args = parser.parse_args()
+    if args.icones:
+        manquantes = icones_manquantes(args.dossier)
+        for cible, source in manquantes:
+            if source is None:
+                print(f"{cible.name} : aucune icone dans l'extraction", file=sys.stderr)
+            elif args.ecrire:
+                shutil.copyfile(source, cible)
+        print(f"{sum(1 for _, s in manquantes if s)} icone(s) {'copiee(s)' if args.ecrire else 'a copier'}", file=sys.stderr)
+        return 1 if any(s is None for _, s in manquantes) else 0
     jeu = Jeu(args.dossier)
+    if args.classe is not None:
+        chemin = ROOT / "data" / "snapshots" / f"breed-{args.classe}.json"
+        if chemin.exists():
+            print(f"{chemin.name} existe : l'import sans --classe la relit.", file=sys.stderr)
+            return 2
+        if not args.version:
+            print("--version est demandee pour creer une fiche.", file=sys.stderr)
+            return 2
+        fiche = fiche_neuve(jeu, args.dossier, args.classe, args.version, datetime.date.today().isoformat())
+        print(f"{fiche['breed']['name']} : {len(fiche['spells'])} sorts, {len(fiche['variants'])} variantes")
+        if args.ecrire:
+            chemin.write_text(json.dumps(fiche, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return 0
     total = 0
     for chemin in sorted((ROOT / "data" / "snapshots").glob("breed-*.json"), key=lambda p: int(p.stem[6:])):
         fiche = json.loads(chemin.read_text(encoding="utf-8"))

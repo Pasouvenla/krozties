@@ -6724,6 +6724,7 @@ mod coups_d_etat {
         ("huppermage", 17),
         ("ouginak", 18),
         ("forgelance", 20),
+        ("bellaphone", 21),
     ];
 
     /// Sans critique, le montant qu'une détente vaut dans la rotation tombe au

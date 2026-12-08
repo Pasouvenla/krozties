@@ -51,7 +51,16 @@ def test_comparaison_aux_empreintes() -> None:
         assert m.empreinte(fichier) == "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 
+def test_categories_ignorees() -> None:
+    categories = ["data-items", "data-languages", "data-quests", "data-achievements", "images-items",
+                  "images-spells", "images-spell_states", "images-ui-ornaments", "images-misc-icons"]
+    seules = [c for c in categories if not m.re.match(m.ICONES_SEULES, c)]
+    assert seules == ["images-spells"]
+    assert [c for c in categories if not m.re.search(m.SANS_IMAGES, c)] == categories[:4]
+
+
 if __name__ == "__main__":
+    test_categories_ignorees()
     test_adresses_citees()
     test_acceptation()
     test_comparaison_aux_empreintes()
