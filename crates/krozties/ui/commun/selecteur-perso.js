@@ -1,5 +1,6 @@
-// La barre du haut : le personnage, puis son build, en deux listes ; et
-// « Enregistrer le build » quand le build chargé n'est à aucun personnage.
+// La barre du haut : le personnage, puis son build, en deux listes, et sa
+// lignée pour une classe qui en choisit une ; et « Enregistrer le build »
+// quand le build chargé n'est à aucun personnage.
 
 import { echapper } from './format.js';
 import {
@@ -20,6 +21,21 @@ export function dessinerSelecteur(conteneur, etat, outils) {
   const c = courant(d);
   const perso = c && c.perso;
   const libelle = (p) => `${echapper(p.nom)} · ${echapper(nomDeClasse(etat, p.classe))} ${p.niveau}`;
+  // La lignée, gardée avec le personnage : la Rotation et la Comparaison la
+  // comptent.
+  const lignees = (perso && ((((etat.classes && etat.classes.classes) || [])
+    .find((k) => k.id === perso.classe) || {}).lignees)) || [];
+  const lignee = lignees.find((l) => l.id === perso.lignee);
+  const choixLignee = lignees.length ? `
+    <details class="choix" data-choix>
+      <summary><span class="etiquette">Lignée</span>
+        <span class="valeur">${lignee ? echapper(lignee.nom) : 'à choisir'}</span></summary>
+      <div class="panneau-choix a-droite">
+        ${lignees.map((l) => `
+          <button type="button" class="option-build${lignee && l.id === lignee.id ? ' choisi' : ''}" data-lignee="${
+            l.id}"><b>${echapper(l.nom)}</b><small>${echapper(l.effet)}</small></button>`).join('')}
+      </div>
+    </details>` : '';
   const listes = d.personnages.length ? `
     <details class="choix" data-choix>
       <summary><span class="etiquette">Personnage</span>
@@ -43,7 +59,7 @@ export function dessinerSelecteur(conteneur, etat, outils) {
           .join('') : '<p class="aide">Choisissez d\'abord un personnage.</p>'}
         <button type="button" class="option-gerer" data-gerer>Gérer les personnages</button>
       </div>
-    </details>` : '';
+    </details>${choixLignee}` : '';
 
   // Le build chargé à ranger : sous un personnage de sa classe, ou un nouveau.
   const r = etat.resolu;
@@ -95,6 +111,16 @@ export function dessinerSelecteur(conteneur, etat, outils) {
     const p = perso && personnage(lire(), perso.id);
     const b = p && p.builds.find((x) => x.id === bouton.dataset.build);
     if (b) charger(p, b);
+  }));
+  conteneur.querySelectorAll('[data-lignee]').forEach((bouton) => bouton.addEventListener('click', async () => {
+    ouvertures.forEach((o) => { o.open = false; });
+    const donnees = lire();
+    const p = perso && personnage(donnees, perso.id);
+    if (!p) return;
+    p.lignee = Number(bouton.dataset.lignee);
+    if (!ecrire(donnees)) { q('#etatSelecteur').textContent = "Cet ordinateur refuse l'enregistrement."; return; }
+    outils.majIdentite();
+    await outils.afficher(etat.outil);
   }));
   conteneur.querySelectorAll('[data-gerer]').forEach((bouton) => bouton.addEventListener('click', () => {
     ouvertures.forEach((o) => { o.open = false; });

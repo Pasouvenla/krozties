@@ -16,6 +16,7 @@ import {
   pourLaRequete as placementPourLaRequete,
 } from '../commun/placement-rotation.js';
 import { garder, reglagesRotation } from '../commun/reglages-rotation.js';
+import { ligneeCourante } from '../commun/personnages.js';
 
 const ROUBLARD = 13;
 const NOMS_DES_BOMBES = { feu: 'Explobombes', air: 'Tornabombes', eau: 'Bombes à Eau', terre: 'Sismobombes' };
@@ -570,6 +571,7 @@ export async function rendre(cible, etat, { appeler }) {
     invocations_de_classe: reglages.invocationsDeClasse !== false,
     invocations_communes: Boolean(reglages.invocationsCommunes),
     etats_declares: Object.fromEntries(declares.map((d) => [d.id, reglages.etats[d.id]])),
+    lignee: ligneeCourante(),
     bonus_ecartes: ecartes(),
     bonus_inclus: inclus(),
     ...(estRoublard ? { mur_de_bombes: mur() } : {}),

@@ -58,8 +58,8 @@ votre utilisation. L'application ne contacte le réseau que dans quatre cas :
 Sur votre machine, Krozties garde la date de sa dernière vérification de
 version et le numéro qu'il a vu, la taille et la place de sa fenêtre, l'outil
 ouvert, vos réglages de la Rotation, ainsi que les personnages et les builds que
-vous enregistrez (l'équipement importé, son lien et sa fiche DofusBook), pour
-les retrouver à l'ouverture suivante. Ils ne quittent cet ordinateur que si
+vous enregistrez (l'équipement importé, son lien et sa fiche DofusBook, la
+lignée d'un Bellaphone), pour les retrouver à l'ouverture suivante. Ils ne quittent cet ordinateur que si
 vous exportez la liste dans un fichier. Un équipement importé sans être
 enregistré n'est pas conservé.
 

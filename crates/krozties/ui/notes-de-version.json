@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "La lignée du Bellaphone se choisit dans la barre du personnage, à côté du build, et se garde avec lui. La Rotation et la Comparaison comptent sa Bellaura : Ébène multiplie par 1,07 les dommages de vos cibles, Pourpre ajoute 80 de Puissance, Ocre 1 PA et Turquoise 10 % de critique. Ivoire et Émeraude ne changent pas vos dégâts, et le bonus qu'Ovation tire de la lignée n'est pas encore compté."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.19.0",
       "date": "2026-12-09",
       "rubriques": [

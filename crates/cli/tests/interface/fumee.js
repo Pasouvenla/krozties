@@ -984,6 +984,15 @@ try {
     barre: [...document.querySelectorAll('#selecteurPerso .valeur')].map((v) => v.textContent),
     message: texte('#etatPersos'),
   };
+  // Sa lignée se choisit dans la barre et se garde avec le personnage.
+  const ligneeOcre = document.querySelector('#selecteurPerso [data-lignee="16"]');
+  if (ligneeOcre) ligneeOcre.click();
+  await pause(300);
+  resultat.copieBuild.lignee = {
+    choix: document.querySelectorAll('#selecteurPerso [data-lignee]').length,
+    barre: [...document.querySelectorAll('#selecteurPerso .valeur')].map((v) => v.textContent).pop(),
+    gardee: (P.personnage(P.lire(), lyra.id) || {}).lignee,
+  };
   localStorage.removeItem(CLE_PERSOS);
 
   // Sans bêta à calculer dans cette version, l'entête ne propose pas de donnée,

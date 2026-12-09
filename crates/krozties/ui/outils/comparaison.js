@@ -165,6 +165,9 @@ export async function rendre(cible, etat, { appeler, afficher }) {
       invocations_communes: Boolean(reglages.invocationsCommunes),
       etats_declares: Object.fromEntries(declares.map((e) => [e.id,
         (reglages.etats && reglages.etats[e.id] != null) ? reglages.etats[e.id] : (Number(e.defaut) || 0)])),
+      // La lignée de chaque personnage : deux Bellaphones se comparent aussi
+      // par elle.
+      lignee: (x.p && x.p.lignee) || null,
       ...(resolu.class === ROUBLARD ? { mur_de_bombes: reglages.mur || { element: 'feu', combos: [1, 1] } } : {}),
       ...versMoteur(reglages.resistances, Boolean(resolu.arme)),
     });

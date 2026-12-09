@@ -1472,7 +1472,26 @@ pub struct Ruleset {
     /// produit pas.
     #[serde(default)]
     pub states_outside_model: Vec<StateOutsideModel>,
+    /// Les lignées que la classe choisit avant le combat, celles du Bellaphone :
+    /// chacune allume, du premier au dernier tour, le compteur qui porte ce
+    /// qu'elle change aux dégâts du lanceur.
+    #[serde(default)]
+    pub lineages: Vec<LineageDef>,
     pub spells: Vec<SpellDef>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LineageDef {
+    /// L'identifiant du jeu : la valeur de l'aura (effet 403) et des
+    /// conditions `HCH`.
+    pub id: u8,
+    pub name: Localised,
+    /// Ce qu'elle donne, tel que le choix de la lignée l'affiche.
+    pub summary: Localised,
+    /// Le compteur qu'elle allume ; aucun quand elle ne change pas les dégâts
+    /// du lanceur.
+    #[serde(default)]
+    pub resource: Option<String>,
 }
 
 /// Une poussée d'un sort sur l'ennemi : sa distance en cases, la condition sur
