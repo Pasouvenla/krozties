@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "Un build se copie désormais d'un personnage à un autre, même d'une autre classe : son équipement, sa forgemagie et ses caractéristiques passent à la classe du personnage qui le reçoit, sans les bonus de sorts de l'ancienne. De quoi jouer le Bellaphone, que DofusBook ne propose pas encore."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.18.0",
       "date": "2026-12-09",
       "rubriques": [

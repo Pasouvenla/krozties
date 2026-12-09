@@ -962,6 +962,28 @@ try {
     date: texte('.build-perso .date-import'),
     boutons: document.querySelectorAll('[data-maj]').length,
   };
+
+  // Un build copié sur un personnage d'une autre classe, depuis la carte qui
+  // le reçoit : il prend sa classe et se charge aussitôt.
+  const avecLyra = P.lire();
+  const lyra = P.creerPersonnage(avecLyra, { nom: 'Lyra', classe: 21, niveau: 200 });
+  P.ecrire(avecLyra);
+  await app.afficher('personnages');
+  await pause(200);
+  const choixCopie = document.querySelector(`[data-copie="${lyra.id}"]`);
+  const optionEssai = choixCopie && [...choixCopie.options].find((o) => o.textContent === 'Essai');
+  if (optionEssai) choixCopie.value = optionEssai.value;
+  const boutonCopie = document.querySelector(`[data-copier="${lyra.id}"]`);
+  if (boutonCopie) boutonCopie.click();
+  const copieDeLyra = () => (P.personnage(P.lire(), lyra.id) || { builds: [] }).builds[0];
+  await attendre(() => copieDeLyra() && texte('#etatPersos') !== null
+    && texte('#etatPersos').includes('copié'), 30000);
+  resultat.copieBuild = {
+    classe: copieDeLyra() ? copieDeLyra().charge.class : null,
+    classeDofusbook: copieDeLyra() ? copieDeLyra().classe_dofusbook : null,
+    barre: [...document.querySelectorAll('#selecteurPerso .valeur')].map((v) => v.textContent),
+    message: texte('#etatPersos'),
+  };
   localStorage.removeItem(CLE_PERSOS);
 
   // Sans bêta à calculer dans cette version, l'entête ne propose pas de donnée,

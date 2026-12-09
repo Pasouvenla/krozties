@@ -285,7 +285,9 @@ button.action.petit, .action.petit { padding: .2rem .55rem; font-size: .76rem; }
 .champs-perso input[type=number] { width: 5rem; }
 .import-build { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .7rem; padding-top: .6rem;
                 border-top: 1px dashed var(--trait); }
-.import-build input { flex: 1 1 14rem; min-width: 0; }
+.import-build input, .import-build select { flex: 1 1 14rem; min-width: 0; }
+/* La copie d'un build suit l'import, sans second séparateur. */
+.import-build + .import-build { margin-top: .4rem; padding-top: 0; border-top: 0; }
 
 /* Retours : décrire, puis ouvrir le formulaire d'issue rempli. */
 .retours .sujet { border: 0; padding: 0; margin: 0 0 .8rem; display: flex; flex-wrap: wrap; gap: .4rem; }
