@@ -16,7 +16,7 @@ import {
   pourLaRequete as placementPourLaRequete,
 } from '../commun/placement-rotation.js';
 import { garder, reglagesRotation } from '../commun/reglages-rotation.js';
-import { ligneeCourante } from '../commun/personnages.js';
+import { ligneeCourante, niveauDeLigneeCourant } from '../commun/personnages.js';
 
 const ROUBLARD = 13;
 const NOMS_DES_BOMBES = { feu: 'Explobombes', air: 'Tornabombes', eau: 'Bombes à Eau', terre: 'Sismobombes' };
@@ -35,7 +35,7 @@ export async function rendre(cible, etat, { appeler }) {
   const sortsDObjets = (etat.resolu && etat.resolu.sorts_d_objets) || [];
   /// Les sorts du build, avec ce que ses objets de classe leur changent : leur
   /// coût en PA d'abord, que le deck affiche et classe.
-  const sorts = pourLaLignee(sortsDuBuild(classe, etat.resolu), ligneeCourante());
+  const sorts = pourLaLignee(sortsDuBuild(classe, etat.resolu), ligneeCourante(), niveauDeLigneeCourant());
   /// L'image d'un sort ou de l'arme, à la taille demandée.
   const imageDe = (x, taille) => {
     const dim = taille ? ` width="${taille}" height="${taille}"` : '';
@@ -292,7 +292,8 @@ export async function rendre(cible, etat, { appeler }) {
     // Ce qui borne le sort, nommé sur sa ligne : rien à titrer en colonne.
     const bornes = (s) => [
       `${s.ap} PA`,
-      s.cooldown ? `relance ${s.cooldown} ${pluriel(s.cooldown, 'tour')}` : '',
+      // 63 tours : la donnée du jeu pour « une fois par combat ».
+      s.cooldown >= 63 ? 'une fois par combat' : s.cooldown ? `relance ${s.cooldown} ${pluriel(s.cooldown, 'tour')}` : '',
       s.casts_per_turn ? `${s.casts_per_turn} par tour` : '',
       s.casts_per_target ? `${s.casts_per_target} par cible` : '',
     ].filter(Boolean).join(' · ');
@@ -574,6 +575,7 @@ export async function rendre(cible, etat, { appeler }) {
     invocations_communes: Boolean(reglages.invocationsCommunes),
     etats_declares: Object.fromEntries(declares.map((d) => [d.id, reglages.etats[d.id]])),
     lignee: ligneeCourante(),
+    lignee_niveau: niveauDeLigneeCourant(),
     bonus_ecartes: ecartes(),
     bonus_inclus: inclus(),
     ...(estRoublard ? { mur_de_bombes: mur() } : {}),

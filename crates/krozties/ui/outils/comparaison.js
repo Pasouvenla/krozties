@@ -147,7 +147,8 @@ export async function rendre(cible, etat, { appeler, afficher }) {
     const resolu = await appeler('resoudre', x.b.charge);
     if (resolu.error) throw new Error(resolu.error);
     const classe = ((etat.classes && etat.classes.classes) || []).find((c) => c.id === resolu.class);
-    const sorts = pourLaLignee(sortsDuBuild(classe, resolu), (x.p && x.p.lignee) || null);
+    const sorts = pourLaLignee(sortsDuBuild(classe, resolu), (x.p && x.p.lignee) || null,
+      (x.p && x.p.lignee_niveau) || 5);
     const coches = reglages.classe === resolu.class && reglages.coches ? reglages.coches : cochesParDefaut(sorts, resolu);
     const declares = (classe && classe.etats_declares) || [];
     const reponse = await appeler('rotation', {
@@ -168,6 +169,7 @@ export async function rendre(cible, etat, { appeler, afficher }) {
       // La lignée de chaque personnage : deux Bellaphones se comparent aussi
       // par elle.
       lignee: (x.p && x.p.lignee) || null,
+      lignee_niveau: (x.p && x.p.lignee_niveau) || 5,
       ...(resolu.class === ROUBLARD ? { mur_de_bombes: reglages.mur || { element: 'feu', combos: [1, 1] } } : {}),
       ...versMoteur(reglages.resistances, Boolean(resolu.arme)),
     });

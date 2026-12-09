@@ -104,6 +104,12 @@ export function ligneeCourante() {
   return (c && c.perso.lignee) || null;
 }
 
+/// Le niveau du sort ultime de la lignée du personnage chargé, 5 par défaut.
+export function niveauDeLigneeCourant() {
+  const c = courant(lire());
+  return (c && c.perso.lignee_niveau) || 5;
+}
+
 /// Les éléments d'un build résolu : ceux dont la caractéristique atteint les
 /// trois quarts de la plus haute, hors Neutre.
 export function elementsDe(resolu) {

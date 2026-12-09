@@ -1,6 +1,23 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "Le niveau du sort ultime du Bellaphone se choisit sous sa lignée, de 1 à 5, et se garde avec le personnage : 6 PA une fois par combat au niveau 1, jusqu'à 4 PA tous les 6 tours au niveau 5, celui que propose Krozties."
+          ]
+        },
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "La fenêtre qui lit un équipement sur DofusBook ne doit plus apparaître le temps de l'import : elle s'ouvre hors de l'écran, sans bordure ni focus."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.23.0",
       "date": "2026-12-09",
       "rubriques": [

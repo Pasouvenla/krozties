@@ -210,7 +210,8 @@ fn chaque_outil_s_affiche_sans_erreur() {
         serde_json::json!({
             "classe": 21, "classeDofusbook": 9, "barre": ["Lyra · Bellaphone 200", "Essai", "à choisir"],
             "message": "« Essai » copié depuis Pyrus et chargé.",
-            "lignee": { "choix": 6, "barre": "Ocre", "gardee": 16 }, "ultimes": ["Piliers de la Terre"],
+            "lignee": { "choix": 6, "barre": "Ocre · niveau 5", "gardee": 16 },
+            "niveau": { "barre": "Ocre · niveau 3", "garde": 3 }, "ultimes": ["Piliers de la Terre"],
         }),
         "{r}"
     );
