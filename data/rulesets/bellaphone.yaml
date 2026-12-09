@@ -65,6 +65,49 @@ resources:
     note: |
       La Bellaura Turquoise donne 10 % de critique au lanceur et à ses alliés.
 
+  # Ovation (33238) redonne au porteur le bonus de sa Bellaura pour deux tours :
+  # une fois par le sort, puis une fois par entité dans l'aura par son sous-sort
+  # (33259), cumulable quatre fois (`maxStack`). Une charge par bonus redonné.
+  - id: ovation_pourpre
+    scope: caster
+    max: 5
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 33238
+    modifies_damage:
+      # Effet 138, `diceNum` 80, durée 2 : par charge.
+      - kind: characteristic
+        amount: 80
+    note: |
+      Les 80 Puissance de la Bellaura Pourpre qu'Ovation redonne au lanceur, une fois puis une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
+
+  - id: ovation_ocre
+    scope: caster
+    max: 5
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 33238
+    # Effet 111, `diceNum` 1, durée 2 : un PA par charge.
+    grants_ap: 1
+    note: |
+      Le PA de la Bellaura Ocre qu'Ovation redonne au lanceur, une fois puis une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
+
+  - id: ovation_turquoise
+    scope: caster
+    max: 5
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 33238
+    modifies_damage:
+      # Effet 115, `diceNum` 10, durée 2 : par charge.
+      - kind: critical_rate
+        percent: 10
+    note: |
+      Les 10 % de critique de la Bellaura Turquoise qu'Ovation redonne au lanceur, une fois puis une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
+
 # Dans l'ordre des sorts du jeu (33262 à 33267). L'identifiant est la valeur
 # de l'aura, effet 403.
 lineages:
@@ -497,7 +540,34 @@ spells:
     crit: { base_rate: unknown }
     note: |
       Applique les effets de la Bellaura sur son porteur pour chaque entité à l'intérieur.
-    effects: []
+    assumptions:
+      - "Effets 138, 111 et 115, sous condition de lignée (`HCH`) : le bonus de la Bellaura du lanceur, redonné une fois par le sort puis une fois par entité dans la Bellaura par le sous-sort 33259 (effet 1160), quatre fois au plus. Toutes vos cibles sont comptées dans la Bellaura, et aucun allié."
+      - "Effets 752, 1076 et 1020 : la Fuite, les résistances et le bouclier des lignées Ébène, Ivoire et Émeraude ne changent pas les dégâts du lanceur. Ovation ne se lance donc que pour Pourpre, Ocre et Turquoise."
+    effects:
+      - effect: gain
+        resource: ovation_pourpre
+        requires: { kind: caster_has, resource: bellaura_pourpre }
+      - effect: gain
+        resource: ovation_pourpre
+        per_target_cap: 4
+        requires: { kind: caster_has, resource: bellaura_pourpre }
+      # Les PA se jouent dès le tour du lancer (`ap_bonus`), puis au suivant.
+      - effect: gain
+        resource: ovation_ocre
+        ap_bonus: { amount: 1 }
+        requires: { kind: caster_has, resource: bellaura_ocre }
+      - effect: gain
+        resource: ovation_ocre
+        ap_bonus: { amount: 1 }
+        per_target_cap: 4
+        requires: { kind: caster_has, resource: bellaura_ocre }
+      - effect: gain
+        resource: ovation_turquoise
+        requires: { kind: caster_has, resource: bellaura_turquoise }
+      - effect: gain
+        resource: ovation_turquoise
+        per_target_cap: 4
+        requires: { kind: caster_has, resource: bellaura_turquoise }
   - id: choeur_cristallin
     dofusdb_id: 33225
     name: { fr: "Chœur Cristallin", en: "Crystalline Chorus" }
