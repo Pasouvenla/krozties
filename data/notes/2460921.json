@@ -1,0 +1,1429 @@
+{
+ "id": "2460921",
+ "forum": "Patch notes",
+ "titre": "L’Éveil des Bellaphones",
+ "url": "https://www.dofus.com/fr/forum/2184-3-8-eveil-bellaphones/2460921-eveil-bellaphones",
+ "publie": "2026-12-08T15:47:20+00:00",
+ "noeuds": [
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Nouvelle classe : les Bellaphones"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La classe des Bellaphones est ajoutée au jeu."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les Bellaphones sont les champions des Dragons Primordiaux. La Source qui les a vus naître est le berceau de la vie. Grâce à l’aura de leur lignée, ils galvanisent ceux qui les suivent au combat… et précipitent la défaite des ennemis trop pressants."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La page de présentation de la classe est disponible ici ."
+  },
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Nouvelle zone : la Source"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La zone « La Source » est disponible. Elle donne accès à 6 zones et un ensemble de quêtes."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La page de présentation de la zone est disponible ici ."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La Source contient 6 donjons et 1 titan. Les monstres de la zone et les donjons ont un mode Aventure. C’est un mode où les monstres adaptent leur niveau en fonction du personnage avec le plus haut niveau."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La page de présentation des monstres et du titan est disponible ici ."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Récompenses"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Sur cette zone, il est possible d’obtenir 13 panoplies et 1 Dofus."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Sur le titan, il est possible d’obtenir en butin des Dracorunes et des fragments de Dracorunes."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Les Dracorunes sont de nouvelles runes de forgemagie."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Il en existe 6, chacune correspondant à un Dofus Primordial."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Ces runes permettent de modifier des caractéristiques d’un objet."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Ces runes peuvent être utilisées sur un objet transcendé."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La page de présentation des récompenses est disponible ici ."
+  },
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Recherche de groupe"
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Tableau d'annonces"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans le tableau d'annonces, les succès visant à simplement terminer le donjon sont retirés de la liste des choix de succès ciblés."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Une pop up est ajoutée lorsque le joueur tente de créer une annonce si jamais une annonce déjà publiée est similaire à l'annonce en cours."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lors de la création d'une annonce de quête, le picto affiché est désormais différent en fonction du type de quête."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les anomalies temporelles sont ajoutées dans la liste de sélection de donjon du tableau d'annonces."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la liste des donjons, la couleur du texte des bonus d'anomalie est modifiée pour avoir un format identique à l'interface d'anomalies."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Des boutons raccourci sont ajoutés sur diverses interfaces pour rediriger directement vers la liste des annonces créées en lien avec le contenu (ex : dans l'interface de succès, interface de quêtes, interface de Songes, interface d'épreuves de Songes)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le format de la date des candidatures est modifié pour avoir un format \"il y a XX minutes\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la liste des candidatures, le clic sur le pseudo permet désormais d'afficher son menu contextuel du personnage."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lors de la création d'une annonce, le niveau minimum est désormais pré-rempli avec le niveau de la quête / donjon."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lors de la fermeture de l'interface, les informations renseignées dans une annonce non publiée sont conservées."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le message chat reçu lorsque notre candidature est acceptée est amélioré : le nom du joueur qui a accepté la candidature est désormais indiqué et cliquable, ajout d'une notification en plus du message chat, le lien cliquable dans le message redirige désormais vers \"mes inscriptions\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la liste des annonces, le tri par description est retiré."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la liste des annonces, le texte du niveau minimum est modifié pour mieux faire comprendre ce que c'est."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Une annonce postée dans le tableau d'annonces n'est plus supprimée automatiquement à la déconnexion du personnage (ajout d'un délai de 20 min jusqu'à la reconnexion avant qu'elle ne soit supprimée)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Certains tags sur les annonces sont modifiés : ajout du tag \"Payant\" pour la catégorie \"Songes\", modification des tags de quêtes pour avoir juste \"Combat\" / \"Hors combat\" / \"Payant\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans l'interface de création d'annonces, Cire Momore et Gargandyas sont ajoutés à la liste des donjons."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lors de la création d'une annonce, une nouvelle option est implémentée pour ajouter automatiquement les membres de son groupe comme membres du groupe."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Recherche automatique"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Il est désormais possible de lancer une recherche de groupe de donjon avec une sauvegarde de donjon. La sauvegarde est prise en priorité par rapport à la clé. Le joueur ne sera pas forcément téléporté dans la salle où il a sa sauvegarde."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le niveau minimum requis pour les donjons est réduit (ex : la tranche 161 - 199 nécessitait un personnage niveau 199 minimum. Il sera désormais nécessaire d'avoir un personnage de niveau 190 minimum)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "L'infobulle et la liste des donjons sont améliorés : c'est désormais le nom du gardien et non du donjon qui est utilisé, ajout d'un bouton pour ouvrir directement le boss dans le bestiaire."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la recherche aléatoire de donjons, il est désormais possible de désélectionner toutes les tranches de niveaux. Cependant, si toutes les tranches sont désélectionnées, le bouton pour lancer la recherche est grisé."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Un module indiquant qu'une recherche de groupe est en cours est ajouté (utilisé également pour la recherche Kolizéum)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Sauvegarde en cache de certaines informations de l'interface (donjons sélectionnés, tranche de niveaux sélectionnée)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le fonctionnement des sanctions est modifié : au lieu d'avoir un temps fixe de sanction (1 heure), le temps augmente en fonction des récidives. Les premiers paliers de sanctions sont assouplis (aucune sanction la première fois, puis 10 minutes, puis 1 heure ... jusqu'à une expulsion de 1 mois)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la recherche automatique de donjons, la notion de tranche de niveaux est remplacée par les niveaux exacts des donjons (ex : \"tranche 161-180\" est renommée \"Niveau 170 et 180\"). Les récompenses ont été renommées en conséquence."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la recherche automatique de donjons, l'infobulle permettant de prendre connaissance des donjons exclus de la fonctionnalité affiche désormais ces derniers sous un format liste."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Correction de bugs"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Si la liste déroulante des donjons est ouverte et que le joueur ferme l'interface de recherche de groupe, la liste déroulante reste anormalement affichée."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lors d'une recherche de groupe aléatoire, la pop up d'inactivité peut apparaitre alors qu'elle ne devrait pas."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Il est anormalement possible de supprimer le texte du champ \"Nom du donjon\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "L'option \"afficher uniquement les profils visibles\" ne fonctionne pas."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la liste des candidatures, il arrive parfois que la date d'une candidature ne soit pas affichée."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Aucun message chat n'est envoyé lorsqu'un joueur postule à notre annonce."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Si un joueur avec le jeu dans une langue partage une annonce avec un nom de quête, alors, les joueurs avec leur jeu dans une autre langue n'auront pas le nom de la quête traduit."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Si une candidature est acceptée puis refusée alors le joueur qui a candidaté verra sa candidature comme acceptée et non refusée."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans les filtres du tableau d'annonce, décocher \"quêtes non possédées\" ne désaffiche plus les quêtes en cours."
+  },
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Pages perso"
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Améliorations"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le statut du personnage (Disponible, Solo ...) est ajouté sur la page perso."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la page perso, il est désormais possible de cliquer sur le nom du personnage pour ouvrir son menu contextuel."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Une description libre est ajoutée dans la page perso."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Correction de bugs"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la page perso, la résolution du picto de classe est incorrecte."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Si un joueur a un équipement de mariage alors, lors de la consultation de sa page personnage, l'onglet \"Equipements\" ne fonctionne pas."
+  },
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Corrections de bugs"
+  },
+  {
+   "balise": "p",
+   "profondeur": 0,
+   "texte": "Les bugs suivants sont corrigés"
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Performances / Crashs"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsque le joueur veut nourrir un familier en ayant l'interface d'HDV ouverte, le client se fige."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Songes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "En Songes, certains malus (ex : -100% critique) sont affichés en vert et certains bonus (ex : -10% d'érosion) sont affichés en rouge."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Correction de sorts initiaux de certains monstres afin qu'ils ne se cumulent plus anormalement ou n'affectent plus anormalement les invocations."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Reste à ta place (Culbutoeuf)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Les effets ne s'appliquent plus sur les invocations"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Garde à vous (Chevalier de Glace)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Les effets ne s'appliquent plus sur les invocations"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Empoisonnement du sang (Nelween)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Les effets ne s'appliquent plus sur les invocations, et se dissipent à la mort de Nelween ou de la cible"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Nelween ne retire désormais que des PA à ses ennemis s'ils se soignent"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Ce malus PA devient esquivable, dissipable, et provient de Nelween"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Phéromones bestiales (Kanigroula)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Le sort initial n'applique plus son déclenchement sur les invocations"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Instinct maternel (Fuji Givrefoux Nourricière)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Le sort initial n'applique plus son déclenchement sur les invocations"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Gentleman du crime (Monsieur Pingouin)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Les effets ne s'appliquent plus sur les invocations"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Horreur Cosmique (Larve de Koutoulou)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Le déclenchement de l'échange de position lié à la FOLIE sur attaque ennemie ne se cumule plus qu'une fois"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Cette correction concerne les cas de résurrection principalement où les personnages pouvaient récupérer deux états parallèles de FOLIE"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Bénédiction Moonesque (Kanniboul Ebil)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Le déclenchement ne s'applique plus sur les invocations"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Les effets se dissipent à la mort du Kanniboul Ebil ou de la cible"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Potentiomètre (Mekamouth)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Les effets ne s'appliquent plus sur les invocations"
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Combat"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans l'interface des envoutements des monstres, les monstres qui apparaissent dans un combat à vagues ont anormalement une initiative indiquée à 0."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lors de l'ouverture du bestiaire en combat, il arrive que le bestiaire ne montre pas les monstres du combat."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans l'interface des envoutements, les bonus / malus de dommages et soins finaux sont anormalement rangés dans la catégorie \"Autre\" au lieu de Bonus / Malus."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsqu'on survole une marque et puis qu'on active la possibilité de ping une case, alors, la marque reste survolée même si on en sort et son infobulle reste visible jusqu'à ce qu'on ping réellement une case."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Certains effets déclenchés affichent l'effet donné sous la forme \"0 à X\" (ex : Lance Eclair de Menalt)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans certains cas (exemple : Corruption), les marques au sol posées par le monstre sont partiellement mises en surbrillance dès leur apparition."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsqu'une marque au sol est mise en surbrillance, certains éléments du combat passent anormalement derrière la marque (la zone de déplacement possible, ...)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans un même combat, le succès \"Barbare\" peut parfois se valider alors que le challenge \"Barbare\" non. Ces challenges sont modifiés pour avoir un comportement identique."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la fenêtre des envoutements de son personnage, l'image affichée n'est pas centrée sur la tête du personnage."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "HDV & Achat PNJ"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Depuis la séparation des Jetons classiques et événementiels, les jetons ne sont parfois pas correctement affichés lorsque le joueur ouvre une boutique PNJ."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans l'interface de filtre par effets sur les équipements en HDV, après avoir sélectionné un effet à filtrer, il arrive parfois qu'il soit impossible d'ajouter / utiliser de nouveaux filtres."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Monstres"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la timeline en combat, lorsqu'une entité change d'apparence, l'image dans la timeline ne se met pas correctement à jour."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans le combat contre Gargandyas, après une déconnexion / reconnexion, la barre de vie ne s'actualise plus."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le sort \"Cristallisation\" de Missiz Frizz s'applique anormalement sur les monstres morts."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Correction du dysfonctionnement de la résurrection du Tryde (perte anormale de son passif d'invisibilité) et des Yokianzhis d'encre et de papier (sous forme de Lotus alors qu'ils ne devraient pas)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans l'encart de début de tour d'un monstre en combat, le niveau Omega des monstres est anormalement affiché."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le picto de l'état de controle des bras de Kabahal affiche anormalement un \"?\"."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Succès"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Succès \"Statue - Roi Nidas\" : La boubourse est anormalement prise en compte dans le succès lorsqu'elle passe dans le camp des joueurs."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Cartes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "L'autopilotage ne fonctionne pas dans la première zone de la Source."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Il est anormalement possible de poser des percepteurs dans la zone d'introduction de la Source."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lors du changement de cartes en maintenant Y appuyé, certains éléments apparaissent comme interactifs alors qu'ils ne le sont pas."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Quête"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Quête \"Ordre 3 - Apprentissage : Adepte des Ecrits\" : le personnage ne peut plus se déplacer après avoir obtenu le PNJ \"Eni Hoube\" comme personnage suiveur."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la quête du Prologue de la source, le PNJ Tiama dans sa bulle d'eau est parfois difficilement cliquable."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Quête \"Deux souffles, une inspiration\" : modification du combat contre les étoiles, colères et fumée. La carte de combat est désormais fixe. Une Étoile et une Fumée sont retirées de la liste des adversaires. Réduction des caractéristiques des adversaires. Le sort Ninjassassinat ne tape plus 2 fois."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Quête \"Dans la gueule du Dragon\" : des challenges sont anormalement proposés dans le combat tactique."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le PNJ \"Fée Récyde Desyros\" a sa tête qui n'est pas affichée."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Raids"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsque le joueur meurt en raid alors, en sortie de raid, il arrive qu'il se retrouve sur une case ou il ne devrait pas etre."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Classes / Compagnons"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsqu'un Pandawa porte une entité dans la brume, il reste anormalement transparent lorsque la brume disparait."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le sort \"Manoeuvre\" du Feca occasionne les dommages avant l'échange de position au lieu de l'inverse."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le sort \"Tremblement\" du Sadida attire avant de faire les dommages au lieu de l'inverse."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le sort \"Tumulte\" du Iop ne dissipe pas ses effets à la fin de l'exécution du sort."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le malus PM de la flèche boomerang du Crâ peut se cumuler anormalement plusieurs fois sur une cible qui subit l'effet direct et l'effet retour de la flèche."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsque le mode créature est désactivé, le son des sorts des compagnons est joué 2 fois."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Aucune infobulle n'apparait au survol des marques au sol d'un mur de bombes Roublard."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Il est anormalement impossible de provoquer la Fin des temps de la Synchro lorsqu'un téléfrag est généré par le glyphe d'Instabilité, déclenché manuellement par un Téléfrag provoqué par Rembobinage ou Rémanence."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans certains cas, les portails Eliotrope n'affichent plus leur numéro."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "L'effet \"Téléportation par le lanceur d'une cible sur une case ciblée\" fonctionne anormalement avec les entités indéplacables (Rempotage du Sadida, Assistance du Steamer)."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Craft / FM"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "En forgemagie, dans de rares cas, il arrive que que le message d'erreur \"Forgemagie impossible\" apparaisse et que l'interface soit bloquée jusqu'à ce qu'elle soit fermée et réouverte."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Combat"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "En arène, la pierre avec le Comte Harebourg et Sylargh lance un combat avec le Comte Harebourg et Klime."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans de rares cas, il arrive que le visuel d'une invocation reste affiché sur une case en combat alors qu'elle n'y est pas (Bombes Roublard, Lance du Forgelance, ...)."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Chat"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsque 2 textes survolables sont positionnés l'un au dessus de l'autre, survolé l'un puis l'autre n'affiche pas l'infobulle du second au survol."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le chat de défile pas automatiquement vers le bas lors d'un changement d'onglet."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Un nouveau correctif est apporté sur le problème du module de chat qui tremble provoquant des pertes significatives de performance du client."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Social (Amis, Guilde, Alliance)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Malgré le droit correspondant, il est anormalement impossible de récupérer le percepteur posé par un autre joueur."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le message chat envoyé est incorrect lorsqu'un joueur tente d'acheter un bonus de guilde alors que la guilde a moins de 1 jour."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Visuels / Son"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsqu'un Zobal a l'objet \"pointe du crépuscule\" d'équipé et qu'il met le Masque du pleutre en combat, sa tête disparait."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Sur la pose Cra Féminine Retro, le personnage perd anormalement une main."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Autofollow / Autojoin / Autopilote"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans certains cas, lors d'un autofollow, il arrive qu'un personnage reste bloqué après un changement de carte."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Elevage"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les effets des almanax listent encore les anciens noms des objets d'élevage."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les noms des effets des carburants d'enclos ont encore anormalement l'ancien nom des effets."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Divers"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La sous-zone \"Ring du capitaine Ekarlate\" est liée aux \"Catacombres\" et la \"Cave de Toxoliath\" est liée à la Ruelle des Eaux-Suaires alors que ca devrait être l'inverse. Cette erreur bloque parfois la pose de percepteurs dans ces sous-zones."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsque l'interface des cosmétiques est ouverte durant un combat alors le personnage n'est pas affiché dans l'interface."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsqu'un dialogue de PNJ est lancé directement à la fin du combat, l'interface de fin de combat passe anormalement derrière la bulle dialogue."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans l'interface de panoplie, au survol sur un objet équipé, l'infobulle affichée se démultiplie."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans l'interface de gestion des rangs de guilde, au survol d'un rang avec un long nom, l'infobulle affichée se démultiplie."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les cinématiques ne sont pas correctement jouées sur Linux."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans de rares cas, en fin de combat, il arrive que la répartition des points de caractéristique ne fonctionne pas."
+  },
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Modifications"
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Performances & Crashs"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le temps de chargement de transition de cartes est amélioré principalement en mode 4K."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Combat"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La pop up d'inactivité ne peut plus apparaitre pour un personnage mort dans le combat."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Il est désormais possible de voir les infobulles des marques au sol en cliquant sur le lien du sort dans le chat."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Il est désormais possible d'épingler une infobulle d'une marque au sol."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La position à laquelle une infobulle est affichée au survol d'une marque au sol est améliorée pour éviter au maximum qu'elle soit au dessus de la marque."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le raccourci CTRL + Y est ajouté pour visualiser rapidement de quelles équipes proviennent les différentes marques au sol présentes sur le terrain."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La description du challenge \"En ligne de mire\" est modifiée pour préciser que la vérification se fait après exécution de tous les effets de fin de tour. Ainsi, si un monstre est tué via l'effet de la Crocobur, le challenge peut échouer."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Un système d'antispam de ping en combat est ajouté."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Objets"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les taux de génération des pépites sont augmentés (génération via recyclage sur un prisme et sur un percepteur)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Amélioration des skis de Frigost : les noms des skis sont modifiés pour mieux indiquer ou ils emmènent, les skis sont utilisables dans tout Frigost, des skis sont ajoutés pour les zones manquantes."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Tous les familiers, montiliers et montures deviennent non brisables à l'exception du Chacha."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La cape du Quart de Siècle est ajoutée en drop rare sur les monstres de la Source."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La potion antitrooll immunise désormais contre la Pinte de stroufle."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les éléments de frappe de l'épée Tulante ainsi que du Couteau de chasse passent dans le meilleur élément."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Afin de mieux intégrer le contenu de la Source, les descriptions des 6 Dofus Primordiaux sont légèrement modifiées."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La baguette Rikiki ainsi que le Troma du Vieux John sont désormais mimibiotables."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "HDV & Achat PNJ"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La taxe de modification d'un prix en HDV passe de 1% à 2%."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Sur l'interface de cours du marché, les filtres de périodes sont modifiés : le filtre 7 jours est retiré, un filtre 360 jours est ajouté."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le calcul du prix moyen passe de la moyenne sur les 30 derniers jours à la moyenne sur les 7 derniers jours."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les objets suivants sont ajoutés en vente aupres du PNJ Plume : Kaskawete de la Team Croquette, Kapkawete de la Team Croquette, Sceau d'Autorité, Bague Folklorique, Diplôme d'Ami de Snowy. Le prix de 28 objets vendus par le PNJ sont réduits."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "L'option par défaut de la pop up de confirmation d'achat en HDV est modifiée. C'est désormais l'option \"Que lorsque le prix est éloigné => figée 2 secondes\" qui est sélectionnée par défaut."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la pop up d'achat en HDV, les 4 lignes correspondant aux 4 lots (1, 10, 100 et 1000) sont désormais tout le temps affichées même si une des lignes n'a aucune offre."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Classes / Compagnons"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Toutes les invocations capables d'infliger des dégâts et qui se basent sur les statistiques de leur invocateur héritent désormais des dommages de type final : Sorts, Mêlée et Distance."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Tofu"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Bouftou"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Crapipou"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dragoune"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Ventritofu"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Bouflourd"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Crapipaud"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dragonnet"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Craquolosse"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Crocoléreux"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Sulfénix"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Scarafoudre"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les Feux Follets de l'Eniripsa"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Fiole Alchimique"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Explobombe"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Tornabombe"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Bombe à Eau"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Sismobombe"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Harponneuse"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Chalutier"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Foreuse"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Un glyphe d'avertissement de dégâts futurs est ajouté sur les sorts Pluie de Flèches du Crâ et Gousset du Xélor."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsqu'une marque au sol Feca est posée en coup critique, une indication est désormais affichée sur l'infobulle au survol de la marque."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Eliotrope"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les autres classes que les Eliotropes ne bénéficient désormais plus des bonus de dégâts lors de lancers de sorts dans les portails."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Sadida"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Infection :"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "La limite d'infection passe désormais à 3 sur toutes les entités infectées par un Sadida à la fin de son tour si :"
+  },
+  {
+   "balise": "li",
+   "profondeur": 4,
+   "texte": "Ces entités ont l'état Infecté"
+  },
+  {
+   "balise": "li",
+   "profondeur": 4,
+   "texte": "ou ces entités ont l'état Infecté 1/3"
+  },
+  {
+   "balise": "li",
+   "profondeur": 4,
+   "texte": "ou ces entités ont l'état Infecté 2/3"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "La limite d'infection passe également à 3 lorsqu'une invocation applique l'état Infecté pendant son tour de jeu (La Folle & La Sacrifiée)"
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Autofollow / Autojoin / Autopilot"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les joueurs en autofollow peuvent désormais suivre le meneur à travers un zaap."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "L'autopilotage est désormais en mesure de prendre seul les zaaps pour se diriger vers la destination."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "L'autofocus est désormais fonctionnel sur Linux."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Chat"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Afin de réduire les cas où l'enchainement entre la commande /zaap et /travel ne s'effectue pas, le délai entre 2 commandes envoyées dans le chat passe de 1 à 2 secondes"
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Songes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Modification du fonctionnement de Domi Reversi : L'ennemi ciblé et ses invocations retournent dans leur camp lorsqu'une nouvelle vague arrive."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "En lien avec la modification du sort Domi Reversi, le classement de Songes est réinitialisé."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Quête"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le combat tactique du Prologue de la Source est amélioré (plus de temps de jeu, challenges retirés, ajout de descriptions sur les sorts et marques au sol)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Quête \"A la croisée des mondes\" : le fonctionnement de Maître Kwatimbe est modifié pour le rendre plus compréhensible (ajout de description sur son sort initial et sur sa glyphe, le malus se déclenche lorsque le joueur marche dans la glyphe, l'invulnérabilité est définitivement retirée, sa fuite initiale est réduite, s'il n'utilise aucun PM durant son tour, il gagne 20 de Fuite (infini)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "La difficulté du combat de la quête du Prologue contre les 5 sœurs est réduite."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Inventaires, ensembles, tenues"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Un bouton est ajouté dans l'inventaire pour avoir directement accès à l'interface de recyclage."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Monstres"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Déchireuse : Le sort \"Matriarche\", actuellement lancé à chaque début de tour par \"La saison du plus fort\", commence désormais à être lancé à partir du tour 2."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Succès"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "L'obtention du couteau abîmé de Hell Mina est désormais affichée et modifiée : l'objet de drop sur Hell Mina à 2% (influencé par la prospection et les challenges)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le succès \"Désolé, mais je t'avais en double\" est modifié : il demande désormais de briser un équipement dans un concasseur. Le familier Chacha ne génère plus de runes."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Divers"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les interfaces de création de personnage et de sélection de personnage sont améliorées visuellement et ergonomiquement."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Il n'est désormais plus possible de déposer des objets dans une poubelle."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Les coûts en kamas liés à l'accès à la banque d'un personnage ainsi que l'utilisation des zaap et zaapis sont supprimés."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Il n'est désormais plus possible de poser un objet au sol."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le prisme neutre d'alliance est retiré du temple des alliances."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le PNJ \"Champion des dragons\" est déplacé au zaap de la Source."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Des cartes de suggestions sur les donjons d'Osavora sont ajoutées."
+  },
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Liste des bugs connus"
+  },
+  {
+   "balise": "p",
+   "profondeur": 0,
+   "texte": "Les bugs suivants sont connus et nous travaillons déjà au développement de correctifs."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Monstres"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Charbosaures (zone Pourpre)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lorsqu'un brasillon invoqué par un Ignécaille lance son attaque, il fait visuellement disparaitre le second."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La Colère de la Protectrice lance anormalement deux fois le sort Brasier primordial à son tour de jeu."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Brasier Primordial est manquant dans la liste des sorts de Colère de la Protectrice du bestiaire."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode avancé, lorsqu'un monstre passe de l'état enflammé à l'état éteint, l'indication dans le chat n'indique pas correctement les effets."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "L'Ignécaille produit un son en exploration et en combat bouclant trop fréquemment."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Prismantiques (zone Ivoire)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "L'animation du sort Alerte rouge du Nacréléon ne se joue pas dans la bonne direction."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Thalassydres"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans le bestiaire, le sort de début de combat de Tiama ne possède pas de description."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "En mode aventure, les échos procurent anormalement les bonus de dommages à distance du mode avancé."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Visuels / Son"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Plusieurs animations environnementales sont manquantes dans la zone Émeraude."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "L'animation de la porte d'entrée du donjon Ivoire se joue même lorsque le personnage n'y a pas accès."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "En mode aventure contre le titan, les sorts de Joris possèdent plusieurs défauts visuels."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Succès"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Le succès spécial des donjons \"Mélancolie de la Vagabonde\" ainsi que \"Déni de la Juge\" n'est pas spécifié et indique seulement : \"en validant le challenge {challenge}\"."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Quêtes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lors de la quête \"les fleurs du mal\", l'objectif ne s'actualise pas correctement si le personnage a parlé au fantôme Pourpre et ivoire avant celui de l'ébène."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Dans la quête : \"les fleurs du mal\", l'objectif nécessitant de parler au fantôme Ébène peut être bloqué si le personnage a réalisé l'objectif de la Bellaphone Pourpre, mais pas celui de la Bellaphone Ivoire."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lors du combat final du prologue opposant Tiama à ses sœurs, certaines cases ne sont pas disponibles sur la carte de combat."
+  },
+  {
+   "balise": "h3",
+   "profondeur": 0,
+   "texte": "Classes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Lorsqu'un éliotrope lance un sort à travers un portail, un message dans le chat mentionne anormalement que le personnage lance le portail Eliotrope."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Imprimer"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Partager sur Facebook"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Partager sur Twitter"
+  }
+ ]
+}
