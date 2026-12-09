@@ -1,6 +1,18 @@
 {
   "versions": [
     {
+      "version": "0.17.0",
+      "date": "2026-12-09",
+      "rubriques": [
+        {
+          "titre": "Données du jeu",
+          "lignes": [
+            "Les données du jeu suivent le patch 3.7.14.18 du 17/11/2026."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.16.0",
       "date": "2026-12-08",
       "rubriques": [
