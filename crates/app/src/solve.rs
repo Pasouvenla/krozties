@@ -2842,6 +2842,16 @@ pub fn classes_json() -> Result<String, String> {
                         })
                     }),
                     "name": s.name.fr,
+                    // La lignée que le sort exige, pour le sort ultime de chacune :
+                    // la page ne montre que celui de la lignée du personnage.
+                    "lignee": match &s.requires {
+                        Some(dofus_ruleset::Condition::CasterHas { resource }) => ruleset
+                            .lineages
+                            .iter()
+                            .find(|l| l.resource.as_ref() == Some(resource))
+                            .map(|l| l.id),
+                        _ => None,
+                    },
                     "ap": s.ap_cost.base,
                     "casts_per_turn": s.casts_per_turn,
                     "cooldown": s.cooldown_turns,
@@ -6095,6 +6105,81 @@ mod tests {
         for neutre in [12, 13, 99] {
             assert_eq!(total(&bellaphone(Some(neutre))), total(&sans), "lignée {neutre}");
         }
+    }
+
+    /// L'ultime de la lignée se joue, celui d'une autre jamais : Creuset Écarlate
+    /// pour Pourpre, rien pour Ébène ni sans lignée. Le catalogue dit la lignée
+    /// de chacun des six, et d'aucun autre sort.
+    #[test]
+    fn l_ultime_de_la_lignee_se_joue() {
+        let joue = |lignee: Option<u8>| -> bool {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": 3, "targets": 3,
+                "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+                "deck": ["creuset_ecarlate", "barkhane", "plongeon"],
+                "lignee": lignee,
+            }))
+            .unwrap();
+            let o = run(&r).unwrap_or_else(|e| panic!("{e}"));
+            o.solution.turns.iter().flat_map(|t| &t.casts).any(|c| c.id == "creuset_ecarlate")
+        };
+        assert!(joue(Some(14)), "Pourpre");
+        assert!(!joue(Some(11)), "Ébène");
+        assert!(!joue(None), "sans lignée");
+
+        let v: serde_json::Value = serde_json::from_str(&classes_json().unwrap()).unwrap();
+        let bellaphone = v["classes"].as_array().unwrap().iter().find(|c| c["id"] == 21).unwrap();
+        let mut ultimes: Vec<(String, u64)> = bellaphone["spells"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| Some((s["id"].as_str()?.to_string(), s["lignee"].as_u64()?)))
+            .collect();
+        ultimes.sort();
+        assert_eq!(
+            ultimes,
+            [
+                ("cite_engloutie", 15), ("creuset_ecarlate", 14), ("pic_des_tempetes", 13),
+                ("piliers_de_la_terre", 16), ("royaume_des_ombres", 11), ("tour_d_ivoire", 12),
+            ]
+            .map(|(s, l)| (s.to_string(), l))
+            .to_vec()
+        );
+    }
+
+    /// La taille de la Bellaura, lue tour par tour : Pyrolyse frappe plus fort
+    /// après Brasier (taille 1), moins après Expiration (taille 3), comme d'habitude
+    /// au tour suivant ; Ziggourat coûte 2, 3 ou 4 PA ; deux Inspiration de suite se
+    /// cumulent.
+    #[test]
+    fn la_taille_de_la_bellaura_se_lit_tour_par_tour() {
+        let rejoue = |joues: &[&[&str]]| {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": joues.len(),
+                "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+                "deck": ["pyrolyse", "brasier", "expiration", "ziggourat", "inspiration", "barkhane"],
+            }))
+            .unwrap();
+            rejouer(&r, &tours(joues)).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let degats = |s: &dofus_engine::Solution, tour: usize, sort: &str| -> f64 {
+            s.turns[tour].casts.iter().filter(|c| c.id == sort).map(|c| c.damage.as_f64()).sum()
+        };
+        let cout = |s: &dofus_engine::Solution, sort: &str| -> u8 {
+            s.turns[0].casts.iter().find(|c| c.id == sort).map(|c| c.ap_cost).unwrap()
+        };
+        let seule = degats(&rejoue(&[&["pyrolyse"]]), 0, "pyrolyse");
+        let apres_brasier = rejoue(&[&["brasier", "pyrolyse"], &["pyrolyse"]]);
+        assert!(degats(&apres_brasier, 0, "pyrolyse") > seule, "taille 1");
+        assert_eq!(degats(&apres_brasier, 1, "pyrolyse"), seule, "taille 2 au tour suivant");
+        assert!(degats(&rejoue(&[&["expiration", "pyrolyse"]]), 0, "pyrolyse") < seule, "taille 3");
+        assert_eq!(cout(&rejoue(&[&["ziggourat"]]), "ziggourat"), 3);
+        assert_eq!(cout(&rejoue(&[&["expiration", "ziggourat"]]), "ziggourat"), 4);
+        assert_eq!(cout(&rejoue(&[&["brasier", "ziggourat"]]), "ziggourat"), 2);
+        let inspirees = rejoue(&[&["inspiration", "barkhane"], &["inspiration", "barkhane"]]);
+        let sans = degats(&rejoue(&[&["barkhane"]]), 0, "barkhane");
+        assert!(degats(&inspirees, 0, "barkhane") > sans, "une Inspiration");
+        assert!(degats(&inspirees, 1, "barkhane") > degats(&inspirees, 0, "barkhane"), "deux cumulées");
     }
 
     /// Un Bellaphone de lignée choisie face à `cibles` ennemis, qui rejoue `joues`.

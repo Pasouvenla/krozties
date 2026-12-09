@@ -880,8 +880,9 @@ pub struct AreaDef {
     /// porte pas. Il faut pour dessiner la zone.
     #[serde(default)]
     pub size: Option<u8>,
-    /// Le second paramètre : la profondeur du rectangle, la distance de départ
-    /// des bras de la croix en diagonale. Zéro pour toutes les autres formes.
+    /// Le second paramètre : la profondeur du rectangle, ou la distance minimale
+    /// d'un cercle ou d'une croix, dont le centre ne compte qu'à zéro. Zéro pour
+    /// les autres formes.
     #[serde(default)]
     pub size2: u8,
     /// Combien de cibles au plus. `None` quand la forme n'est pas décodée : la ligne

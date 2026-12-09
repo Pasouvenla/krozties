@@ -82,7 +82,32 @@ def test_relecture_des_textes() -> None:
     assert fiche["source"] == "dofusdb.fr", "la fiche lue reste intacte"
 
 
+def test_paire_rangee_ailleurs() -> None:
+    class Jeu:
+        sorts = {7: {"id": 7, "nameId": 1, "descriptionId": 2, "iconId": 70},
+                 9: {"id": 9, "nameId": 3, "descriptionId": 4, "iconId": 90}}
+
+        def niveaux_du_sort(self, s):
+            return []
+
+    fiche = {"source": "fichiers du jeu", "fetched_at": "2026-12-09", "game_version": "3.8.2.5",
+             "breed": {"id": 21, "name": "Bellaphone"}, "variants": [{"id": 1, "spell_ids": [7]}],
+             "spells": [{"id": 7, "name": {"fr": "A", "en": "A"}, "description_fr": "", "icon_id": 70,
+                         "variant_group": 1, "levels": []}]}
+    textes = {"fr": {"1": "A", "3": "Ultime", "4": "Frappe."}, "en": {"1": "A", "3": "Ultimate"}}
+    variantes = [{"id": 743, "breedId": 19, "spellIds": {"Array": [9]}},
+                 {"id": 5, "breedId": 19, "spellIds": {"Array": [8]}}]
+    neuve = m.refaire(fiche, Jeu(), textes, None, None, variantes)
+    assert [s["id"] for s in neuve["spells"]] == [7, 9], "seule la paire 743 de la classe 19"
+    assert neuve["spells"][1] == {"id": 9, "name": {"fr": "Ultime", "en": "Ultimate"}, "description_fr": "Frappe.",
+                                  "icon_id": 90, "variant_group": 743, "levels": []}
+    assert [v["id"] for v in neuve["variants"]] == [1, 743]
+    assert m.refaire(neuve, Jeu(), textes, None, None, variantes) == neuve, "rien ne s'ajoute deux fois"
+    assert len(fiche["spells"]) == 1, "la fiche lue reste intacte"
+
+
 if __name__ == "__main__":
     test_lecture_des_niveaux()
     test_relecture_des_textes()
+    test_paire_rangee_ailleurs()
     print("import_jeu : tout passe")

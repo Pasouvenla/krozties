@@ -1,9 +1,9 @@
 # Bellaphone.
 #
-# Première version : la Bellaura est tenue à sa taille de départ, 2. Ce qu'elle
-# change pendant le tour et les cibles à l'intérieur ne sont pas encore
-# modélisés : la page des données manquantes les liste. La lignée, choisie avant
-# le combat, allume l'un des compteurs ci-dessous pour tout le combat.
+# La Bellaura part de sa taille de départ, 2, à chaque tour, et des sorts la
+# font grandir ou rapetisser pour le tour en cours. Toutes les cibles sont
+# comptées à l'intérieur. La lignée, choisie avant le combat, allume l'un des
+# compteurs ci-dessous pour tout le combat.
 
 schema_version: 1
 game_version: "3.8.2.5"
@@ -65,6 +65,26 @@ resources:
     note: |
       La Bellaura Turquoise donne 10 % de critique au lanceur et à ses alliés.
 
+  # Ivoire et Émeraude ne changent pas les dégâts du lanceur : leur compteur
+  # n'ouvre que leur sort ultime.
+  - id: bellaura_ivoire
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    dofusdb_source: 33271
+    note: |
+      La Bellaura Ivoire, qui ouvre Tour d'Ivoire.
+
+  - id: bellaura_emeraude
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    dofusdb_source: 33275
+    note: |
+      La Bellaura Émeraude, qui ouvre Pic des Tempêtes.
+
   # Ovation (33238) redonne au porteur le bonus de sa Bellaura pour deux tours :
   # une fois par le sort, puis une fois par entité dans l'aura par son sous-sort
   # (33259), cumulable quatre fois (`maxStack`). Une charge par bonus redonné.
@@ -108,6 +128,67 @@ resources:
     note: |
       Les 10 % de critique de la Bellaura Turquoise qu'Ovation redonne au lanceur, une fois puis une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
 
+  # La taille de la Bellaura (compteur 33276 du jeu), de 1 à 3, comme le jeu la
+  # porte : l'état « taille min. » (7289) à 1, « taille max. » (7290) à 3, aucun
+  # des deux à 2. Tous deux repartent de zéro au début de chaque tour, la
+  # Bellaura reprenant sa taille de départ.
+  - id: bellaura_portee
+    scope: caster
+    max: 1
+    default: 1
+    note: |
+      La Bellaura que le lanceur porte du premier au dernier tour.
+
+  - id: bellaura_taille_min
+    scope: caster
+    max: 1
+    default: 0
+    game_states: [7289]
+    reset_at_turn_start_while: bellaura_portee
+    note: |
+      La Bellaura est à sa taille minimale, 1, pour le tour en cours.
+
+  - id: bellaura_taille_max
+    scope: caster
+    max: 1
+    default: 0
+    game_states: [7290]
+    reset_at_turn_start_while: bellaura_portee
+    note: |
+      La Bellaura est à sa taille maximale, 3, pour le tour en cours.
+
+  # Inspiration (effet 138, durée 2) : 80 Puissance à la taille 2, 120 à la
+  # taille 3. Le sort se cumule sans limite et se lance une fois par tour :
+  # deux lancers au plus tiennent à la fois, d'où deux emplacements qui
+  # alternent, chacun à la valeur de son lancer (1 pour 80, 2 pour 120).
+  - id: inspiration_a
+    scope: caster
+    max: 2
+    default: 0
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 33235
+    paliers:
+      - - kind: characteristic
+          amount: 80
+      - - kind: characteristic
+          amount: 120
+    note: |
+      La Puissance d'un lancer d'Inspiration, pour deux tours : 80 à la taille 2 de la Bellaura, 120 à la taille 3.
+
+  - id: inspiration_b
+    scope: caster
+    max: 2
+    default: 0
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 33235
+    paliers:
+      - - kind: characteristic
+          amount: 80
+      - - kind: characteristic
+          amount: 120
+    note: |
+      La Puissance du lancer d'Inspiration suivant, quand le précédent tient encore.
+
 # Dans l'ordre des sorts du jeu (33262 à 33267). L'identifiant est la valeur
 # de l'aura, effet 403.
 lineages:
@@ -122,6 +203,7 @@ lineages:
     summary:
       fr: "+4 % de résistances. Ennemis dans la Bellaura : −6 PO."
       en: "+4% resistances. Enemies in the Bellaura: −6 range."
+    resource: bellaura_ivoire
   - id: 14
     name: { fr: "Pourpre", en: "Crimson" }
     summary:
@@ -145,6 +227,7 @@ lineages:
     summary:
       fr: "Bouclier en fin de tour. Ennemis dans la Bellaura : 10 % d'érosion."
       en: "Shield at the end of the turn. Enemies in the Bellaura: 10% erosion."
+    resource: bellaura_emeraude
 
 spells:
   - id: reminiscence
@@ -175,11 +258,32 @@ spells:
 
       Augmente la taille de la Bellaura pour le tour en cours.
     assumptions:
-      - "Les trois lignes Air, une par taille de Bellaura, ont les mêmes chiffres : seule leur zone change."
+      - "Une ligne Air par taille de Bellaura, aux mêmes chiffres : seule la zone change, un demi-cercle de cette taille."
     lines:
       - element: air
+        active_at: { resource: bellaura_taille_min, exactly: 1 }
+        area: { shape: U, size: 1, max_targets: 3, falloff_percent: 10, falloff_steps: 4 }
+        normal: [32, 36]
+        critical: [38, 43]
+      - element: air
+        active_at: { all_of: [{ sum_of: [bellaura_taille_min, bellaura_taille_max], exactly: 0 }] }
+        area: { shape: U, size: 2, max_targets: 5, falloff_percent: 10, falloff_steps: 4 }
+        normal: [32, 36]
+        critical: [38, 43]
+      - element: air
+        active_at: { resource: bellaura_taille_max, exactly: 1 }
+        area: { shape: U, size: 3, max_targets: 7, falloff_percent: 10, falloff_steps: 4 }
+        normal: [32, 36]
+        critical: [38, 43]
     effects:
       - effect: damage
+      # La Bellaura grandit d'un cran pour le tour (effet 432) : à la taille 1 elle
+      # passe à 2, sinon à 3.
+      - effect: gain
+        resource: bellaura_taille_max
+        requires: { kind: none_of, none_of: [bellaura_taille_min] }
+      - effect: consume
+        resource: bellaura_taille_min
   - id: chant_des_sirenes
     dofusdb_id: 33209
     name: { fr: "Chant des Sirènes", en: "Siren Song" }
@@ -208,12 +312,23 @@ spells:
 
       Plus la taille de la Bellaura est petite, plus les dommages sont importants.
     assumptions:
-      - "Bellaura tenue à sa taille de départ, 2 : 23-26 Feu en cercle de 2. À la taille 1 le sort fait 29-32, à la taille 3, 18-21."
+      - "Une ligne par taille de Bellaura, lue dans le sous-sort 33319 : 29-32 à la taille 1, 23-26 à la taille 2, 18-21 à la taille 3, sur tous les ennemis dans la Bellaura."
     lines:
       - element: fire
+        active_at: { resource: bellaura_taille_min, exactly: 1 }
+        area: { shape: C, size: 1, max_targets: 5, falloff_percent: 0, falloff_steps: 0 }
+        normal: [29, 32]
+        critical: [35, 38]
+      - element: fire
+        active_at: { all_of: [{ sum_of: [bellaura_taille_min, bellaura_taille_max], exactly: 0 }] }
+        area: { shape: C, size: 2, max_targets: 13, falloff_percent: 0, falloff_steps: 0 }
         normal: [23, 26]
         critical: [28, 31]
-        differs_from_snapshot: "La taille de départ de la Bellaura, 2, et non la première ligne, celle de la taille 1."
+      - element: fire
+        active_at: { resource: bellaura_taille_max, exactly: 1 }
+        area: { shape: C, size: 3, max_targets: 25, falloff_percent: 0, falloff_steps: 0 }
+        normal: [18, 21]
+        critical: [22, 25]
     effects:
       - effect: damage
   - id: jusant
@@ -232,6 +347,13 @@ spells:
       - element: water
     effects:
       - effect: damage
+      # La Bellaura grandit d'un cran pour le tour (effet 432) : à la taille 1 elle
+      # passe à 2, sinon à 3.
+      - effect: gain
+        resource: bellaura_taille_max
+        requires: { kind: none_of, none_of: [bellaura_taille_min] }
+      - effect: consume
+        resource: bellaura_taille_min
   - id: feu_sacre
     dofusdb_id: 33215
     name: { fr: "Feu Sacré", en: "Sacred Fire" }
@@ -264,7 +386,8 @@ spells:
   - id: tertre_enseveli
     dofusdb_id: 33313
     name: { fr: "Tertre Enseveli", en: "Buried Mound" }
-    ap_cost: { base: 3 }
+    # 2, 3 ou 4 PA aux tailles 1, 2 et 3 de la Bellaura, lue avant le lancer.
+    ap_cost: { base: 3, reduced_by: { resource: bellaura_taille_min, floor: 2 }, increased_by: { resource: bellaura_taille_max } }
     casts_per_turn: 2
     crit: { base_rate: unknown }
     note: |
@@ -275,11 +398,18 @@ spells:
 
       Réduit la taille de la Bellaura pour le tour en cours.
     assumptions:
-      - "Bellaura tenue à sa taille de départ, 2 : 3 PA et un cercle de 2. La donnée ne porte la ligne de dégâts que pour cette taille."
+      - "Le sous-sort, lancé depuis le porteur de la Bellaura, frappe tous les ennemis dans la Bellaura quelle que soit sa taille : une seule ligne, comptée sur toutes vos cibles."
     lines:
       - element: earth
     effects:
       - effect: damage
+      # La Bellaura rapetisse d'un cran pour le tour (effet 433) : à la taille 3
+      # elle passe à 2, sinon à 1.
+      - effect: gain
+        resource: bellaura_taille_min
+        requires: { kind: none_of, none_of: [bellaura_taille_max] }
+      - effect: consume
+        resource: bellaura_taille_max
   - id: feu_blanc
     dofusdb_id: 33222
     name: { fr: "Feu Blanc", en: "White Fire" }
@@ -346,7 +476,32 @@ spells:
       Plus la taille initiale de la Bellaura est grande, plus le bonus est important.
 
       La Bellaura reprend sa taille initiale au tour suivant.
-    effects: []
+    assumptions:
+      - "Effet 138 : 80 Puissance à la taille 2 de la Bellaura, 120 à la taille 3, rien à la taille 1, pour deux tours et cumulables d'un lancer à l'autre. Le gain se lit à la taille d'avant le lancer, qui la réduit ensuite (effet 433)."
+    effects:
+      # Le second emplacement d'abord : il ne se remplit que si le premier tient
+      # déjà, et le premier, rempli ensuite, ne doit pas le déclencher.
+      - effect: gain
+        resource: inspiration_b
+        requires: { kind: all, all: [{ kind: caster_has, resource: inspiration_a }, { kind: none_of, none_of: [bellaura_taille_min, bellaura_taille_max] }] }
+      - effect: gain
+        resource: inspiration_b
+        amount: 2
+        requires: { kind: all, all: [{ kind: caster_has, resource: inspiration_a }, { kind: caster_has, resource: bellaura_taille_max }] }
+      - effect: gain
+        resource: inspiration_a
+        requires: { kind: none_of, none_of: [inspiration_a, bellaura_taille_min, bellaura_taille_max] }
+      - effect: gain
+        resource: inspiration_a
+        amount: 2
+        requires: { kind: all, all: [{ kind: none_of, none_of: [inspiration_a] }, { kind: caster_has, resource: bellaura_taille_max }] }
+      # La Bellaura rapetisse d'un cran pour le tour (effet 433) : à la taille 3
+      # elle passe à 2, sinon à 1.
+      - effect: gain
+        resource: bellaura_taille_min
+        requires: { kind: none_of, none_of: [bellaura_taille_max] }
+      - effect: consume
+        resource: bellaura_taille_max
   - id: concorde
     dofusdb_id: 33240
     name: { fr: "Concorde", en: "Concord" }
@@ -369,7 +524,14 @@ spells:
       Augmente la taille de la Bellaura.
 
       La Bellaura reprend sa taille initiale au tour suivant.
-    effects: []
+    effects:
+      # La Bellaura grandit d'un cran pour le tour (effet 432) : à la taille 1 elle
+      # passe à 2, sinon à 3.
+      - effect: gain
+        resource: bellaura_taille_max
+        requires: { kind: none_of, none_of: [bellaura_taille_min] }
+      - effect: consume
+        resource: bellaura_taille_min
   - id: recueillement
     dofusdb_id: 33239
     name: { fr: "Recueillement", en: "Meditation" }
@@ -382,7 +544,14 @@ spells:
       Plus la taille initiale de la Bellaura est grande, plus les soins sont importants.
 
       La Bellaura reprend sa taille initiale au tour suivant.
-    effects: []
+    effects:
+      # La Bellaura rapetisse d'un cran pour le tour (effet 433) : à la taille 3
+      # elle passe à 2, sinon à 1.
+      - effect: gain
+        resource: bellaura_taille_min
+        requires: { kind: none_of, none_of: [bellaura_taille_max] }
+      - effect: consume
+        resource: bellaura_taille_max
   - id: sirocco
     dofusdb_id: 33197
     name: { fr: "Sirocco", en: "Sirocco" }
@@ -399,7 +568,8 @@ spells:
   - id: ziggourat
     dofusdb_id: 33207
     name: { fr: "Ziggourat", en: "Ziggurat" }
-    ap_cost: { base: 3 }
+    # 2, 3 ou 4 PA aux tailles 1, 2 et 3 de la Bellaura, lue avant le lancer.
+    ap_cost: { base: 3, reduced_by: { resource: bellaura_taille_min, floor: 2 }, increased_by: { resource: bellaura_taille_max } }
     casts_per_turn: 2
     crit: { base_rate: unknown }
     note: |
@@ -410,11 +580,18 @@ spells:
 
       Augmente la taille de la Bellaura pour le tour en cours.
     assumptions:
-      - "Bellaura tenue à sa taille de départ, 2 : 3 PA et un cercle de 2. La donnée ne porte la ligne de dégâts que pour cette taille."
+      - "Le sous-sort, lancé depuis le porteur de la Bellaura, frappe tous les ennemis dans la Bellaura quelle que soit sa taille : une seule ligne, comptée sur toutes vos cibles."
     lines:
       - element: earth
     effects:
       - effect: damage
+      # La Bellaura grandit d'un cran pour le tour (effet 432) : à la taille 1 elle
+      # passe à 2, sinon à 3.
+      - effect: gain
+        resource: bellaura_taille_max
+        requires: { kind: none_of, none_of: [bellaura_taille_min] }
+      - effect: consume
+        resource: bellaura_taille_min
   - id: foulee_rubiconde
     dofusdb_id: 33216
     name: { fr: "Foulée Rubiconde", en: "Hot Hop" }
@@ -469,9 +646,23 @@ spells:
 
       La taille de la zone dépend de la taille de la Bellaura.
     assumptions:
-      - "Les trois lignes Feu, une par taille de Bellaura, ont les mêmes chiffres : seule leur zone change."
+      - "Une ligne Feu par taille de Bellaura, aux mêmes chiffres : seule la zone change, le cercle de cette taille sans son centre."
     lines:
       - element: fire
+        active_at: { resource: bellaura_taille_min, exactly: 1 }
+        area: { shape: C, size: 1, size2: 1, max_targets: 4, falloff_percent: 10, falloff_steps: 4 }
+        normal: [33, 37]
+        critical: [40, 44]
+      - element: fire
+        active_at: { all_of: [{ sum_of: [bellaura_taille_min, bellaura_taille_max], exactly: 0 }] }
+        area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
+        normal: [33, 37]
+        critical: [40, 44]
+      - element: fire
+        active_at: { resource: bellaura_taille_max, exactly: 1 }
+        area: { shape: C, size: 3, size2: 1, max_targets: 24, falloff_percent: 10, falloff_steps: 4 }
+        normal: [33, 37]
+        critical: [40, 44]
     effects:
       - effect: damage
   - id: horion
@@ -636,6 +827,13 @@ spells:
       - element: fire
     effects:
       - effect: damage
+      # La Bellaura rapetisse d'un cran pour le tour (effet 433) : à la taille 3
+      # elle passe à 2, sinon à 1.
+      - effect: gain
+        resource: bellaura_taille_min
+        requires: { kind: none_of, none_of: [bellaura_taille_max] }
+      - effect: consume
+        resource: bellaura_taille_max
   - id: lames_de_vent
     dofusdb_id: 33199
     name: { fr: "Lames de Vent", en: "Wind Blades" }
@@ -724,6 +922,13 @@ spells:
       - element: fire
     effects:
       - effect: damage
+      # La Bellaura grandit d'un cran pour le tour (effet 432) : à la taille 1 elle
+      # passe à 2, sinon à 3.
+      - effect: gain
+        resource: bellaura_taille_max
+        requires: { kind: none_of, none_of: [bellaura_taille_min] }
+      - effect: consume
+        resource: bellaura_taille_min
   - id: epee_opaline
     dofusdb_id: 33224
     name: { fr: "Épée Opaline", en: "Opaline Sword" }
@@ -805,3 +1010,161 @@ spells:
       • Lorsque ce seuil est atteint, les effets du sort sont retirés pour augmenter la Vitalité du lanceur.
       • La moitié de ce bonus se dissipe plus tôt.
     effects: []
+
+  # Les sorts ultimes des lignées, rangés par le jeu dans la paire 743. La
+  # donnée ne dit pas lequel va avec quelle lignée : les couleurs des dragons le
+  # disent (Ocre la terre, Turquoise l'eau, Pourpre le feu, Émeraude l'air,
+  # Ébène les ombres, comme les états de Zuhul). Leurs dégâts sont les mêmes à
+  # chaque niveau ; l'évolution de la lignée baisse leur coût et leur relance.
+
+  - id: pic_des_tempetes
+    dofusdb_id: 33202
+    name: { fr: "Pic des Tempêtes", en: "Storm Peak" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 6
+    crit: { base_rate: unknown }
+    requires: { kind: caster_has, resource: bellaura_emeraude }
+    note: |
+      Applique un bouclier et l'état Pic des Tempêtes sur tous les alliés et occasionne des dommages dans le meilleur élément du lanceur à tous les ennemis dans la Bellaura :
+      • Renvoie une partie des dommages subis par la cible à son attaquant.
+
+      Les dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.
+    assumptions:
+      - "Sort ultime de la lignée Émeraude, au niveau 5 de son évolution : 4 PA, relancé tous les 6 tours. Aux niveaux 1 à 4, il coûte 6 ou 5 PA et se relance tous les 9 ou 6 tours, une seule fois par combat au niveau 1."
+      - "Il frappe tous les ennemis dans la Bellaura, où toutes vos cibles sont comptées : avec Extension du Territoire, toute la carte."
+      - "Le bouclier et le renvoi de dommages de l'état Pic des Tempêtes ne sont pas comptés."
+    lines:
+      - best_element: true
+        every_target: true
+        normal: [41, 45]
+        critical: [49, 54]
+    effects:
+      - effect: damage
+
+  - id: piliers_de_la_terre
+    dofusdb_id: 33208
+    name: { fr: "Piliers de la Terre", en: "Earth Pillars" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 6
+    crit: { base_rate: unknown }
+    requires: { kind: caster_has, resource: bellaura_ocre }
+    note: |
+      Occasionne des dommages dans le meilleur élément du lanceur à tous les ennemis dans la Bellaura.
+
+      Les dommages de zone ne sont pas dégressifs et affectent également les entités portées.
+
+      Invoque également des Piliers statiques au contact de chaque entité dans la Bellaura.
+
+      Les piliers occasionnent des dommages Terre selon leur vie restante aux ennemis en zone et sont détruits au tour suivant.
+    assumptions:
+      - "Sort ultime de la lignée Ocre, au niveau 5 de son évolution : 4 PA, relancé tous les 6 tours. Aux niveaux 1 à 4, il coûte 6 ou 5 PA et se relance tous les 9 ou 6 tours, une seule fois par combat au niveau 1."
+      - "Il frappe tous les ennemis dans la Bellaura, où toutes vos cibles sont comptées : avec Extension du Territoire, toute la carte."
+      - "Les dommages des Piliers, selon leur vie restante au tour suivant, ne sont pas comptés."
+    lines:
+      - best_element: true
+        every_target: true
+        normal: [43, 47]
+        critical: [52, 56]
+    effects:
+      - effect: damage
+
+  - id: cite_engloutie
+    dofusdb_id: 33214
+    name: { fr: "Cité Engloutie", en: "Submerged City" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 6
+    crit: { base_rate: unknown }
+    requires: { kind: caster_has, resource: bellaura_turquoise }
+    note: |
+      Applique l'état Cité Engloutie, occasionne des dommages dans le meilleur élément du lanceur et minimise les effets aléatoires de tous les ennemis dans la Bellaura :
+      • Soigne tous les alliés du lanceur dans la Bellaura lorsque la cible est attaquée.
+
+      Les dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.
+    assumptions:
+      - "Sort ultime de la lignée Turquoise, au niveau 5 de son évolution : 4 PA, relancé tous les 6 tours. Aux niveaux 1 à 4, il coûte 6 ou 5 PA et se relance tous les 9 ou 6 tours, une seule fois par combat au niveau 1."
+      - "Il frappe tous les ennemis dans la Bellaura, où toutes vos cibles sont comptées : avec Extension du Territoire, toute la carte."
+      - "Les soins de l'état Cité Engloutie et la réduction des effets aléatoires ne changent pas les dégâts du lanceur."
+    lines:
+      - best_element: true
+        every_target: true
+        normal: [44, 48]
+        critical: [53, 58]
+    effects:
+      - effect: damage
+
+  - id: creuset_ecarlate
+    dofusdb_id: 33220
+    name: { fr: "Creuset Écarlate", en: "Scarlet Crucible" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 6
+    crit: { base_rate: unknown }
+    requires: { kind: caster_has, resource: bellaura_pourpre }
+    note: |
+      Occasionne des dommages dans le meilleur élément du lanceur à tous les ennemis dans la Bellaura, réduit les soins qu'ils reçoivent et leur applique l'état Creuset Écarlate :
+      • Occasionne des dommages dans le meilleur élément du lanceur à la cible lorsqu'elle utilise des PA.
+
+      Les dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.
+    assumptions:
+      - "Sort ultime de la lignée Pourpre, au niveau 5 de son évolution : 4 PA, relancé tous les 6 tours. Aux niveaux 1 à 4, il coûte 6 ou 5 PA et se relance tous les 9 ou 6 tours, une seule fois par combat au niveau 1."
+      - "Il frappe tous les ennemis dans la Bellaura, où toutes vos cibles sont comptées : avec Extension du Territoire, toute la carte."
+      - "Effet 2822 sur une case, 8 : l'état Creuset Écarlate frappe la cible quand elle utilise des PA, ce que la rotation ne joue pas."
+    lines:
+      - best_element: true
+        every_target: true
+        normal: [42, 46]
+        critical: [50, 55]
+    effects:
+      - effect: damage
+
+  - id: tour_d_ivoire
+    dofusdb_id: 33227
+    name: { fr: "Tour d'Ivoire", en: "Ivory Tower" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 6
+    crit: { base_rate: unknown }
+    requires: { kind: caster_has, resource: bellaura_ivoire }
+    note: |
+      Soigne tous les alliés dans la Bellaura dans le meilleur élément du lanceur et augmente leur résistance à distance.
+
+      Les soins de zone ne sont pas dégressifs et les effets affectent également les entités portées.
+
+      Applique également l'état Tour d'Ivoire sur le lanceur :
+      • Occasionne des dommages aux ennemis du lanceur qui entrent dans sa Bellaura dans son meilleur élément.
+      • Les dommages ne peuvent être déclenchés qu'une seule fois par ennemi par tour.
+    assumptions:
+      - "Sort ultime de la lignée Ivoire, au niveau 5 de son évolution : 4 PA, relancé tous les 6 tours. Aux niveaux 1 à 4, il coûte 6 ou 5 PA et se relance tous les 9 ou 6 tours, une seule fois par combat au niveau 1."
+      - "Il soigne les alliés ; ses dommages ne tombent que sur un ennemi qui entre dans la Bellaura, ce que la rotation ne joue pas : le sort ne frappe pas ici."
+    effects: []
+
+  - id: royaume_des_ombres
+    dofusdb_id: 33233
+    name: { fr: "Royaume des Ombres", en: "Shadow Realm" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 6
+    crit: { base_rate: unknown }
+    requires: { kind: caster_has, resource: bellaura_ebene }
+    note: |
+      Occasionne des dommages dans le meilleur élément du lanceur à tous les ennemis et rend tous les alliés invisibles dans la Bellaura.
+
+      Les dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.
+
+      Applique également l'état Royaume des Ombres sur le lanceur :
+      • Occasionne des dommages aux ennemis du lanceur qui sortent de sa Bellaura dans son meilleur élément.
+      • Les dommages ne peuvent être déclenchés qu'une seule fois par ennemi par tour.
+    assumptions:
+      - "Sort ultime de la lignée Ébène, au niveau 5 de son évolution : 4 PA, relancé tous les 6 tours. Aux niveaux 1 à 4, il coûte 6 ou 5 PA et se relance tous les 9 ou 6 tours, une seule fois par combat au niveau 1."
+      - "Il frappe tous les ennemis dans la Bellaura, où toutes vos cibles sont comptées : avec Extension du Territoire, toute la carte."
+      - "Effet 2822 sur une case, 25 : l'état Royaume des Ombres frappe un ennemi qui sort de la Bellaura, ce que la rotation ne joue pas."
+    lines:
+      - best_element: true
+        every_target: true
+        normal: [46, 50]
+        critical: [55, 60]
+    effects:
+      - effect: damage

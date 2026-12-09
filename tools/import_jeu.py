@@ -68,6 +68,16 @@ REGLES = (
 )
 
 
+# Les paires que le jeu range sous une autre classe : les sorts ultimes des
+# lignees du Bellaphone forment la paire 743, sous la classe 19.
+PAIRES_EN_PLUS = {21: (743,)}
+
+
+def variantes_de(variantes: list[dict], classe: int) -> list[dict]:
+    """Les paires de sorts d'une classe, celles rangees ailleurs comprises."""
+    return [v for v in variantes if v["breedId"] == classe or v["id"] in PAIRES_EN_PLUS.get(classe, ())]
+
+
 def tableau(valeur) -> list:
     """Une liste du jeu, rangee sous `Array`."""
     if isinstance(valeur, dict):
@@ -292,10 +302,23 @@ def textes_du_jeu(dossier: pathlib.Path) -> dict:
 
 
 def refaire(fiche: dict, jeu: Jeu, textes: dict | None = None, version: str | None = None,
-            date: str | None = None) -> dict:
+            date: str | None = None, variantes: list[dict] | None = None) -> dict:
     """La fiche d'une classe, ses sorts relus dans le jeu : leurs niveaux, et
     leurs noms et descriptions quand `textes` est donne. Avec `version`, la
-    fiche dit venir des fichiers du jeu de cette version, lus a `date`."""
+    fiche dit venir des fichiers du jeu de cette version, lus a `date`. Avec
+    `variantes`, les sorts d'une paire rangee ailleurs (`PAIRES_EN_PLUS`) qui
+    manquent a la fiche s'y ajoutent."""
+    fiche = dict(fiche)
+    if variantes is not None and textes:
+        presents = {s["id"] for s in fiche["spells"]}
+        en_plus = [v for v in variantes if v["id"] in PAIRES_EN_PLUS.get(fiche["breed"]["id"], ())]
+        nouveaux = [{"id": i, "name": {}, "description_fr": "", "icon_id": None, "variant_group": v["id"], "levels": []}
+                    for v in en_plus for i in tableau(v["spellIds"]) if i not in presents]
+        if nouveaux:
+            fiche["spells"] = fiche["spells"] + nouveaux
+            connues = {v["id"] for v in fiche.get("variants", [])}
+            fiche["variants"] = fiche.get("variants", []) + [
+                {"id": v["id"], "spell_ids": tableau(v["spellIds"])} for v in en_plus if v["id"] not in connues]
     sorts = {s["id"]: jeu.sorts.get(s["id"]) for s in fiche["spells"]}
     manquants = [i for i, s in sorts.items() if s is None]
     if manquants:
@@ -321,7 +344,7 @@ def fiche_neuve(jeu: Jeu, dossier: pathlib.Path, classe: int, version: str, date
     """La fiche d'une classe que les instantanes n'ont pas encore, tiree du jeu."""
     textes = textes_du_jeu(dossier)
     breed = next(b for b in references(dossier / "breeds.json") if b["id"] == classe)
-    variantes = [v for v in references(dossier / "spell_variants.json") if v["breedId"] == classe]
+    variantes = variantes_de(references(dossier / "spell_variants.json"), classe)
     groupes = {s: v["id"] for v in variantes for s in tableau(v["spellIds"])}
     sorts = [jeu.sorts[i] for i in sorted(groupes)]
     detaille = pose_quelque_chose([n for s in sorts for n in jeu.niveaux_du_sort(s)])
@@ -421,10 +444,11 @@ def main() -> int:
         return 0
     total = 0
     textes = textes_du_jeu(args.dossier)
+    variantes = references(args.dossier / "spell_variants.json")
     date = datetime.date.today().isoformat()
     for chemin in sorted((ROOT / "data" / "snapshots").glob("breed-*.json"), key=lambda p: int(p.stem[6:])):
         fiche = json.loads(chemin.read_text(encoding="utf-8"))
-        neuve = refaire(fiche, jeu, textes, args.version, date)
+        neuve = refaire(fiche, jeu, textes, args.version, date, variantes)
         trouves = ecarts(fiche, neuve)
         total += len(trouves)
         for ou, avant, apres in trouves:

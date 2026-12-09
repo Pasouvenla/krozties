@@ -51,6 +51,9 @@ pub async fn importer(app: tauri::AppHandle, id: u64) -> Result<String, String> 
         WebviewUrl::External(adresse.parse().map_err(|e| format!("adresse illisible : {e}"))?),
     )
     .visible(false)
+    // Une taille de bureau : à 800 × 600, celle d'une fenêtre par défaut,
+    // DofusBook prend la vue pour un téléphone et propose son affichage mobile.
+    .inner_size(1440.0, 900.0)
     .initialization_script(&script)
     .on_navigation(move |url| {
         if !url.as_str().starts_with(MARQUEUR) {

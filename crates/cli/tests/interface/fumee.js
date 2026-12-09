@@ -993,6 +993,13 @@ try {
     barre: [...document.querySelectorAll('#selecteurPerso .valeur')].map((v) => v.textContent).pop(),
     gardee: (P.personnage(P.lire(), lyra.id) || {}).lignee,
   };
+  // Parmi les sorts ultimes, la Rotation ne montre que celui de sa lignée.
+  await app.afficher('rotation');
+  await pause(300);
+  const ULTIMES = ['Pic des Tempêtes', 'Piliers de la Terre', 'Cité Engloutie', 'Creuset Écarlate', "Tour d'Ivoire",
+    'Royaume des Ombres'];
+  resultat.copieBuild.ultimes = [...document.querySelectorAll('#listeSorts .sort b')].map((b) => b.textContent)
+    .filter((n) => ULTIMES.includes(n));
   localStorage.removeItem(CLE_PERSOS);
 
   // Sans bêta à calculer dans cette version, l'entête ne propose pas de donnée,

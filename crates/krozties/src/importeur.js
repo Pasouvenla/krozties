@@ -10,6 +10,13 @@
 // `user` de la réponse (pseudonyme, identifiant) n'est ni lu ni transmis.
 
 (async () => {
+  // Une boîte de dialogue de la page (DofusBook propose ainsi son affichage
+  // mobile) bloquerait la lecture, dans une fenêtre que personne ne voit : elle
+  // est refusée d'office, sur chaque document, avant les scripts de la page.
+  window.confirm = () => false;
+  window.alert = () => {};
+  window.prompt = () => null;
+
   // L'hote injecte ce script au demarrage de CHAQUE document. Un equipement se
   // lit une fois.
   if (window.__krozties) return;
