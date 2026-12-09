@@ -160,6 +160,17 @@
         33237,
         33241
       ]
+    },
+    {
+      "id": 743,
+      "spell_ids": [
+        33202,
+        33220,
+        33214,
+        33208,
+        33227,
+        33233
+      ]
     }
   ],
   "spells": [
@@ -15059,6 +15070,6428 @@
                 "size": 1,
                 "size2": 0,
                 "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        }
+      ]
+    },
+    {
+      "id": 33202,
+      "name": {
+        "fr": "Pic des Tempêtes",
+        "en": "Storm Peak"
+      },
+      "description_fr": "Applique un bouclier et l'état Pic des Tempêtes sur tous les alliés et occasionne des dommages dans le meilleur élément du lanceur à tous les ennemis dans la Bellaura :\n• Renvoie une partie des dommages subis par la cible à son attaquant.\n\nLes dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.",
+      "icon_id": 15710,
+      "variant_group": 743,
+      "levels": [
+        {
+          "grade": 1,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 63,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1020,
+            1223,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 41,
+              "dice_side": 45,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 49,
+              "dice_side": 54,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 2,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1020,
+            1223,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 41,
+              "dice_side": 45,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 49,
+              "dice_side": 54,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 3,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1020,
+            1223,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 41,
+              "dice_side": 45,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 49,
+              "dice_side": 54,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 4,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1020,
+            1223,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 41,
+              "dice_side": 45,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 49,
+              "dice_side": 54,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 5,
+          "ap_cost": 4,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1020,
+            1223,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 41,
+              "dice_side": 45,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 1020,
+              "value": 0,
+              "dice_num": 300,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7260,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1223,
+              "value": 0,
+              "dice_num": 30,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,O",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 49,
+              "dice_side": 54,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33244,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        }
+      ]
+    },
+    {
+      "id": 33220,
+      "name": {
+        "fr": "Creuset Écarlate",
+        "en": "Scarlet Crucible"
+      },
+      "description_fr": "Occasionne des dommages dans le meilleur élément du lanceur à tous les ennemis dans la Bellaura, réduit les soins qu'ils reçoivent et leur applique l'état Creuset Écarlate :\n• Occasionne des dommages dans le meilleur élément du lanceur à la cible lorsqu'elle utilise des PA.\n\nLes dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.",
+      "icon_id": 15713,
+      "variant_group": 743,
+      "levels": [
+        {
+          "grade": 1,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 63,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1159,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 42,
+              "dice_side": 46,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 50,
+              "dice_side": 55,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 2,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1159,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 42,
+              "dice_side": 46,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 50,
+              "dice_side": 55,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 3,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1159,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 42,
+              "dice_side": 46,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 50,
+              "dice_side": 55,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 4,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1159,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 42,
+              "dice_side": 46,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 50,
+              "dice_side": 55,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 5,
+          "ap_cost": 4,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            1159,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 42,
+              "dice_side": 46,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 50,
+              "dice_side": 55,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1159,
+              "value": 0,
+              "dice_num": 80,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7262,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33251,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 8,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        }
+      ]
+    },
+    {
+      "id": 33214,
+      "name": {
+        "fr": "Cité Engloutie",
+        "en": "Submerged City"
+      },
+      "description_fr": "Applique l'état Cité Engloutie, occasionne des dommages dans le meilleur élément du lanceur et minimise les effets aléatoires de tous les ennemis dans la Bellaura :\n• Soigne tous les alliés du lanceur dans la Bellaura lorsque la cible est attaquée.\n\nLes dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.",
+      "icon_id": 15711,
+      "variant_group": 743,
+      "levels": [
+        {
+          "grade": 1,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 63,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            781,
+            950,
+            2160,
+            2822,
+            2973
+          ],
+          "other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 44,
+              "dice_side": 48,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 53,
+              "dice_side": 58,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 2,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            781,
+            950,
+            2160,
+            2822,
+            2973
+          ],
+          "other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 44,
+              "dice_side": 48,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 53,
+              "dice_side": 58,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 3,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            781,
+            950,
+            2160,
+            2822,
+            2973
+          ],
+          "other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 44,
+              "dice_side": 48,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 53,
+              "dice_side": 58,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 4,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            781,
+            950,
+            2160,
+            2822,
+            2973
+          ],
+          "other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 44,
+              "dice_side": 48,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 53,
+              "dice_side": 58,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 5,
+          "ap_cost": 4,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            781,
+            950,
+            2160,
+            2822,
+            2973
+          ],
+          "other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 44,
+              "dice_side": 48,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 950,
+              "value": 7261,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 53,
+              "dice_side": 58,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 781,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33248,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2973,
+              "value": 0,
+              "dice_num": 10,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        }
+      ]
+    },
+    {
+      "id": 33208,
+      "name": {
+        "fr": "Piliers de la Terre",
+        "en": "Earth Pillars"
+      },
+      "description_fr": "Occasionne des dommages dans le meilleur élément du lanceur à tous les ennemis dans la Bellaura.\n\nLes dommages de zone ne sont pas dégressifs et affectent également les entités portées.\n\nInvoque également des Piliers statiques au contact de chaque entité dans la Bellaura.\n\nLes piliers occasionnent des dommages Terre selon leur vie restante aux ennemis en zone et sont détruits au tour suivant.",
+      "icon_id": 15712,
+      "variant_group": 743,
+      "levels": [
+        {
+          "grade": 1,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 63,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": -1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            86,
+            141,
+            181,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 43,
+              "dice_side": 47,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 52,
+              "dice_side": 56,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 2,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": -1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            86,
+            141,
+            181,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 43,
+              "dice_side": 47,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 52,
+              "dice_side": 56,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 3,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": -1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            86,
+            141,
+            181,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 43,
+              "dice_side": 47,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 52,
+              "dice_side": 56,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 4,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": -1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            86,
+            141,
+            181,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 43,
+              "dice_side": 47,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 52,
+              "dice_side": 56,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 5,
+          "ap_cost": 4,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": -1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            86,
+            141,
+            181,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 43,
+              "dice_side": 47,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 52,
+              "dice_side": 56,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 181,
+              "value": 4,
+              "dice_num": 8434,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,*Ct33276=2",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 86,
+              "value": 0,
+              "dice_num": 100,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "A",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 1,
+                "cells": 4,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 141,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33300,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        }
+      ]
+    },
+    {
+      "id": 33227,
+      "name": {
+        "fr": "Tour d'Ivoire",
+        "en": "Ivory Tower"
+      },
+      "description_fr": "Soigne tous les alliés dans la Bellaura dans le meilleur élément du lanceur et augmente leur résistance à distance.\n\nLes soins de zone ne sont pas dégressifs et les effets affectent également les entités portées.\n\nApplique également l'état Tour d'Ivoire sur le lanceur :\n• Occasionne des dommages aux ennemis du lanceur qui entrent dans sa Bellaura dans son meilleur élément.\n• Les dommages ne peuvent être déclenchés qu'une seule fois par ennemi par tour.",
+      "icon_id": 15714,
+      "variant_group": 743,
+      "levels": [
+        {
+          "grade": 1,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 63,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            2160,
+            2807,
+            2822,
+            3002
+          ],
+          "other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 2,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            2160,
+            2807,
+            2822,
+            3002
+          ],
+          "other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 3,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            2160,
+            2807,
+            2822,
+            3002
+          ],
+          "other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 4,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            2160,
+            2807,
+            2822,
+            3002
+          ],
+          "other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 5,
+          "ap_cost": 4,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            950,
+            2160,
+            2807,
+            2822,
+            3002
+          ],
+          "other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 3002,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 2807,
+              "value": 0,
+              "dice_num": 20,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7264,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33254,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        }
+      ]
+    },
+    {
+      "id": 33233,
+      "name": {
+        "fr": "Royaume des Ombres",
+        "en": "Shadow Realm"
+      },
+      "description_fr": "Occasionne des dommages dans le meilleur élément du lanceur à tous les ennemis et rend tous les alliés invisibles dans la Bellaura.\n\nLes dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.\n\nApplique également l'état Royaume des Ombres sur le lanceur :\n• Occasionne des dommages aux ennemis du lanceur qui sortent de sa Bellaura dans son meilleur élément.\n• Les dommages ne peuvent être déclenchés qu'une seule fois par ennemi par tour.",
+      "icon_id": 15715,
+      "variant_group": 743,
+      "levels": [
+        {
+          "grade": 1,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 63,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            150,
+            950,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 2,
+          "ap_cost": 6,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            150,
+            950,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 3,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 9,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            150,
+            950,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 4,
+          "ap_cost": 5,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            150,
+            950,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "placed_lines": [],
+          "placed_critical_lines": [],
+          "placed_effect_ids": []
+        },
+        {
+          "grade": 5,
+          "ap_cost": 4,
+          "max_cast_per_turn": 0,
+          "max_cast_per_target": 0,
+          "min_cast_interval": 6,
+          "global_cooldown": 0,
+          "initial_cooldown": 0,
+          "max_stack": 1,
+          "base_crit_percent": 25,
+          "range": [
+            0,
+            0
+          ],
+          "cast": {
+            "in_line": false,
+            "in_diagonal": false,
+            "needs_line_of_sight": false,
+            "range_boostable": false,
+            "needs_free_cell": false,
+            "needs_taken_cell": false,
+            "needs_cell_without_portal": false,
+            "needs_free_trap_cell": false
+          },
+          "states_criterion": "HS!7300",
+          "normal_lines": [],
+          "critical_lines": [],
+          "effect_ids": [
+            150,
+            950,
+            2160,
+            2822
+          ],
+          "other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 46,
+              "dice_side": 50,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 55,
+              "dice_side": 60,
+              "duration": 0,
+              "delay": 0,
+              "target": "A,ICH{11,12,13,14,15,16},F50000",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 150,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,ICH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 950,
+              "value": 7265,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2822,
+              "value": 0,
+              "dice_num": 25,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 2160,
+              "value": 1,
+              "dice_num": 33256,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A,HCH{11,12,13,14,15,16}",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0,
+                "cells": null,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }

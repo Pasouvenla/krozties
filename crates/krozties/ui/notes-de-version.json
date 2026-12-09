@@ -1,6 +1,25 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "Le sort ultime de la lignée du Bellaphone apparaît dans la Rotation et se joue : il frappe dans le meilleur élément tous les ennemis dans la Bellaura, compté au niveau 5 de l'évolution de la lignée (4 PA, relancé tous les 6 tours).",
+            "La taille de la Bellaura change pendant le tour et reprend sa taille de départ au suivant : Pyrolyse frappe plus fort quand elle est petite, Ziggourat et Tertre Enseveli coûtent 2, 3 ou 4 PA selon sa taille, et Inspiration donne 80 ou 120 de Puissance, cumulables d'un tour à l'autre."
+          ]
+        },
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "L'import d'un équipement DofusBook ne se bloque plus : la fenêtre de lecture s'ouvre à une taille de bureau et refuse les boîtes de dialogue de la page, DofusBook la prenant pour un téléphone et proposant son affichage mobile.",
+            "Poing du Dragon et Barkhane couvrent la zone de la taille de la Bellaura : ils prenaient toujours celle de la taille 1."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.22.0",
       "date": "2026-12-09",
       "rubriques": [

@@ -1,7 +1,7 @@
 // Comparaison : deux builds enregistrés d'une même classe, calculés avec les
 // réglages de la Rotation, côte à côte.
 
-import { cochesParDefaut, MAX_SORTS, sortsDuBuild } from '../commun/deck.js';
+import { cochesParDefaut, MAX_SORTS, pourLaLignee, sortsDuBuild } from '../commun/deck.js';
 import { echapper, nb, pluriel } from '../commun/format.js';
 import * as discord from '../commun/discord.js';
 import { cumulDeuxBuilds, ecartParSort } from '../commun/graphique.js';
@@ -147,7 +147,7 @@ export async function rendre(cible, etat, { appeler, afficher }) {
     const resolu = await appeler('resoudre', x.b.charge);
     if (resolu.error) throw new Error(resolu.error);
     const classe = ((etat.classes && etat.classes.classes) || []).find((c) => c.id === resolu.class);
-    const sorts = sortsDuBuild(classe, resolu);
+    const sorts = pourLaLignee(sortsDuBuild(classe, resolu), (x.p && x.p.lignee) || null);
     const coches = reglages.classe === resolu.class && reglages.coches ? reglages.coches : cochesParDefaut(sorts, resolu);
     const declares = (classe && classe.etats_declares) || [];
     const reponse = await appeler('rotation', {

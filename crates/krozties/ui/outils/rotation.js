@@ -5,7 +5,7 @@ import { parPA, rythme, selonCibles } from '../commun/graphique.js';
 import { aMesurer, CRANS, dessiner as dessinerLesValeurs, lire as lireLesValeurs, orientationDu } from '../commun/valeurs.js';
 import { brancherRepli, classeRepli, replier, titreRepliable } from '../commun/repli.js';
 import { borne, decrire, DOMAINES, ELEMENTS, fixe, neutres, versMoteur } from '../commun/resistances.js';
-import { cochesParDefaut, MAX_SORTS, sortsDuBuild } from '../commun/deck.js';
+import { cochesParDefaut, MAX_SORTS, pourLaLignee, sortsDuBuild } from '../commun/deck.js';
 import * as discord from '../commun/discord.js';
 import { ouvrirLeCompagnon, publier as publierPourLeCompagnon } from '../commun/suivi.js';
 import { brancherLesReglages, reglages as reglagesDesTouches, signalerLesPrises } from '../commun/touches.js';
@@ -35,7 +35,7 @@ export async function rendre(cible, etat, { appeler }) {
   const sortsDObjets = (etat.resolu && etat.resolu.sorts_d_objets) || [];
   /// Les sorts du build, avec ce que ses objets de classe leur changent : leur
   /// coût en PA d'abord, que le deck affiche et classe.
-  const sorts = sortsDuBuild(classe, etat.resolu);
+  const sorts = pourLaLignee(sortsDuBuild(classe, etat.resolu), ligneeCourante());
   /// L'image d'un sort ou de l'arme, à la taille demandée.
   const imageDe = (x, taille) => {
     const dim = taille ? ` width="${taille}" height="${taille}"` : '';
@@ -558,8 +558,10 @@ export async function rendre(cible, etat, { appeler }) {
     ...etat.build,
     // L'arme ou le sort d'objet d'un build précédent de la même classe ne
     // part pas : ce build-ci ne les porte peut-être pas.
+    // Un sort coché hors de la liste, l'ultime d'une autre lignée, ne part pas.
     deck: [...reglages.coches].filter((id) => (id !== 'arme' || arme)
-      && (!id.startsWith('sort_d_objet_') || sortsDObjets.some((s) => s.id === id))),
+      && (!id.startsWith('sort_d_objet_') || sortsDObjets.some((s) => s.id === id))
+      && sorts.some((s) => s.id === id)),
     horizon: reglages.horizon,
     pm_depenses: reglages.pmDepenses,
     maitrise_d_arme: reglages.maitrise ?? 300,

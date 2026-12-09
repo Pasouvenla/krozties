@@ -15,6 +15,10 @@ export function sortsDuBuild(classe, resolu) {
     ...(r.arme ? [r.arme] : []), ...(r.sorts_d_objets || [])];
 }
 
+/// Les sorts qu'une lignée réserve, le sort ultime de chacune : seuls ceux de
+/// `lignee` restent.
+export const pourLaLignee = (sorts, lignee) => sorts.filter((s) => s.lignee == null || s.lignee === lignee);
+
 /// `resolu.dominant` rend « Eau », les sorts portent « Water » : ne pas les
 /// comparer directement.
 ///
