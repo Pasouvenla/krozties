@@ -1206,15 +1206,13 @@ mod tests {
     /// Le plafond de crans mord sur un seul sort du parc. Le carré, l'étoile et la
     /// croix en diagonale portent des cases à deux fois leur taille de l'impact :
     /// comparer le rayon déclaré au nombre de crans ne suffit pas, il faut dessiner
-    /// les zones. Reste l'Afflux du Sacrieur, croix en diagonale de taille 3 dont les
-    /// pointes sont à six cases de l'impact pour quatre crans : un ennemi sur une
-    /// pointe y prend le même 60 % qu'à quatre cases.
+    /// les zones.
     #[test]
-    fn le_plafond_de_crans_mord_sur_l_afflux_et_sur_lui_seul() {
+    fn le_plafond_de_crans_mord_sur_un_seul_sort() {
         let mut degressives = 0;
         let mut non_dessinees = 0;
         let mut mordues: Vec<(String, char, u16, u8)> = Vec::new();
-        for classe in 1..=20u32 {
+        for classe in 1..=21u32 {
             let Ok(snap) = crate::solve::snapshot_for(classe) else {
                 continue;
             };
@@ -1260,9 +1258,11 @@ mod tests {
         // Les Carreaux Destructeurs en 3.7, dégressifs : leur fourche porte à 6
         // cases, et le plafond de 4 crans y mord (10 % par case et 4 crans, la
         // règle des autres zones, la note ne les chiffrant pas).
+        // La Barkhane du Bellaphone, en demi-cercle de 3 quand la Bellaura est à 3,
+        // porte aussi à 6 cases pour 4 crans.
         assert_eq!(
             mordues,
-            vec![("Carreaux Destructeurs".to_string(), 'F', 6, 4), ("Afflux".to_string(), 'Q', 6, 4)],
+            vec![("Carreaux Destructeurs".to_string(), 'F', 6, 4), ("Barkhane".to_string(), 'U', 6, 4)],
             "la liste des zones où le plafond mord a changé : s'il s'en ajoute une, \
              elle doit être regardée, et s'il n'en reste aucune le plafond redevient \
              du code que rien ne visite"

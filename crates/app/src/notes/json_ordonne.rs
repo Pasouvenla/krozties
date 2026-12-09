@@ -164,7 +164,7 @@ mod tests {
     use super::*;
 
     /// ⚠️ UN RELEVÉ RELU PUIS RÉÉCRIT EST IDENTIQUE À L'OCTET PRÈS, pour les
-    /// dix-neuf classes : sans quoi une note changerait des milliers de lignes
+    /// vingt classes : sans quoi une note changerait des milliers de lignes
     /// pour une valeur, et la relecture d'une PR deviendrait impossible.
     #[test]
     fn les_releves_font_l_aller_retour_a_l_identique() {
@@ -177,7 +177,7 @@ mod tests {
             assert!(json.ecrire() == texte, "{chemin} change à la réécriture");
             vus += 1;
         }
-        assert_eq!(vus, 19);
+        assert_eq!(vus, 20);
     }
 
     #[test]

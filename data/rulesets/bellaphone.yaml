@@ -1,0 +1,645 @@
+# Bellaphone.
+#
+# Première version : la Bellaura est tenue à sa taille de départ, 2. Ce qu'elle
+# change pendant le tour, les cibles à l'intérieur et la lignée draconique ne
+# sont pas encore modélisés : la page des données manquantes les liste.
+
+schema_version: 1
+game_version: "3.8.2.5"
+class: bellaphone
+name: { fr: "Bellaphone", en: "Bellaphone" }
+
+resources: []
+
+spells:
+  - id: reminiscence
+    dofusdb_id: 33203
+    name: { fr: "Réminiscence", en: "Reminiscence" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 3
+    casts_per_target: 2
+    crit: { base_rate: unknown }
+    note: |
+      Téléporte la cible à sa position précédente, occasionne des dommages Terre aux ennemis ou augmente les PA de l'allié ciblé.
+
+      Augmente également les PA du lanceur si la cible est dans la Bellaura.
+    lines:
+      - element: earth
+    effects:
+      - effect: damage
+  - id: barkhane
+    dofusdb_id: 33314
+    name: { fr: "Barkhane", en: "Barchan" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 2
+    crit: { base_rate: unknown }
+    note: |
+      Applique un bouclier sur les alliés, occasionne des dommages Air aux ennemis et repousse les cibles en zone.
+
+      La taille de la zone dépend de celle de la Bellaura.
+
+      Augmente la taille de la Bellaura pour le tour en cours.
+    assumptions:
+      - "Les trois lignes Air, une par taille de Bellaura, ont les mêmes chiffres : seule leur zone change."
+    lines:
+      - element: air
+    effects:
+      - effect: damage
+  - id: chant_des_sirenes
+    dofusdb_id: 33209
+    name: { fr: "Chant des Sirènes", en: "Siren Song" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 3
+    casts_per_target: 2
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Eau aux ennemis et applique des effets sur la cible :
+      • Repousse la cible si elle est dans la Bellaura.
+      • Attire la cible si elle est hors de la Bellaura.
+    lines:
+      - element: water
+    effects:
+      - effect: damage
+  - id: pyrolyse
+    dofusdb_id: 33311
+    name: { fr: "Pyrolyse", en: "Pyrolysis" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 2
+    crit: { base_rate: unknown }
+    note: |
+      Vole de la vie dans l'élément Feu à tous les ennemis dans la Bellaura.
+
+      Les dommages de zone ne sont pas dégressifs et affectent également les entités portées.
+
+      Plus la taille de la Bellaura est petite, plus les dommages sont importants.
+    assumptions:
+      - "Bellaura tenue à sa taille de départ, 2 : 23-26 Feu en cercle de 2. À la taille 1 le sort fait 29-32, à la taille 3, 18-21."
+    lines:
+      - element: fire
+        normal: [23, 26]
+        critical: [28, 31]
+        differs_from_snapshot: "La taille de départ de la Bellaura, 2, et non la première ligne, celle de la taille 1."
+    effects:
+      - effect: damage
+  - id: jusant
+    dofusdb_id: 33213
+    name: { fr: "Jusant", en: "Ebb Tide" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Eau à tous les ennemis et repousse toutes les cibles depuis le centre dans la Bellaura.
+
+      Les dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.
+
+      Augmente la taille de la Bellaura pour le tour en cours.
+    lines:
+      - element: water
+    effects:
+      - effect: damage
+  - id: feu_sacre
+    dofusdb_id: 33215
+    name: { fr: "Feu Sacré", en: "Sacred Fire" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 3
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Feu aux ennemis ou augmente la Puissance de l'allié ciblé.
+
+      Augmente également la Puissance du lanceur si la cible est dans la Bellaura.
+    lines:
+      - element: fire
+    effects:
+      - effect: damage
+  - id: zephyr
+    dofusdb_id: 33198
+    name: { fr: "Zéphyr", en: "Zephyr" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 4
+    casts_per_target: 2
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Air aux ennemis ou applique un bouclier sur l'allié ciblé.
+
+      Applique également un bouclier sur le lanceur si la cible est dans la Bellaura.
+    lines:
+      - element: air
+    effects:
+      - effect: damage
+  - id: tertre_enseveli
+    dofusdb_id: 33313
+    name: { fr: "Tertre Enseveli", en: "Buried Mound" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 2
+    crit: { base_rate: unknown }
+    note: |
+      Vole de la vie dans l'élément Terre à tous les ennemis dans la Bellaura et attire les cibles sur la bordure intérieure.
+
+      Les dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.
+      Le coût en PA dépend de la taille de la Bellaura : 2 / 3 / 4 PA.
+
+      Réduit la taille de la Bellaura pour le tour en cours.
+    assumptions:
+      - "Bellaura tenue à sa taille de départ, 2 : 3 PA et un cercle de 2. La donnée ne porte la ligne de dégâts que pour cette taille."
+    lines:
+      - element: earth
+    effects:
+      - effect: damage
+  - id: feu_blanc
+    dofusdb_id: 33222
+    name: { fr: "Feu Blanc", en: "White Fire" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 3
+    casts_per_target: 1
+    crit: { base_rate: unknown }
+    note: |
+      Soigne la cible dans le meilleur élément du lanceur.
+
+      Soigne de nouveau la cible au tour suivant si elle était initialement dans la Bellaura.
+    effects: []
+  - id: puits_des_ames
+    dofusdb_id: 33232
+    name: { fr: "Puits des Âmes", en: "Well of Souls" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    initial_cooldown: 1
+    crit: { base_rate: unknown }
+    note: |
+      Téléporte les alliés en zone sur les premières cases disponibles dans la Bellaura.
+
+      N'affecte pas le porteur de la Bellaura et les entités Enracinées ou Indéplaçables.
+
+      La taille de la zone dépend de celle de la Bellaura.
+    effects: []
+  - id: colonne_de_lumiere
+    dofusdb_id: 33226
+    name: { fr: "Colonne de Lumière", en: "Column of Light" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    crit: { base_rate: unknown }
+    note: |
+      Téléporte tous les alliés dans la Bellaura vers la zone ciblée.
+      La téléportation s'effectue sur les premières cases disponibles dans le sens horaire en conservant la distance avec le centre de la Bellaura.
+
+      N'affecte pas les entités Enracinées ou Indéplaçables.
+
+      La taille de la zone dépend de celle de la Bellaura.
+    effects: []
+  - id: feu_noir
+    dofusdb_id: 33228
+    name: { fr: "Feu Noir", en: "Black Fire" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 3
+    casts_per_target: 1
+    crit: { base_rate: unknown }
+    note: |
+      Applique un poison de fin de tour volant de la vie dans le meilleur élément du lanceur.
+
+      Vole également de la vie dans le meilleur élément du lanceur si la cible est dans la Bellaura.
+    effects: []
+  - id: inspiration
+    dofusdb_id: 33235
+    name: { fr: "Inspiration", en: "Inspiration" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Augmente la Puissance du lanceur et réduit la taille de sa Bellaura.
+
+      Plus la taille initiale de la Bellaura est grande, plus le bonus est important.
+
+      La Bellaura reprend sa taille initiale au tour suivant.
+    effects: []
+  - id: concorde
+    dofusdb_id: 33240
+    name: { fr: "Concorde", en: "Concord" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    crit: { base_rate: unknown }
+    note: |
+      Rapproche le lanceur vers la cible et lui transfère la Bellaura.
+
+      La Bellaura retourne vers le lanceur au tour suivant ou si la cible meurt.
+    effects: []
+  - id: expiration
+    dofusdb_id: 33234
+    name: { fr: "Expiration", en: "Exhalation" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Augmente la taille de la Bellaura.
+
+      La Bellaura reprend sa taille initiale au tour suivant.
+    effects: []
+  - id: recueillement
+    dofusdb_id: 33239
+    name: { fr: "Recueillement", en: "Meditation" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Soigne le lanceur et réduit la taille de sa Bellaura.
+
+      Plus la taille initiale de la Bellaura est grande, plus les soins sont importants.
+
+      La Bellaura reprend sa taille initiale au tour suivant.
+    effects: []
+  - id: sirocco
+    dofusdb_id: 33197
+    name: { fr: "Sirocco", en: "Sirocco" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 3
+    casts_per_target: 2
+    crit: { base_rate: unknown }
+    note: |
+      Rapproche le lanceur vers la cible et vole de la vie dans l'élément Air aux ennemis.
+    lines:
+      - element: air
+    effects:
+      - effect: damage
+  - id: ziggourat
+    dofusdb_id: 33207
+    name: { fr: "Ziggourat", en: "Ziggurat" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 2
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Terre à tous les ennemis dans la Bellaura et repousse les cibles sur la bordure intérieure.
+
+      Les dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.
+      Le coût en PA dépend de la taille de la Bellaura : 2 / 3 / 4 PA.
+
+      Augmente la taille de la Bellaura pour le tour en cours.
+    assumptions:
+      - "Bellaura tenue à sa taille de départ, 2 : 3 PA et un cercle de 2. La donnée ne porte la ligne de dégâts que pour cette taille."
+    lines:
+      - element: earth
+    effects:
+      - effect: damage
+  - id: foulee_rubiconde
+    dofusdb_id: 33216
+    name: { fr: "Foulée Rubiconde", en: "Hot Hop" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Téléporte le lanceur sur la case ciblée et vole de la vie dans l'élément Feu aux ennemis en zone.
+
+      La portée minimale et la portée maximale du sort dépendent de la taille de la Bellaura.
+    lines:
+      - element: fire
+    effects:
+      - effect: damage
+  - id: queue_de_poisson
+    dofusdb_id: 33312
+    name: { fr: "Queue de Poisson", en: "Fish Tail" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 2
+    crit: { base_rate: unknown }
+    note: |
+      Téléporte le lanceur symétriquement par rapport à la cible, occasionne des dommages Eau aux ennemis et soigne le lanceur.
+
+      La portée maximale du sort dépend de la taille de la Bellaura.
+    lines:
+      - element: water
+    effects:
+      - effect: damage
+  - id: plongeon
+    dofusdb_id: 33210
+    name: { fr: "Plongeon", en: "Plunge" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 3
+    casts_per_target: 2
+    crit: { base_rate: unknown }
+    note: |
+      Échange de position avec la cible et occasionne des dommages Eau aux ennemis ou soigne les alliés.
+
+      La portée maximale du sort dépend de la taille de la Bellaura.
+    lines:
+      - element: water
+    effects:
+      - effect: damage
+  - id: poing_du_dragon
+    dofusdb_id: 33219
+    name: { fr: "Poing du Dragon", en: "Dragon Fist" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Téléporte le lanceur sur la case ciblée et occasionne des dommages Feu aux ennemis en zone.
+
+      La taille de la zone dépend de la taille de la Bellaura.
+    assumptions:
+      - "Les trois lignes Feu, une par taille de Bellaura, ont les mêmes chiffres : seule leur zone change."
+    lines:
+      - element: fire
+    effects:
+      - effect: damage
+  - id: horion
+    dofusdb_id: 33201
+    name: { fr: "Horion", en: "Squall" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Téléporte le lanceur sur la case ciblée, occasionne des dommages Air aux ennemis et attire les cibles jusqu'au centre en zone.
+
+      L'attirance n'affecte pas le lanceur.
+    lines:
+      - element: air
+    effects:
+      - effect: damage
+  - id: djebel
+    dofusdb_id: 33204
+    name: { fr: "Djebel", en: "Inhumation" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 2
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Terre aux ennemis, leur retire des PA et attire les cibles vers le centre en zone.
+    lines:
+      - element: earth
+    effects:
+      - effect: damage
+  - id: chant_majestueux
+    dofusdb_id: 33223
+    name: { fr: "Chant Majestueux", en: "Majestic Song" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    crit: { base_rate: unknown }
+    note: |
+      Réduit la durée des effets sur les alliés et augmente leurs résistances en zone.
+    effects: []
+  - id: chant_funebre
+    dofusdb_id: 33229
+    name: { fr: "Chant Funèbre", en: "Funeral Song" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Érode les ennemis et attire les cibles vers la case ciblée en zone.
+    effects: []
+  - id: discorde
+    dofusdb_id: 33236
+    name: { fr: "Discorde", en: "Discord" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    crit: { base_rate: unknown }
+    note: |
+      Éloigne le lanceur de la cible et lui transfère la Bellaura.
+
+      La Bellaura retourne vers le lanceur au tour suivant ou si la cible meurt.
+    effects: []
+  - id: ovation
+    dofusdb_id: 33238
+    name: { fr: "Ovation", en: "Ovation" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 4
+    crit: { base_rate: unknown }
+    note: |
+      Applique les effets de la Bellaura sur son porteur pour chaque entité à l'intérieur.
+    effects: []
+  - id: choeur_cristallin
+    dofusdb_id: 33225
+    name: { fr: "Chœur Cristallin", en: "Crystalline Chorus" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    crit: { base_rate: unknown }
+    note: |
+      Soigne les alliés et occasionne des dommages aux ennemis dans le meilleur élément du lanceur en zone.
+
+      Les soins sont augmentés pour chaque ennemi dans la Bellaura, et les dommages pour chaque allié, avant d'être appliqués.
+    assumptions:
+      - "Le bonus de dommages par allié dans la Bellaura n'est pas compté."
+    lines:
+      - best_element: true
+        normal: [29, 33]
+        critical: [35, 40]
+    effects:
+      - effect: damage
+  - id: funerailles
+    dofusdb_id: 33231
+    name: { fr: "Funérailles", en: "Funeral" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages dans le meilleur élément du lanceur.
+
+      Les dommages sont plus importants si la cible est le seul ennemi dans la Bellaura.
+    assumptions:
+      - "Le coup de 61 à 65, quand la cible est le seul ennemi dans la Bellaura, n'est pas compté : seul celui de 39 à 43."
+    lines:
+      - best_element: true
+        normal: [39, 43]
+        critical: [47, 52]
+    effects:
+      - effect: damage
+  - id: lance_azur
+    dofusdb_id: 33211
+    name: { fr: "Lance Azur", en: "Azure Lance" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 2
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Eau aux ennemis en zone.
+
+      Occasionne des dommages Eau supplémentaires aux ennemis à la fois dans la zone d'effet et dans la Bellaura.
+    assumptions:
+      - "La ligne de 8 à 10 Eau en plus, sur un ennemi à la fois dans la zone et dans la Bellaura, n'est pas comptée."
+    lines:
+      - element: water
+    effects:
+      - effect: damage
+  - id: brasier
+    dofusdb_id: 33218
+    name: { fr: "Brasier", en: "Inferno" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Augmente la Puissance du lanceur pour chaque entité dans la Bellaura et occasionne des dommages Feu aux ennemis en zone.
+
+      Réduit la taille de la Bellaura pour le tour en cours.
+    lines:
+      - element: fire
+    effects:
+      - effect: damage
+  - id: lames_de_vent
+    dofusdb_id: 33199
+    name: { fr: "Lames de Vent", en: "Wind Blades" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 2
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Air aux ennemis en zone.
+
+      Téléporte également les cibles à la fois dans la zone d'effet et dans la Bellaura symétriquement par rapport au centre.
+      N'affecte pas directement le lanceur.
+    lines:
+      - element: air
+    effects:
+      - effect: damage
+  - id: frappe_du_dragon
+    dofusdb_id: 33206
+    name: { fr: "Frappe du Dragon", en: "Dragon Punch" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 2
+    crit: { base_rate: unknown }
+    note: |
+      Applique des effets sur les cibles et occasionne des dommages Terre aux ennemis en zone :
+      • Téléporte les cibles symétriquement par rapport au lanceur si elles sont dans la Bellaura.
+      • Attire les cibles si elles sont hors de la Bellaura.
+    lines:
+      - element: earth
+    effects:
+      - effect: damage
+  - id: khamsin
+    dofusdb_id: 33200
+    name: { fr: "Khamsin", en: "Khamsin" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Applique un bouclier sur le lanceur et occasionne des dommages Air aux ennemis, ou applique un bouclier sur l'allié ciblé.
+      Rebondit une fois sur l'entité la plus proche dans un cercle de taille 2.
+
+      Le rebond continue si l'entité touchée est dans la Bellaura, et n'affecte pas le lanceur.
+    lines:
+      - element: air
+    effects:
+      - effect: damage
+  - id: hache_d_ambre
+    dofusdb_id: 33205
+    name: { fr: "Hache d'Ambre", en: "Amber Axe" }
+    ap_cost: { base: 5 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Terre aux ennemis en zone.
+
+      Retire également des PA aux ennemis à la fois dans la zone d'effet et dans la Bellaura.
+    lines:
+      - element: earth
+    effects:
+      - effect: damage
+  - id: trombe_marine
+    dofusdb_id: 33212
+    name: { fr: "Trombe Marine", en: "Waterspout" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Téléporte toutes les cibles symétriquement par rapport au centre et occasionne des dommages Eau à tous les ennemis dans la Bellaura.
+
+      Les dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.
+    lines:
+      - element: water
+    effects:
+      - effect: damage
+  - id: marteau_brasillant
+    dofusdb_id: 33217
+    name: { fr: "Marteau Brasillant", en: "Sparking Hammer" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Feu aux ennemis en zone.
+
+      Réduit également les soins reçus par les ennemis à la fois dans la zone d'effet et dans la Bellaura.
+
+      Augmente la taille de la Bellaura pour le tour en cours.
+    lines:
+      - element: fire
+    effects:
+      - effect: damage
+  - id: epee_opaline
+    dofusdb_id: 33224
+    name: { fr: "Épée Opaline", en: "Opaline Sword" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Neutre aux ennemis selon la vie restante du lanceur en zone.
+
+      Repousse également les cibles à la fois dans la zone d'effet et dans la Bellaura.
+    assumptions:
+      - "Ses dommages Neutre en pourcentage de la vie du lanceur ne sont pas encore comptés."
+    effects: []
+  - id: serenade
+    dofusdb_id: 33310
+    name: { fr: "Sérénade", en: "Serenade" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 4
+    crit: { base_rate: unknown }
+    note: |
+      Force la cible à suivre le lanceur immédiatement et lorsqu'il utilise ses PM.
+
+      Les effets sont retirés si le lanceur ou la cible sont déplacés.
+    effects: []
+  - id: faux_tenebreuse
+    dofusdb_id: 33230
+    name: { fr: "Faux Ténébreuse", en: "Solemn Scythe" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    crit: { base_rate: unknown }
+    note: |
+      Occasionne des dommages Neutre aux ennemis selon leur vie érodée en zone.
+
+      Réduit également la durée des effets sur les ennemis à la fois dans la zone d'effet et dans la Bellaura.
+    assumptions:
+      - "Ses dommages Neutre en pourcentage de la vie érodée de la cible ne sont pas encore comptés."
+    effects: []
+  - id: aubade
+    dofusdb_id: 33309
+    name: { fr: "Aubade", en: "Aubade" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 1
+    cooldown_turns: 4
+    crit: { base_rate: unknown }
+    note: |
+      Applique l'état Aubade sur le lanceur :
+      • Repousse les ennemis qui entrent dans la Bellaura.
+
+      Les effets peuvent être déclenchés 2 fois par ennemi par tour.
+    effects: []
+  - id: extension_du_territoire
+    dofusdb_id: 33237
+    name: { fr: "Extension du Territoire", en: "Territory Expansion" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 1
+    cooldown_turns: 5
+    initial_cooldown: 1
+    crit: { base_rate: unknown }
+    note: |
+      Étend la Bellaura sur tout le terrain.
+
+      La Bellaura reprend sa taille initiale au tour suivant.
+    effects: []
+  - id: ouroboros
+    dofusdb_id: 33241
+    name: { fr: "Ouroboros", en: "Ouroboros" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 8
+    initial_cooldown: 1
+    crit: { base_rate: unknown }
+    note: |
+      Réduit la durée des effets sur toutes les entités dans la Bellaura et la désactive.
+
+      Applique également un seuil de vie sur le lanceur :
+      • Lorsque ce seuil est atteint, les effets du sort sont retirés pour augmenter la Vitalité du lanceur.
+      • La moitié de ce bonus se dissipe plus tôt.
+    effects: []

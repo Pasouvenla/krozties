@@ -54,7 +54,7 @@ fn chaque_forme_dessine_autant_de_cases_qu_elle_en_compte() {
             );
         }
     }
-    // La croix en diagonale se lit avec ses deux paramètres.
+    // La croix sans son centre se lit avec ses deux paramètres.
     for (r, p2) in [(1u16, 1u16), (3, 1), (1, 0), (2, 0), (2, 1)] {
         let attendu = formule('Q', r, p2).unwrap();
         let cases = cases_de_zone('Q', r, p2, IMPACT, VERS_LA_DROITE).unwrap();
@@ -62,7 +62,7 @@ fn chaque_forme_dessine_autant_de_cases_qu_elle_en_compte() {
         assert_eq!(
             cases.len(),
             usize::from(attendu),
-            "croix en diagonale {r}/{p2} : {attendu} contre {}",
+            "croix sans centre {r}/{p2} : {attendu} contre {}",
             cases.len()
         );
     }

@@ -5,7 +5,7 @@ qui fait le plus de dégâts sur plusieurs tours dans Dofus 3. Ses outils
 (KrozTools) couvrent aussi les zones, les réseaux de pièges du Sram, les
 bombes du Roublard, les portails de l'Eliotrope et la ligne de vue.
 
-Données du jeu : version 3.7.
+Données du jeu : version 3.7, et 3.8 pour le Bellaphone.
 
 ## Comment Krozties est fait
 
@@ -91,7 +91,7 @@ Avec [Homebrew](https://brew.sh) :
 brew install --cask pasouvenla/krozties/krozties
 ```
 
-Sinon, [télécharger le `.dmg`](https://github.com/Pasouvenla/krozties/releases/download/v0.15.2/Krozties_0.15.2_universal.dmg), l'ouvrir et
+Sinon, [télécharger le `.dmg`](https://github.com/Pasouvenla/krozties/releases/download/v0.17.0/Krozties_0.17.0_universal.dmg), l'ouvrir et
 glisser Krozties dans Applications.
 
 Krozties n'est pas signé par Apple : au premier lancement, macOS refuse de
@@ -100,8 +100,8 @@ l'ouvrir. Dans Réglages Système, Confidentialité et sécurité, cliquer sur
 
 ### Windows
 
-[Télécharger l'installateur](https://github.com/Pasouvenla/krozties/releases/download/v0.15.2/Krozties_0.15.2_x64-setup.exe) (ou le
-[`.msi`](https://github.com/Pasouvenla/krozties/releases/download/v0.15.2/Krozties_0.15.2_x64.msi)), puis le lancer. Krozties n'est pas signé : si
+[Télécharger l'installateur](https://github.com/Pasouvenla/krozties/releases/download/v0.17.0/Krozties_0.17.0_x64-setup.exe) (ou le
+[`.msi`](https://github.com/Pasouvenla/krozties/releases/download/v0.17.0/Krozties_0.17.0_x64.msi)), puis le lancer. Krozties n'est pas signé : si
 SmartScreen affiche « Windows a protégé votre ordinateur », cliquer sur
 « Informations complémentaires », puis sur « Exécuter quand même ».
 

@@ -11,12 +11,13 @@ export const CLASSES = {
   1: 'Féca', 2: 'Osamodas', 3: 'Enutrof', 4: 'Sram', 5: 'Xélor', 6: 'Ecaflip', 7: 'Eniripsa', 8: 'Iop',
   9: 'Crâ', 10: 'Sadida', 11: 'Sacrieur', 12: 'Pandawa', 13: 'Roublard', 14: 'Zobal', 15: 'Steamer',
   16: 'Eliotrope', 17: 'Huppermage', 18: 'Ouginak', 20: 'Forgelance',
+  21: 'Bellaphone',
 };
 
 /// Le badge d'une classe, par son identifiant.
 export const ABREGES = {
   1: 'Féc', 2: 'Osa', 3: 'Enu', 4: 'Sra', 5: 'Xél', 6: 'Éca', 7: 'Eni', 8: 'Iop', 9: 'Crâ', 10: 'Sad',
-  11: 'Sac', 12: 'Pan', 13: 'Rou', 14: 'Zob', 15: 'Ste', 16: 'Éli', 17: 'Hup', 18: 'Oug', 20: 'For',
+  11: 'Sac', 12: 'Pan', 13: 'Rou', 14: 'Zob', 15: 'Ste', 16: 'Éli', 17: 'Hup', 18: 'Oug', 20: 'For', 21: 'Bel',
 };
 
 const vide = () => ({ personnages: [], courant: null });
