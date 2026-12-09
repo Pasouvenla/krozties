@@ -993,6 +993,14 @@ try {
     barre: [...document.querySelectorAll('#selecteurPerso .valeur')].map((v) => v.textContent).pop(),
     gardee: (P.personnage(P.lire(), lyra.id) || {}).lignee,
   };
+  // Le niveau de son sort ultime, 5 d'office, se choisit dans la même liste.
+  const niveau3 = document.querySelector('#selecteurPerso input[name="niveauLignee"][value="3"]');
+  if (niveau3) niveau3.click();
+  await pause(300);
+  resultat.copieBuild.niveau = {
+    barre: [...document.querySelectorAll('#selecteurPerso .valeur')].map((v) => v.textContent).pop(),
+    garde: (P.personnage(P.lire(), lyra.id) || {}).lignee_niveau,
+  };
   // Parmi les sorts ultimes, la Rotation ne montre que celui de sa lignée.
   await app.afficher('rotation');
   await pause(300);

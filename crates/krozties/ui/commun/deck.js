@@ -16,8 +16,13 @@ export function sortsDuBuild(classe, resolu) {
 }
 
 /// Les sorts qu'une lignée réserve, le sort ultime de chacune : seuls ceux de
-/// `lignee` restent.
-export const pourLaLignee = (sorts, lignee) => sorts.filter((s) => s.lignee == null || s.lignee === lignee);
+/// `lignee` restent, au coût et à la relance de leur niveau `niveau`.
+export const pourLaLignee = (sorts, lignee, niveau = 5) => sorts
+  .filter((s) => s.lignee == null || s.lignee === lignee)
+  .map((s) => {
+    const n = s.niveaux && s.niveaux[niveau - 1];
+    return n ? { ...s, ap: n.ap ?? s.ap, cooldown: n.relance ?? s.cooldown } : s;
+  });
 
 /// `resolu.dominant` rend « Eau », les sorts portent « Water » : ne pas les
 /// comparer directement.

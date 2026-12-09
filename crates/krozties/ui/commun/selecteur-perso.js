@@ -26,14 +26,22 @@ export function dessinerSelecteur(conteneur, etat, outils) {
   const lignees = (perso && ((((etat.classes && etat.classes.classes) || [])
     .find((k) => k.id === perso.classe) || {}).lignees)) || [];
   const lignee = lignees.find((l) => l.id === perso.lignee);
+  // Le niveau du sort ultime de la lignée, 5 par défaut : celui qu'un personnage
+  // gagne à force d'expérience.
+  const niveau = (perso && perso.lignee_niveau) || 5;
   const choixLignee = lignees.length ? `
     <details class="choix" data-choix>
       <summary><span class="etiquette">Lignée</span>
-        <span class="valeur">${lignee ? echapper(lignee.nom) : 'à choisir'}</span></summary>
+        <span class="valeur">${lignee ? `${echapper(lignee.nom)} · niveau ${niveau}` : 'à choisir'}</span></summary>
       <div class="panneau-choix a-droite">
         ${lignees.map((l) => `
           <button type="button" class="option-build${lignee && l.id === lignee.id ? ' choisi' : ''}" data-lignee="${
             l.id}"><b>${echapper(l.nom)}</b><small>${echapper(l.effet)}</small></button>`).join('')}
+        ${lignee ? `<p class="libelle-groupe">Niveau du sort ultime</p>
+        <div class="barre-outils">${[1, 2, 3, 4, 5].map((n) => `
+          <label class="segment"><input type="radio" name="niveauLignee" value="${n}"${
+            n === niveau ? ' checked' : ''}> ${n}</label>`).join('')}
+        </div>` : ''}
       </div>
     </details>` : '';
   const listes = d.personnages.length ? `
@@ -118,6 +126,15 @@ export function dessinerSelecteur(conteneur, etat, outils) {
     const p = perso && personnage(donnees, perso.id);
     if (!p) return;
     p.lignee = Number(bouton.dataset.lignee);
+    if (!ecrire(donnees)) { q('#etatSelecteur').textContent = "Cet ordinateur refuse l'enregistrement."; return; }
+    outils.majIdentite();
+    await outils.afficher(etat.outil);
+  }));
+  conteneur.querySelectorAll('input[name="niveauLignee"]').forEach((choix) => choix.addEventListener('change', async () => {
+    const donnees = lire();
+    const p = perso && personnage(donnees, perso.id);
+    if (!p) return;
+    p.lignee_niveau = Number(choix.value);
     if (!ecrire(donnees)) { q('#etatSelecteur').textContent = "Cet ordinateur refuse l'enregistrement."; return; }
     outils.majIdentite();
     await outils.afficher(etat.outil);

@@ -206,6 +206,11 @@ pub struct Request {
     /// celle du Bellaphone. Absente, aucune n'est comptée.
     #[serde(default)]
     pub lignee: Option<u8>,
+    /// Le niveau du sort ultime de la lignée, de 1 à 5 : son coût et sa relance
+    /// baissent d'un niveau à l'autre. Absent, le niveau 5, celui qu'un personnage
+    /// gagne à force d'expérience.
+    #[serde(default)]
+    pub lignee_niveau: Option<u8>,
     /// Jusqu'à combien d'ennemis balayer, pour tracer la courbe ; absent, aucun
     /// balayage. Chaque valeur demande une résolution complète : la rotation optimale
     /// à deux ennemis n'est pas celle à un.
@@ -490,6 +495,28 @@ fn compteur_de_lignee(request: &Request, ruleset: &dofus_ruleset::Ruleset) -> Op
     let id = request.lignee?;
     let lignee = ruleset.lineages.iter().find(|l| l.id == id)?;
     Some((lignee.resource.clone()?, 1))
+}
+
+/// Les sorts qu'une lignée seule ouvre, ses sorts ultimes, au niveau `niveau` :
+/// leur coût et leur relance sont ceux de ce niveau dans la fiche du jeu.
+fn ultimes_au_niveau(ruleset: &mut dofus_ruleset::Ruleset, fiche: &Snapshot, niveau: u8) {
+    let ouvertures: Vec<String> = ruleset.lineages.iter().filter_map(|l| l.resource.clone()).collect();
+    for sort in &mut ruleset.spells {
+        let ultime = matches!(&sort.requires,
+            Some(dofus_ruleset::Condition::CasterHas { resource }) if ouvertures.contains(resource));
+        let niveau_du_jeu = sort
+            .dofusdb_id
+            .and_then(|id| fiche.spells.iter().find(|s| s.id == id))
+            .and_then(|s| s.levels.iter().find(|l| l.grade == Some(niveau)));
+        if let (true, Some(l)) = (ultime, niveau_du_jeu) {
+            if let Some(pa) = l.ap_cost {
+                sort.ap_cost.base = pa;
+            }
+            if let Some(relance) = l.min_cast_interval {
+                sort.cooldown_turns = relance;
+            }
+        }
+    }
 }
 
 /// Combien d'ennemis un scénario admet au plus, déclarés ou posés. Le nombre vit
@@ -1988,6 +2015,9 @@ fn preparer(
         ruleset.avec_mecaniques(&request.mecaniques_de(&ruleset))
     };
     ruleset.spells.extend(sorts_communs().iter().cloned());
+    if !ruleset.lineages.is_empty() {
+        ultimes_au_niveau(&mut ruleset, &snapshot_for(build.class)?, request.lignee_niveau.unwrap_or(5).clamp(1, 5));
+    }
     // Sur la carte, ce que « Inclure les dommages de poussée » déclarait se lit :
     // l'Œil du Cauchemar suit les poussées des sorts qui butent, les Bottes du
     // Cul Botté celles de leurs deux cases sur l'ennemi au contact.
@@ -2555,6 +2585,13 @@ pub fn classes_json() -> Result<String, String> {
             .iter()
             .filter_map(|s| s.description_fr.clone().map(|d| (s.id, d)))
             .collect();
+        // La lignée qu'un sort exige : le sort ultime de chacune.
+        let lignee_du_sort = |s: &dofus_ruleset::SpellDef| match &s.requires {
+            Some(dofus_ruleset::Condition::CasterHas { resource }) => {
+                ruleset.lineages.iter().find(|l| l.resource.as_ref() == Some(resource)).map(|l| l.id)
+            }
+            _ => None,
+        };
         let spells: Vec<_> = ruleset
             .spells
             .iter()
@@ -2844,14 +2881,13 @@ pub fn classes_json() -> Result<String, String> {
                     "name": s.name.fr,
                     // La lignée que le sort exige, pour le sort ultime de chacune :
                     // la page ne montre que celui de la lignée du personnage.
-                    "lignee": match &s.requires {
-                        Some(dofus_ruleset::Condition::CasterHas { resource }) => ruleset
-                            .lineages
-                            .iter()
-                            .find(|l| l.resource.as_ref() == Some(resource))
-                            .map(|l| l.id),
-                        _ => None,
-                    },
+                    "lignee": lignee_du_sort(s),
+                    // Le coût et la relance de l'ultime à chaque niveau de lignée,
+                    // que la page affiche selon le niveau choisi.
+                    "niveaux": lignee_du_sort(s).and(s.dofusdb_id).and_then(|d| snapshot.spells.iter().find(|x| x.id == d))
+                        .map(|x| x.levels.iter().map(|l| serde_json::json!({
+                            "ap": l.ap_cost, "relance": l.min_cast_interval,
+                        })).collect::<Vec<_>>()),
                     "ap": s.ap_cost.base,
                     "casts_per_turn": s.casts_per_turn,
                     "cooldown": s.cooldown_turns,
@@ -6180,6 +6216,26 @@ mod tests {
         let sans = degats(&rejoue(&[&["barkhane"]]), 0, "barkhane");
         assert!(degats(&inspirees, 0, "barkhane") > sans, "une Inspiration");
         assert!(degats(&inspirees, 1, "barkhane") > degats(&inspirees, 0, "barkhane"), "deux cumulées");
+    }
+
+    /// Le niveau du sort ultime : au niveau 1, Creuset Écarlate coûte 6 PA et ne
+    /// part qu'une fois par combat ; au niveau 5, 4 PA et une relance de 6 tours,
+    /// donc deux fois en huit tours.
+    #[test]
+    fn le_niveau_de_l_ultime_change_son_cout_et_sa_relance() {
+        let lancers = |niveau: u8| -> Vec<u8> {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": 8, "targets": 3,
+                "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+                "deck": ["creuset_ecarlate", "barkhane", "plongeon"],
+                "lignee": 14, "lignee_niveau": niveau,
+            }))
+            .unwrap();
+            let o = run(&r).unwrap_or_else(|e| panic!("{e}"));
+            o.solution.turns.iter().flat_map(|t| &t.casts).filter(|c| c.id == "creuset_ecarlate").map(|c| c.ap_cost).collect()
+        };
+        assert_eq!(lancers(1), vec![6], "une fois par combat, 6 PA");
+        assert_eq!(lancers(5), vec![4, 4], "tous les 6 tours, 4 PA");
     }
 
     /// Un Bellaphone de lignée choisie face à `cibles` ennemis, qui rejoue `joues`.
