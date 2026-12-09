@@ -59,6 +59,33 @@ export function ajouterBuild(p, { nom, lien, charge, dofusbook, elements, lu_le:
   return b;
 }
 
+/// La charge d'un build passée à la classe `classe` : l'équipement, la
+/// forgemagie et les caractéristiques restent. Les bonus de sorts de la classe
+/// d'origine partent : la nouvelle ne les lance pas, et ils compteraient comme
+/// ceux d'un allié.
+export function chargePourClasse(charge, classe) {
+  const copie = structuredClone(charge);
+  const origine = copie.class;
+  copie.class = classe;
+  if (origine !== classe && Array.isArray(copie.boosts)) {
+    copie.boosts = copie.boosts.filter((b) => !b.class_id || b.class_id !== origine);
+  }
+  return copie;
+}
+
+/// Copie un build vers le personnage `cible`, à la classe de celui-ci.
+/// `classe_dofusbook` garde la classe du build sur DofusBook quand elle
+/// diffère : la mise à jour le relit et le convertit de nouveau.
+export function copierBuild(cible, b) {
+  const classeDofusbook = b.classe_dofusbook || b.charge.class;
+  const copie = ajouterBuild(cible, {
+    nom: b.nom, lien: b.lien, charge: chargePourClasse(b.charge, cible.classe),
+    dofusbook: b.dofusbook ? structuredClone(b.dofusbook) : null, elements: b.elements, lu_le: b.lu_le,
+  });
+  if (classeDofusbook !== cible.classe) copie.classe_dofusbook = classeDofusbook;
+  return copie;
+}
+
 export function personnage(d, id) {
   return d.personnages.find((p) => p.id === id) || null;
 }

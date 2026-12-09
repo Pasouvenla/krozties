@@ -1,5 +1,5 @@
 // Gestion des personnages : les créer, les modifier, les supprimer, et
-// importer, charger, renommer ou supprimer leurs builds. Tout reste sur cet
+// importer, copier, charger, renommer ou supprimer leurs builds. Tout reste sur cet
 // ordinateur ; la liste s'exporte en un fichier, à garder ou à ouvrir ailleurs.
 
 import { hote } from '../pont.js';
@@ -66,7 +66,8 @@ export async function rendre(cible, etat, { appeler, majIdentite }) {
     </div>${figee ? '<p class="aide">La classe suit les builds : supprimez-les pour la changer.</p>' : ''}`;
   }
 
-  function carte(p, c) {
+  /// `liste` : tous les personnages, dont les builds se copient sur `p`.
+  function carte(p, c, liste) {
     const enEdition = edition === (p ? p.id : 'nouveau');
     const actuel = c && p && c.perso.id === p.id;
     const titre = p ? `${echapper(p.nom)} <span class="rang">· ${echapper(nomDeClasse(p.classe))} ${p.niveau}</span>`
@@ -76,23 +77,33 @@ export async function rendre(cible, etat, { appeler, majIdentite }) {
          <button type="button" class="action discret petit" data-annuler>Annuler</button>`
       : `<button type="button" class="action discret petit" data-modifier="${echapper(p.id)}">Modifier</button>
          ${supprimer(`perso:${p.id}`, 'Supprimer')}`;
+    // Les builds des autres personnages, à copier sur celui-ci à sa classe.
+    const autres = p ? liste.filter((x) => x.id !== p.id && x.builds.length) : [];
     const builds = p ? (p.builds.map((b) => ligneBuild(p, b, c)).join('')
-      || '<p class="aide">Aucun build : importez-en un depuis DofusBook.</p>') : '';
+      || `<p class="aide">Aucun build : importez-en un depuis DofusBook${
+        autres.length ? ' ou copiez celui d\'un autre personnage' : ''}.</p>`) : '';
     const champImport = p ? `<div class="import-build">
         <input type="url" placeholder="https://d-bk.net/fr/d/XXXXX" data-lien="${echapper(p.id)}"
           aria-label="Lien DofusBook du build pour ${echapper(p.nom)}">
         <button type="button" class="action" data-importer="${echapper(p.id)}">Importer un build pour ${
           echapper(p.nom)}</button></div>` : '';
+    const champCopie = autres.length ? `<div class="import-build">
+        <select data-copie="${echapper(p.id)}" aria-label="Build à copier pour ${echapper(p.nom)}">${
+          autres.map((x) => `<optgroup label="${echapper(x.nom)} · ${echapper(nomDeClasse(x.classe))} ${x.niveau}">${
+            x.builds.map((b) => `<option value="${echapper(x.id)}:${echapper(b.id)}">${echapper(b.nom)}</option>`)
+              .join('')}</optgroup>`).join('')}</select>
+        <button type="button" class="action discret" data-copier="${echapper(p.id)}">Copier pour ${
+          echapper(p.nom)}</button></div>` : '';
     return `<section class="encart carte-perso${actuel ? ' actuel' : ''}">
       <h4><span class="badge-perso">${echapper(P.ABREGES[p ? p.classe : 0] || '+')}</span><span>${titre}</span>
         <span class="espace"></span>${boutons}</h4>
-      <div>${enEdition ? champs(p) : ''}${builds}${champImport}</div></section>`;
+      <div>${enEdition ? champs(p) : ''}${builds}${champImport}${champCopie}</div></section>`;
   }
 
   function dessiner() {
     const d = P.lire();
     const c = P.courant(d);
-    const cartes = d.personnages.map((p) => carte(p, c)).join('');
+    const cartes = d.personnages.map((p) => carte(p, c, d.personnages)).join('');
     cible.innerHTML = `
       <section class="outil personnages">
         <h2>Gestion des personnages</h2>
@@ -108,7 +119,7 @@ export async function rendre(cible, etat, { appeler, majIdentite }) {
         <p class="aide" id="etatPersos">${message
           ? echapper(message) : 'Exporter donne un fichier à garder ou à ouvrir sur un autre ordinateur.'}</p>
         <div class="pile-encarts">
-          ${edition === 'nouveau' ? carte(null, c) : ''}
+          ${edition === 'nouveau' ? carte(null, c, []) : ''}
           ${cartes || (edition === 'nouveau' ? '' : '<p class="aide">Aucun personnage pour l\'instant.</p>')}
         </div>
       </section>`;
@@ -215,6 +226,7 @@ export async function rendre(cible, etat, { appeler, majIdentite }) {
 
     tous('[data-maj]').forEach((b) => b.addEventListener('click', () => mettreAJour(b.dataset.maj)));
     tous('[data-importer]').forEach((b) => b.addEventListener('click', () => importer(b.dataset.importer)));
+    tous('[data-copier]').forEach((b) => b.addEventListener('click', () => copier(b.dataset.copier)));
     tous('[data-lien]').forEach((champ) => champ.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') importer(champ.dataset.lien);
     }));
@@ -252,6 +264,29 @@ export async function rendre(cible, etat, { appeler, majIdentite }) {
     }
   }
 
+  /// Copie sur `persoId` le build choisi dans sa liste, puis le charge.
+  async function copier(persoId) {
+    const choix = cible.querySelector(`[data-copie="${CSS.escape(persoId)}"]`);
+    const [sourceId, buildId] = (choix ? choix.value : '').split(':');
+    const d = P.lire();
+    const p = P.personnage(d, persoId);
+    const source = P.personnage(d, sourceId);
+    const b = source && source.builds.find((x) => x.id === buildId);
+    if (!p || !b) { redessiner('Choisissez le build à copier.'); return; }
+    try {
+      const copie = P.copierBuild(p, b);
+      const resolu = await appeler('resoudre', copie.dofusbook
+        ? { ...copie.charge, dofusbook: copie.dofusbook } : copie.charge);
+      if (resolu.error) throw new Error(resolu.error);
+      copie.elements = P.elementsDe(resolu);
+      if (!P.ecrire(d)) { redessiner("Cet ordinateur refuse l'enregistrement."); return; }
+      await P.chargerBuild(etat, p, copie, { appeler, majIdentite });
+      redessiner(`« ${copie.nom} » copié depuis ${source.nom} et chargé.`);
+    } catch (e) {
+      redessiner(e.message);
+    }
+  }
+
   /// Relit un build sur DofusBook par son lien : son équipement change, son
   /// nom reste celui du joueur ; chargé, il se recharge aussitôt.
   async function mettreAJour(buildId) {
@@ -264,15 +299,21 @@ export async function rendre(cible, etat, { appeler, majIdentite }) {
     cible.querySelector('#etatPersos').textContent = message;
     try {
       const r = await appeler('importer', { id });
-      if (r.build.class !== p.classe) {
+      // Une copie prend la classe de son personnage, quelle que soit celle du
+      // build sur DofusBook.
+      const copie = Boolean(b.classe_dofusbook);
+      if (!copie && r.build.class !== p.classe) {
         redessiner(`Ce build est devenu ${nomDeClasse(r.build.class)} sur DofusBook : importez-le sur un personnage de cette classe.`);
         return;
       }
-      const resolu = await appeler('resoudre', r.dofusbook ? { ...r.build, dofusbook: r.dofusbook } : r.build);
+      const charge = P.chargePourClasse(r.build, p.classe);
+      const resolu = await appeler('resoudre', r.dofusbook ? { ...charge, dofusbook: r.dofusbook } : charge);
       if (resolu.error) throw new Error(resolu.error);
       Object.assign(b, {
-        charge: r.build, dofusbook: r.dofusbook, elements: P.elementsDe(resolu), lu_le: new Date().toISOString(),
+        charge, dofusbook: r.dofusbook, elements: P.elementsDe(resolu), lu_le: new Date().toISOString(),
       });
+      if (r.build.class !== p.classe) b.classe_dofusbook = r.build.class;
+      else delete b.classe_dofusbook;
       if (!P.ecrire(d)) { redessiner("Cet ordinateur refuse l'enregistrement."); return; }
       const c = P.courant(d);
       if (c && c.build.id === b.id) await P.chargerBuild(etat, p, b, { appeler, majIdentite });

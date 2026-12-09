@@ -72,6 +72,10 @@ navigateur, et regarde ce que porte votre personnage. C'est tout : il ne lit
 rien d'autre et n'envoie rien ailleurs, et ne garde l'équipement que si vous
 l'enregistrez sous un personnage.
 
+Un équipement enregistré se copie aussi sur un personnage d'une autre classe,
+depuis la page des personnages : c'est ainsi qu'on joue une classe que DofusBook
+ne propose pas encore.
+
 ## Installation
 
 Chaque version dépose ses paquets sur la page des
