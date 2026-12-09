@@ -1098,6 +1098,11 @@ pub enum Effect {
         /// quand le taux atteint le seuil de [`CRITICAL_EFFECT_THRESHOLD`].
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         on_critical: bool,
+        /// Le gain vaut `amount` par ennemi du scénario, au plus autant de fois, et
+        /// `ap_bonus` de même : le sous-sort d'Ovation, lancé depuis chaque entité
+        /// dans la Bellaura et cumulable quatre fois.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        per_target_cap: Option<u8>,
     },
     Consume {
         resource: String,

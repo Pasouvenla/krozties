@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "Ovation se joue désormais pour les lignées Pourpre, Ocre et Turquoise : elle redonne au Bellaphone le bonus de sa Bellaura, une fois puis une fois par ennemi dans l'aura, quatre fois au plus, pour ce tour et le suivant. Les PA d'Ocre se jouent dès le tour du lancer."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.21.0",
       "date": "2026-12-09",
       "rubriques": [

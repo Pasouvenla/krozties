@@ -6096,6 +6096,43 @@ mod tests {
             assert_eq!(total(&bellaphone(Some(neutre))), total(&sans), "lignée {neutre}");
         }
     }
+
+    /// Un Bellaphone de lignée choisie face à `cibles` ennemis, qui rejoue `joues`.
+    fn bellaphone_rejoue(lignee: Option<u8>, cibles: u8, joues: &[&[&str]]) -> dofus_engine::Solution {
+        let r: Request = serde_json::from_value(serde_json::json!({
+            "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": joues.len(), "targets": cibles,
+            "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+            "deck": ["ovation", "barkhane", "plongeon"],
+            "lignee": lignee,
+        }))
+        .unwrap();
+        rejouer(&r, &tours(joues)).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// Ovation redonne le bonus de la lignée une fois, puis une fois par ennemi
+    /// dans la Bellaura, quatre au plus, pour ce tour et le suivant : Ocre, à deux
+    /// ennemis, trois PA ; à six, cinq. Pourpre fait frapper plus fort la Barkhane
+    /// qui suit, Turquoise aussi ; sans lignée, ou avec Ébène, rien ne change.
+    #[test]
+    fn ovation_redonne_la_lignee_par_ennemi() {
+        let pa = |s: &dofus_engine::Solution, i: usize| -> i32 {
+            s.turns[i].casts.iter().map(|c| i32::from(c.ap_cost)).sum::<i32>() + i32::from(s.turns[i].ap_left)
+        };
+        let base = bellaphone_rejoue(Some(16), 2, &[&[], &[], &[]]);
+        let a_deux = bellaphone_rejoue(Some(16), 2, &[&["ovation"], &[], &[]]);
+        assert_eq!(
+            [pa(&a_deux, 0), pa(&a_deux, 1), pa(&a_deux, 2)],
+            [pa(&base, 0) + 3, pa(&base, 1) + 3, pa(&base, 2)]
+        );
+        let a_six = bellaphone_rejoue(Some(16), 6, &[&["ovation"]]);
+        assert_eq!(pa(&a_six, 0), pa(&base, 0) + 5, "quatre cumuls au plus");
+        let apres = |lignee| bellaphone_rejoue(lignee, 2, &[&["ovation", "barkhane"]]).turns[0].casts[1].damage.as_f64();
+        let seule = |lignee| bellaphone_rejoue(lignee, 2, &[&["barkhane"]]).turns[0].casts[0].damage.as_f64();
+        assert!(apres(Some(14)) > seule(Some(14)), "Pourpre");
+        assert!(apres(Some(15)) > seule(Some(15)), "Turquoise");
+        assert_eq!(apres(None), seule(None), "sans lignée");
+        assert_eq!(apres(Some(11)), seule(Some(11)), "Ébène");
+    }
 }
 
 /// Où en est la recherche en cours, pour la barre de l'interface.

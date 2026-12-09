@@ -3958,6 +3958,17 @@ fn compile_spell(
                     } => *amount = u8::try_from(zone).unwrap_or(u8::MAX),
                     _ => {}
                 }
+                // Un gain par ennemi : autant de fois qu'il y en a, dans la limite
+                // que donne la règle, les PA rendus dans le tour compris.
+                if let (Effect::Gain { per_target_cap: Some(plafond), .. }, Eff::Gain { amount, ap_bonus, .. }) =
+                    (e, &mut eff)
+                {
+                    let fois = cibles.nombre().min(*plafond);
+                    *amount = amount.saturating_mul(fois);
+                    if let Some((pa, _)) = ap_bonus {
+                        *pa = pa.saturating_mul(fois);
+                    }
+                }
                 eff
             }
         })
@@ -5242,6 +5253,8 @@ fn compile_effect(
             requires,
             up_to_zone,
             on_critical,
+            // Multiplié dans `compile_spell`, qui seul connaît les cibles.
+            per_target_cap: _,
         } => Eff::Gain {
             resource: res_index[resource],
             // Remplacé par la taille de la zone dans `compile_spell`, qui seul
