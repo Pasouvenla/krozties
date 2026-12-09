@@ -1,6 +1,18 @@
 {
   "versions": [
     {
+      "version": "0.18.0",
+      "date": "2026-12-09",
+      "rubriques": [
+        {
+          "titre": "Données du jeu",
+          "lignes": [
+            "Les données du jeu suivent « L’Éveil des Bellaphones »."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.17.0",
       "date": "2026-12-09",
       "rubriques": [
