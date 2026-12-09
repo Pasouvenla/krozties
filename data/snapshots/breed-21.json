@@ -7624,7 +7624,7 @@
               "zone": {
                 "shape": "C",
                 "size": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7642,7 +7642,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7660,7 +7660,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7680,7 +7680,7 @@
               "zone": {
                 "shape": "C",
                 "size": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7698,7 +7698,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7716,7 +7716,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1

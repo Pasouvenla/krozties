@@ -54,12 +54,15 @@ pub fn cases_de_zone(
     match forme {
         // Une seule case.
         'P' => out.push(impact),
-        // Cercle : tout ce qui est à portée `r`, la distance étant la somme
-        // des écarts. Deux fois r fois (r + 1), plus un.
+        // Cercle : ce qui est à une distance de `taille2` à `r`, la distance étant
+        // la somme des écarts. Deux fois r fois (r + 1), plus un, quand `taille2`
+        // vaut zéro ; sinon sans le centre ni ce qui est plus près que `taille2`.
         'C' => {
+            let min = i16::try_from(taille2).unwrap_or(i16::MAX);
             for dx in -r..=r {
                 for dy in -r..=r {
-                    if dx.abs() + dy.abs() <= r {
+                    let d = dx.abs() + dy.abs();
+                    if d <= r && d >= min {
                         out.push(impact.plus(dx, dy));
                     }
                 }
@@ -79,18 +82,20 @@ pub fn cases_de_zone(
         // lettre décrit ce que le joueur voit, et l'écran tourne le repère de 45
         // degrés : une croix sur les quatre directions du jeu apparaît en X, une croix
         // sur les diagonales en +.
-        'X' => {
-            out.push(impact);
-            for (dx, dy) in DIRECTIONS {
-                for i in 1..=r {
-                    out.push(impact.plus(dx * i, dy * i));
-                }
+        //
+        // Les croix ont quatre bras, de la distance `taille2` à `taille`, et le
+        // centre seulement quand `taille2` vaut zéro : les poussées de Botte en
+        // `X1,1`, `X2,2` et `X3,3` ne touchent chacune que les cases à cette
+        // distance. `Q` est la croix de `X` sans son centre, `#` celle de `+` ;
+        // les pièges du Sram frappent en `X` et poussent ou attirent en `Q` sur
+        // les mêmes cases.
+        'X' | 'Q' | '+' | '#' => {
+            let debut = i16::try_from(taille2.max(1)).unwrap_or(1);
+            if taille2 == 0 {
+                out.push(impact);
             }
-        }
-        '+' => {
-            out.push(impact);
-            for (dx, dy) in DIAGONALES {
-                for i in 1..=r {
+            for (dx, dy) in if matches!(forme, 'X' | 'Q') { DIRECTIONS } else { DIAGONALES } {
+                for i in debut..=r {
                     out.push(impact.plus(dx * i, dy * i));
                 }
             }
@@ -100,21 +105,6 @@ pub fn cases_de_zone(
             out.push(impact);
             for (dx, dy) in DIRECTIONS.iter().chain(DIAGONALES.iter()) {
                 for i in 1..=r {
-                    out.push(impact.plus(dx * i, dy * i));
-                }
-            }
-        }
-        // `Q` est la croix de `X` sans son centre, `#` celle de `+` : quatre bras, de
-        // la distance `taille2` à `taille`, et le centre seulement quand `taille2`
-        // vaut zéro. Les pièges du Sram frappent en `X` et poussent ou attirent en
-        // `Q` sur les mêmes cases.
-        'Q' | '#' => {
-            let debut = i16::try_from(taille2.max(1)).unwrap_or(1);
-            if taille2 == 0 {
-                out.push(impact);
-            }
-            for (dx, dy) in if forme == 'Q' { DIRECTIONS } else { DIAGONALES } {
-                for i in debut..=r {
                     out.push(impact.plus(dx * i, dy * i));
                 }
             }

@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 20,
     "name": "Forgelance"
@@ -1101,7 +1101,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -1139,7 +1139,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -1388,7 +1388,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -1426,7 +1426,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -5368,7 +5368,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5388,7 +5388,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5502,7 +5502,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -5606,7 +5606,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6143,7 +6143,7 @@
               "zone": {
                 "shape": "X",
                 "size": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6163,7 +6163,7 @@
               "zone": {
                 "shape": "X",
                 "size": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6395,7 +6395,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6415,7 +6415,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6647,7 +6647,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6667,7 +6667,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7991,7 +7991,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8011,7 +8011,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8243,7 +8243,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8263,7 +8263,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8495,7 +8495,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8515,7 +8515,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8715,10 +8715,10 @@
     {
       "id": 23720,
       "name": {
-        "fr": "Épieu Sismique",
+        "fr": "Épieu Sismique",
         "en": "Seismic Pike"
       },
-      "description_fr": "Occasionne des dommages Terre aux ennemis et repousse les cibles depuis la case ciblée en zone.\nLes dommages de zone ne sont pas dégressifs.",
+      "description_fr": "Occasionne des dommages Terre aux ennemis et repousse les cibles en zone.\nLes dommages de zone ne sont pas dégressifs.",
       "icon_id": 12602,
       "variant_group": 521,
       "levels": [
@@ -8851,7 +8851,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -8955,7 +8955,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -9138,7 +9138,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -9242,7 +9242,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -14882,7 +14882,6 @@
             5,
             98,
             792,
-            1160,
             3792
           ],
           "other_effects": [
@@ -14938,27 +14937,10 @@
               }
             },
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 24575,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "U",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -15025,27 +15007,10 @@
               }
             },
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 24575,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "U",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -15134,7 +15099,6 @@
             5,
             98,
             792,
-            1160,
             3792
           ],
           "other_effects": [
@@ -15190,27 +15154,10 @@
               }
             },
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 24575,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "U",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -15277,27 +15224,10 @@
               }
             },
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 24575,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "U",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -15386,7 +15316,6 @@
             5,
             98,
             792,
-            1160,
             3792
           ],
           "other_effects": [
@@ -15442,27 +15371,10 @@
               }
             },
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 24575,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "U",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -15529,27 +15441,10 @@
               }
             },
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 24575,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "U",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -15618,7 +15513,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -15638,7 +15533,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -15666,7 +15561,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -15753,7 +15648,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -15882,7 +15777,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -15902,7 +15797,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -15930,7 +15825,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16051,7 +15946,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16660,7 +16555,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -16680,7 +16575,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -16877,7 +16772,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -16897,7 +16792,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -17094,7 +16989,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -17114,7 +17009,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -17649,7 +17544,7 @@
         "fr": "Estoc Brûlant",
         "en": "Burning Estoc"
       },
-      "description_fr": "Occasionne des dommages Feu aux ennemis et repousse les cibles depuis le lanceur en zone.",
+      "description_fr": "Occasionne des dommages Feu aux ennemis et repousse les cibles en zone.",
       "icon_id": 12587,
       "variant_group": 547,
       "levels": [
@@ -17722,8 +17617,6 @@
             5,
             99,
             792,
-            950,
-            1160,
             3792
           ],
           "other_effects": [
@@ -17779,44 +17672,10 @@
               }
             },
             {
-              "id": 950,
-              "value": 6032,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "V",
-                "size": 1,
-                "size2": 0,
-                "cells": 4,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 29796,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "V",
-                "size": 1,
-                "size2": 0,
-                "cells": 4,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -17883,44 +17742,10 @@
               }
             },
             {
-              "id": 950,
-              "value": 6032,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "V",
-                "size": 1,
-                "size2": 0,
-                "cells": 4,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 29796,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "V",
-                "size": 1,
-                "size2": 0,
-                "cells": 4,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -18009,8 +17834,6 @@
             5,
             99,
             792,
-            950,
-            1160,
             3792
           ],
           "other_effects": [
@@ -18066,44 +17889,10 @@
               }
             },
             {
-              "id": 950,
-              "value": 6032,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "V",
-                "size": 2,
-                "size2": 0,
-                "cells": 9,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 29796,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "V",
-                "size": 2,
-                "size2": 0,
-                "cells": 9,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -18170,44 +17959,10 @@
               }
             },
             {
-              "id": 950,
-              "value": 6032,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "V",
-                "size": 2,
-                "size2": 0,
-                "cells": 9,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 29796,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "V",
-                "size": 2,
-                "size2": 0,
-                "cells": 9,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -18296,8 +18051,6 @@
             5,
             99,
             792,
-            950,
-            1160,
             3792
           ],
           "other_effects": [
@@ -18353,44 +18106,10 @@
               }
             },
             {
-              "id": 950,
-              "value": 6032,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "V",
-                "size": 2,
-                "size2": 0,
-                "cells": 9,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 29796,
-              "dice_side": 2,
-              "duration": 0,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "V",
-                "size": 2,
-                "size2": 0,
-                "cells": 9,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 3,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -18457,44 +18176,10 @@
               }
             },
             {
-              "id": 950,
-              "value": 6032,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "V",
-                "size": 2,
-                "size2": 0,
-                "cells": 9,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 29796,
-              "dice_side": 2,
-              "duration": 0,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "V",
-                "size": 2,
-                "size2": 0,
-                "cells": 9,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 3,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -18647,7 +18332,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 1,
-                "cells": 9,
+                "cells": 8,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -18751,7 +18436,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 1,
-                "cells": 9,
+                "cells": 8,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -22464,7 +22149,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -22481,7 +22166,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -22498,7 +22183,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -22515,7 +22200,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -22619,7 +22304,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -22636,7 +22321,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -22653,7 +22338,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -22670,7 +22355,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -22841,10 +22526,10 @@
               "delay": 0,
               "target": "a,A",
               "zone": {
-                "shape": "P",
+                "shape": "a",
                 "size": 1,
                 "size2": 0,
-                "cells": 1,
+                "cells": null,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -22996,10 +22681,10 @@
               "delay": 0,
               "target": "a,A",
               "zone": {
-                "shape": "P",
+                "shape": "a",
                 "size": 1,
                 "size2": 0,
-                "cells": 1,
+                "cells": null,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -23192,10 +22877,10 @@
               "delay": 0,
               "target": "a,A",
               "zone": {
-                "shape": "P",
+                "shape": "a",
                 "size": 1,
                 "size2": 0,
-                "cells": 1,
+                "cells": null,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -23347,10 +23032,10 @@
               "delay": 0,
               "target": "a,A",
               "zone": {
-                "shape": "P",
+                "shape": "a",
                 "size": 1,
                 "size2": 0,
-                "cells": 1,
+                "cells": null,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -23437,11 +23122,9 @@
           "critical_lines": [],
           "effect_ids": [
             265,
-            406,
             776,
             950,
-            1160,
-            2794
+            1160
           ],
           "other_effects": [
             {
@@ -23503,57 +23186,6 @@
               "duration": 1,
               "delay": 0,
               "target": "A,O",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 2794,
-              "value": 0,
-              "dice_num": 25491,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 406,
-              "value": 25491,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 406,
-              "value": 23838,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a",
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -24183,7 +23815,7 @@
         "fr": "Holmgang",
         "en": "Holmgang"
       },
-      "description_fr": "Rappelle la Lance et remplace la Garde par le Holmgang :\n• Rend le lanceur Indéplaçable.\n• Réduit les dommages subis à distance.\n• Pose un glyphe-aura qui attire les ennemis qui le traversent ou qui en sortent et leur occasionne des dommages dans le meilleur élément d'attaque du lanceur (une fois par ennemi par tour).\n\nTermine le tour en cours du lanceur.",
+      "description_fr": "Rappelle la Lance et remplace la Garde par le Holmgang :\n• Rend le lanceur Indéplaçable.\n• Réduit les dommages subis à distance.\n• Pose un glyphe-aura qui attire les ennemis qui le traversent ou qui en sortent et leur occasionne des dommages dans le meilleur élément du lanceur.\n\nLes effets ne peuvent être déclenchés qu'une seule fois par ennemi par tour.\n\nTermine le tour en cours du lanceur.",
       "icon_id": 12623,
       "variant_group": 559,
       "levels": [
@@ -24381,7 +24013,7 @@
             },
             {
               "id": 1091,
-              "value": 3222918,
+              "value": 124,
               "dice_num": 30131,
               "dice_side": 1,
               "duration": 2,
@@ -24398,7 +24030,7 @@
             },
             {
               "id": 1091,
-              "value": 3222918,
+              "value": 124,
               "dice_num": 23847,
               "dice_side": 1,
               "duration": 1,
@@ -24546,7 +24178,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -24578,7 +24210,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -24610,7 +24242,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -24626,7 +24258,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -24642,7 +24274,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }

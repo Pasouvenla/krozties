@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 13,
     "name": "Roublard"
@@ -1809,7 +1809,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 3,
-                "cells": 13,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -1826,7 +1826,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 3,
-                "cells": 13,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -1843,7 +1843,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 3,
-                "cells": 13,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -1860,7 +1860,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 2,
-                "cells": 9,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -1877,7 +1877,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 2,
-                "cells": 9,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -1894,7 +1894,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 2,
-                "cells": 9,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -1911,7 +1911,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -1928,7 +1928,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -1945,7 +1945,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2019,7 +2019,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 3,
-                "cells": 13,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2036,7 +2036,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 3,
-                "cells": 13,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2053,7 +2053,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 3,
-                "cells": 13,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2070,7 +2070,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 2,
-                "cells": 9,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2087,7 +2087,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 2,
-                "cells": 9,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2104,7 +2104,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 2,
-                "cells": 9,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2121,7 +2121,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2138,7 +2138,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2155,7 +2155,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2229,7 +2229,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 3,
-                "cells": 13,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2246,7 +2246,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 3,
-                "cells": 13,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2263,7 +2263,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 3,
-                "cells": 13,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2280,7 +2280,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 2,
-                "cells": 9,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2297,7 +2297,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 2,
-                "cells": 9,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2314,7 +2314,7 @@
                 "shape": "X",
                 "size": 2,
                 "size2": 2,
-                "cells": 9,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2331,7 +2331,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2348,7 +2348,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2365,7 +2365,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3115,7 +3115,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3132,7 +3132,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3149,7 +3149,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3166,7 +3166,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3243,7 +3243,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3260,7 +3260,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3277,7 +3277,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3294,7 +3294,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3371,7 +3371,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3388,7 +3388,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3405,7 +3405,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3422,7 +3422,7 @@
                 "shape": "X",
                 "size": 6,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -4609,7 +4609,7 @@
         "fr": "Poudre",
         "en": "Powder"
       },
-      "description_fr": "Rend une Bombe du lanceur Indéplaçable.\nAjoute 2 Combo à la Bombe :\n• En déclenchant son explosion si elle est détruite.\n• En retirant les effets du sort s'il est lancé sur une autre Bombe.\n\nLes effets sont retirés si la Bombe est déclenchée par un effet d'explosion.",
+      "description_fr": "Rend une Bombe du lanceur Indéplaçable.\nAjoute 2 Combos à la Bombe :\n• En déclenchant son explosion si elle est détruite.\n• En retirant les effets du sort s'il est lancé sur une autre Bombe.\n\nLes effets sont retirés si la Bombe est déclenchée par un effet d'explosion.",
       "icon_id": 12480,
       "variant_group": 473,
       "levels": [
@@ -7348,7 +7348,7 @@
         "fr": "Dernier Souffle",
         "en": "Last Breath"
       },
-      "description_fr": "Réduit la Vitalité maximale du lanceur pour ajouter temporairement 3 Combo à ses Bombes.",
+      "description_fr": "Réduit la Vitalité maximale du lanceur pour ajouter temporairement 3 Combos à ses Bombes.",
       "icon_id": 12482,
       "variant_group": 475,
       "levels": [
@@ -11132,7 +11132,7 @@
         "fr": "Bombe Collante",
         "en": "Sticky Bomb"
       },
-      "description_fr": "Pose une Bombe Collante sur la cible.\nSur une case libre : pose un piège qui pose une Bombe Collante sur l'entité qui le déclenche ou déclenche l'explosion d'une Bombe du lanceur.\n\nLa Bombe peut être activée avec les sorts d'activation ou les explosions de bombe.\nLorsqu'elle est activée, elle occasionne des dommages dans le meilleur élément du lanceur et déclenche l'explosion de ses Bombes en zone.\n\nUne Bombe Collante ne peut pas être appliquée sur une Bombe élémentaire.",
+      "description_fr": "Pose une Bombe Collante sur la cible.\n\nSur une case libre : pose un piège qui pose une Bombe Collante sur l'entité qui le déclenche ou déclenche l'explosion d'une Bombe du lanceur.\n\nLa Bombe peut être activée avec les sorts d'activation ou les explosions de bombe.\nLorsqu'elle est activée, elle occasionne des dommages dans le meilleur élément du lanceur et déclenche l'explosion de ses Bombes en zone.\n\nUne Bombe Collante ne peut pas être appliquée sur une Bombe élémentaire.",
       "icon_id": 12511,
       "variant_group": 473,
       "levels": [
@@ -11167,13 +11167,14 @@
             400,
             950,
             951,
+            1009,
             2794,
             2822
           ],
           "other_effects": [
             {
               "id": 400,
-              "value": 6231403,
+              "value": 576,
               "dice_num": 25582,
               "dice_side": 1,
               "duration": 0,
@@ -11214,10 +11215,27 @@
               "delay": 0,
               "target": "a,A,F99999",
               "zone": {
-                "shape": "P",
-                "size": 1,
+                "shape": "C",
+                "size": 2,
                 "size2": 0,
-                "cells": 1,
+                "cells": 13,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 1009,
+              "value": 0,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0,
+                "cells": 13,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11464,7 +11482,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11481,7 +11499,7 @@
                 "shape": "+",
                 "size": 3,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11515,7 +11533,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11532,7 +11550,7 @@
                 "shape": "+",
                 "size": 3,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11617,7 +11635,7 @@
                 "shape": "#",
                 "size": 1,
                 "size2": 1,
-                "cells": null,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11634,7 +11652,7 @@
                 "shape": "#",
                 "size": 2,
                 "size2": 2,
-                "cells": null,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11651,7 +11669,7 @@
                 "shape": "#",
                 "size": 3,
                 "size2": 3,
-                "cells": null,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11668,7 +11686,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11685,7 +11703,7 @@
                 "shape": "+",
                 "size": 3,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11702,7 +11720,7 @@
                 "shape": "X",
                 "size": 3,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11719,7 +11737,7 @@
                 "shape": "+",
                 "size": 3,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11990,7 +12008,7 @@
         "fr": "Piège Magnétique",
         "en": "Magnetic Trap"
       },
-      "description_fr": "Pose un piège mono-cellule qui attire les cibles, ajoute 1 Combo aux Bombes du lanceur et déclenche leur explosion en zone.",
+      "description_fr": "Pose un piège mono-cellule qui attire les entités, ajoute 1 Combo aux Bombes du lanceur et déclenche leur explosion en zone.",
       "icon_id": 12513,
       "variant_group": 475,
       "levels": [
@@ -12027,7 +12045,7 @@
           "other_effects": [
             {
               "id": 400,
-              "value": 3222918,
+              "value": 336,
               "dice_num": 13485,
               "dice_side": 1,
               "duration": 0,
@@ -12763,7 +12781,7 @@
         "fr": "Imposture",
         "en": "Imposture"
       },
-      "description_fr": "Échange de positions avec la cible et applique l'état Kaboom sur le lanceur.\n• Sur un allié : lui applique également l'état.\n• Sur une Bombe élémentaire du lanceur : ajoute 1 Combo à la Bombe.\nApplique l'état Imposture sur le lanceur et l'allié ciblé au tour suivant, empêchant l'application de l'état Kaboom.\n\nLe Combo et l'état Kaboom ne s'appliquent que si l'échange de positions peut s'effectuer.",
+      "description_fr": "Échange de positions avec la cible et applique l'état Kaboom sur le lanceur.\n• Sur un allié : lui applique également l'état.\n• Sur une Bombe élémentaire du lanceur : ajoute 1 Combo à la Bombe.\nApplique également l'état Imposture sur le lanceur et l'allié ciblé, empêchant l'application de l'état Kaboom.\n\nLe Combo et l'état Kaboom ne s'appliquent que si l'échange de positions peut s'effectuer.",
       "icon_id": 12515,
       "variant_group": 474,
       "levels": [
@@ -12925,8 +12943,8 @@
               "value": 4068,
               "dice_num": 0,
               "dice_side": 0,
-              "duration": 1,
-              "delay": 1,
+              "duration": 2,
+              "delay": 0,
               "target": "C,a,f3112,f3113,f3114,f5161,e6,e7,*e6,*e7,e97,*e97",
               "zone": {
                 "shape": "P",
@@ -12953,7 +12971,7 @@
         "fr": "Mégabombe",
         "en": "Megabomb"
       },
-      "description_fr": "Invoque une Mégabombe contrôlable qui peut occasionner des dommages Neutre et dévorer des Bombes pour augmenter ses dommages.\n\nLorsqu'elle est détruite, elle explose en ajoutant 1 Combo aux Bombes du lanceur et déclenche leur explosion dans un cercle de taille 2.",
+      "description_fr": "Invoque une Mégabombe contrôlable qui peut occasionner des dommages Neutre et dévorer des Bombes pour augmenter ses dommages.\n\nLorsqu'elle est détruite, elle ajoute 1 Combo aux Bombes du lanceur, déclenche leur explosion et explose dans un cercle de taille 2.",
       "icon_id": 12498,
       "variant_group": 466,
       "levels": [
@@ -13522,7 +13540,7 @@
           "other_effects": [
             {
               "id": 950,
-              "value": 56,
+              "value": 269,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
@@ -14191,14 +14209,13 @@
           ],
           "effect_ids": [
             5,
-            97,
-            1160
+            97
           ],
           "other_effects": [
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 14416,
+              "id": 5,
+              "value": 0,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -14208,23 +14225,6 @@
                 "size": 2,
                 "size2": 0,
                 "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14232,9 +14232,9 @@
           ],
           "critical_other_effects": [
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 14416,
+              "id": 5,
+              "value": 0,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -14244,23 +14244,6 @@
                 "size": 2,
                 "size2": 0,
                 "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14339,14 +14322,13 @@
           ],
           "effect_ids": [
             5,
-            97,
-            1160
+            97
           ],
           "other_effects": [
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 14416,
+              "id": 5,
+              "value": 0,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -14356,23 +14338,6 @@
                 "size": 2,
                 "size2": 0,
                 "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14380,9 +14345,9 @@
           ],
           "critical_other_effects": [
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 14416,
+              "id": 5,
+              "value": 0,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -14392,23 +14357,6 @@
                 "size": 2,
                 "size2": 0,
                 "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14487,14 +14435,13 @@
           ],
           "effect_ids": [
             5,
-            97,
-            1160
+            97
           ],
           "other_effects": [
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 14416,
+              "id": 5,
+              "value": 0,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -14504,23 +14451,6 @@
                 "size": 2,
                 "size2": 0,
                 "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14528,9 +14458,9 @@
           ],
           "critical_other_effects": [
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 14416,
+              "id": 5,
+              "value": 0,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -14540,23 +14470,6 @@
                 "size": 2,
                 "size2": 0,
                 "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }

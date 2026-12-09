@@ -5,7 +5,7 @@
 # mécanisme déclaré absent.
 
 schema_version: 1
-game_version: "3.6.12"
+game_version: "3.8.2.5"
 class: sacrieur
 name: { fr: "Sacrieur", en: "Sacrieur" }
 
@@ -547,7 +547,6 @@ spells:
       - "Effet 792 : lance aussi « Berserk », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
     lines: []
     open_questions:
-      - "Effet 333 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
       - "Effet 335 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
       - "Effet 1048 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects:

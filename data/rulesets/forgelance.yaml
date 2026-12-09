@@ -5,7 +5,7 @@
 # mécanisme déclaré absent.
 
 schema_version: 1
-game_version: "3.6.12"
+game_version: "3.8.2.5"
 class: forgelance
 name: { fr: "Forgelance", en: "Forgelance" }
 
@@ -613,7 +613,7 @@ spells:
         at_cap: refresh
   - id: epieu_sismique
     dofusdb_id: 23720
-    name: { fr: "Épieu Sismique", en: "Seismic Pike" }
+    name: { fr: "Épieu Sismique", en: "Seismic Pike" }
     ap_cost: { base: 3 }
     casts_per_turn: 2
     crit: { base_rate: unknown }

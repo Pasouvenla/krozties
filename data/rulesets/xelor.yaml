@@ -3,7 +3,7 @@
 # otherwise.
 
 schema_version: 1
-game_version: "3.6.12"
+game_version: "3.8.2.5"
 class: xelor
 name: { fr: "Xélor", en: "Xelor" }
 

@@ -10,7 +10,7 @@
 # Carcasse, la Puissance d'Arcanin, la Rage et la Forme Bestiale.
 
 schema_version: 1
-game_version: "3.6.12"
+game_version: "3.8.2.5"
 class: ouginak
 name: { fr: "Ouginak", en: "Ouginak" }
 

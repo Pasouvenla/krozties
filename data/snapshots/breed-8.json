@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 8,
     "name": "Iop"
@@ -1977,7 +1977,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -2380,7 +2380,7 @@
         "fr": "Précipitation",
         "en": "Precipitation"
       },
-      "description_fr": "Augmente les PA de l'allié ciblé et lui applique l'état Affaibli.\nRetire des PA non esquivables à cet allié au tour suivant.\n\nL'état n'est pas appliqué sur le lanceur.",
+      "description_fr": "Augmente les PA de l'allié ciblé et lui applique l'état Précipité, l'empêchant d'utiliser son arme.\nRetire des PA non esquivables à cet allié au tour suivant.\n\nL'état n'est pas appliqué sur le lanceur.",
       "icon_id": 12939,
       "variant_group": 456,
       "levels": [
@@ -2437,7 +2437,7 @@
             },
             {
               "id": 950,
-              "value": 42,
+              "value": 151,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
@@ -2545,7 +2545,7 @@
             },
             {
               "id": 950,
-              "value": 42,
+              "value": 151,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
@@ -5224,7 +5224,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5242,7 +5242,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5280,7 +5280,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5298,7 +5298,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5324,7 +5324,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -5394,7 +5394,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -5510,7 +5510,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5528,7 +5528,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5566,7 +5566,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5584,7 +5584,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5610,7 +5610,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -5680,7 +5680,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -5796,7 +5796,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5814,7 +5814,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5852,7 +5852,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5870,7 +5870,7 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -5896,7 +5896,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -5966,7 +5966,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -8795,7 +8795,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10457,7 +10457,7 @@
             },
             {
               "id": 406,
-              "value": 13144,
+              "value": 13154,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 0,
@@ -10510,7 +10510,7 @@
             },
             {
               "id": 406,
-              "value": 13144,
+              "value": 13154,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 0,
@@ -10538,7 +10538,7 @@
         "fr": "Zénith",
         "en": "Zenith"
       },
-      "description_fr": "Occasionne des dommages Air en zone. \nOccasionne des dommages Air supplémentaires en zone selon les PM restants du lanceur.",
+      "description_fr": "Occasionne des dommages Air en zone. \nLa seconde attaque dépend des PM restants du lanceur.",
       "icon_id": 11866,
       "variant_group": 175,
       "levels": [
@@ -10878,7 +10878,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -10916,7 +10916,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -11060,7 +11060,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -11098,7 +11098,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -11114,7 +11114,7 @@
           "other_effects": [
             {
               "id": 950,
-              "value": 657,
+              "value": 7215,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
@@ -11150,7 +11150,7 @@
           "critical_other_effects": [
             {
               "id": 950,
-              "value": 657,
+              "value": 7215,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,

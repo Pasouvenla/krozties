@@ -1,6 +1,23 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Données du jeu",
+          "lignes": [
+            "Les sorts des vingt classes suivent les fichiers du jeu 3.8.2.5 : chiffres, zones, noms et descriptions. 148 sorts changent depuis le relevé précédent, dont le Piège à Fragmentation du Sram, qui frappe désormais aussi toutes les cases autour de la sienne."
+          ]
+        },
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "Les zones en cercle ou en croix qui ne commencent qu'à une certaine distance (Regroupement, Lance-pierre, Miasmes, Botte et 61 autres sorts) ne touchent plus leur centre ni les cases trop proches : elles comptaient jusqu'ici toute la zone."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.20.0",
       "date": "2026-12-09",
       "rubriques": [

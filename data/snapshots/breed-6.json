@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 6,
     "name": "Ecaflip"
@@ -8941,7 +8941,7 @@
         "fr": "Perception",
         "en": "Perception"
       },
-      "description_fr": "Soigne l'allié ciblé pour chaque ennemi dans la zone d'effet et dévoile les invisibles en zone.",
+      "description_fr": "Soigne l'allié ciblé pour chaque ennemi dans la zone d'effet et dévoile les entités invisibles en zone.",
       "icon_id": 12301,
       "variant_group": 52,
       "levels": [
@@ -16681,7 +16681,7 @@
         "fr": "Prédation",
         "en": "Predation"
       },
-      "description_fr": "Érode l'ennemi ciblé et dévoile les invisibles en zone.",
+      "description_fr": "Érode les ennemis et dévoile les entités invisibles en zone.",
       "icon_id": 13319,
       "variant_group": 52,
       "levels": [
@@ -16876,7 +16876,7 @@
               "id": 181,
               "value": 0,
               "dice_num": 5848,
-              "dice_side": 2,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -25827,7 +25827,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 0,
                 "falloff_steps": 4
               }
@@ -25897,7 +25897,7 @@
                 "shape": "X",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 0,
                 "falloff_steps": 4
               }

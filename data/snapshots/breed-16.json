@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 16,
     "name": "Eliotrope"
@@ -169,7 +169,7 @@
         "fr": "Portail",
         "en": "Portal"
       },
-      "description_fr": "Pose un portail.\n\nLorsque plusieurs portails sont actifs, ils permettent de se téléporter ou de projeter des sorts.\nLes dommages et soins des sorts projetés sont augmentés par les portails.\n\nLes dommages et soins finaux du lanceur sont augmentés lorsqu'il projette un sort dans un portail (cumulable 10 fois).\nLes combattants ennemis ne peuvent pas emprunter un portail au premier tour de jeu.",
+      "description_fr": "Pose un portail.\n\nLorsque plusieurs portails sont actifs, ils permettent de se téléporter ou de projeter des sorts.\nLes dommages et soins des sorts projetés par le lanceur sont augmentés par les portails.\n\nLes dommages et soins finaux du lanceur sont augmentés lorsqu'il projette un sort dans un portail (cumulable 10 fois).\nLes combattants ennemis ne peuvent pas emprunter un portail au premier tour de jeu.",
       "icon_id": 12248,
       "variant_group": 431,
       "levels": [
@@ -522,31 +522,13 @@
           ],
           "effect_ids": [
             5,
-            98,
-            1160
+            98
           ],
           "other_effects": [
             {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A,r",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 26192,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -566,23 +548,6 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A,r",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 26192,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -668,31 +633,13 @@
           ],
           "effect_ids": [
             5,
-            98,
-            1160
+            98
           ],
           "other_effects": [
             {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A,r",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 26192,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -712,23 +659,6 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A,r",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 26192,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -814,31 +744,13 @@
           ],
           "effect_ids": [
             5,
-            98,
-            1160
+            98
           ],
           "other_effects": [
             {
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A,r",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 26192,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -858,23 +770,6 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A,r",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 26192,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -7214,7 +7109,7 @@
         "fr": "Errance",
         "en": "Wandering"
       },
-      "description_fr": "Pose un portail.\n\nLorsque plusieurs portails sont actifs, ils permettent de se téléporter ou de projeter des sorts.\nLes dommages et soins des sorts projetés sont augmentés par les portails.\n\nLes dommages et soins finaux du lanceur sont augmentés lorsqu'il projette un sort dans un portail (cumulable 10 fois).\nLes combattants ennemis ne peuvent pas emprunter un portail au premier tour de jeu.",
+      "description_fr": "Pose un portail.\n\nLorsque plusieurs portails sont actifs, ils permettent de se téléporter ou de projeter des sorts.\nLes dommages et soins des sorts projetés par le lanceur sont augmentés par les portails.\n\nLes dommages et soins finaux du lanceur sont augmentés lorsqu'il projette un sort dans un portail (cumulable 10 fois).\nLes combattants ennemis ne peuvent pas emprunter un portail au premier tour de jeu.",
       "icon_id": 12270,
       "variant_group": 431,
       "levels": [

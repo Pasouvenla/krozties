@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 11,
     "name": "Sacrieur"
@@ -3942,7 +3942,7 @@
         "fr": "Mutilation",
         "en": "Mutilation"
       },
-      "description_fr": "Sacrifie une partie de la vie du lanceur pour augmenter sa Puissance.\nÀ chaque début de tour, sacrifie de nouveau une partie de sa vie pour incrémenter son état de Mutilation tant que le sort est actif.\n\nRelancer le sort retire les effets appliqués et lance le sort Coagulation :\n• Applique un bouclier sur le lanceur.\n• Le bouclier est plus important selon l'état de Mutilation.",
+      "description_fr": "Sacrifie une partie de la vie du lanceur pour augmenter sa Puissance.\nÀ chaque début de tour, sacrifie de nouveau une partie de sa vie pour incrémenter son état de Mutilation tant que le sort est actif.\n\nRelancer le sort retire les effets appliqués et lance le sort Coagulation :\n• Applique un bouclier sur le lanceur.\n• Le bouclier est plus important selon l'état de Mutilation.",
       "icon_id": 11934,
       "variant_group": 243,
       "levels": [
@@ -5270,7 +5270,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -5289,7 +5289,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -5571,7 +5571,6 @@
           "normal_lines": [],
           "critical_lines": [],
           "effect_ids": [
-            333,
             335,
             406,
             792,
@@ -5684,10 +5683,10 @@
               }
             },
             {
-              "id": 333,
-              "value": 258,
-              "dice_num": 1,
-              "dice_side": 3170,
+              "id": 335,
+              "value": 3504,
+              "dice_num": 0,
+              "dice_side": 0,
               "duration": -1,
               "delay": 0,
               "target": "C,e1803",
@@ -5787,7 +5786,6 @@
           "normal_lines": [],
           "critical_lines": [],
           "effect_ids": [
-            333,
             335,
             406,
             792,
@@ -5900,10 +5898,10 @@
               }
             },
             {
-              "id": 333,
-              "value": 258,
-              "dice_num": 1,
-              "dice_side": 3170,
+              "id": 335,
+              "value": 3504,
+              "dice_num": 0,
+              "dice_side": 0,
               "duration": -1,
               "delay": 0,
               "target": "C,e1803",
@@ -6163,7 +6161,7 @@
         "fr": "Condensation",
         "en": "Condensation"
       },
-      "description_fr": "Occasionne des dommages Eau aux ennemis et attire les cibles en zone.",
+      "description_fr": "Occasionne des dommages Eau aux ennemis et attire les cibles vers le lanceur en zone.",
       "icon_id": 11941,
       "variant_group": 248,
       "levels": [
@@ -6240,12 +6238,12 @@
           "other_effects": [
             {
               "id": 1160,
-              "value": 0,
+              "value": 999,
               "dice_num": 12771,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
                 "shape": "C",
                 "size": 2,
@@ -6259,15 +6257,15 @@
               "id": 6,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
-                "shape": "P",
-                "size": 1,
+                "shape": "C",
+                "size": 2,
                 "size2": 0,
-                "cells": 1,
+                "cells": 13,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6276,12 +6274,12 @@
           "critical_other_effects": [
             {
               "id": 1160,
-              "value": 0,
+              "value": 999,
               "dice_num": 12771,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
                 "shape": "C",
                 "size": 2,
@@ -6295,15 +6293,15 @@
               "id": 6,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
-                "shape": "P",
-                "size": 1,
+                "shape": "C",
+                "size": 2,
                 "size2": 0,
-                "cells": 1,
+                "cells": 13,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6388,12 +6386,12 @@
           "other_effects": [
             {
               "id": 1160,
-              "value": 0,
+              "value": 999,
               "dice_num": 12771,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
                 "shape": "C",
                 "size": 2,
@@ -6407,15 +6405,15 @@
               "id": 6,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
-                "shape": "P",
-                "size": 1,
+                "shape": "C",
+                "size": 2,
                 "size2": 0,
-                "cells": 1,
+                "cells": 13,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6424,12 +6422,12 @@
           "critical_other_effects": [
             {
               "id": 1160,
-              "value": 0,
+              "value": 999,
               "dice_num": 12771,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
                 "shape": "C",
                 "size": 2,
@@ -6443,15 +6441,15 @@
               "id": 6,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
-                "shape": "P",
-                "size": 1,
+                "shape": "C",
+                "size": 2,
                 "size2": 0,
-                "cells": 1,
+                "cells": 13,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6536,12 +6534,12 @@
           "other_effects": [
             {
               "id": 1160,
-              "value": 0,
+              "value": 999,
               "dice_num": 12771,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
                 "shape": "C",
                 "size": 2,
@@ -6555,15 +6553,15 @@
               "id": 6,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
-                "shape": "P",
-                "size": 1,
+                "shape": "C",
+                "size": 2,
                 "size2": 0,
-                "cells": 1,
+                "cells": 13,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6572,12 +6570,12 @@
           "critical_other_effects": [
             {
               "id": 1160,
-              "value": 0,
+              "value": 999,
               "dice_num": 12771,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
                 "shape": "C",
                 "size": 2,
@@ -6591,15 +6589,15 @@
               "id": 6,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,A",
+              "target": "g,A",
               "zone": {
-                "shape": "P",
-                "size": 1,
+                "shape": "C",
+                "size": 2,
                 "size2": 0,
-                "cells": 1,
+                "cells": 13,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6970,7 +6968,7 @@
         "fr": "Immolation",
         "en": "Immolation"
       },
-      "description_fr": "Sacrifie une partie de la vie du lanceur pour occasionner des dommages Feu en zone.\nLes dommages n'affectent pas le lanceur.",
+      "description_fr": "Sacrifie une partie de la vie du lanceur pour occasionner des dommages Feu en zone.\nLes dommages n'affectent pas le lanceur.",
       "icon_id": 11960,
       "variant_group": 253,
       "levels": [
@@ -7809,7 +7807,7 @@
         "fr": "Entaille",
         "en": "Gash"
       },
-      "description_fr": "Sacrifie une partie de la vie du lanceur pour occasionner des dommages Terre.",
+      "description_fr": "Sacrifie une partie de la vie du lanceur pour occasionner des dommages Terre.",
       "icon_id": 11974,
       "variant_group": 252,
       "levels": [
@@ -7934,7 +7932,7 @@
         "fr": "Carnage",
         "en": "Carnage"
       },
-      "description_fr": "Sacrifie une partie de la vie du lanceur pour occasionner des dommages Air en zone.",
+      "description_fr": "Sacrifie une partie de la vie du lanceur pour occasionner des dommages Air en zone.",
       "icon_id": 11975,
       "variant_group": 256,
       "levels": [
@@ -8548,7 +8546,7 @@
         "fr": "Déchaînement",
         "en": "Clobbering"
       },
-      "description_fr": "Sacrifie une partie de la vie du lanceur pour occasionner des dommages Eau en zone.\nLes dommages n'affectent pas le lanceur.",
+      "description_fr": "Sacrifie une partie de la vie du lanceur pour occasionner des dommages Eau en zone.\nLes dommages n'affectent pas le lanceur.",
       "icon_id": 11955,
       "variant_group": 255,
       "levels": [
@@ -10299,7 +10297,7 @@
         "fr": "Couronne d'Épines",
         "en": "Thorn Crown"
       },
-      "description_fr": "Applique l'état Pesanteur sur les cibles en zone, un bouclier et l'état Couronne d'Épines sur le lanceur :\n• Renvoie 100% des dommages subis en mêlée aux ennemis à son contact.\n\nApplique un bouclier supplémentaire sur le lanceur pour chaque ennemi dans la zone d'effet s'il est en Souffrance 6 ou plus.",
+      "description_fr": "Applique l'état Pesanteur sur les cibles en zone, un bouclier et l'état Couronne d'Épines sur le lanceur :\n• Renvoie les dommages subis en mêlée aux ennemis à son contact.\n\nApplique un bouclier supplémentaire sur le lanceur pour chaque ennemi dans la zone d'effet s'il est en Souffrance 6 ou plus.",
       "icon_id": 12979,
       "variant_group": 250,
       "levels": [
@@ -11389,7 +11387,7 @@
         "fr": "Rituel de Jashin",
         "en": "Jashin Ritual"
       },
-      "description_fr": "Applique l'état Rituel de Jashin sur l'ennemi ciblé et pose un glyphe-aura sous le lanceur qui lui applique l'état et le rend Intaclable.\nTant que le lanceur et la cible sont dans cet état, renvoie la totalité des dommages subis par le lanceur à la cible, et inversement.",
+      "description_fr": "Applique l'état Rituel de Jashin sur l'ennemi ciblé et pose un glyphe-aura sous le lanceur qui lui applique l'état et le rend Intaclable.\nTant que le lanceur et la cible sont dans cet état, renvoie les dommages subis par le lanceur à la cible, et inversement.",
       "icon_id": 11978,
       "variant_group": 258,
       "levels": [
@@ -11514,7 +11512,7 @@
             },
             {
               "id": 1091,
-              "value": 13243184,
+              "value": 322,
               "dice_num": 14002,
               "dice_side": 1,
               "duration": 2,
@@ -11551,7 +11549,6 @@
           "placed_lines": [],
           "placed_critical_lines": [],
           "placed_effect_ids": [
-            333,
             335,
             950,
             1223
@@ -11598,10 +11595,10 @@
               }
             },
             {
-              "id": 333,
-              "value": 1,
-              "dice_num": 1,
-              "dice_side": 1,
+              "id": 335,
+              "value": 1334,
+              "dice_num": 0,
+              "dice_side": 0,
               "duration": 2,
               "target": "c",
               "zone": {
@@ -11615,7 +11612,7 @@
             },
             {
               "id": 335,
-              "value": 1334,
+              "value": 3503,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 2,
@@ -11671,7 +11668,7 @@
         "fr": "Pilori",
         "en": "Pillory"
       },
-      "description_fr": "Applique un bouclier sur l'allié ciblé et applique les états Indéplaçable et Pilori sur la cible :\n• Retire les effets du sort si la cible subit des dommages en mêlée et soigne le lanceur.\n\nLes effets ne peuvent pas être retirés si le lanceur est en Souffrance 6 ou plus.",
+      "description_fr": "Applique un bouclier sur l'allié ciblé et applique les états Indéplaçable et Pilori sur la cible :\n• Retire les effets du sort et soigne le lanceur si la cible subit des dommages en mêlée.\n\nLes effets ne peuvent pas être retirés si le lanceur est en Souffrance 6 ou plus.",
       "icon_id": 12981,
       "variant_group": 250,
       "levels": [
