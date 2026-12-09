@@ -148,6 +148,8 @@ input, textarea, .selectionnable, .selectionnable * { -webkit-user-select: text;
                           border: 0; border-radius: 4px; background: none; font: inherit; text-align: left;
                           cursor: pointer; }
 .panneau-choix > button:hover:not([disabled]) { background: var(--panneau); }
+/* La dernière liste de la barre s'ouvre vers la gauche, sans sortir de la fenêtre. */
+.panneau-choix.a-droite { left: auto; right: 0; max-width: calc(100vw - 2rem); }
 .panneau-choix > button.choisi { background: var(--accent-clair); }
 .panneau-choix > button[disabled] { opacity: .5; cursor: default; }
 .panneau-choix > button span, .option-build { display: grid; line-height: 1.2; }

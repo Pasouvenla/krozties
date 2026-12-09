@@ -202,6 +202,10 @@ pub struct Request {
     /// champs.
     #[serde(default)]
     pub etats_declares: BTreeMap<String, u8>,
+    /// La lignée choisie avant le combat, par son identifiant du jeu (11 à 16) :
+    /// celle du Bellaphone. Absente, aucune n'est comptée.
+    #[serde(default)]
+    pub lignee: Option<u8>,
     /// Jusqu'à combien d'ennemis balayer, pour tracer la courbe ; absent, aucun
     /// balayage. Chaque valeur demande une résolution complète : la rotation optimale
     /// à deux ennemis n'est pas celle à un.
@@ -478,6 +482,14 @@ pub fn to_engine_build(request: &Request, resolved: &Resolved) -> Build {
             .collect(),
         deck: request.deck.clone(),
     }
+}
+
+/// Le compteur que la lignée choisie allume, tout le combat, pour une classe
+/// qui en a. Une lignée que la classe ne connaît pas n'allume rien.
+fn compteur_de_lignee(request: &Request, ruleset: &dofus_ruleset::Ruleset) -> Option<(String, u8)> {
+    let id = request.lignee?;
+    let lignee = ruleset.lineages.iter().find(|l| l.id == id)?;
+    Some((lignee.resource.clone()?, 1))
 }
 
 /// Combien d'ennemis un scénario admet au plus, déclarés ou posés. Le nombre vit
@@ -2074,6 +2086,7 @@ fn preparer(
             .etats_declares
             .iter()
             .map(|(k, v)| (k.clone(), *v))
+            .chain(compteur_de_lignee(request, &ruleset))
             .collect(),
         reach,
         starting_turn_is_odd: true,
@@ -2897,6 +2910,13 @@ pub fn classes_json() -> Result<String, String> {
                     "defaut": r.default,
                     "aide": r.note.clone().unwrap_or_default(),
                 }))
+                .collect::<Vec<_>>(),
+            // Les lignées que la classe choisit avant le combat : la barre du
+            // personnage en fait une liste. Vide pour les autres classes.
+            "lignees": ruleset
+                .lineages
+                .iter()
+                .map(|l| serde_json::json!({ "id": l.id, "nom": l.name.fr, "effet": l.summary.fr }))
                 .collect::<Vec<_>>(),
             // Les mécaniques coûteuses de cette classe, comptées d'office : la
             // page n'en tire que la case du calcul exhaustif. Vide pour quinze
@@ -6030,6 +6050,51 @@ mod tests {
         assert!((avec[0] - sans[0]).abs() < 0.01, "la première sans bonus : {avec:?} / {sans:?}");
         assert!((avec[1] - armee[1]).abs() < 0.01, "la seconde à +100 : {avec:?} / {armee:?}");
         assert!(avec[1] > avec[0] + 1.0, "{avec:?}");
+    }
+
+    /// Un Bellaphone sans équipement, sa lignée choisie ou non, sur trois tours.
+    fn bellaphone(lignee: Option<u8>) -> Outcome {
+        let r: Request = serde_json::from_value(serde_json::json!({
+            "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": 3,
+            "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+            "deck": ["reminiscence", "barkhane", "chant_des_sirenes", "zephyr", "plongeon"],
+            "lignee": lignee,
+        }))
+        .unwrap();
+        run(&r).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// Les PA du premier tour : ceux dépensés et ceux qui restent.
+    fn pa_du_premier_tour(o: &Outcome) -> i32 {
+        let t = &o.solution.turns[0];
+        t.casts.iter().map(|c| i32::from(c.ap_cost)).sum::<i32>() + i32::from(t.ap_left)
+    }
+
+    /// Chaque lignée change ce que dit sa Bellaura, et rien d'autre : Ébène
+    /// multiplie tout par 1,07, Pourpre ajoute de la Puissance, Ocre un PA,
+    /// Turquoise du critique. Ivoire, Émeraude et une lignée inconnue ne
+    /// changent rien.
+    #[test]
+    fn la_lignee_choisie_allume_sa_bellaura() {
+        let sans = bellaphone(None);
+        let total = |o: &Outcome| o.solution.total.as_f64();
+        let ebene = bellaphone(Some(11));
+        let lancers = |o: &Outcome| -> Vec<(String, f64)> {
+            o.solution.turns.iter().flat_map(|t| t.casts.iter().map(|c| (c.spell.clone(), c.damage.as_f64()))).collect()
+        };
+        // La même rotation, chaque coup multiplié par 1,07 puis arrondi vers le
+        // bas, comme en jeu : un point de moins au plus.
+        let (avant, apres) = (lancers(&sans), lancers(&ebene));
+        assert_eq!(avant.iter().map(|l| &l.0).collect::<Vec<_>>(), apres.iter().map(|l| &l.0).collect::<Vec<_>>());
+        for ((sort, x), (_, y)) in avant.iter().zip(&apres) {
+            assert!(*y <= x * 1.07 + 1e-9 && *y > x * 1.07 - 1.0, "Ébène, {sort} : {x} puis {y}");
+        }
+        assert!(total(&bellaphone(Some(14))) > total(&sans), "Pourpre");
+        assert!(total(&bellaphone(Some(15))) > total(&sans), "Turquoise");
+        assert_eq!(pa_du_premier_tour(&bellaphone(Some(16))), pa_du_premier_tour(&sans) + 1, "Ocre");
+        for neutre in [12, 13, 99] {
+            assert_eq!(total(&bellaphone(Some(neutre))), total(&sans), "lignée {neutre}");
+        }
     }
 }
 

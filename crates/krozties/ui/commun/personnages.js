@@ -97,6 +97,13 @@ export function courant(d) {
   return b ? { perso: p, build: b } : null;
 }
 
+/// La lignée du personnage chargé, pour une classe qui en choisit une avant
+/// le combat ; nulle sinon.
+export function ligneeCourante() {
+  const c = courant(lire());
+  return (c && c.perso.lignee) || null;
+}
+
 /// Les éléments d'un build résolu : ceux dont la caractéristique atteint les
 /// trois quarts de la plus haute, hors Neutre.
 export function elementsDe(resolu) {

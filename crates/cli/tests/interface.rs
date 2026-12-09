@@ -203,12 +203,14 @@ fn chaque_outil_s_affiche_sans_erreur() {
         "{r}"
     );
     // Le build du Crâ copié sur un Bellaphone : il en prend la classe, garde
-    // celle de DofusBook pour sa mise à jour, et la barre le nomme.
+    // celle de DofusBook pour sa mise à jour, et la barre le nomme, avec sa
+    // lignée à choisir parmi six ; choisie, elle se garde.
     assert_eq!(
         r["copieBuild"],
         serde_json::json!({
-            "classe": 21, "classeDofusbook": 9, "barre": ["Lyra · Bellaphone 200", "Essai"],
+            "classe": 21, "classeDofusbook": 9, "barre": ["Lyra · Bellaphone 200", "Essai", "à choisir"],
             "message": "« Essai » copié depuis Pyrus et chargé.",
+            "lignee": { "choix": 6, "barre": "Ocre", "gardee": 16 },
         }),
         "{r}"
     );

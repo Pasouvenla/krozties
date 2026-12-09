@@ -1,15 +1,107 @@
 # Bellaphone.
 #
 # Première version : la Bellaura est tenue à sa taille de départ, 2. Ce qu'elle
-# change pendant le tour, les cibles à l'intérieur et la lignée draconique ne
-# sont pas encore modélisés : la page des données manquantes les liste.
+# change pendant le tour et les cibles à l'intérieur ne sont pas encore
+# modélisés : la page des données manquantes les liste. La lignée, choisie avant
+# le combat, allume l'un des compteurs ci-dessous pour tout le combat.
 
 schema_version: 1
 game_version: "3.8.2.5"
 class: bellaphone
 name: { fr: "Bellaphone", en: "Bellaphone" }
 
-resources: []
+resources:
+  # Les Bellauras des lignées (sorts 33270 à 33275) : posée avant le combat,
+  # l'aura entoure le lanceur du premier au dernier tour. Quatre changent ses
+  # dégâts ; le choix de la lignée allume la sienne (voir `lineages`).
+  - id: bellaura_ebene
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    dofusdb_source: 33270
+    modifies_damage:
+      # Effet 1163, « Dommages subis x107 % », sur les ennemis dans la
+      # Bellaura : un multiplicateur, donc tout à la fin du calcul.
+      - kind: final_multiplier
+        percent: 107
+    note: |
+      Les ennemis dans la Bellaura Ébène subissent 7 % de dommages en plus. Toutes vos cibles y sont comptées.
+
+  - id: bellaura_pourpre
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    dofusdb_source: 33272
+    modifies_damage:
+      # Effet 138, `diceNum` 80, sur le lanceur (cible « c »).
+      - kind: characteristic
+        amount: 80
+    note: |
+      La Bellaura Pourpre donne 80 Puissance au lanceur et à ses alliés.
+
+  - id: bellaura_ocre
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    dofusdb_source: 33273
+    # Effet 111, `diceNum` 1, sur le lanceur.
+    grants_ap: 1
+    note: |
+      La Bellaura Ocre donne 1 PA au lanceur et à ses alliés.
+
+  - id: bellaura_turquoise
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    dofusdb_source: 33274
+    modifies_damage:
+      # Effet 115, `diceNum` 10 : dix points de taux de coup critique.
+      - kind: critical_rate
+        percent: 10
+    note: |
+      La Bellaura Turquoise donne 10 % de critique au lanceur et à ses alliés.
+
+# Dans l'ordre des sorts du jeu (33262 à 33267). L'identifiant est la valeur
+# de l'aura, effet 403.
+lineages:
+  - id: 11
+    name: { fr: "Ébène", en: "Ebony" }
+    summary:
+      fr: "+40 Fuite. Ennemis dans la Bellaura : dommages subis ×1,07, comptés sur toutes vos cibles."
+      en: "+40 Dodge. Enemies in the Bellaura: damage taken ×1.07, counted on every target."
+    resource: bellaura_ebene
+  - id: 12
+    name: { fr: "Ivoire", en: "Ivory" }
+    summary:
+      fr: "+4 % de résistances. Ennemis dans la Bellaura : −6 PO."
+      en: "+4% resistances. Enemies in the Bellaura: −6 range."
+  - id: 14
+    name: { fr: "Pourpre", en: "Crimson" }
+    summary:
+      fr: "+80 Puissance. Ennemis dans la Bellaura : soins reçus ×0,7."
+      en: "+80 Power. Enemies in the Bellaura: heals received ×0.7."
+    resource: bellaura_pourpre
+  - id: 16
+    name: { fr: "Ocre", en: "Ochre" }
+    summary:
+      fr: "+1 PA. Ennemis dans la Bellaura : −20 % de Fuite."
+      en: "+1 AP. Enemies in the Bellaura: −20% Dodge."
+    resource: bellaura_ocre
+  - id: 15
+    name: { fr: "Turquoise", en: "Turquoise" }
+    summary:
+      fr: "+10 % de critique. Un allié qui frappe un ennemi dans la Bellaura se soigne de 10 % des dommages."
+      en: "+10% critical. An ally hitting an enemy in the Bellaura heals for 10% of the damage."
+    resource: bellaura_turquoise
+  - id: 13
+    name: { fr: "Émeraude", en: "Emerald" }
+    summary:
+      fr: "Bouclier en fin de tour. Ennemis dans la Bellaura : 10 % d'érosion."
+      en: "Shield at the end of the turn. Enemies in the Bellaura: 10% erosion."
 
 spells:
   - id: reminiscence
