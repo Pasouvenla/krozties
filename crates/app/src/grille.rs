@@ -1433,12 +1433,12 @@ mod tests {
 
     /// Un sort qui frappe par l'état qu'il pose se dessine aussi, par la zone de ce
     /// poison ou de ce glyphe : Terre Brûlée du Féca pose un glyphe carré de 25
-    /// cases, les Miasmes du Sadida un poison en cercle de 13, l'Arsenic du Sram un
-    /// poison sur une case.
+    /// cases, les Miasmes du Sadida un poison en cercle de 2 sans la case du
+    /// lanceur, soit 12, l'Arsenic du Sram un poison sur une case.
     #[test]
     fn un_sort_qui_frappe_par_son_etat_se_dessine() {
         for (classe, sort, forme, cases) in
-            [(1, "terre_brulee", "G", 25), (10, "miasmes", "C", 13), (4, "arsenic", "P", 1)]
+            [(1, "terre_brulee", "G", 25), (10, "miasmes", "C", 12), (4, "arsenic", "P", 1)]
         {
             let vu = apercu(&sur_carte(classe, sort, (-3, 0), (0, 0), vec![(0, 0)], None));
             let s = &vu["sorts"][0];

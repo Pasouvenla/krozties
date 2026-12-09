@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 7,
     "name": "Eniripsa"
@@ -2519,7 +2519,7 @@
               "id": 1011,
               "value": 0,
               "dice_num": 7375,
-              "dice_side": 3,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -2693,7 +2693,7 @@
               "id": 1011,
               "value": 0,
               "dice_num": 7377,
-              "dice_side": 2,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -2855,7 +2855,7 @@
               "id": 1011,
               "value": 0,
               "dice_num": 7377,
-              "dice_side": 3,
+              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -3029,7 +3029,7 @@
               "id": 1011,
               "value": 0,
               "dice_num": 7376,
-              "dice_side": 3,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -3203,7 +3203,7 @@
               "id": 1011,
               "value": 0,
               "dice_num": 7379,
-              "dice_side": 3,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -3832,7 +3832,7 @@
         "fr": "Mot d'Amitié",
         "en": "Friendship Word"
       },
-      "description_fr": "Invoque un Lapino maîtrisable qui peut soigner ou appliquer un bouclier.\nIl peut également se transformer s'il est dans l'état Contrôlé pour occasionner des dommages dans l'élément de l'{{spell,25930,1::Alchi-Rhétorique}}.\n\nLe Lapino est téléporté et immobilisé sur la case ciblée si le sort est relancé quand il est en vie.\n\nÀ sa mort, le lanceur pose un glyphe sous le Lapino qui occasionne des dommages aux ennemis ou soigne les alliés dans le meilleur élément du lanceur et le temps de relance du sort est fixé à 2 tours.",
+      "description_fr": "Invoque un Lapino maîtrisable qui peut soigner ou appliquer un bouclier.\nIl peut également se transformer s'il est dans l'état Contrôlé pour occasionner des dommages dans l'élément de l'{{spell,25930,1::Alchi-Rhétorique}}.\n\nLe Lapino est téléporté et immobilisé sur la case ciblée si le sort est relancé quand il est en vie.\n\nÀ sa mort, le lanceur pose un glyphe sous le Lapino qui occasionne des dommages aux ennemis ou soigne les alliés dans son meilleur élément et le temps de relance du sort est fixé à 2 tours.",
       "icon_id": 12856,
       "variant_group": 75,
       "levels": [
@@ -3943,7 +3943,7 @@
             },
             {
               "id": 401,
-              "value": 15407341,
+              "value": 96,
               "dice_num": 25948,
               "dice_side": 1,
               "duration": 2,
@@ -3960,9 +3960,9 @@
             },
             {
               "id": 402,
-              "value": 15407341,
-              "dice_num": 25948,
-              "dice_side": 2,
+              "value": 96,
+              "dice_num": 33165,
+              "dice_side": 1,
               "duration": 2,
               "delay": 0,
               "target": "a,A,*E4252",
@@ -4150,9 +4150,9 @@
             },
             {
               "id": 401,
-              "value": 15407341,
+              "value": 96,
               "dice_num": 25948,
-              "dice_side": 3,
+              "dice_side": 2,
               "duration": 2,
               "delay": 0,
               "target": "a,A,*E4253",
@@ -4167,9 +4167,9 @@
             },
             {
               "id": 402,
-              "value": 15407341,
-              "dice_num": 25948,
-              "dice_side": 4,
+              "value": 96,
+              "dice_num": 33165,
+              "dice_side": 2,
               "duration": 2,
               "delay": 0,
               "target": "a,A,*E4253",
@@ -4357,9 +4357,9 @@
             },
             {
               "id": 401,
-              "value": 15407341,
+              "value": 96,
               "dice_num": 25948,
-              "dice_side": 5,
+              "dice_side": 3,
               "duration": 2,
               "delay": 0,
               "target": "a,A,*E4254",
@@ -4374,9 +4374,9 @@
             },
             {
               "id": 402,
-              "value": 15407341,
-              "dice_num": 25948,
-              "dice_side": 6,
+              "value": 96,
+              "dice_num": 33165,
+              "dice_side": 3,
               "duration": 2,
               "delay": 0,
               "target": "a,A,*E4254",
@@ -4506,7 +4506,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -4524,7 +4524,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -4542,7 +4542,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -4560,7 +4560,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -4818,7 +4818,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -4836,7 +4836,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -4854,7 +4854,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -4872,7 +4872,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -5460,7 +5460,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -5498,7 +5498,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -5593,7 +5593,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -5697,7 +5697,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -5781,7 +5781,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -5819,7 +5819,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -5914,7 +5914,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6018,7 +6018,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8645,7 +8645,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8665,7 +8665,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8691,7 +8691,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8708,7 +8708,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -8727,7 +8727,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8744,7 +8744,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -8793,7 +8793,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8813,7 +8813,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8839,7 +8839,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8856,7 +8856,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -8875,7 +8875,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8892,7 +8892,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -8941,7 +8941,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8961,7 +8961,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
                 "size2": 1
@@ -8987,7 +8987,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -9004,7 +9004,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -9023,7 +9023,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -9040,7 +9040,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -9155,7 +9155,7 @@
             },
             {
               "id": 1091,
-              "value": 10902314,
+              "value": 113,
               "dice_num": 25909,
               "dice_side": 1,
               "duration": 1,
@@ -9208,7 +9208,7 @@
             },
             {
               "id": 1091,
-              "value": 10902314,
+              "value": 113,
               "dice_num": 25909,
               "dice_side": 1,
               "duration": 1,
@@ -9287,6 +9287,38 @@
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
+            },
+            {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 25926,
+              "dice_side": 1,
+              "duration": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "O",
+                "size": 3,
+                "size2": 0,
+                "cells": 12,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 950,
+              "value": 4440,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 2,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
             }
           ]
         }
@@ -9298,7 +9330,7 @@
         "fr": "Mot Furieux",
         "en": "Furious Word"
       },
-      "description_fr": "Occasionne des dommages Terre aux ennemis et repousse les cibles en zone.",
+      "description_fr": "Occasionne des dommages Terre aux ennemis et repousse les cibles vers les extrémités en zone.",
       "icon_id": 12902,
       "variant_group": 83,
       "levels": [
@@ -13630,7 +13662,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -13700,7 +13732,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -13847,7 +13879,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -13917,7 +13949,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -14554,7 +14586,7 @@
             },
             {
               "id": 402,
-              "value": 15407341,
+              "value": 181,
               "dice_num": 25892,
               "dice_side": 1,
               "duration": 1,
@@ -14571,7 +14603,7 @@
             },
             {
               "id": 1091,
-              "value": 15407341,
+              "value": 181,
               "dice_num": 25893,
               "dice_side": 1,
               "duration": 1,
@@ -17889,7 +17921,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -17976,7 +18008,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }

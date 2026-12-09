@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 9,
     "name": "Crâ"
@@ -1634,7 +1634,7 @@
         "fr": "Pluie de Flèches",
         "en": "Raining Arrows"
       },
-      "description_fr": "Retire de l'Esquive PM et occasionne des dommages Air en zone.\nN'affecte pas le lanceur.\n\nLes effets sont relancés à partir de la case ciblée au tour suivant.",
+      "description_fr": "Retire de l'Esquive PM et occasionne des dommages Air en zone.\nLes dommages de zone ne sont pas dégressifs.\nN'affecte pas le lanceur.\n\nLes effets sont relancés à partir de la case ciblée au tour suivant.",
       "icon_id": 15412,
       "variant_group": 706,
       "levels": [
@@ -1706,8 +1706,8 @@
           "effect_ids": [
             98,
             163,
-            1091,
-            2794
+            2794,
+            4074
           ],
           "other_effects": [
             {
@@ -1745,8 +1745,8 @@
               }
             },
             {
-              "id": 1091,
-              "value": 3524728,
+              "id": 4074,
+              "value": 175,
               "dice_num": 32481,
               "dice_side": 3,
               "duration": 1,
@@ -1815,8 +1815,8 @@
               }
             },
             {
-              "id": 1091,
-              "value": 3524728,
+              "id": 4074,
+              "value": 175,
               "dice_num": 32481,
               "dice_side": 3,
               "duration": 1,
@@ -1851,35 +1851,9 @@
           ],
           "placed_lines": [],
           "placed_critical_lines": [],
-          "placed_effect_ids": [
-            666
-          ],
-          "placed_trigger_zone": {
-            "shape": "C",
-            "size": 3,
-            "size2": 0,
-            "cells": 25,
-            "falloff_percent": 10,
-            "falloff_steps": 4
-          },
-          "placed_effects": [
-            {
-              "id": 666,
-              "value": 0,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            }
-          ]
+          "placed_effect_ids": [],
+          "placed_trigger_zone": null,
+          "placed_effects": []
         }
       ]
     },
@@ -2294,7 +2268,7 @@
         "fr": "Flèche Persécutrice",
         "en": "Persecuting Arrow"
       },
-      "description_fr": "Vole de la vie dans l'élément Air.\nOccasionne des dommages Air au tour suivant si la cible n'est pas dans la ligne de vue du lanceur.",
+      "description_fr": "Vole de la vie dans l'élément Air.\nOccasionne également des dommages Air à retardement si la cible n'est pas dans la ligne de vue du lanceur.",
       "icon_id": 15255,
       "variant_group": 700,
       "levels": [
@@ -2676,7 +2650,7 @@
         "fr": "Flèche Glacée",
         "en": "Frozen Arrow"
       },
-      "description_fr": "Retire des PA et occasionne des dommages Eau.\nLes dommages du sort sont augmentés après son utilisation.",
+      "description_fr": "Retire des PA et occasionne des dommages Eau.\nLes dommages du sort sont augmentés après chaque lancer (cumulable 2 fois).",
       "icon_id": 13032,
       "variant_group": 693,
       "levels": [
@@ -2713,7 +2687,7 @@
                 12,
                 14
               ],
-              "order": 1,
+              "order": 2,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -2733,7 +2707,7 @@
                 15,
                 17
               ],
-              "order": 4,
+              "order": 7,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -2748,7 +2722,9 @@
           "effect_ids": [
             96,
             293,
-            1079
+            792,
+            1079,
+            1160
           ],
           "other_effects": [
             {
@@ -2769,11 +2745,45 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 293,
-              "value": 4,
+              "value": 3,
               "dice_num": 32435,
               "dice_side": 0,
               "duration": 3,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 792,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 2,
+              "duration": 0,
               "delay": 0,
               "target": "C",
               "zone": {
@@ -2805,11 +2815,45 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 293,
-              "value": 4,
+              "value": 3,
               "dice_num": 32435,
               "dice_side": 0,
               "duration": 3,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 792,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 2,
+              "duration": 0,
               "delay": 0,
               "target": "C",
               "zone": {
@@ -2861,7 +2905,7 @@
                 16,
                 19
               ],
-              "order": 1,
+              "order": 2,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -2881,7 +2925,7 @@
                 20,
                 23
               ],
-              "order": 4,
+              "order": 7,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -2896,7 +2940,9 @@
           "effect_ids": [
             96,
             293,
-            1079
+            792,
+            1079,
+            1160
           ],
           "other_effects": [
             {
@@ -2917,11 +2963,45 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 293,
-              "value": 6,
+              "value": 4,
               "dice_num": 32435,
               "dice_side": 0,
               "duration": 3,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 792,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 3,
+              "duration": 0,
               "delay": 0,
               "target": "C",
               "zone": {
@@ -2953,11 +3033,45 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 293,
-              "value": 6,
+              "value": 4,
               "dice_num": 32435,
               "dice_side": 0,
               "duration": 3,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 792,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 3,
+              "duration": 0,
               "delay": 0,
               "target": "C",
               "zone": {
@@ -3009,7 +3123,7 @@
                 21,
                 24
               ],
-              "order": 1,
+              "order": 2,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -3029,7 +3143,7 @@
                 25,
                 29
               ],
-              "order": 4,
+              "order": 7,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -3044,7 +3158,9 @@
           "effect_ids": [
             96,
             293,
-            1079
+            792,
+            1079,
+            1160
           ],
           "other_effects": [
             {
@@ -3065,11 +3181,45 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 293,
-              "value": 8,
+              "value": 5,
               "dice_num": 32435,
               "dice_side": 0,
               "duration": 3,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 792,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 4,
+              "duration": 0,
               "delay": 0,
               "target": "C",
               "zone": {
@@ -3101,11 +3251,45 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 1,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 293,
-              "value": 8,
+              "value": 5,
               "dice_num": 32435,
               "dice_side": 0,
               "duration": 3,
+              "delay": 0,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 792,
+              "value": 999,
+              "dice_num": 32998,
+              "dice_side": 4,
+              "duration": 0,
               "delay": 0,
               "target": "C",
               "zone": {
@@ -3588,7 +3772,7 @@
         "fr": "Œil de Taupe",
         "en": "Bat's Eye"
       },
-      "description_fr": "Dévoile les invisibles, retire de la Portée et vole de la vie dans l'élément Eau en zone.",
+      "description_fr": "Dévoile les entités invisibles, retire de la Portée et vole de la vie dans l'élément Eau en zone.",
       "icon_id": 11883,
       "variant_group": 706,
       "levels": [
@@ -5257,32 +5441,14 @@
           ],
           "effect_ids": [
             5,
-            99,
-            1160
+            99
           ],
           "other_effects": [
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32463,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
             {
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -5298,27 +5464,10 @@
           ],
           "critical_other_effects": [
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32463,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -5405,32 +5554,14 @@
           ],
           "effect_ids": [
             5,
-            99,
-            1160
+            99
           ],
           "other_effects": [
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32463,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
             {
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -5446,27 +5577,10 @@
           ],
           "critical_other_effects": [
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32463,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -5553,32 +5667,14 @@
           ],
           "effect_ids": [
             5,
-            99,
-            1160
+            99
           ],
           "other_effects": [
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32463,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
             {
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -5594,27 +5690,10 @@
           ],
           "critical_other_effects": [
             {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32463,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -5697,11 +5776,11 @@
                 9,
                 11
               ],
-              "order": 6,
+              "order": 7,
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -5717,7 +5796,7 @@
                 12,
                 14
               ],
-              "order": 9,
+              "order": 10,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -5735,11 +5814,11 @@
                 12,
                 14
               ],
-              "order": 13,
+              "order": 15,
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -5809,6 +5888,23 @@
               "id": 1160,
               "value": 999,
               "dice_num": 32451,
+              "dice_side": 13,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32451,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -5834,7 +5930,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -5896,6 +5992,23 @@
               "id": 1160,
               "value": 999,
               "dice_num": 32451,
+              "dice_side": 13,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32451,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -5921,7 +6034,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -5984,11 +6097,11 @@
                 11,
                 14
               ],
-              "order": 6,
+              "order": 7,
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6004,7 +6117,7 @@
                 15,
                 18
               ],
-              "order": 9,
+              "order": 10,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -6022,11 +6135,11 @@
                 15,
                 18
               ],
-              "order": 13,
+              "order": 15,
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6077,10 +6190,27 @@
             },
             {
               "id": 950,
-              "value": 656,
+              "value": 7198,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32451,
+              "dice_side": 14,
+              "duration": 0,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -6121,7 +6251,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6164,10 +6294,27 @@
             },
             {
               "id": 950,
-              "value": 656,
+              "value": 7198,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32451,
+              "dice_side": 14,
+              "duration": 0,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -6208,7 +6355,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6271,11 +6418,11 @@
                 14,
                 17
               ],
-              "order": 6,
+              "order": 7,
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6291,7 +6438,7 @@
                 18,
                 21
               ],
-              "order": 9,
+              "order": 10,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -6309,11 +6456,11 @@
                 18,
                 21
               ],
-              "order": 13,
+              "order": 15,
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6364,10 +6511,27 @@
             },
             {
               "id": 950,
-              "value": 656,
+              "value": 7199,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32451,
+              "dice_side": 15,
+              "duration": 0,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -6408,7 +6572,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6451,10 +6615,27 @@
             },
             {
               "id": 950,
-              "value": 656,
+              "value": 7199,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32451,
+              "dice_side": 15,
+              "duration": 0,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -6495,7 +6676,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6755,7 +6936,7 @@
         "fr": "Flèche Dévorante",
         "en": "Devouring Arrow"
       },
-      "description_fr": "Vole de la vie dans l'élément Feu.\nN'affecte pas le lanceur.\nLe vol de vie est plus important après chaque lancer sur un même ennemi.\n\nOccasionne également des dommages Feu à l'ennemi initial si le sort est lancé sur une autre cible, ou dans les prochains tours s'il n'est pas relancé.\nLes dommages sont plus importants selon le nombre de lancers effectués sur un même ennemi.",
+      "description_fr": "Vole de la vie dans l'élément Feu.\nN'affecte pas le lanceur.\nLe vol de vie est plus important après chaque lancer sur un même ennemi.\n\nOccasionne également des dommages Feu à l'ennemi initial si le sort est lancé sur une autre cible, ou à retardement s'il n'est pas relancé.\nLes dommages sont plus importants selon le nombre de lancers effectués sur un même ennemi.",
       "icon_id": 15195,
       "variant_group": 713,
       "levels": [
@@ -6904,10 +7085,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E573"
             },
@@ -6940,10 +7121,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E574"
             },
@@ -6994,10 +7175,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E662"
             }
@@ -7122,10 +7303,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E573"
             },
@@ -7158,10 +7339,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E574"
             },
@@ -7212,10 +7393,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E662"
             }
@@ -7655,10 +7836,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E573"
             },
@@ -7691,10 +7872,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E574"
             },
@@ -7745,10 +7926,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E662"
             }
@@ -7873,10 +8054,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E573"
             },
@@ -7909,10 +8090,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E574"
             },
@@ -7963,10 +8144,10 @@
               "zone": {
                 "shape": "C",
                 "size": 63,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0,
-                "size2": 0
+                "size2": 1
               },
               "target": "A,E662"
             }
@@ -8626,7 +8807,7 @@
         "fr": "Flèche Éclatante",
         "en": "Radiant Arrow"
       },
-      "description_fr": "Vole de la vie dans l'élément Feu aux ennemis et repousse les cibles depuis le centre en zone.",
+      "description_fr": "Vole de la vie dans l'élément Feu aux ennemis et repousse les cibles vers les extrémités en zone.",
       "icon_id": 15403,
       "variant_group": 701,
       "levels": [
@@ -8709,10 +8890,10 @@
               "delay": 0,
               "target": "a,A",
               "zone": {
-                "shape": "#",
+                "shape": "+",
                 "size": 1,
                 "size2": 0,
-                "cells": null,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8728,10 +8909,10 @@
               "delay": 0,
               "target": "a,A",
               "zone": {
-                "shape": "#",
+                "shape": "+",
                 "size": 1,
                 "size2": 0,
-                "cells": null,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8822,10 +9003,10 @@
               "delay": 0,
               "target": "a,A",
               "zone": {
-                "shape": "#",
+                "shape": "+",
                 "size": 1,
                 "size2": 0,
-                "cells": null,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8841,10 +9022,10 @@
               "delay": 0,
               "target": "a,A",
               "zone": {
-                "shape": "#",
+                "shape": "+",
                 "size": 1,
                 "size2": 0,
-                "cells": null,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -9093,7 +9274,7 @@
         "fr": "Flèche d'Abolition",
         "en": "Abolition Arrow"
       },
-      "description_fr": "Vole de la vie dans l'élément Terre.\nLes dommages sont plus importants sur les cibles ayant du bouclier.\n\nLa taille de la zone est augmentée après chaque lancer pour le tour en cours.",
+      "description_fr": "Vole de la vie dans l'élément Terre en zone.\nLes dommages sont plus importants sur les cibles ayant du bouclier.\n\nLa taille de la zone est augmentée après chaque lancer pour le tour en cours.",
       "icon_id": 15430,
       "variant_group": 700,
       "levels": [
@@ -9132,9 +9313,9 @@
               ],
               "order": 0,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9150,9 +9331,9 @@
               ],
               "order": 1,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9186,9 +9367,9 @@
               ],
               "order": 3,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9204,9 +9385,9 @@
               ],
               "order": 4,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9242,9 +9423,9 @@
               ],
               "order": 10,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9260,9 +9441,9 @@
               ],
               "order": 11,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9296,9 +9477,9 @@
               ],
               "order": 13,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9314,9 +9495,9 @@
               ],
               "order": 14,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9529,9 +9710,9 @@
               ],
               "order": 0,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9547,9 +9728,9 @@
               ],
               "order": 1,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9583,9 +9764,9 @@
               ],
               "order": 3,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9601,9 +9782,9 @@
               ],
               "order": 4,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9639,9 +9820,9 @@
               ],
               "order": 10,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9657,9 +9838,9 @@
               ],
               "order": 11,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9693,9 +9874,9 @@
               ],
               "order": 13,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9711,9 +9892,9 @@
               ],
               "order": 14,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9926,9 +10107,9 @@
               ],
               "order": 0,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9944,9 +10125,9 @@
               ],
               "order": 1,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9980,9 +10161,9 @@
               ],
               "order": 3,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -9998,9 +10179,9 @@
               ],
               "order": 4,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -10036,9 +10217,9 @@
               ],
               "order": 10,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -10054,9 +10235,9 @@
               ],
               "order": 11,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -10090,9 +10271,9 @@
               ],
               "order": 13,
               "zone": {
-                "shape": "P",
+                "shape": "X",
                 "size": 1,
-                "cells": 1,
+                "cells": 5,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -10108,9 +10289,9 @@
               ],
               "order": 14,
               "zone": {
-                "shape": "X",
+                "shape": "G",
                 "size": 1,
-                "cells": 5,
+                "cells": 9,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 0
@@ -10372,7 +10553,7 @@
           "other_effects": [
             {
               "id": 293,
-              "value": 4,
+              "value": 3,
               "dice_num": 32454,
               "dice_side": 0,
               "duration": 1,
@@ -10391,7 +10572,7 @@
           "critical_other_effects": [
             {
               "id": 293,
-              "value": 4,
+              "value": 3,
               "dice_num": 32454,
               "dice_side": 0,
               "duration": 1,
@@ -10485,7 +10666,7 @@
           "other_effects": [
             {
               "id": 293,
-              "value": 5,
+              "value": 4,
               "dice_num": 32454,
               "dice_side": 0,
               "duration": 1,
@@ -10504,7 +10685,7 @@
           "critical_other_effects": [
             {
               "id": 293,
-              "value": 5,
+              "value": 4,
               "dice_num": 32454,
               "dice_side": 0,
               "duration": 1,
@@ -10598,7 +10779,7 @@
           "other_effects": [
             {
               "id": 293,
-              "value": 6,
+              "value": 5,
               "dice_num": 32454,
               "dice_side": 0,
               "duration": 1,
@@ -10617,7 +10798,7 @@
           "critical_other_effects": [
             {
               "id": 293,
-              "value": 6,
+              "value": 5,
               "dice_num": 32454,
               "dice_side": 0,
               "duration": 1,
@@ -10724,7 +10905,7 @@
             {
               "id": 1041,
               "value": 0,
-              "dice_num": 3,
+              "dice_num": 1,
               "dice_side": 0,
               "duration": 0,
               "delay": 0,
@@ -10743,7 +10924,7 @@
             {
               "id": 1041,
               "value": 0,
-              "dice_num": 3,
+              "dice_num": 1,
               "dice_side": 0,
               "duration": 0,
               "delay": 0,
@@ -10837,7 +11018,7 @@
             {
               "id": 1041,
               "value": 0,
-              "dice_num": 3,
+              "dice_num": 2,
               "dice_side": 0,
               "duration": 0,
               "delay": 0,
@@ -10856,7 +11037,7 @@
             {
               "id": 1041,
               "value": 0,
-              "dice_num": 3,
+              "dice_num": 2,
               "dice_side": 0,
               "duration": 0,
               "delay": 0,
@@ -10998,7 +11179,7 @@
         "fr": "Flèche Punitive",
         "en": "Punitive Arrow"
       },
-      "description_fr": "Érode la cible et occasionne des dommages Terre.\nLes dommages du sort sont augmentés pour les prochains lancers.",
+      "description_fr": "Érode la cible et occasionne des dommages Terre.\nLes dommages du sort sont augmentés pour le prochain lancer.",
       "icon_id": 15406,
       "variant_group": 710,
       "levels": [
@@ -11590,7 +11771,7 @@
           "other_effects": [
             {
               "id": 293,
-              "value": 12,
+              "value": 10,
               "dice_num": 32457,
               "dice_side": 0,
               "duration": 0,
@@ -11643,7 +11824,7 @@
           "critical_other_effects": [
             {
               "id": 293,
-              "value": 12,
+              "value": 10,
               "dice_num": 32457,
               "dice_side": 0,
               "duration": 0,
@@ -11971,7 +12152,7 @@
         "fr": "Carreaux Destructeurs",
         "en": "Destructive Bolts"
       },
-      "description_fr": "Occasionne des dommages Terre et retire des dommages aux ennemis et repousse les cibles en zone.\nLes dommages de zone ne sont pas dégressifs.",
+      "description_fr": "Occasionne des dommages Terre et retire des dommages aux ennemis et repousse les cibles en zone.",
       "icon_id": 15408,
       "variant_group": 694,
       "levels": [
@@ -12067,7 +12248,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 3,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -12103,7 +12284,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 3,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -12215,7 +12396,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 3,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -12251,7 +12432,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 3,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -14019,7 +14200,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -15320,7 +15501,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16621,7 +16802,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16642,7 +16823,7 @@
         "fr": "Tirs Puissants",
         "en": "Powerful Shots"
       },
-      "description_fr": "Sacrifie la Portée du lanceur pour augmenter sa Puissance, ses Dommages Poussée et ses Critiques.",
+      "description_fr": "Augmenter la Puissance, les Dommages Poussée et les Critiques du lanceur.\nRetire de la Portée et réduit la Portée minimale de tous ses sorts Crâ au tour suivant.",
       "icon_id": 15272,
       "variant_group": 703,
       "levels": [
@@ -16677,26 +16858,12 @@
             115,
             116,
             138,
-            414
+            280,
+            295,
+            414,
+            3793
           ],
           "other_effects": [
-            {
-              "id": 116,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 1,
-              "target": "C",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
             {
               "id": 138,
               "value": 0,
@@ -16747,9 +16914,24 @@
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
-            }
-          ],
-          "critical_other_effects": [
+            },
+            {
+              "id": 3793,
+              "value": 23401,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
             {
               "id": 116,
               "value": 0,
@@ -16767,6 +16949,93 @@
                 "falloff_steps": 4
               }
             },
+            {
+              "id": 295,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32443,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32459,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32439,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32447,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
             {
               "id": 138,
               "value": 0,
@@ -16817,6 +17086,125 @@
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
+            },
+            {
+              "id": 3793,
+              "value": 23401,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 116,
+              "value": 0,
+              "dice_num": 1,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 295,
+              "value": 1,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32443,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32459,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32439,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32447,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
             }
           ],
           "placed_lines": [],
@@ -16856,26 +17244,12 @@
             115,
             116,
             138,
-            414
+            280,
+            295,
+            414,
+            3793
           ],
           "other_effects": [
-            {
-              "id": 116,
-              "value": 0,
-              "dice_num": 2,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 1,
-              "target": "C",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
             {
               "id": 138,
               "value": 0,
@@ -16926,9 +17300,24 @@
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
-            }
-          ],
-          "critical_other_effects": [
+            },
+            {
+              "id": 3793,
+              "value": 23401,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
             {
               "id": 116,
               "value": 0,
@@ -16946,6 +17335,93 @@
                 "falloff_steps": 4
               }
             },
+            {
+              "id": 295,
+              "value": 2,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 2,
+              "dice_num": 32443,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 2,
+              "dice_num": 32459,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 2,
+              "dice_num": 32439,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 2,
+              "dice_num": 32447,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
             {
               "id": 138,
               "value": 0,
@@ -16996,6 +17472,125 @@
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
+            },
+            {
+              "id": 3793,
+              "value": 23401,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 116,
+              "value": 0,
+              "dice_num": 2,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 295,
+              "value": 2,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 2,
+              "dice_num": 32443,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 2,
+              "dice_num": 32459,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 2,
+              "dice_num": 32439,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 2,
+              "dice_num": 32447,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
             }
           ],
           "placed_lines": [],
@@ -17035,26 +17630,12 @@
             115,
             116,
             138,
-            414
+            280,
+            295,
+            414,
+            3793
           ],
           "other_effects": [
-            {
-              "id": 116,
-              "value": 0,
-              "dice_num": 3,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 1,
-              "target": "C",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
             {
               "id": 138,
               "value": 0,
@@ -17105,9 +17686,24 @@
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
-            }
-          ],
-          "critical_other_effects": [
+            },
+            {
+              "id": 3793,
+              "value": 23401,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
             {
               "id": 116,
               "value": 0,
@@ -17125,6 +17721,127 @@
                 "falloff_steps": 4
               }
             },
+            {
+              "id": 295,
+              "value": 3,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 3,
+              "dice_num": 32443,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 3,
+              "dice_num": 32459,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 3,
+              "dice_num": 32439,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 3,
+              "dice_num": 32447,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32457,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32429,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            }
+          ],
+          "critical_other_effects": [
             {
               "id": 138,
               "value": 0,
@@ -17175,6 +17892,159 @@
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
+            },
+            {
+              "id": 3793,
+              "value": 23401,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 116,
+              "value": 0,
+              "dice_num": 3,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 295,
+              "value": 3,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 3,
+              "dice_num": 32443,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 3,
+              "dice_num": 32459,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 3,
+              "dice_num": 32439,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 3,
+              "dice_num": 32447,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32457,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
+              "id": 280,
+              "value": 1,
+              "dice_num": 32429,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 1,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
             }
           ],
           "placed_lines": [],
@@ -17191,7 +18061,7 @@
         "fr": "Balise Tactique",
         "en": "Tactical Beacon"
       },
-      "description_fr": "Invoque une Balise statique qui peut appliquer des effets en zone autour d'elle selon ce qu'elle subit :\n• Elle attire les cibles si un allié lui occasionne des dommages à distance ou la pousse.\n• Elle pousse les cibles si un allié lui occasionne des dommages en mêlée ou de poussée.\n\nLa balise est détruite 3 tours après son invocation.\n\nAugmente également la Puissance du lanceur pour chaque ennemi dans la ligne de vue de la case ciblée.",
+      "description_fr": "Invoque une Balise statique qui peut :\n• Attirer des cibles en zone si un allié lui occasionne des dommages à distance ou la pousse.\n• Pousser des cibles en zone si un allié lui occasionne des dommages en mêlée ou de poussée.\n\nLa Balise réduit les dommages alliés subis, et elle est détruite 3 tours après son invocation.\n\nAugmente également la Puissance du lanceur pour chaque ennemi dans la ligne de vue de la case ciblée.",
       "icon_id": 15415,
       "variant_group": 697,
       "levels": [
@@ -17228,7 +18098,8 @@
             141,
             181,
             1103,
-            1160
+            1160,
+            1163
           ],
           "other_effects": [
             {
@@ -17283,6 +18154,23 @@
               }
             },
             {
+              "id": 1163,
+              "value": 0,
+              "dice_num": 50,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 141,
               "value": 0,
               "dice_num": 0,
@@ -17328,7 +18216,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -17374,7 +18262,8 @@
             141,
             181,
             1103,
-            1160
+            1160,
+            1163
           ],
           "other_effects": [
             {
@@ -17429,6 +18318,23 @@
               }
             },
             {
+              "id": 1163,
+              "value": 0,
+              "dice_num": 50,
+              "dice_side": 0,
+              "duration": 0,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 141,
               "value": 0,
               "dice_num": 0,
@@ -17474,7 +18380,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -19367,7 +20273,7 @@
         "fr": "Représailles",
         "en": "Reprisal"
       },
-      "description_fr": "Occasionne des dommages Neutre aux ennemis selon leur vie érodée en zone.\nApplique également l'état Pesanteur sur les cibles et augmente les dommages subis par les ennemis en zone.",
+      "description_fr": "Applique l'état Pesanteur sur les cibles et occasionne des dommages Neutre aux ennemis selon leur vie érodée en zone.",
       "icon_id": 15309,
       "variant_group": 708,
       "levels": [
@@ -19379,7 +20285,7 @@
           "min_cast_interval": 3,
           "global_cooldown": 0,
           "initial_cooldown": 0,
-          "max_stack": 1,
+          "max_stack": -1,
           "base_crit_percent": 25,
           "range": [
             0,
@@ -19404,6 +20310,23 @@
           ],
           "other_effects": [
             {
+              "id": 950,
+              "value": 7,
+              "dice_num": 0,
+              "dice_side": 0,
+              "duration": 1,
+              "delay": 0,
+              "target": "a,A",
+              "zone": {
+                "shape": "X",
+                "size": 1,
+                "size2": 0,
+                "cells": 5,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
               "id": 1092,
               "value": 0,
               "dice_num": 20,
@@ -19419,7 +20342,9 @@
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
-            },
+            }
+          ],
+          "critical_other_effects": [
             {
               "id": 950,
               "value": 7,
@@ -19436,9 +20361,7 @@
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
-            }
-          ],
-          "critical_other_effects": [
+            },
             {
               "id": 1092,
               "value": 0,
@@ -19447,23 +20370,6 @@
               "duration": 0,
               "delay": 0,
               "target": "A",
-              "zone": {
-                "shape": "X",
-                "size": 1,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 0,
-                "falloff_steps": 0
-              }
-            },
-            {
-              "id": 950,
-              "value": 7,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
               "zone": {
                 "shape": "X",
                 "size": 1,
@@ -19488,7 +20394,7 @@
         "fr": "Vendetta",
         "en": "Vendetta"
       },
-      "description_fr": "Pose un piège mono-cellule qui occasionne des dommages dans le meilleur élément du lanceur aux ennemis et attire les entités vers son centre en zone.",
+      "description_fr": "Pose un piège mono-cellule qui occasionne des dommages dans le meilleur élément du lanceur aux ennemis, augmente les dommages qu'ils subissent et attire les entités vers son centre en zone.",
       "icon_id": 15413,
       "variant_group": 709,
       "levels": [
@@ -19500,7 +20406,7 @@
           "min_cast_interval": 0,
           "global_cooldown": 0,
           "initial_cooldown": 0,
-          "max_stack": -1,
+          "max_stack": 1,
           "base_crit_percent": 0,
           "range": [
             1,
@@ -19525,7 +20431,7 @@
           "other_effects": [
             {
               "id": 400,
-              "value": 0,
+              "value": 191,
               "dice_num": 32478,
               "dice_side": 1,
               "duration": 0,
@@ -19546,6 +20452,7 @@
           "placed_critical_lines": [],
           "placed_effect_ids": [
             6,
+            1163,
             2822
           ],
           "placed_trigger_zone": {
@@ -19562,6 +20469,22 @@
               "value": 0,
               "dice_num": 16,
               "dice_side": 18,
+              "duration": 0,
+              "target": "A",
+              "zone": {
+                "shape": "X",
+                "size": 3,
+                "size2": 0,
+                "cells": 13,
+                "falloff_percent": 0,
+                "falloff_steps": 0
+              }
+            },
+            {
+              "id": 1163,
+              "value": 0,
+              "dice_num": 110,
+              "dice_side": 0,
               "duration": 0,
               "target": "A",
               "zone": {
@@ -19941,7 +20864,7 @@
         "fr": "Sentinelle",
         "en": "Sentinel"
       },
-      "description_fr": "Augmente les dommages à distance et la Portée du lanceur et dévoile tous les ennemis dans sa ligne de vue.\nLes effets sont réduits pour chaque PM utilisé.",
+      "description_fr": "Augmente les dommages à distance et la Portée du lanceur.\nDévoile également les entités invisibles en zone dans la ligne de vue du lanceur et de ses Balises.\n\nLes effets sont réduits pour chaque PM utilisé.",
       "icon_id": 11925,
       "variant_group": 714,
       "levels": [
@@ -19978,7 +20901,7 @@
             202,
             335,
             406,
-            1160,
+            792,
             2804,
             2805,
             3793
@@ -20062,28 +20985,28 @@
               "target": "A",
               "zone": {
                 "shape": "C",
-                "size": 63,
+                "size": 10,
                 "size2": 0,
-                "cells": 8065,
+                "cells": 221,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
             },
             {
-              "id": 1160,
+              "id": 792,
               "value": 999,
               "dice_num": 32479,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "A",
+              "target": "C",
               "zone": {
-                "shape": "C",
-                "size": 63,
+                "shape": "P",
+                "size": 1,
                 "size2": 0,
-                "cells": 8065,
-                "falloff_percent": 0,
-                "falloff_steps": 0
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
               }
             },
             {
@@ -20170,7 +21093,7 @@
         "fr": "Flèche Évasive",
         "en": "Evasive Arrow"
       },
-      "description_fr": "Applique des effets selon la position du lanceur par rapport à la cible et occasionne des dommages Eau aux ennemis :\n• Éloigne le lanceur de la cible et retire des PM aux ennemis s'il est en mêlée.\n• Repousse la cible et retire des PA aux ennemis si le lanceur est à distance.",
+      "description_fr": "Éloigne le lanceur de la cible, la repousse et occasionne des dommages Eau aux ennemis.",
       "icon_id": 15411,
       "variant_group": 696,
       "levels": [
@@ -20207,7 +21130,7 @@
                 13,
                 15
               ],
-              "order": 6,
+              "order": 2,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -20224,10 +21147,10 @@
               "element": "water",
               "kind": "damage",
               "range": [
-                25,
-                28
+                16,
+                18
               ],
-              "order": 13,
+              "order": 5,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -20242,8 +21165,7 @@
           "effect_ids": [
             5,
             96,
-            1041,
-            1160
+            1041
           ],
           "other_effects": [
             {
@@ -20268,40 +21190,6 @@
               "value": 0,
               "dice_num": 1,
               "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32655,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32655,
-              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -20338,40 +21226,6 @@
               "value": 0,
               "dice_num": 1,
               "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32655,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32655,
-              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -20424,7 +21278,7 @@
                 16,
                 19
               ],
-              "order": 6,
+              "order": 2,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -20444,7 +21298,7 @@
                 20,
                 23
               ],
-              "order": 13,
+              "order": 5,
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -20459,8 +21313,7 @@
           "effect_ids": [
             5,
             96,
-            1041,
-            1160
+            1041
           ],
           "other_effects": [
             {
@@ -20485,40 +21338,6 @@
               "value": 0,
               "dice_num": 1,
               "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32655,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32655,
-              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -20555,40 +21374,6 @@
               "value": 0,
               "dice_num": 1,
               "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32655,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32655,
-              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -20753,7 +21538,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }
@@ -20857,7 +21642,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 0,
                 "falloff_steps": 0
               }

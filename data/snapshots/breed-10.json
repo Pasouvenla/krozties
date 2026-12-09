@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 10,
     "name": "Sadida"
@@ -169,7 +169,7 @@
         "fr": "Tremblement",
         "en": "Earthquake"
       },
-      "description_fr": "En zone autour du lanceur, d'un Arbre Feuillu ou d'une Poupée :\n• Occasionne des dommages Terre aux ennemis.\n• Attire les entités vers le centre de la zone.\n• Dévoile les invisibles.",
+      "description_fr": "En zone autour du lanceur, d'un Arbre Feuillu ou d'une Poupée :\n• Occasionne des dommages Terre aux ennemis.\n• Attire les entités vers le centre de la zone.\n• Dévoile les entités invisibles.",
       "icon_id": 12975,
       "variant_group": 274,
       "levels": [
@@ -210,7 +210,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -230,7 +230,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -308,7 +308,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -325,7 +325,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -395,7 +395,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -412,7 +412,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -459,7 +459,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -479,7 +479,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -557,7 +557,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -574,7 +574,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -644,7 +644,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -661,7 +661,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -719,7 +719,7 @@
               "id": 181,
               "value": 0,
               "dice_num": 5896,
-              "dice_side": 2,
+              "dice_side": 3,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -791,7 +791,7 @@
               "id": 181,
               "value": 0,
               "dice_num": 5896,
-              "dice_side": 3,
+              "dice_side": 5,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -2913,7 +2913,7 @@
               "id": 181,
               "value": 0,
               "dice_num": 5898,
-              "dice_side": 3,
+              "dice_side": 5,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -3214,7 +3214,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3318,7 +3318,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3385,7 +3385,6 @@
           "normal_lines": [],
           "critical_lines": [],
           "effect_ids": [
-            950,
             1080,
             1160,
             2960,
@@ -3400,23 +3399,6 @@
               "duration": 0,
               "delay": 0,
               "target": "A,E263",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 950,
-              "value": 6,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -3562,7 +3544,6 @@
           "normal_lines": [],
           "critical_lines": [],
           "effect_ids": [
-            950,
             1080,
             1160,
             2960,
@@ -3577,23 +3558,6 @@
               "duration": 0,
               "delay": 0,
               "target": "A,E263",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 950,
-              "value": 6,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -3739,7 +3703,6 @@
           "normal_lines": [],
           "critical_lines": [],
           "effect_ids": [
-            950,
             1080,
             1160,
             2960,
@@ -3754,23 +3717,6 @@
               "duration": 0,
               "delay": 0,
               "target": "A,E263",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 950,
-              "value": 6,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "a,A",
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -3936,7 +3882,7 @@
               "id": 181,
               "value": 0,
               "dice_num": 5895,
-              "dice_side": 3,
+              "dice_side": 5,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -6320,7 +6266,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6338,7 +6284,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6412,7 +6358,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6430,7 +6376,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6510,7 +6456,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6527,7 +6473,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6614,7 +6560,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6631,7 +6577,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6749,7 +6695,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6767,7 +6713,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6841,7 +6787,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6859,7 +6805,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -6939,7 +6885,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -6956,7 +6902,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7043,7 +6989,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7060,7 +7006,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7178,7 +7124,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7196,7 +7142,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7270,7 +7216,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7288,7 +7234,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7368,7 +7314,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7385,7 +7331,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7472,7 +7418,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7489,7 +7435,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7625,7 +7571,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7642,7 +7588,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7749,7 +7695,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7766,7 +7712,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8933,7 +8879,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5895,
-              "dice_side": 4,
+              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -8987,7 +8933,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5895,
-              "dice_side": 2,
+              "dice_side": 3,
               "duration": 0,
               "delay": 0,
               "target": "a,F5894,e256",
@@ -9004,7 +8950,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5895,
-              "dice_side": 5,
+              "dice_side": 4,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -9058,7 +9004,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5895,
-              "dice_side": 3,
+              "dice_side": 5,
               "duration": 0,
               "delay": 0,
               "target": "a,F5894,e256",
@@ -9102,7 +9048,7 @@
         "fr": "Miasmes",
         "en": "Miasmas"
       },
-      "description_fr": "Infecte et applique un poison Air de fin de tour sur les ennemis en zone.\nLa zone s'étend autour des Arbres Feuillus et des Poupées.",
+      "description_fr": "Infecte et applique un poison Air de fin de tour sur les ennemis en zone.\nLa zone s'étend autour des Arbres Feuillus et des Poupées du lanceur.",
       "icon_id": 12737,
       "variant_group": 270,
       "levels": [
@@ -9143,7 +9089,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -9182,7 +9128,7 @@
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,E256",
+              "target": "a,E256,P",
               "zone": {
                 "shape": "a",
                 "size": 1,
@@ -9199,7 +9145,7 @@
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,F5897,F5898,F5895,F5896,F5899,F7934",
+              "target": "a,F5897,F5898,F5895,F5896,F5899,F7934,P",
               "zone": {
                 "shape": "a",
                 "size": 1,
@@ -9221,7 +9167,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -9269,7 +9215,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -9308,7 +9254,7 @@
               "dice_side": 2,
               "duration": 0,
               "delay": 0,
-              "target": "a,E256",
+              "target": "a,E256,P",
               "zone": {
                 "shape": "a",
                 "size": 1,
@@ -9325,7 +9271,7 @@
               "dice_side": 2,
               "duration": 0,
               "delay": 0,
-              "target": "a,F5897,F5898,F5895,F5896,F5899,F7934",
+              "target": "a,F5897,F5898,F5895,F5896,F5899,F7934,P",
               "zone": {
                 "shape": "a",
                 "size": 1,
@@ -9347,7 +9293,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10002,7 +9948,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5896,
-              "dice_side": 4,
+              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -10056,7 +10002,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5896,
-              "dice_side": 2,
+              "dice_side": 3,
               "duration": 0,
               "delay": 0,
               "target": "a,F5894,e256",
@@ -10073,7 +10019,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5896,
-              "dice_side": 5,
+              "dice_side": 4,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -10127,7 +10073,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5896,
-              "dice_side": 3,
+              "dice_side": 5,
               "duration": 0,
               "delay": 0,
               "target": "a,F5894,e256",
@@ -10171,7 +10117,7 @@
         "fr": "Rempotage",
         "en": "Repotting"
       },
-      "description_fr": "Soigne une invocation Sadida, la téléporte sur la première case disponible entre le lanceur et elle et plante un Arbre sur la case ciblée.",
+      "description_fr": "Soigne une invocation Sadida, la téléporte sur la première case disponible entre le lanceur et elle et plante un Arbre sur la case ciblée.\n\nN'affecte pas les entités Enracinées ou Indéplaçables.",
       "icon_id": 13376,
       "variant_group": 271,
       "levels": [
@@ -10233,7 +10179,7 @@
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
-              "target": "a,F5894,F5895,F5896,F5897,F5898,F5899,F5900,F5901,F7934",
+              "target": "a,F5894,F5895,F5896,F5897,F5898,F5899,F5900,F5901,F7934,*e7,*e6,*e97",
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -10467,7 +10413,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5898,
-              "dice_side": 4,
+              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -10539,7 +10485,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5898,
-              "dice_side": 2,
+              "dice_side": 3,
               "duration": 0,
               "delay": 0,
               "target": "a,F5894,e256",
@@ -10556,7 +10502,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5898,
-              "dice_side": 5,
+              "dice_side": 4,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -10628,7 +10574,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5898,
-              "dice_side": 3,
+              "dice_side": 5,
               "duration": 0,
               "delay": 0,
               "target": "a,F5894,e256",
@@ -10748,7 +10694,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -10786,7 +10732,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -10999,7 +10945,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -11037,7 +10983,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -12812,7 +12758,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5897,
-              "dice_side": 2,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,F5894,e256",
@@ -12829,7 +12775,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5897,
-              "dice_side": 5,
+              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -12900,7 +12846,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5897,
-              "dice_side": 6,
+              "dice_side": 4,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -14002,7 +13948,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14106,7 +14052,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14286,7 +14232,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14390,7 +14336,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14570,7 +14516,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -14674,7 +14620,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -15823,7 +15769,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5899,
-              "dice_side": 2,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,F5894,e256",
@@ -15840,7 +15786,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5899,
-              "dice_side": 5,
+              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -15911,7 +15857,7 @@
               "id": 405,
               "value": 0,
               "dice_num": 5899,
-              "dice_side": 6,
+              "dice_side": 4,
               "duration": 0,
               "delay": 0,
               "target": "a,E256",
@@ -16547,7 +16493,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16685,7 +16631,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16901,7 +16847,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -17039,7 +16985,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }

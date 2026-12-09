@@ -3537,15 +3537,18 @@ mod tests {
         );
     }
 
-    /// Les anneaux du Piège à Fragmentation ne s'additionnent pas non plus : quatre
+    /// Les anneaux du Piège à Fragmentation ne s'additionnent pas non plus : des
     /// lignes de zones `P`, `O1`, `O2` et `O3`, le centre puis trois anneaux, et une
-    /// case n'appartient qu'à l'un d'eux.
+    /// case n'appartient qu'à l'un d'eux. Depuis la 3.8, une cinquième ligne
+    /// couvre le cercle de 3 sans son centre, que la case centrale ne prend donc
+    /// pas.
     #[test]
     fn les_anneaux_du_piege_a_fragmentation_ne_se_cumulent_pas() {
         let v = reseau(&requete(&[("piege_a_fragmentation", (5, 0))]));
         let pose = &v["poses"][0];
         let lignes = pose["lignes"].as_array().unwrap();
-        assert_eq!(lignes.len(), 4, "centre plus trois anneaux");
+        let zones: Vec<&str> = lignes.iter().map(|l| l["zone"].as_str().unwrap_or("")).collect();
+        assert_eq!(lignes.len(), 5, "centre, cercle sans centre et trois anneaux : {zones:?}");
         let somme_des_quatre: i64 = lignes
             .iter()
             .map(|l| l["degats"][1].as_i64().unwrap())

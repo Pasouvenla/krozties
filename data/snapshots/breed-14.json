@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 14,
     "name": "Zobal"
@@ -2580,7 +2580,7 @@
                 "shape": "+",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2599,7 +2599,7 @@
                 "shape": "+",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2691,7 +2691,7 @@
                 "shape": "+",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2710,7 +2710,7 @@
                 "shape": "+",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2802,7 +2802,7 @@
                 "shape": "+",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -2821,7 +2821,7 @@
                 "shape": "+",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3689,7 +3689,7 @@
                 20,
                 23
               ],
-              "order": 3,
+              "order": 4,
               "zone": {
                 "shape": "X",
                 "size": 1,
@@ -3709,7 +3709,7 @@
                 24,
                 27
               ],
-              "order": 7,
+              "order": 9,
               "zone": {
                 "shape": "X",
                 "size": 1,
@@ -3870,7 +3870,7 @@
                 26,
                 29
               ],
-              "order": 3,
+              "order": 4,
               "zone": {
                 "shape": "X",
                 "size": 1,
@@ -3890,7 +3890,7 @@
                 31,
                 35
               ],
-              "order": 7,
+              "order": 9,
               "zone": {
                 "shape": "X",
                 "size": 1,
@@ -4051,7 +4051,7 @@
                 31,
                 35
               ],
-              "order": 3,
+              "order": 4,
               "zone": {
                 "shape": "X",
                 "size": 1,
@@ -4071,7 +4071,7 @@
                 37,
                 42
               ],
-              "order": 7,
+              "order": 9,
               "zone": {
                 "shape": "X",
                 "size": 1,
@@ -11571,7 +11571,7 @@
               "id": 181,
               "value": 0,
               "dice_num": 5152,
-              "dice_side": 3,
+              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,A,*e4105",
@@ -12427,7 +12427,7 @@
         "fr": "Transfiguration",
         "en": "Transfiguration"
       },
-      "description_fr": "Applique l'état Transfiguration sur le lanceur et l'ennemi ciblé, en appliquant des effets sur l'ennemi selon le masque porté :\n• État Intrépide : réduit les dommages finaux occasionnés.\n• État Pleutre : réduit les résistances à distance.\n• État Psychopathe : réduit les résistances en mêlée.\nLe cumul est partagé entre les effets.\n\nChaque changement de masque réduit le temps de relance du sort d'un tour et réapplique les effets du sort si le lanceur est dans l'état Transfiguration.",
+      "description_fr": "Applique l'état Transfiguration sur le lanceur et l'ennemi ciblé, en appliquant des effets sur l'ennemi selon le masque porté :\n• Intrépide : réduit les dommages finaux occasionnés.\n• Pleutre : réduit les résistances à distance.\n• Psychopathe : réduit les résistances en mêlée.\nLe cumul est partagé entre les effets.\n\nChaque changement de masque réduit le temps de relance du sort d'un tour et réapplique les effets du sort tant que le lanceur est dans l'état.",
       "icon_id": 12444,
       "variant_group": 368,
       "levels": [
@@ -12565,7 +12565,7 @@
         "fr": "Carnavalo",
         "en": "Carnavalo"
       },
-      "description_fr": "Applique un bouclier sur le lanceur, occasionne des dommages dans son meilleur élément d'attaque aux ennemis et repousse la cible.\nChaque effet devient plus important selon le masque porté par le lanceur :\n• État Intrépide : le bouclier est plus important.\n• État Pleutre : la poussée est plus importante.\n• État Psychopathe : les dommages sont plus importants.\n\nChaque changement de masque diminue l'intervalle de relance du sort d'un tour.",
+      "description_fr": "Applique un bouclier sur le lanceur, occasionne des dommages dans son meilleur élément d'attaque aux ennemis et repousse la cible.\nChaque effet devient plus important selon le masque porté par le lanceur :\n• Intrépide : le bouclier est plus important.\n• Pleutre : la poussée est plus importante.\n• Psychopathe : les dommages sont plus importants.\n\nChaque changement de masque diminue l'intervalle de relance du sort d'un tour.",
       "icon_id": 12420,
       "variant_group": 368,
       "levels": [

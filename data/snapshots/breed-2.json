@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 2,
     "name": "Osamodas"
@@ -3925,7 +3925,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -3961,7 +3961,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -4071,7 +4071,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -4107,7 +4107,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -4217,7 +4217,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -4253,7 +4253,7 @@
               "id": 5,
               "value": 0,
               "dice_num": 2,
-              "dice_side": 0,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -6922,7 +6922,7 @@
         "fr": "Relais Spirituel",
         "en": "Spirit Relay"
       },
-      "description_fr": "Échange de position avec une invocation du lanceur et lui applique l'état Relais :\n• Les prochains échanges se feront entre l'invocation dans l'état et la prochaine invocation ciblée.\n\nLes échanges ne s'appliquent que si les invocations sont à 5 cases ou moins du lanceur.",
+      "description_fr": "Échange de position avec une invocation du lanceur et lui applique l'état Relais :\n• Les prochains échanges se feront entre l'invocation dans l'état et la prochaine invocation ciblée ou le lanceur.\n\nLes échanges ne s'appliquent que si les invocations sont à 5 cases ou moins du lanceur.",
       "icon_id": 14441,
       "variant_group": 603,
       "levels": [
@@ -7058,7 +7058,7 @@
         "fr": "Esprit Glouton",
         "en": "Gluttonous Spirit"
       },
-      "description_fr": "Invoque un Gobgob Glouton contrôlable qui peut occasionner des dommages Neutre selon sa vie, tuer des invocations alliés pour augmenter sa Vitalité et ses PM, intercepter les dommages d'un allié et se téléporter en créant des illusions.\n\nLe temps de relance est fixé à la mort du Gobgob.",
+      "description_fr": "Invoque un Gobgob Glouton contrôlable qui peut occasionner des dommages Neutre selon sa vie, tuer des invocations alliés pour augmenter sa Vitalité, intercepter les dommages d'un allié et se téléporter en créant des illusions.\n\nLe temps de relance est fixé à la mort du Gobgob.",
       "icon_id": 14432,
       "variant_group": 604,
       "levels": [
@@ -9223,10 +9223,10 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
-                "size2": 0
+                "size2": 1
               },
               "target": "A"
             }
@@ -9243,10 +9243,10 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
-                "size2": 0
+                "size2": 1
               },
               "target": "A"
             }
@@ -9334,10 +9334,10 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
-                "size2": 0
+                "size2": 1
               },
               "target": "A"
             }
@@ -9354,10 +9354,10 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
-                "size2": 0
+                "size2": 1
               },
               "target": "A"
             }
@@ -10285,7 +10285,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -10305,7 +10305,7 @@
               "zone": {
                 "shape": "C",
                 "size": 2,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -10348,7 +10348,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10384,7 +10384,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10505,7 +10505,7 @@
                 "shape": "C",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10522,7 +10522,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 2,
-                "cells": 13,
+                "cells": 8,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10539,7 +10539,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 3,
-                "cells": 25,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10575,7 +10575,7 @@
                 "shape": "C",
                 "size": 1,
                 "size2": 1,
-                "cells": 5,
+                "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10592,7 +10592,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 2,
-                "cells": 13,
+                "cells": 8,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10609,7 +10609,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 3,
-                "cells": 25,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10731,7 +10731,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10767,7 +10767,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -10976,7 +10976,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11063,7 +11063,7 @@
                 "shape": "C",
                 "size": 63,
                 "size2": 1,
-                "cells": 8065,
+                "cells": 8064,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -11452,7 +11452,7 @@
             },
             {
               "id": 2184,
-              "value": 0,
+              "value": 999,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 0,
@@ -11559,7 +11559,7 @@
             },
             {
               "id": 2184,
-              "value": 0,
+              "value": 999,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 0,
@@ -11666,7 +11666,7 @@
             },
             {
               "id": 2184,
-              "value": 0,
+              "value": 999,
               "dice_num": 0,
               "dice_side": 0,
               "duration": 0,

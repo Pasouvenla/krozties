@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Les sorts des classes, relus dans les fichiers du jeu.
 
-Lit `spells.json` et `spell_levels.json` d'une version du jeu extraite par
-dofusdude (depot `dofus3-main`, une release par version) et refait les niveaux
-de chaque sort de `data/snapshots/breed-N.json` : couts, portees, lancers,
-relances, regles de lancement, lignes de degats, autres effets, pieges et
-glyphes poses. Le reste de chaque fiche (noms, descriptions, variantes,
-version du releve) est garde tel quel.
+Lit `spells.json`, `spell_levels.json` et les textes d'une version du jeu
+extraite par dofusdude (depot `dofus3-main`, une release par version) et refait
+chaque sort de `data/snapshots/breed-N.json` : noms, description, couts,
+portees, lancers, relances, regles de lancement, lignes de degats, autres
+effets, pieges et glyphes poses. Les variantes sont gardees telles quelles ;
+`--version V` donne aux fiches relues la version et la date de cette lecture.
 
     python3 tools/import_jeu.py <dossier de la version>
     python3 tools/import_jeu.py <dossier de la version> --ecrire
@@ -98,9 +98,8 @@ def zone_cells(forme: str, r: int, p2: int = 0) -> int | None:
     if forme == "P":
         return 1
     if forme == "C":
-        return 1 + 2 * r * (r + 1)
-    if forme in ("X", "+"):
-        return 1 + 4 * r
+        # Sans ce qui est plus pres que `p2` : le centre des que `p2` vaut un.
+        return 1 + 2 * r * (r + 1) - (1 + 2 * (p2 - 1) * p2 if p2 else 0)
     if forme in ("-", "L"):
         return max(r, 1)
     if forme in ("T", "U"):
@@ -119,9 +118,9 @@ def zone_cells(forme: str, r: int, p2: int = 0) -> int | None:
         return 8 * r + 1
     if forme == "F":
         return 3 * (r + 1) + 1
-    if forme in ("Q", "#"):
-        # La croix de `X` (`Q`) ou de `+` (`#`), de `p2` a `r` cases de l'impact,
-        # l'impact compris quand `p2` vaut zero.
+    if forme in ("X", "+", "Q", "#"):
+        # Quatre bras, de `p2` a `r` cases de l'impact, l'impact compris quand
+        # `p2` vaut zero.
         return 4 * max(r - max(p2, 1) + 1, 0) + (1 if p2 == 0 else 0)
     # `l`, du lanceur a la case visee, se borne a la portee du sort.
     return None
@@ -283,18 +282,35 @@ def niveau(jeu: Jeu, brut: dict, detaille: bool) -> dict:
     return out
 
 
-def refaire(fiche: dict, jeu: Jeu) -> dict:
-    """La fiche d'une classe, ses niveaux de sorts relus dans le jeu."""
+def textes_du_jeu(dossier: pathlib.Path) -> dict:
+    """Les textes du jeu, par langue."""
+    textes = {}
+    for langue in ("fr", "en"):
+        with open(dossier / "languages" / f"{langue}.json", encoding="utf-8") as f:
+            textes[langue] = json.load(f)["entries"]
+    return textes
+
+
+def refaire(fiche: dict, jeu: Jeu, textes: dict | None = None, version: str | None = None,
+            date: str | None = None) -> dict:
+    """La fiche d'une classe, ses sorts relus dans le jeu : leurs niveaux, et
+    leurs noms et descriptions quand `textes` est donne. Avec `version`, la
+    fiche dit venir des fichiers du jeu de cette version, lus a `date`."""
     sorts = {s["id"]: jeu.sorts.get(s["id"]) for s in fiche["spells"]}
     manquants = [i for i, s in sorts.items() if s is None]
     if manquants:
         raise ValueError(f"sorts absents du jeu : {manquants}")
     detaille = pose_quelque_chose([n for s in sorts.values() for n in jeu.niveaux_du_sort(s)])
     out = dict(fiche)
+    if version:
+        out.update({"source": "fichiers du jeu", "fetched_at": date, "game_version": version})
     out["spells"] = []
     for s in fiche["spells"]:
         brut = sorts[s["id"]]
         entree = dict(s)
+        if textes:
+            entree["name"] = {langue: textes[langue].get(str(brut["nameId"]), "") for langue in ("fr", "en")}
+            entree["description_fr"] = textes["fr"].get(str(brut["descriptionId"]), "")
         entree["icon_id"] = brut.get("iconId")
         entree["levels"] = [niveau(jeu, n, detaille) for n in jeu.niveaux_du_sort(brut)]
         out["spells"].append(entree)
@@ -303,10 +319,7 @@ def refaire(fiche: dict, jeu: Jeu) -> dict:
 
 def fiche_neuve(jeu: Jeu, dossier: pathlib.Path, classe: int, version: str, date: str) -> dict:
     """La fiche d'une classe que les instantanes n'ont pas encore, tiree du jeu."""
-    textes = {}
-    for langue in ("fr", "en"):
-        with open(dossier / "languages" / f"{langue}.json", encoding="utf-8") as f:
-            textes[langue] = json.load(f)["entries"]
+    textes = textes_du_jeu(dossier)
     breed = next(b for b in references(dossier / "breeds.json") if b["id"] == classe)
     variantes = [v for v in references(dossier / "spell_variants.json") if v["breedId"] == classe]
     groupes = {s: v["id"] for v in variantes for s in tableau(v["spellIds"])}
@@ -380,7 +393,7 @@ def main() -> int:
     parser.add_argument("dossier", type=pathlib.Path, help="les fichiers d'une version du jeu")
     parser.add_argument("--ecrire", action="store_true", help="recrire les fiches")
     parser.add_argument("--classe", type=int, help="cree la fiche de cette classe, absente des instantanes")
-    parser.add_argument("--version", help="la version du jeu de ces fichiers, que porte une fiche creee")
+    parser.add_argument("--version", help="la version du jeu de ces fichiers, que portent les fiches creees ou relues")
     parser.add_argument("--icones", action="store_true", help="copie les icones manquantes des sorts des fiches")
     args = parser.parse_args()
     if args.icones:
@@ -407,9 +420,11 @@ def main() -> int:
             chemin.write_text(json.dumps(fiche, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return 0
     total = 0
+    textes = textes_du_jeu(args.dossier)
+    date = datetime.date.today().isoformat()
     for chemin in sorted((ROOT / "data" / "snapshots").glob("breed-*.json"), key=lambda p: int(p.stem[6:])):
         fiche = json.loads(chemin.read_text(encoding="utf-8"))
-        neuve = refaire(fiche, jeu)
+        neuve = refaire(fiche, jeu, textes, args.version, date)
         trouves = ecarts(fiche, neuve)
         total += len(trouves)
         for ou, avant, apres in trouves:

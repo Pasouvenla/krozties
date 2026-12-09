@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 12,
     "name": "Pandawa"
@@ -210,7 +210,7 @@
               "id": 181,
               "value": 0,
               "dice_num": 5843,
-              "dice_side": 3,
+              "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -252,7 +252,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -3185,7 +3185,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -8498,30 +8498,13 @@
               }
             },
             {
-              "id": 1160,
+              "id": 5,
               "value": 0,
-              "dice_num": 24246,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A,*E3531",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
               "zone": {
                 "shape": "T",
                 "size": 1,
@@ -8568,30 +8551,13 @@
               }
             },
             {
-              "id": 1160,
+              "id": 5,
               "value": 0,
-              "dice_num": 24246,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A,*E3531",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
               "zone": {
                 "shape": "T",
                 "size": 1,
@@ -8748,30 +8714,13 @@
               }
             },
             {
-              "id": 1160,
+              "id": 5,
               "value": 0,
-              "dice_num": 24246,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A,*E3531",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
               "zone": {
                 "shape": "T",
                 "size": 1,
@@ -8818,30 +8767,13 @@
               }
             },
             {
-              "id": 1160,
+              "id": 5,
               "value": 0,
-              "dice_num": 24246,
+              "dice_num": 1,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
               "target": "a,A,*E3531",
-              "zone": {
-                "shape": "T",
-                "size": 1,
-                "size2": 0,
-                "cells": 3,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 5,
-              "value": 0,
-              "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
               "zone": {
                 "shape": "T",
                 "size": 1,
@@ -17744,7 +17676,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -17793,7 +17725,7 @@
               "id": 181,
               "value": 0,
               "dice_num": 5844,
-              "dice_side": 1,
+              "dice_side": 2,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -17852,7 +17784,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -17901,7 +17833,7 @@
               "id": 181,
               "value": 0,
               "dice_num": 5844,
-              "dice_side": 1,
+              "dice_side": 3,
               "duration": 0,
               "delay": 0,
               "target": "a,A",
@@ -17960,7 +17892,7 @@
                 "shape": "C",
                 "size": 2,
                 "size2": 1,
-                "cells": 13,
+                "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }

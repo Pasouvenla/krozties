@@ -1,7 +1,7 @@
 {
-  "source": "dofusdb.fr",
-  "fetched_at": "2026-09-04",
-  "game_version": "3.6.12",
+  "source": "fichiers du jeu",
+  "fetched_at": "2026-12-09",
+  "game_version": "3.8.2.5",
   "breed": {
     "id": 17,
     "name": "Huppermage"
@@ -248,7 +248,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 149,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -335,7 +335,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 149,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -498,7 +498,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 149,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -585,7 +585,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 149,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -748,7 +748,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 149,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -835,7 +835,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 149,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -1010,7 +1010,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 90,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -1097,7 +1097,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 90,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -1260,7 +1260,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 90,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -1347,7 +1347,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 90,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -1510,7 +1510,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 90,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -1597,7 +1597,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 90,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -1772,7 +1772,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 202,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -1859,7 +1859,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 202,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -2022,7 +2022,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 202,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -2109,7 +2109,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 202,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -2272,7 +2272,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 202,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -2359,7 +2359,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 202,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -2534,7 +2534,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 138,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -2621,7 +2621,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 138,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -2784,7 +2784,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 138,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -2871,7 +2871,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 138,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -3034,7 +3034,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 138,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -3121,7 +3121,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 138,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -5554,7 +5554,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 172,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -5641,7 +5641,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 172,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -5804,7 +5804,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 172,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -5891,7 +5891,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 172,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -6054,7 +6054,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 172,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -6141,7 +6141,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 172,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -6316,7 +6316,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 164,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -6403,7 +6403,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 164,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -6566,7 +6566,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 164,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -6653,7 +6653,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 164,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -6816,7 +6816,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 164,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -6903,7 +6903,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 164,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -7023,7 +7023,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7043,7 +7043,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7071,14 +7071,14 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 160,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -7088,7 +7088,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7105,7 +7105,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7122,7 +7122,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7139,7 +7139,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7158,14 +7158,14 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 160,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -7175,7 +7175,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7192,7 +7192,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7209,7 +7209,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7226,7 +7226,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7273,7 +7273,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7293,7 +7293,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7321,14 +7321,14 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 160,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -7338,7 +7338,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7355,7 +7355,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7372,7 +7372,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7389,7 +7389,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7408,14 +7408,14 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 160,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -7425,7 +7425,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7442,7 +7442,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7459,7 +7459,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7476,7 +7476,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7523,7 +7523,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7543,7 +7543,7 @@
               "zone": {
                 "shape": "C",
                 "size": 3,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4,
                 "size2": 1
@@ -7571,14 +7571,14 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 160,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -7588,7 +7588,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7605,7 +7605,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7622,7 +7622,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7639,7 +7639,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7658,14 +7658,14 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 160,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -7675,7 +7675,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7692,7 +7692,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7709,7 +7709,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7726,7 +7726,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -7840,7 +7840,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 185,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -7927,7 +7927,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 185,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -8090,7 +8090,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 185,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -8177,7 +8177,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 185,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -8352,7 +8352,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 201,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -8439,7 +8439,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 201,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -8602,7 +8602,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 201,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -8689,7 +8689,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 201,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -8852,7 +8852,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 201,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -8939,7 +8939,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 201,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -9114,7 +9114,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 146,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -9201,7 +9201,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 146,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -9364,7 +9364,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 146,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -9451,7 +9451,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 146,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -9614,7 +9614,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 146,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -9701,7 +9701,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 146,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -9861,23 +9861,6 @@
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32395,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -9893,7 +9876,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 144,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -9965,23 +9948,6 @@
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32395,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -9997,7 +9963,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 144,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -10145,23 +10111,6 @@
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32395,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -10177,7 +10126,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 144,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -10249,23 +10198,6 @@
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32395,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -10281,7 +10213,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 144,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -10429,23 +10361,6 @@
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32395,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -10461,7 +10376,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 144,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -10533,23 +10448,6 @@
               "id": 5,
               "value": 0,
               "dice_num": 1,
-              "dice_side": 0,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "T",
-                "size": 2,
-                "size2": 0,
-                "cells": 5,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 999,
-              "dice_num": 32395,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -10565,7 +10463,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 144,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -10740,7 +10638,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 163,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -10827,7 +10725,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 163,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -10990,7 +10888,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 163,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -11077,7 +10975,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 163,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -11156,7 +11054,7 @@
         "fr": "Bouclier Élémentaire",
         "en": "Elemental Shield"
       },
-      "description_fr": "Augmente les résistances de l'allié ciblé et lui applique l'état Bouclier Élémentaire :\n• Applique un état élémentaire sur l'attaquant selon l'élément de l'attaque subie par la cible.\n\nPeut générer des {{spell,23876,1::Combinaisons Élémentaires}}.",
+      "description_fr": "Augmente les résistances de l'allié ciblé et lui applique l'état Bouclier Élémentaire :\n• Réduit les résistances de la cible dans l'élément de l'attaque qu'elle subit.\n• Applique un état élémentaire sur son attaquant selon l'élément de son attaque.\n\nPeut générer des {{spell,23876,1::Combinaisons Élémentaires}}.",
       "icon_id": 12531,
       "variant_group": 150,
       "levels": [
@@ -11197,8 +11095,7 @@
             950,
             1076,
             1160,
-            2022,
-            2794
+            2022
           ],
           "other_effects": [
             {
@@ -11440,23 +11337,6 @@
               }
             },
             {
-              "id": 2794,
-              "value": 0,
-              "dice_num": 25488,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
               "id": 2022,
               "value": 0,
               "dice_num": 13690,
@@ -11584,8 +11464,7 @@
             950,
             1076,
             1160,
-            2022,
-            2794
+            2022
           ],
           "other_effects": [
             {
@@ -11817,23 +11696,6 @@
               "duration": 0,
               "delay": 0,
               "target": "a",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 2794,
-              "value": 0,
-              "dice_num": 25488,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "C",
               "zone": {
                 "shape": "P",
                 "size": 1,
@@ -14619,7 +14481,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 97,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -14723,7 +14585,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 97,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -14938,7 +14800,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 97,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -15042,7 +14904,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 97,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -15269,7 +15131,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 145,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -15373,7 +15235,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 145,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -15588,7 +15450,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 145,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -15692,7 +15554,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 145,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -16212,7 +16074,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16246,7 +16108,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16263,7 +16125,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16677,7 +16539,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16711,7 +16573,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16728,7 +16590,7 @@
                 "shape": "C",
                 "size": 3,
                 "size2": 1,
-                "cells": 25,
+                "cells": 24,
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
@@ -16861,7 +16723,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 139,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -16965,7 +16827,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 139,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -17180,7 +17042,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 139,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -17284,7 +17146,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 139,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -17511,7 +17373,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 173,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -17615,7 +17477,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 173,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -17830,7 +17692,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 173,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -17934,7 +17796,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 173,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -18836,7 +18698,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 187,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -18923,7 +18785,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 187,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -19115,7 +18977,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 91,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -19202,7 +19064,7 @@
             },
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 91,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -19515,7 +19377,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 116,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -19602,7 +19464,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 292238,
+              "value": 116,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -19777,7 +19639,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 107,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -19864,7 +19726,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 107,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -20234,31 +20096,13 @@
           "normal_lines": [],
           "critical_lines": [],
           "effect_ids": [
-            181,
-            1160
+            181
           ],
           "other_effects": [
             {
               "id": 181,
               "value": 0,
               "dice_num": 5129,
-              "dice_side": 1,
-              "duration": 0,
-              "delay": 0,
-              "target": "a,A",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
-              "value": 0,
-              "dice_num": 26187,
               "dice_side": 1,
               "duration": 0,
               "delay": 0,
@@ -20382,7 +20226,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 110,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -20469,7 +20313,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 110,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -20632,7 +20476,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 110,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -20719,7 +20563,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 110,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -20882,7 +20726,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 110,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -20969,7 +20813,7 @@
             },
             {
               "id": 2022,
-              "value": 292238,
+              "value": 110,
               "dice_num": 13688,
               "dice_side": 1,
               "duration": 2,
@@ -21834,7 +21678,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 123,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -21921,7 +21765,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 123,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -22084,7 +21928,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 123,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -22171,7 +22015,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 123,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -22334,7 +22178,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 123,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -22421,7 +22265,7 @@
             },
             {
               "id": 2022,
-              "value": 13243184,
+              "value": 123,
               "dice_num": 13665,
               "dice_side": 1,
               "duration": 2,
@@ -23029,7 +22873,7 @@
           "other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 106,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -23116,7 +22960,7 @@
           "critical_other_effects": [
             {
               "id": 2022,
-              "value": 10902314,
+              "value": 106,
               "dice_num": 13690,
               "dice_side": 1,
               "duration": 2,
@@ -23343,7 +23187,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 140,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -23464,7 +23308,7 @@
             },
             {
               "id": 2022,
-              "value": 3524728,
+              "value": 140,
               "dice_num": 13689,
               "dice_side": 1,
               "duration": 2,
@@ -24260,7 +24104,8 @@
             1160,
             2022,
             2822,
-            2832
+            2832,
+            2960
           ],
           "other_effects": [
             {
@@ -24366,6 +24211,23 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32034,
+              "dice_side": 7,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 2832,
               "value": 0,
               "dice_num": 7,
@@ -24383,24 +24245,7 @@
               }
             },
             {
-              "id": 950,
-              "value": 6675,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
+              "id": 2960,
               "value": 999,
               "dice_num": 32034,
               "dice_side": 6,
@@ -24606,6 +24451,23 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32034,
+              "dice_side": 7,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 2832,
               "value": 0,
               "dice_num": 10,
@@ -24623,24 +24485,7 @@
               }
             },
             {
-              "id": 950,
-              "value": 6675,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
+              "id": 2960,
               "value": 999,
               "dice_num": 32034,
               "dice_side": 6,
@@ -24781,7 +24626,8 @@
             1160,
             2022,
             2822,
-            2832
+            2832,
+            2960
           ],
           "other_effects": [
             {
@@ -24887,6 +24733,23 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32034,
+              "dice_side": 7,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 2832,
               "value": 0,
               "dice_num": 9,
@@ -24904,24 +24767,7 @@
               }
             },
             {
-              "id": 950,
-              "value": 6675,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
+              "id": 2960,
               "value": 999,
               "dice_num": 32034,
               "dice_side": 6,
@@ -25127,6 +24973,23 @@
               }
             },
             {
+              "id": 1160,
+              "value": 999,
+              "dice_num": 32034,
+              "dice_side": 7,
+              "duration": 0,
+              "delay": 0,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0,
+                "cells": 1,
+                "falloff_percent": 10,
+                "falloff_steps": 4
+              }
+            },
+            {
               "id": 2832,
               "value": 0,
               "dice_num": 12,
@@ -25144,24 +25007,7 @@
               }
             },
             {
-              "id": 950,
-              "value": 6675,
-              "dice_num": 0,
-              "dice_side": 0,
-              "duration": 1,
-              "delay": 0,
-              "target": "C",
-              "zone": {
-                "shape": "P",
-                "size": 1,
-                "size2": 0,
-                "cells": 1,
-                "falloff_percent": 10,
-                "falloff_steps": 4
-              }
-            },
-            {
-              "id": 1160,
+              "id": 2960,
               "value": 999,
               "dice_num": 32034,
               "dice_side": 6,
