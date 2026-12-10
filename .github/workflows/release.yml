@@ -4,7 +4,9 @@ name: Release
 # publie la version quand les deux paquets sont prêts, et met à jour le
 # cask Homebrew. Le workflow `version` la lance après une montée de version ;
 # lancé à la main sans étiquette, il construit sans rien publier et garde les
-# paquets dans les artefacts du run.
+# paquets dans les artefacts du run. Lancé à la main, `mac` choisit la machine
+# du paquet macOS : `macos-26-intel` quand GitHub manque de machines Apple
+# Silicon ; le paquet reste universel.
 #
 # Les paquets portent le numéro de leur version (`Krozties_0.9.0_x64-setup.exe`,
 # `Krozties_0.9.0_universal.dmg`…) : un fichier téléchargé dit lequel il est.
@@ -19,6 +21,11 @@ on:
         description: "Étiquette à construire et publier (vide : essai sans publication)"
         required: false
         default: ''
+      mac:
+        description: "Machine du paquet macOS"
+        type: choice
+        options: [macos-latest, macos-26-intel]
+        default: macos-latest
 
 permissions:
   contents: write
@@ -68,7 +75,7 @@ jobs:
             args: --target universal-apple-darwin
           - os: windows-latest
             args: ''
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ startsWith(matrix.os, 'macos') && inputs.mac || matrix.os }}
     defaults:
       run:
         shell: bash
