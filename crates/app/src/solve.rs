@@ -154,10 +154,12 @@ pub struct Request {
     /// restreint, ce qui permet aux tests de mesurer ce que chacune rapporte.
     #[serde(default)]
     pub mecaniques: Option<Vec<String>>,
-    /// Chercher la rotation exhaustivement avec les mécaniques cochées, au lieu des
-    /// deux passes. Faux par défaut : avec les runes du Huppermage, la recherche
-    /// exhaustive dépasse les cinq minutes, quand les deux passes rendent en quelques
-    /// secondes l'essentiel de ce que les mécaniques valent.
+    /// Chercher la rotation exhaustivement avec les mécaniques cochées, quoi qu'il
+    /// en coûte. Faux par défaut : la recherche exacte n'est alors tentée que sous
+    /// un budget de quelques secondes, et deux passes prennent le relais au-delà.
+    /// Avec les runes du Huppermage sur un deck complet, elle passe la demi-minute,
+    /// quand les deux passes rendent en quelques secondes l'essentiel de ce que les
+    /// mécaniques valent.
     #[serde(default)]
     pub exhaustif: bool,
     /// Les invocations de la classe jouent-elles ? Faux, leurs sorts sortent du
@@ -571,6 +573,68 @@ pub const ANNULE: &str = "calcul annulé";
 /// avant elle en démarrant.
 pub fn demander_arret() {
     dofus_engine::ARRET.demander();
+}
+
+/// Le budget, en nœuds visités, sous lequel une demande dont une mécanique
+/// coûteuse est cochée se résout exactement : une à trois secondes de
+/// recherche. Le Xélor en demande 27 millions sur vingt sorts et sept tours.
+const BUDGET_EXACT: u64 = 40_000_000;
+
+/// Et le plafond de ses tables de dégâts, en entrées : trois secondes de
+/// construction. Le Huppermage en demande neuf millions sur douze sorts, plus
+/// de soixante-dix sur vingt-huit.
+const PLAFOND_EXACT: usize = 10_000_000;
+
+/// Une demande dont une mécanique coûteuse est cochée. La première passe
+/// cherche sans ces mécaniques : elle dit quels sorts portent la rotation, et
+/// elle coûte moins que la recherche exacte. Si elle tient dans le budget, la
+/// recherche exacte est tentée sous ce même budget et sous le plafond de
+/// tables, et sa rotation est rendue si elle aboutit. Sinon, la seconde passe
+/// rallume les mécaniques sur les sorts que la première a joués, plus ceux que
+/// les mécaniques font vivre : sans ces derniers, un deck réduit à ce que la
+/// première a joué n'aurait aucune rune à déclencher. Elle peut manquer un sort
+/// que la première a écarté, comme un sort à 3 PA qui complète un tour une fois
+/// les runes comptées.
+fn exacte_ou_deux_passes(
+    ruleset: &Ruleset,
+    build: Build,
+    scenario: Scenario,
+    mecaniques: &[String],
+    (budget, plafond): (u64, usize),
+) -> Result<(Engine, Solution), String> {
+    let pauvre = ruleset.sans_mecaniques_couteuses();
+    let moteur = Engine::new(&pauvre, build.clone(), scenario.clone()).map_err(|e| e.to_string())?;
+    let Some(premiere) = moteur.solve_annulable() else {
+        return Err(ANNULE.to_string());
+    };
+    if moteur.stats().nodes <= budget {
+        let exacte = Engine::sous_plafond(ruleset, build.clone(), scenario.clone(), plafond)
+            .map_err(|e| e.to_string())?;
+        if let Some(exacte) = exacte {
+            let exacte = exacte.sous_budget(budget);
+            if let Some(solution) = exacte.solve_annulable() {
+                exacte.sans_budget();
+                return Ok((exacte, solution));
+            }
+            if dofus_engine::ARRET.demande() {
+                return Err(ANNULE.to_string());
+            }
+        }
+    }
+    let mut retenus: std::collections::BTreeSet<String> = premiere
+        .turns
+        .iter()
+        .flat_map(|t| t.casts.iter())
+        .map(|c| c.id.clone())
+        .collect();
+    retenus.extend(sorts_nourris(ruleset, mecaniques));
+    let mut reduit = build;
+    reduit.deck.retain(|s| retenus.contains(s));
+    let engine = Engine::new(ruleset, reduit, scenario).map_err(|e| e.to_string())?;
+    let Some(solution) = engine.solve_annulable() else {
+        return Err(ANNULE.to_string());
+    };
+    Ok((engine, solution))
 }
 
 /// Les sorts dont les dégâts lisent une ressource des mécaniques nommées : ils
@@ -2379,56 +2443,36 @@ impl Request {
 }
 
 pub fn run(request: &Request) -> Result<Outcome, String> {
+    run_sous(request, (BUDGET_EXACT, PLAFOND_EXACT))
+}
+
+/// [`run`], sous ces limites de la recherche exacte : des limites nulles
+/// forcent les deux passes.
+fn run_sous(request: &Request, limites: (u64, usize)) -> Result<Outcome, String> {
     let request = &*request.telle_que_jouee()?;
     let (build, resolved, ruleset, scenario, remarques) = preparer(request)?;
     let hors_position = ecartes_par_la_position(request, &ruleset);
     let dans_la_position = |s: &String| !hors_position.iter().any(|(id, _)| id == s);
-    // Deux passes quand un palier est coché, sauf demande contraire. La
-    // première cherche sans les mécaniques coûteuses : immédiate, elle dit quels
-    // sorts portent la rotation. La seconde les rallume sur ces sorts-là, plus
-    // ceux que les mécaniques font vivre, et cherche à nouveau : sans ces
-    // derniers, un deck réduit à ce que la première a joué n'aurait aucune rune
-    // à déclencher.
     let mecaniques = request.mecaniques_de(&ruleset);
-    let deux_passes = !mecaniques.is_empty() && !request.exhaustif;
-    let deck_affine = if deux_passes {
-        let pauvre = ruleset.sans_mecaniques_couteuses();
-        let mut build_pauvre = to_engine_build(request, &resolved);
-        build_pauvre.name = format!("classe {}", build.class);
-        build_pauvre.deck.retain(dans_la_position);
-        let moteur = Engine::new(&pauvre, build_pauvre, scenario.clone())
-            .map_err(|e| e.to_string())?;
-        let Some(premiere) = moteur.solve_annulable() else {
-            return Err(ANNULE.to_string());
-        };
-        let mut retenus: std::collections::BTreeSet<String> = premiere
-            .turns
-            .iter()
-            .flat_map(|t| t.casts.iter())
-            .map(|c| c.id.clone())
-            .collect();
-        retenus.extend(sorts_nourris(&ruleset, &mecaniques));
-        Some(retenus)
-    } else {
-        None
-    };
     let mut engine_build = to_engine_build(request, &resolved);
     engine_build.name = format!("classe {}", build.class);
     engine_build.deck.retain(dans_la_position);
-    if let Some(retenus) = &deck_affine {
-        engine_build.deck.retain(|s| retenus.contains(s));
-    }
     let cibles = scenario.targets;
     // `Engine::new` consomme le scénario, et le placement se relit après le
     // solve pour dire ce qu'il a ignoré.
     let scenario_pour_ignores = scenario.clone();
-    let engine = Engine::new(&ruleset, engine_build, scenario).map_err(|e| e.to_string())?;
     let started = std::time::Instant::now();
     // ⚠️ LE CHEMIN ANNULABLE, et pas `solve()`. Dix tours de Huppermage passent
     // les six minutes : le joueur doit pouvoir reprendre la main, et il le fait
     // par le bouton qui appelle `demander_arret`.
-    let Some(solution) = engine.solve_annulable() else {
-        return Err(ANNULE.to_string());
+    let (engine, solution) = if !mecaniques.is_empty() && !request.exhaustif {
+        exacte_ou_deux_passes(&ruleset, engine_build, scenario, &mecaniques, limites)?
+    } else {
+        let engine = Engine::new(&ruleset, engine_build, scenario).map_err(|e| e.to_string())?;
+        let Some(solution) = engine.solve_annulable() else {
+            return Err(ANNULE.to_string());
+        };
+        (engine, solution)
     };
     // La boucle se calcule sur le même moteur : le graphe entre tours est
     // minuscule (une centaine d'états), donc c'est gratuit à côté du solve.
@@ -4078,7 +4122,7 @@ mod tests {
             .expect("requete valide")
         };
         let joue = |r: Request| -> (f64, usize) {
-            let out = run(&r).unwrap_or_else(|e| panic!("{e}"));
+            let out = run_sous(&r, (0, 0)).unwrap_or_else(|e| panic!("{e}"));
             let voleurs = out
                 .solution
                 .turns
@@ -4158,7 +4202,7 @@ mod tests {
             .expect("requete valide")
         };
         let total = |r: Request| {
-            run(&r)
+            run_sous(&r, (0, 0))
                 .unwrap_or_else(|e| panic!("{e}"))
                 .solution
                 .total
@@ -4170,6 +4214,51 @@ mod tests {
             deux <= tout + 0.01,
             "les deux passes ne peuvent pas battre l'exhaustif : {deux:.1} contre {tout:.1}"
         );
+    }
+
+    /// Sous le budget, la rotation rendue d'office est l'exacte. Sur ce Xélor,
+    /// les deux passes perdent plus d'un dixième du total.
+    #[test]
+    fn la_recherche_exacte_rattrape_ce_que_les_deux_passes_manquent() {
+        let requete = |exhaustif: bool| -> Request {
+            serde_json::from_value(serde_json::json!({
+                "class": 5, "level": 200, "horizon": 4, "targets": 2,
+                "invested": { "strength": 400, "intelligence": 400, "chance": 400, "agility": 400 },
+                "deck": ["gelure", "ralentissement", "compte_goutte", "permutation", "petrification",
+                         "clepsydre", "glas", "souvenir", "engrenage", "poussiere"],
+                "exhaustif": exhaustif,
+            }))
+            .unwrap()
+        };
+        let total = |o: Outcome| o.solution.total.as_f64();
+        let defaut = total(run(&requete(false)).unwrap_or_else(|e| panic!("{e}")));
+        let exhaustif = total(run(&requete(true)).unwrap_or_else(|e| panic!("{e}")));
+        let deux = total(run_sous(&requete(false), (0, 0)).unwrap_or_else(|e| panic!("{e}")));
+        assert_eq!(defaut, exhaustif, "sous le budget, la recherche rendue d'office est l'exacte");
+        assert!(deux < exhaustif * 0.95, "les deux passes perdent ici : {deux:.1} contre {exhaustif:.1}");
+    }
+
+    /// Le budget et le plafond de la recherche exacte : au-delà, elle renonce
+    /// sans rendre de rotation ; en deçà, elle rend celle de la recherche sans
+    /// limite.
+    #[test]
+    fn la_recherche_exacte_renonce_au_dela_de_ses_limites() {
+        let r: Request = serde_json::from_value(serde_json::json!({
+            "class": 5, "level": 200, "horizon": 3, "targets": 1,
+            "invested": { "intelligence": 400 },
+            "deck": ["gelure", "petrification", "glas", "engrenage"],
+        }))
+        .unwrap();
+        let r = &*r.telle_que_jouee().unwrap();
+        let (_, resolved, ruleset, scenario, _) = preparer(r).unwrap_or_else(|e| panic!("{e}"));
+        let build = || to_engine_build(r, &resolved);
+        let sans_limite = Engine::new(&ruleset, build(), scenario.clone()).unwrap().solve().total;
+        let construit = |entrees| Engine::sous_plafond(&ruleset, build(), scenario.clone(), entrees).unwrap();
+        assert!(construit(0).is_none(), "aucune table ne tient dans zéro entrée");
+        let large = construit(usize::MAX).expect("tout tient sous un plafond sans fin");
+        assert!(large.sous_budget(0).solve_annulable().is_none(), "aucune recherche ne tient dans zéro nœud");
+        let large = construit(usize::MAX).unwrap().sous_budget(u64::MAX);
+        assert_eq!(large.solve_annulable().map(|s| s.total), Some(sans_limite));
     }
 
     /// A refusal shown to a player names the class and never leaks internal
@@ -6271,6 +6360,126 @@ mod tests {
             degats(&rejoue(1, 0, serde_json::json!({ "brasier_puissance": deja }), &[&["brasier"]]), 0, "brasier")
         };
         assert_eq!(brasier(8), brasier(10), "ses propres cumuls avant ses dommages");
+    }
+
+    /// L'élagage des fins de tour dominées ne change aucun total. Il repose sur
+    /// les compteurs déclarés croissants ou décroissants : une déclaration fausse
+    /// lui ferait écarter la meilleure fin de tour. Pour chaque compteur déclaré
+    /// de chaque classe, un deck réunit des sorts qui le modifient, des sorts qui
+    /// le lisent et deux sorts qui frappent, résolu avec et sans l'élagage.
+    #[test]
+    fn l_elagage_ne_change_aucun_total_sur_les_vingt_classes() {
+        use serde_json::Value;
+        fn cite(v: &Value, id: &str) -> bool {
+            match v {
+                Value::String(s) => s == id,
+                Value::Array(a) => a.iter().any(|x| cite(x, id)),
+                Value::Object(o) => o.values().any(|x| cite(x, id)),
+                _ => false,
+            }
+        }
+        // Les effets d'un sort, modes compris, et tout le reste du sort.
+        fn partager(sort: &Value) -> (Vec<Value>, Value) {
+            let mut reste = sort.clone();
+            let mut effets = Vec::new();
+            if let Some(e) = reste.as_object_mut().and_then(|o| o.remove("effects")) {
+                effets.push(e);
+            }
+            for m in reste["modes"].as_array_mut().into_iter().flatten() {
+                if let Some(e) = m.as_object_mut().and_then(|o| o.remove("effects")) {
+                    effets.push(e);
+                }
+            }
+            (effets, reste)
+        }
+        let classes: [u32; 20] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21];
+        let mut fautes = Vec::new();
+        let mut resolus = 0;
+        for classe in classes {
+            let regles = serde_json::to_value(load_ruleset(classe).unwrap_or_else(|e| panic!("{e}"))).unwrap();
+            let sorts: Vec<(&str, Vec<Value>, Value)> = regles["spells"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|s| s["outside_rotation"].is_null())
+                .map(|s| {
+                    let (effets, reste) = partager(s);
+                    (s["id"].as_str().unwrap(), effets, reste)
+                })
+                .collect();
+            let frappent: Vec<&str> = sorts
+                .iter()
+                .filter(|(_, _, reste)| reste["lines"].as_array().is_some_and(|l| !l.is_empty()) && reste["requires"].is_null())
+                .map(|(id, _, _)| *id)
+                .take(2)
+                .collect();
+            let mut vus = std::collections::BTreeSet::new();
+            for r in regles["resources"].as_array().unwrap() {
+                if r["monotone"] == "none" {
+                    continue;
+                }
+                let id = r["id"].as_str().unwrap();
+                let modifient = sorts.iter().filter(|(_, e, _)| e.iter().any(|e| cite(e, id))).take(3);
+                let lisent = sorts.iter().filter(|(_, e, reste)| !e.iter().any(|e| cite(e, id)) && cite(reste, id)).take(3);
+                let mut deck: Vec<&str> = modifient.chain(lisent).map(|(s, _, _)| *s).collect();
+                if deck.is_empty() {
+                    continue;
+                }
+                for f in &frappent {
+                    if !deck.contains(f) {
+                        deck.push(f);
+                    }
+                }
+                deck.sort_unstable();
+                if !vus.insert(deck.clone()) {
+                    continue;
+                }
+                let r: Request = serde_json::from_value(serde_json::json!({
+                    "class": classe, "level": 200, "items": vec![0u32; 17], "horizon": 3, "targets": 2,
+                    "invested": { "strength": 200, "intelligence": 200, "chance": 200, "agility": 200 },
+                    "deck": deck,
+                }))
+                .unwrap();
+                let r = &*r.telle_que_jouee().unwrap();
+                let (build, resolved, ruleset, scenario, _) = preparer(r).unwrap_or_else(|e| panic!("{e}"));
+                let mut engine_build = to_engine_build(r, &resolved);
+                engine_build.name = format!("classe {}", build.class);
+                let total = |dominance: bool| {
+                    let mut sc = scenario.clone();
+                    sc.dominance = dominance;
+                    sc.prune_spells = false;
+                    Engine::new(&ruleset, engine_build.clone(), sc).unwrap_or_else(|e| panic!("{e}")).solve().total
+                };
+                let (avec, sans) = (total(true), total(false));
+                resolus += 1;
+                if avec != sans {
+                    fautes.push(format!("classe {classe}, compteur {id}, deck {deck:?} : {} avec l'élagage, {} sans", avec.as_f64(), sans.as_f64()));
+                }
+            }
+        }
+        assert!(resolus >= 100, "seulement {resolus} decks résolus : le test ne contrôle plus rien");
+        assert!(fautes.is_empty(), "{}", fautes.join("\n"));
+    }
+
+    /// Une vulnérabilité posée sur une seule cible ne relève, dans un coup de
+    /// zone, que la cible qui la porte : le surplus du Massacre sur l'Épée
+    /// Céleste est le même à un ennemi qu'à trois.
+    #[test]
+    fn une_vulnerabilite_sur_une_cible_ne_releve_que_sa_cible() {
+        let degats = |cibles: u8, joues: &[&str]| -> f64 {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 8, "level": 200, "items": vec![0u32; 17], "horizon": 1, "targets": cibles,
+                "invested": { "strength": 400 },
+                "deck": ["massacre", "epee_celeste"],
+            }))
+            .unwrap();
+            let s = rejouer(&r, &tours(&[joues])).unwrap_or_else(|e| panic!("{e}"));
+            s.turns[0].casts.iter().filter(|c| c.id == "epee_celeste").map(|c| c.damage.as_f64()).sum()
+        };
+        let surplus = |cibles: u8| degats(cibles, &["massacre", "epee_celeste"]) - degats(cibles, &["epee_celeste"]);
+        assert!(surplus(1) > 0.0, "le Massacre relève sa cible");
+        assert!(degats(3, &["epee_celeste"]) > degats(1, &["epee_celeste"]) * 2.0, "l'Épée frappe les trois");
+        assert!((surplus(3) - surplus(1)).abs() <= 1.0, "{} à trois, {} à un", surplus(3), surplus(1));
     }
 
     /// Feu Sacré sur une cible dans la Bellaura donne 70 Puissance au lanceur

@@ -169,6 +169,9 @@ resources:
 
   - id: morsure_du_serpent_vulnerabilite
     scope: target
+    # Posé sur une seule cible (effet 1163, zone d'une case) : la première
+    # cible d'un coup de zone le porte, pas les autres.
+    une_cible: true
     max: 1
     default: 0
     monotone: increasing

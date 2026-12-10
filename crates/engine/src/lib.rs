@@ -446,6 +446,9 @@ struct Resource {
     /// Voir `ResourceDef::paliers` : les bonus de la valeur `v` sont
     /// `paliers[v - 1]`, appliqués une fois.
     paliers: Vec<Vec<Modifier>>,
+    /// Voir `ResourceDef::une_cible` : seule la première cible d'un coup de zone
+    /// porte l'état.
+    une_cible: bool,
     /// Voir `ResourceDef::pa_par_valeur`.
     pa_par_valeur: Vec<i8>,
     /// Voir `ResourceDef::cyclique`.
@@ -1100,10 +1103,37 @@ pub struct Engine {
     /// Les compteurs qu'un autre remplit en glissant à la fin du tour.
     glissement_cibles: u32,
     stats: Counters,
+    /// Le nombre de nœuds au-delà duquel la recherche renonce, `u64::MAX` sans
+    /// budget. Voir [`Engine::sous_budget`].
+    budget: std::sync::atomic::AtomicU64,
 }
 
 impl Engine {
     pub fn new(ruleset: &Ruleset, build: Build, scenario: Scenario) -> Result<Engine, EngineError> {
+        Ok(Self::construire(ruleset, build, scenario, None)?
+            .expect("sans plafond, la construction aboutit toujours"))
+    }
+
+    /// Comme [`Self::new`], mais renonce, avant de les remplir, quand les tables
+    /// de dégâts compteraient plus de `entrees` entrées : chacune se calcule
+    /// d'avance pour toutes les valeurs des états qui changent les dégâts, et
+    /// c'est elles qui coûtent quand ces états sont nombreux (les runes du
+    /// Huppermage), avant même la recherche.
+    pub fn sous_plafond(
+        ruleset: &Ruleset,
+        build: Build,
+        scenario: Scenario,
+        entrees: usize,
+    ) -> Result<Option<Engine>, EngineError> {
+        Self::construire(ruleset, build, scenario, Some(entrees))
+    }
+
+    fn construire(
+        ruleset: &Ruleset,
+        build: Build,
+        scenario: Scenario,
+        plafond_tables: Option<usize>,
+    ) -> Result<Option<Engine>, EngineError> {
         // Le placement l'emporte sur le nombre d'ennemis et l'étalement
         // déclarés, et retombe sur eux forme par forme. Construit une seule
         // fois : rien ne bouge pendant la résolution.
@@ -1248,6 +1278,7 @@ impl Engine {
                 perd_sous: None,
                 vide: None,
                 vieillit_dans: None,
+                une_cible: r.une_cible,
                 relances_a_l_expiration: 0,
                 tirage_parmi: Vec::new(),
                 modifiers: r.modifies_damage.iter().map(&compiler).collect(),
@@ -1887,6 +1918,17 @@ impl Engine {
             deps.extend(tirages);
             deps.sort_unstable();
             deps.dedup();
+            spell.damage_deps = deps;
+        }
+        let entrees = spells
+            .iter()
+            .map(|s| s.damage_deps.iter().map(|&d| radix(&resources, d)).product::<usize>().max(1))
+            .fold(0usize, usize::saturating_add);
+        if plafond_tables.is_some_and(|p| entrees > p) {
+            return Ok(None);
+        }
+        for spell in &mut spells {
+            let deps = spell.damage_deps.clone();
             let size = deps
                 .iter()
                 .map(|&d| radix(&resources, d))
@@ -1924,7 +1966,6 @@ impl Engine {
                 ));
             }
             moyenner_les_tirages(&deps, &resources, &mut odd_table, &mut even_table);
-            spell.damage_deps = deps;
             spell.damage_odd = odd_table;
             spell.damage_even = even_table;
         }
@@ -2011,7 +2052,7 @@ impl Engine {
             .filter(|t| t.kind == TriggerKind::TurnStart)
             .fold(0u32, |m, t| m | (1 << t.state));
 
-        Ok(Engine {
+        Ok(Some(Engine {
             pruned,
             resources,
             spells,
@@ -2027,8 +2068,9 @@ impl Engine {
             glissement_cibles,
             declares,
             stats: Counters::default(),
+            budget: std::sync::atomic::AtomicU64::new(u64::MAX),
             outcomes_cache: std::sync::Mutex::new(Map::default()),
-        })
+        }))
     }
 
     fn initial_state(&self) -> State {
@@ -3179,6 +3221,31 @@ impl Engine {
         self.resoudre(true)
     }
 
+    /// Une recherche qui renonce au-delà de `noeuds` nœuds visités : sous ce
+    /// budget, [`Self::solve_annulable`] rend la rotation exacte, au-delà elle
+    /// rend `None` comme pour un arrêt, et [`ARRET`] dit lequel des deux. Le
+    /// compte est celui des recherches de tour, que rien ne fait varier d'une
+    /// machine à l'autre : la même demande aboutit ou renonce partout.
+    pub fn sous_budget(self, noeuds: u64) -> Self {
+        self.budget.store(noeuds, std::sync::atomic::Ordering::Relaxed);
+        self
+    }
+
+    /// Retire le budget, pour ce qui se calcule après la recherche.
+    pub fn sans_budget(&self) {
+        self.budget.store(u64::MAX, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    fn hors_budget(&self) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        self.stats.nodes.load(Relaxed) > self.budget.load(Relaxed)
+    }
+
+    /// Un arrêt demandé, ou le budget dépassé.
+    fn interrompre(&self, annulable: bool) -> bool {
+        (annulable && ARRET.demande()) || self.hors_budget()
+    }
+
     pub fn solve(&self) -> Solution {
         // `false` : aucun arrêt n'est lu sur ce chemin, donc `None` est
         // impossible et ce déballage ne peut pas tomber.
@@ -3194,8 +3261,10 @@ impl Engine {
         self.chauffer(annulable, Some(self.scenario.horizon), true, None);
         // La largeur s'est-elle arrêtée en chemin ? Alors la profondeur qui
         // suit referait tout le travail qu'elle n'a pas fait, et le bouton
-        // « Annuler » n'annulerait rien.
-        if annulable && ARRET.demande() {
+        // « Annuler » n'annulerait rien. Le budget se juge ici, sur la largeur
+        // seule : elle fait toutes les recherches de tour, et la profondeur ne
+        // fait que les relire.
+        if self.interrompre(annulable) {
             AVANCEMENT.termine();
             return None;
         }
@@ -4413,14 +4482,25 @@ fn compute_lines(
     // (`Modifier::DomainPercent`).
     lancer: CastContext,
 ) -> Damage {
-    let crit_rate = taux_sous_les_etats(crit_rate, crit_modifiable, res, resources);
-    let SousLesEtats {
-        mult,
-        profile: adjusted,
-        flat_base,
-        resistance: resistance_ajustee,
-    } = sous_les_etats(crit_rate, res, mult, profile, resistance, resources, lancer);
-    let profile = &adjusted;
+    let taux_du_lancer = crit_rate;
+    let crit_rate = taux_sous_les_etats(taux_du_lancer, crit_modifiable, res, resources);
+    let etats = sous_les_etats(crit_rate, res, mult, profile, resistance, resources, lancer);
+    // Un état qu'un sort à cible unique a posé ne se porte que sur la première
+    // cible d'un coup de zone : les autres prennent le coup sans lui.
+    let autres = resources
+        .iter()
+        .enumerate()
+        .any(|(i, r)| r.une_cible && res[i] > 0)
+        .then(|| {
+            let mut sans = *res;
+            for (i, r) in resources.iter().enumerate() {
+                if r.une_cible {
+                    sans[i] = 0;
+                }
+            }
+            let taux = taux_sous_les_etats(taux_du_lancer, crit_modifiable, &sans, resources);
+            (sans, taux, sous_les_etats(taux, &sans, mult, profile, resistance, resources, lancer))
+        });
     let mut total = Damage::ZERO;
     let gagnants = paliers_gagnants(lines, res);
     for line in lines {
@@ -4437,102 +4517,8 @@ fn compute_lines(
         if repetitions == 0 {
             continue;
         }
-        // Une ligne en pourcentage de vie est BRUTE : ni bonus de base, ni
-        // fourchette, ni critique, ni multiplicateur. Seules les résistances de
-        // la cible la réduisent. Ses cibles et ses répétitions, elles, restent
-        // celles de toute ligne.
-        let une = if let Some(valeur) = line.brut {
-            raw_line(valeur, line.element, &resistance_ajustee)
-        } else {
-            let bonus: i32 = line
-                .per_resource
-                .iter()
-                .map(|(r, a)| a * i32::from(res[*r]))
-                .sum::<i32>()
-                + line
-                    .per_resource_gated
-                    .iter()
-                    .map(|(r, garde, a)| {
-                        if res[*garde] > 0 {
-                            a * i32::from(res[*r])
-                        } else {
-                            0
-                        }
-                    })
-                    .sum::<i32>()
-                + line
-                    .steps
-                    .iter()
-                    .map(|(r, paliers)| {
-                        (0..usize::from(res[*r]))
-                            .map(|i| paliers[i.min(paliers.len().saturating_sub(1))])
-                            .sum::<i32>()
-                    })
-                    .sum::<i32>()
-                + line
-                    .while_resource
-                    .iter()
-                    .map(|(r, a)| if res[*r] > 0 { *a } else { 0 })
-                    .sum::<i32>()
-                + flat_base;
-
-            let shift = |range: Option<(i32, i32)>| range.map(|(lo, hi)| (lo + bonus, hi + bonus));
-            // Un sort qui ne peut pas critiquer n'a pas de fourchette critique : son
-            // taux est `NEVER`, et on retombe sur la fourchette normale plutôt que de
-            // paniquer.
-            let Some(critical) = shift(line.critical).or_else(|| shift(line.normal)) else {
-                continue;
-            };
-
-            // Le facteur propre a la ligne multiplie avec les autres %, au meme
-            // arrondi ; une ligne sans critique garde son jet normal. Une attaque
-            // d'invocation ne prend que la part transmise des caracteristiques,
-            // sans aucun % ni dommage critique.
-            let transmis = line.invocation.map(|f| profil_transmis(profile, f));
-            let profile = transmis.as_ref().unwrap_or(profile);
-            let propre = dommages_propres(line, profile);
-            let profile = propre.as_ref().unwrap_or(profile);
-            let base = if line.invocation.is_some() { FinalMultiplier::NEUTRAL } else { mult };
-            let mult = line.facteur.map_or(base, |f| base.times(f));
-            let crit_rate = if line.sans_critique { CritRate::NEVER } else { line.crit.unwrap_or(crit_rate) };
-            let critical = if line.sans_critique { shift(line.normal).unwrap_or(critical) } else { critical };
-
-            // Chaque instance traverse le pipeline pour son compte : arrondir une
-            // fois sur un jet multiplie ne donne pas le meme nombre qu'arrondir N
-            // fois sur le jet nominal.
-            //
-            // Vaut aussi entre cibles : la deuxieme prend son propre arrondi, et
-            // son propre taux quand la zone est degressive.
-            match mode {
-                Mode::PrototypeCompat => compat_midpoint_crit(
-                    &SpellLine {
-                        element: line.element,
-                        normal: critical,
-                        critical,
-                    },
-                    profile,
-                    mult,
-                ),
-                Mode::Expected => {
-                    let normal = shift(line.normal).unwrap_or(critical);
-                    expected_line(
-                        &SpellLine {
-                            element: line.element,
-                            normal,
-                            critical,
-                        },
-                        profile,
-                        mult,
-                        crit_rate,
-                        &resistance_ajustee,
-                    )
-                }
-            }
-        };
-        // Une issue d'un tirage compte pour sa chance : la moyenne des issues.
-        let une = match line.tirage {
-            Some(Tirage { part: (n, d), .. }) => Damage(une.0 * i64::from(n) / i64::from(d)),
-            None => une,
+        let Some(une) = une_cible_de_la_ligne(line, res, crit_rate, &etats, mode) else {
+            continue;
         };
         // Le plafond de cibles : la ligne ne frappe pas plus de fois que la
         // somme de ses compteurs. Vide, elle frappe toutes ses cibles, et la
@@ -4546,10 +4532,17 @@ fn compute_lines(
                 .sum::<usize>()
                 .min(line.par_cible.len())
         };
+        let une_autre = match &autres {
+            Some((sans, taux, etats_autres)) if cibles_frappees > 1 => {
+                une_cible_de_la_ligne(line, sans, *taux, etats_autres, mode).unwrap_or(une)
+            }
+            _ => une,
+        };
         for _ in 0..repetitions {
             // Une ligne mono-cible porte `[100]` : la boucle tourne une fois et
             // le taux ne retire rien, ce qui rend le cas courant gratuit.
-            for taux in line.par_cible.iter().take(cibles_frappees) {
+            for (k, taux) in line.par_cible.iter().take(cibles_frappees).enumerate() {
+                let une = if k == 0 { une } else { une_autre };
                 total += if *taux == 100 {
                     une
                 } else {
@@ -4559,6 +4552,115 @@ fn compute_lines(
         }
     }
     total
+}
+
+/// Ce qu'une ligne inflige à une cible, sous les états `etats` et au taux
+/// `crit_rate` qu'ils donnent, une issue de tirage comptée pour sa chance ;
+/// `None` pour une ligne sans fourchette.
+fn une_cible_de_la_ligne(
+    line: &Line,
+    res: &[u8; MAX_RESOURCES],
+    crit_rate: CritRate,
+    etats: &SousLesEtats,
+    mode: Mode,
+) -> Option<Damage> {
+    // Une ligne en pourcentage de vie est BRUTE : ni bonus de base, ni
+    // fourchette, ni critique, ni multiplicateur. Seules les résistances de
+    // la cible la réduisent. Ses cibles et ses répétitions, elles, restent
+    // celles de toute ligne.
+    let une = if let Some(valeur) = line.brut {
+        raw_line(valeur, line.element, &etats.resistance)
+    } else {
+        let bonus: i32 = line
+            .per_resource
+            .iter()
+            .map(|(r, a)| a * i32::from(res[*r]))
+            .sum::<i32>()
+            + line
+                .per_resource_gated
+                .iter()
+                .map(|(r, garde, a)| {
+                    if res[*garde] > 0 {
+                        a * i32::from(res[*r])
+                    } else {
+                        0
+                    }
+                })
+                .sum::<i32>()
+            + line
+                .steps
+                .iter()
+                .map(|(r, paliers)| {
+                    (0..usize::from(res[*r]))
+                        .map(|i| paliers[i.min(paliers.len().saturating_sub(1))])
+                        .sum::<i32>()
+                })
+                .sum::<i32>()
+            + line
+                .while_resource
+                .iter()
+                .map(|(r, a)| if res[*r] > 0 { *a } else { 0 })
+                .sum::<i32>()
+            + etats.flat_base;
+
+        let shift = |range: Option<(i32, i32)>| range.map(|(lo, hi)| (lo + bonus, hi + bonus));
+        // Un sort qui ne peut pas critiquer n'a pas de fourchette critique : son
+        // taux est `NEVER`, et on retombe sur la fourchette normale plutôt que de
+        // paniquer.
+        let Some(critical) = shift(line.critical).or_else(|| shift(line.normal)) else {
+            return None;
+        };
+
+        // Le facteur propre a la ligne multiplie avec les autres %, au meme
+        // arrondi ; une ligne sans critique garde son jet normal. Une attaque
+        // d'invocation ne prend que la part transmise des caracteristiques,
+        // sans aucun % ni dommage critique.
+        let transmis = line.invocation.map(|f| profil_transmis(&etats.profile, f));
+        let profile = transmis.as_ref().unwrap_or(&etats.profile);
+        let propre = dommages_propres(line, profile);
+        let profile = propre.as_ref().unwrap_or(profile);
+        let base = if line.invocation.is_some() { FinalMultiplier::NEUTRAL } else { etats.mult };
+        let mult = line.facteur.map_or(base, |f| base.times(f));
+        let crit_rate = if line.sans_critique { CritRate::NEVER } else { line.crit.unwrap_or(crit_rate) };
+        let critical = if line.sans_critique { shift(line.normal).unwrap_or(critical) } else { critical };
+
+        // Chaque instance traverse le pipeline pour son compte : arrondir une
+        // fois sur un jet multiplie ne donne pas le meme nombre qu'arrondir N
+        // fois sur le jet nominal.
+        //
+        // Vaut aussi entre cibles : la deuxieme prend son propre arrondi, et
+        // son propre taux quand la zone est degressive.
+        match mode {
+            Mode::PrototypeCompat => compat_midpoint_crit(
+                &SpellLine {
+                    element: line.element,
+                    normal: critical,
+                    critical,
+                },
+                profile,
+                mult,
+            ),
+            Mode::Expected => {
+                let normal = shift(line.normal).unwrap_or(critical);
+                expected_line(
+                    &SpellLine {
+                        element: line.element,
+                        normal,
+                        critical,
+                    },
+                    profile,
+                    mult,
+                    crit_rate,
+                    &etats.resistance,
+                )
+            }
+        }
+    };
+    // Une issue d'un tirage compte pour sa chance : la moyenne des issues.
+    Some(match line.tirage {
+        Some(Tirage { part: (n, d), .. }) => Damage(une.0 * i64::from(n) / i64::from(d)),
+        None => une,
+    })
 }
 
 /// Le profil que voit une ligne qui porte ses propres Dommages
@@ -6103,7 +6205,8 @@ impl Arret {
         self.0.store(false, Ordering::Relaxed);
     }
 
-    fn demande(&self) -> bool {
+    /// L'arrêt a-t-il été demandé depuis le début de la dernière recherche ?
+    pub fn demande(&self) -> bool {
         self.0.load(Ordering::Relaxed)
     }
 }
@@ -6225,7 +6328,7 @@ impl Engine {
         let mut numero = 0;
         let mut aretes = 0usize;
         while !vague.is_empty() {
-            if annulable && ARRET.demande() {
+            if self.interrompre(annulable) {
                 return;
             }
             if suivi {
@@ -6249,7 +6352,7 @@ impl Engine {
                         };
                         // L'arrêt se lit ici, et pas seulement entre les
                         // vagues : une vague porte des milliers d'états.
-                        if annulable && ARRET.demande() {
+                        if self.interrompre(annulable) {
                             break;
                         }
                         let (_, ouvert) = self.turn_start(etat, *odd);
@@ -6261,7 +6364,7 @@ impl Engine {
                 }
             });
 
-            if annulable && ARRET.demande() {
+            if self.interrompre(annulable) {
                 return;
             }
             if vagues.is_some_and(|n| numero >= u32::from(n)) {

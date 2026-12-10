@@ -1,6 +1,18 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "Une vulnérabilité posée sur une seule cible ne relève plus que cette cible quand un sort de zone en frappe plusieurs : Massacre (Iop), Morsure du Serpent (Osamodas), Gibier et Acharnement (Ouginak), Volcan (Huppermage), Marque Mortuaire et Coupe-Gorge (Sram).",
+            "L'Ecaflip, le Sram, le Xélor et le Huppermage reçoivent la rotation exacte tant que le calcul reste court. La recherche approchée, qui pouvait perdre jusqu'à un dixième des dégâts sur un deck réduit, ne sert plus qu'aux decks les plus lourds, et la case Calcul exhaustif reste là pour eux."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.27.0",
       "date": "2026-12-10",
       "rubriques": [
