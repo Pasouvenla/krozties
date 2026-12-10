@@ -108,6 +108,11 @@ export async function rendre(cible, etat, { appeler }) {
     </section>`;
 
   const $ = (id) => cible.querySelector(`#${id}`);
+  /// La section de ce rendu, et le numéro de la dernière demande : seule la
+  /// dernière se peint, et seulement sur ce rendu. Une réponse plus lente, d'un
+  /// sort déjà quitté ou d'un rendu remplacé, arriverait sinon par-dessus.
+  const section = cible.firstElementChild;
+  let derniere = 0;
   function remplirSorts() {
     $('sortChoisi').innerHTML = sorts
       .map((s) => `<option value="${echapper(s.id)}">${echapper(s.name)}</option>`).join('');
@@ -500,8 +505,11 @@ export async function rendre(cible, etat, { appeler }) {
   // La zone s'affiche aussi sans ennemi posé.
   async function interroger() {
     if (!sortChoisi) { reponse = null; peindre(); return; }
+    const n = ++derniere;
+    let lue = null;
+    let refusee = null;
     try {
-      reponse = await appeler('zones', {
+      lue = await appeler('zones', {
         ...buildPour(),
         // Les bonus de Dofus que le joueur a écartés dans l'onglet Rotation.
         bonus_ecartes: avecEquipement() ? (etat.bonusEcartes || []) : [],
@@ -516,9 +524,11 @@ export async function rendre(cible, etat, { appeler }) {
         },
       });
     } catch (e) {
-      reponse = null;
-      $('etatZone').textContent = e.message;
+      refusee = e;
     }
+    if (n !== derniere || !section.isConnected) return;
+    reponse = refusee ? null : lue;
+    if (refusee) $('etatZone').textContent = refusee.message;
     peindre();
   }
 

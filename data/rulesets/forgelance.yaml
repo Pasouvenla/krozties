@@ -116,9 +116,11 @@ resources:
       gonfle le chiffre. Une limite acceptée.
 
   - id: noa
-    # Sans `dofusdb_source` : ses chiffres sont la SECONDE ligne de son sort,
-    # que l'appariement par position confondrait avec la premiere. Le
-    # controle des magnitudes le rattache au sort de meme identifiant.
+    # Sans `dofusdb_source` : la fiche du sort n'a pas ces chiffres. Sa seconde
+    # ligne, 26-29, ne fait que l'infobulle ; le jeu applique ceux du sous-sort
+    # 24959, grade 6, que le grade 4 relance par le grade 5 quand la cible subit
+    # des dommages de poussee (declencheur `PD`). Le controle des magnitudes les
+    # retrouve dans l'arbre reel du sort (`data/arbres`).
     scope: target
     max: 1
     default: 0
@@ -130,7 +132,7 @@ resources:
       # butent contre un obstacle ». Jamais de lui-même au début d'un tour.
       - trigger: push_damage
         lines:
-          # Sous-sort 32503, au taux de critique du sort, 25 %.
+          # Sous-sort 24959, grade 6, au taux de critique du sort, 25 %.
           - element: air
             # Toutes les cibles touchées portent l'état, et chacune le
             # déclenche seule, une fois, quand elle subit des dommages de
@@ -138,9 +140,9 @@ resources:
             # cases de l'effet 950, et non celle du coup sur un porteur.
             area: { shape: G, size: 1, max_targets: 9 }
             critical: [31, 35]
-            normal: [26, 29]
+            normal: [28, 31]
     note: |
-      L'état Noa : 26-29 Air quand la cible subit des dommages de poussée, puis il
+      L'état Noa : 28-31 Air quand la cible subit des dommages de poussée, puis il
       se retire ; il ne revient qu'avec le Noa suivant. Il se pose sur toutes les
       cibles touchées, et chacune le déclenche de son côté.
 
@@ -1231,7 +1233,7 @@ spells:
       - "Aucun délai initial : l'Éclipse part dès le tour 1, comme le porte la donnée."
       - "Effets 950/951 : ce sort applique « {{spell,32508,2::Éclipse}} » (6994). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "\"Effets 792/1160/2794 : ce sort a deux modes de lancer, autour du lanceur ou depuis la Lance, « Éclipse » et ce qu'il lance a son tour sur « C » : meilleur element 67-76. Ils ne se cumulent pas : « les dommages de zone ne sont appliqués qu'une seule fois par lancer », et lancer sur la Lance ne frappe jamais autour du lanceur. Confirmé en jeu. Une seule ligne est donc comptée, celle du mode le plus fort.\""
-      - "Effets 792/1160/2794 : lance aussi « Croissant de Mani », « Disque de Sigel », « Rappel de la Lance », « Rappelle la Lance Immortelle », « Éclipse », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160/2794 : lance aussi « Croissant de Mani », « Disque de Sigel », « Rappel de la Lance », « Rappelle la Lance Immortelle », « Éclipse », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Effet 1160 à `delay: 1`, meilleur élément 67-76 (80-91 en critique), en frappe différée d'un tour : le sort « désarme immédiatement le lanceur pour appliquer des effets sur la case ciblée au tour suivant », et la donnée porte deux sous-sorts à délai 1. Fourchette du groupe « Disque de Sigel - Ennemi »."
       - "« Éclipse parfaite » : au tour suivant, la Lance se plante sur la case ciblée et le lanceur est bien Désarmé. Sur une case occupée par un monstre, elle ne se planterait pas : la rotation suppose le cas où elle se plante."
       - "Deux branches, une seule comptée : le tour suivant lance le « Croissant de Mani » si la case ciblée est occupée par le lanceur, et le « Disque de Sigel » sinon. Choisir entre les deux est du placement : seul le Disque est compté, la branche la plus forte, le Croissant n'ayant aucune fourchette publiée."

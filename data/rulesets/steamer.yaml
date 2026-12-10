@@ -112,7 +112,7 @@ spells:
       Sur le lanceur : modifie l'état de Marée et rembourse le coût en PA et l'utilisation du sort.
       Cet effet peut être déclenché 2 fois maximum par tour.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Marée », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Marée », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Deux modes de lancer. Sur un ennemi, le sort échange les positions et frappe en Eau, ce qui est compté ici. Sur le lanceur, il retourne la Marée, se rembourse ses PA et son utilisation, et peut repartir deux fois par tour au plus : ce mode ne frappe pas, et la Marée ne commande que des poussées, des attirances, des portées et des lignes de vue. Il n'est donc pas écrit, et le total reste juste."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
@@ -135,7 +135,7 @@ spells:
       Rend 2 PA au lanceur et la poussée ne fait pas de dommages si le sort est lancé sur une Tourelle.
     assumptions:
       - "Effet 1103, « Repousse de N cases SANS dommages » : la poussee de ce sort ne porte explicitement aucun degat, la donnee du jeu le dit dans le nom meme de l'effet. Seul le placement change."
-      - "Effet 1160 : lance aussi « Ressac », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Ressac », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -256,7 +256,7 @@ spells:
       Rend 1 PA au lanceur si une Tourelle est dans la zone d'effet.
     assumptions:
       - "Rend 1 PA quand une tourelle est dans la zone : compté par la Rotation quand le joueur déclare ses tourelles au contact de la cible (`tourelles_au_contact`)."
-      - "Effet 2160 : lance aussi « Ancrage », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 2160 : lance aussi « Ancrage », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -278,7 +278,7 @@ spells:
       Rend 1 PA au lanceur si une Tourelle est dans la zone d'effet.
     assumptions:
       - "Rend 1 PA quand une tourelle est dans la zone : compté par la Rotation quand le joueur déclare ses tourelles au contact de la cible (`tourelles_au_contact`)."
-      - "Effet 2160 : lance aussi « Gouvernail », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 2160 : lance aussi « Gouvernail », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -493,7 +493,7 @@ spells:
       
       Rend 1 PA au lanceur si le sort est lancé sur une Tourelle.
     assumptions:
-      - "Effet 1160 : lance aussi « Amarrage », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Amarrage », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -517,7 +517,7 @@ spells:
       - "Tourelles évoluées dans la zone : +9 de base par tourelle offensive à l'Évolution II ou III, quand le joueur déclare ses tourelles au contact de la cible (`tourelles_au_contact`), puis chacune perd un palier, jamais sous l'Évolution I. Quatre paliers : 22-25 nu, 31-34 à une tourelle, jusqu'à 49-52 à trois."
       - "Effet 406, la relance des tourelles retrogradees qui se reduit : non comptee, la Rotation ne repose pas une tourelle encore en jeu."
       - "Effet 145, -N Dommages sur la cible : ce sont les DOMMAGES DE L'ADVERSAIRE qui baissent, pas ceux du lanceur. Aucun degat porte n'en depend."
-      - "Effet 1160 : lance aussi « -1 Évolution », « Sabotage », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « -1 Évolution », « Sabotage », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown

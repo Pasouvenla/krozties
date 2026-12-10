@@ -435,7 +435,7 @@ spells:
       • Le bouclier est plus important selon l'état de Mutilation.
     assumptions:
       - "Effets 950/951 : ce sort applique « Mutilation I » (1229). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 792 : lance aussi « Coagulation », « Mutilation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Coagulation », « Mutilation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effets 950/951 : ce sort applique « Mutilation II » (1230), lu par Mutilation ; applique « Mutilation III » (1231), lu par Mutilation. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
@@ -457,7 +457,7 @@ spells:
     assumptions:
       - "Effet 89, 10 % des PV du lanceur, aux ennemis dans un cercle de rayon 3 : dégâts bruts, que seules les résistances Neutre réduisent, en pour cent puis en fixe : ni Puissance, ni caractéristique, ni multiplicateur, ni critique. La vie est celle du build, à la part que le joueur déclare en « Vie restante (%) »."
       - "Effet 90 : le sort transfere aussi 10 % de la vie du lanceur a ses allies. C'est un soin, il reste dehors."
-      - "Effet 792 : lance aussi « Souffrance », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Souffrance », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: neutral
         percent_of_life: { percent: 10, of: remaining }
@@ -813,7 +813,7 @@ spells:
       Sacrifie une partie de la vie du lanceur pour réduire la durée de ses effets et le soigner à la fin de son prochain tour.
       Les soins sont plus importants selon la Souffrance.
     assumptions:
-      - "Effet 792 : lance aussi « Libation », « Souffrance », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Libation », « Souffrance », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "La réduction de durée des effets n'est pas modélisée : aucun buff ennemi n'est simulé, et les états posés ici vivent leur durée déclarée."
     lines: []
     open_questions:
@@ -870,7 +870,7 @@ spells:
       Augmente la Vitalité et la Puissance du lanceur.
     assumptions:
       - "Effet 138, +100 Puissance au lanceur pendant trois tours, sur l'état `pacte_de_sang_puissance` : la cible est « C », le lanceur, sans allié à cibler ni condition. La Vitalité n'est pas comptée, ce calculateur mesurant les dégâts et non les points de vie."
-      - "Effet 792 : lance aussi « Souffrance », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Souffrance », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     effects:
       - effect: gain

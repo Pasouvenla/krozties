@@ -1650,7 +1650,7 @@ spells:
     assumptions:
       - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
       - "Effet 2022, « pose une rune » : l'élément de cette rune ne se lit pas dans la donnée du sort, elle n'est donc pas suivie. La Runification et la Manifestation ne la déclenchent pas ici."
-      - "Effets 1160/2794 : lance aussi « Bouclier Élémentaire », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2794 : lance aussi « Bouclier Élémentaire », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effet 215 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
@@ -1711,7 +1711,7 @@ spells:
       Peut générer des {{spell,23876,1::Combinaisons Élémentaires}}.
     assumptions:
       - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
-      - "Effet 1160 : lance aussi « Sublimation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Sublimation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effet 118 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
@@ -1741,7 +1741,7 @@ spells:
       Peut générer des {{spell,23876,1::Combinaisons Élémentaires}}.
     assumptions:
       - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
-      - "Effet 1160 : lance aussi « Propagation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Propagation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effet 754 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
@@ -2227,7 +2227,7 @@ spells:
       • <sprite name="air"> Air : augmente les PA.
     assumptions:
       - "Effets 111 et 128, +1 PA et +1 PM pendant deux tours, conditionnes eux aussi a l'etat elementaire de la cible, Air pour les PA et Terre pour les PM. Le PM ne change aucun degat ici. Le PA, si : un point de plus permet un lancer de plus. Non compte, faute de pouvoir accorder un PA sous condition sans inventer une ressource pour le porter."
-      - "Effet 1160 : lance aussi « Tribut », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Tribut », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Sort « dans le meilleur élément du lanceur » : la ligne frappe dans l'élément où le build a le plus de caractéristique, la même fourchette valant pour les cinq éléments."
     lines:
       - best_element: true
@@ -2416,6 +2416,7 @@ spells:
     name: { fr: "Convection", en: "Convection" }
     ap_cost: { base: 1 }
     casts_per_turn: 2
+    initial_cooldown: 1
     crit: { base_rate: 0, can_crit: false }
     note: |
       Consomme l'état élémentaire sur l'ennemi ciblé pour appliquer des effets selon son état élémentaire :
@@ -2631,7 +2632,6 @@ spells:
     ap_cost: { base: 3 }
     casts_per_turn: 1
     cooldown_turns: 4
-    initial_cooldown: 1
     crit: { base_rate: 0, can_crit: false }
     note: |
       Invoque un Gardien Élémentaire maîtrisable qui peut occasionner des dommages, poser des runes et changer des états élémentaires.
@@ -2740,7 +2740,7 @@ spells:
       Le coût en PA du sort est remboursé au premier changement d'état sur une cible.
     assumptions:
       - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
-      - "Effet 1160 : lance aussi « Cycle Élémentaire », « État Élémentaire », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Cycle Élémentaire », « État Élémentaire », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
     effects: []
@@ -3082,7 +3082,7 @@ spells:
       Le coût en PA du sort est remboursé au premier changement d'état sur une cible.
     assumptions:
       - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
-      - "Effet 1160 : lance aussi « Courant Quadramental », « État Élémentaire », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Courant Quadramental », « État Élémentaire », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
     effects: []
@@ -3155,7 +3155,7 @@ spells:
     assumptions:
       - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
       - "Effet 2022, « pose une rune » : l'élément de cette rune ne se lit pas dans la donnée du sort, elle n'est donc pas suivie. La Runification et la Manifestation ne la déclenchent pas ici."
-      - "Effets 792/1160 : lance aussi « Supernova », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Supernova », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Sort « dans le meilleur élément du lanceur » : la ligne frappe dans l'élément où le build a le plus de caractéristique, la même fourchette valant pour les cinq éléments."
       - "La réduction de durée des effets n'est pas modélisée : aucun buff ennemi n'est simulé, et les états posés ici vivent leur durée déclarée."
     lines:

@@ -82,6 +82,55 @@ def test_relecture_des_textes() -> None:
     assert fiche["source"] == "dofusdb.fr", "la fiche lue reste intacte"
 
 
+def test_effets_reels_et_sous_sorts() -> None:
+    def avec(e, **champs):
+        e.update(champs)
+        return e
+
+    # 901 donne 30 de Puissance et lance 902, qui donne 1 PA et relance 901 : une boucle.
+    sous_1 = {"spellId": 901, "grade": 1, "effects": {"Array": [
+        avec(effet(138, 30, 0, cible="C"), duration=2), avec(effet(792, 902, 1, cible="C"), m_flags=64)]}}
+    sous_2 = {"spellId": 902, "grade": 1, "effects": {"Array": [
+        effet(111, 1, 0, cible="C"), effet(1160, 901, 1, cible="C")]}}
+    brut = {
+        "spellId": 900, "grade": 1, "apCost": 3, "maxCastPerTurn": 1, "maxCastPerTarget": 0, "minCastInterval": 2,
+        "globalCooldown": 0, "initialCooldown": 1, "maxStack": 3, "criticalHitProbability": 0,
+        "minRange": 1, "range": 4, "statesCriterion": "", "m_flags": 0,
+        "effects": {"Array": [avec(effet(99, 30, 34), m_flags=16), effet(99, 20, 24, ordre=1),
+                              avec(effet(138, 30, 0, cible="C"), m_flags=95), avec(effet(3793, 0, 0), value=7),
+                              avec(effet(1160, 901, 1, cible="a,A"), triggers="I")]},
+        "criticalEffect": {"Array": []},
+    }
+
+    class Jeu(FauxJeu):
+        sorts = {900: {"id": 900, "nameId": 1}, 901: {"id": 901, "nameId": 2}}
+
+        def niveaux_du_sort(self, s):
+            return [brut] if s["id"] == 900 else []
+
+    jeu = Jeu([sous_1, sous_2])
+    n = m.niveau(jeu, brut, detaille=False)
+    assert [(x["range"], x.get("client_only", False)) for x in n["normal_lines"]] == [([30, 34], True), ([20, 24], False)], \
+        "une ligne d'infobulle reste lue, mais marquee"
+    assert [x.get("client_only", False) for x in n["other_effects"]] == [True, False, False]
+    reels = m.effets_reels(m.tableau(brut["effects"]))
+    assert [e["id"] for e in reels] == [99, 1160], "ni l'infobulle, ni l'animation"
+    assert reels[1]["triggers"] == "I" and reels[1]["target"] == "a,A"
+    a = m.arbre(jeu, {"breed": {"id": 99}, "game_version": "3.8", "spells": [{"id": 900}]}, {"fr": {"2": "Sous"}})
+    assert [(x["id"], x["grade"], len(x["real_effects"])) for x in a["spells"]] == [(900, 1, 2)]
+    assert [(x["id"], x["grade"]) for x in a["subspells"]] == [(901, 1), (902, 1)], "chaque sous-sort une fois, boucle comprise"
+    assert a["subspells"][0]["name"] == "Sous"
+    assert [e["id"] for e in a["subspells"][0]["real_effects"]] == [138, 792]
+    assert a["subspells"][0]["real_effects"][0]["duration"] == 2
+    assert [e["id"] for e in a["subspells"][1]["real_effects"]] == [111, 1160]
+    pose = {"id": 400, "value": 0, "dice_num": 902, "dice_side": 1, "duration": 0, "delay": 0, "target": "C", "triggers": "I"}
+    assert [(x["id"], x["grade"]) for x in m.sous_sorts(jeu, [[pose]], None)] == [(901, 1), (902, 1)], \
+        "un piege pose son sous-sort, suivi comme les autres"
+    texte = m.arbre_en_texte(a)
+    assert m.json.loads(texte) == a, "le texte relu rend l'arbre"
+    assert len(texte.splitlines()) == 7, "une ligne par sort et par sous-sort"
+
+
 def test_paire_rangee_ailleurs() -> None:
     class Jeu:
         sorts = {7: {"id": 7, "nameId": 1, "descriptionId": 2, "iconId": 70},
@@ -109,5 +158,6 @@ def test_paire_rangee_ailleurs() -> None:
 if __name__ == "__main__":
     test_lecture_des_niveaux()
     test_relecture_des_textes()
+    test_effets_reels_et_sous_sorts()
     test_paire_rangee_ailleurs()
     print("import_jeu : tout passe")

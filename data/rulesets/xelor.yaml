@@ -186,7 +186,7 @@ spells:
 
       Peut générer un Téléfrag.
     assumptions:
-      - "Effet 1160 : lance aussi « Fuite du Temps », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Fuite du Temps », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Le sort n'inflige aucun dégât : il coûte 1 PA et pose un Téléfrag au début du tour suivant, pas immédiatement, ce qui convertit un PA orphelin de fin de tour en Téléfrag."
       - "Ce Téléfrag ne se prend pas sur le budget du tour : il l'augmente de un. Le budget chiffre ce que vous mettez en place en vous déplaçant, et ce sort s'arme un tour à l'avance."
       - "La téléportation vise la position précédente de la cible (effet 1100, delay 1) : sans déplacement antérieur il n'y a rien à téléporter, donc rien à armer. Même condition que Gelure."
@@ -206,7 +206,7 @@ spells:
     casts_per_target: 2
     crit: { base_rate: unknown }
     assumptions:
-      - "Effets 1160/2160 : lance aussi « Gelure », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Gelure », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: [13, 15]
@@ -258,7 +258,7 @@ spells:
     casts_per_target: 2
     crit: { base_rate: unknown }
     assumptions:
-      - "Effets 1160/2160 : lance aussi « Compte-goutte », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Compte-goutte », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: [22, 25]
@@ -281,7 +281,7 @@ spells:
     casts_per_turn: 2
     crit: { base_rate: unknown }
     assumptions:
-      - "Effet 1160 : lance aussi « Permutation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Permutation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: [25, 29]
@@ -315,7 +315,7 @@ spells:
     requires: { kind: target_has, resource: telefrag }
     assumptions:
       - "Effets 950/951 : ce sort retire « {{spell,24510,1::Téléfrag}} » (3622). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Pétrification », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Pétrification », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: [32, 36]
@@ -343,7 +343,7 @@ spells:
     requires: { kind: target_has, resource: telefrag }
     assumptions:
       - "Effets 950/951 : ce sort retire « {{spell,24510,1::Téléfrag}} » (3622). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Clepsydre », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Clepsydre », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: [40, 44]
@@ -408,7 +408,7 @@ spells:
       Life steal, not plain damage: effect 93 rather than 98. The heal is not
       modelled: this is a damage optimiser.
     assumptions:
-      - "Effets 1160/2160 : lance aussi « Souvenir », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Souvenir », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: air
         critical: [13, 15]
@@ -429,7 +429,7 @@ spells:
     casts_per_turn: 2
     crit: { base_rate: unknown }
     assumptions:
-      - "Effets 1160/2160 : lance aussi « Engrenage », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Engrenage », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: [26, 29]
@@ -456,7 +456,7 @@ spells:
       déjà un. Au tour 1, sur une cible vierge, ce sont 4 PA pour les seuls
       dégâts.
     assumptions:
-      - "Effets 1160/2794 : lance aussi « Poussière », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2794 : lance aussi « Poussière », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: [35, 38]
@@ -505,7 +505,7 @@ spells:
     requires: { kind: target_has, resource: telefrag }
     assumptions:
       - "Effets 950/951 : ce sort retire « {{spell,24510,1::Téléfrag}} » (3622). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Horloge », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Horloge », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: [28, 30]
@@ -595,7 +595,7 @@ spells:
     assumptions:
       - "Effets 950/951 : ce sort retire « {{spell,24510,1::Téléfrag}} » (3622) ; applique « Dessèchement » (6140) ; retire « Dessèchement » (6140). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 2160 : le sort REBONDIT sur une autre entite, « Dessèchement » sur « a,A » : Air 31-34. Le rebond frappe l'entite la plus proche AUTRE que celle visee : sur une cible unique il n'a rien a toucher et n'ajoute rien, le chiffre affiche est donc exact. C'est le reglage « Ennemis touches » qui le fait compter, un rebond valant une cible de plus."
-      - "Effets 1160/2160 : lance aussi « Dessèchement », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Dessèchement », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Consomme le Téléfrag des cibles (effet 951 sur l'état 3622), ce qui déclenche l'Aiguille. Le gain de PM par entité Téléfrag touchée et le rebond ne sont pas modélisés : ni l'un ni l'autre ne pèse sur les dégâts."
     lines:
       - element: air
@@ -613,7 +613,7 @@ spells:
     casts_per_turn: 2
     crit: { base_rate: unknown }
     assumptions:
-      - "Effets 1160/2160 : lance aussi « Distorsion », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Distorsion », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Téléporte à la position précédente (effet 1100) : sans déplacement antérieur il n'y a rien à téléporter, donc pas de Téléfrag. Même modèle que Gelure."
     lines:
       - element: air
@@ -659,7 +659,7 @@ spells:
     casts_per_target: 2
     crit: { base_rate: unknown }
     assumptions:
-      - "Effets 1160/2160 : lance aussi « Frappe de Xélor », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Frappe de Xélor », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Téléporte la cible symétriquement par rapport au lanceur (effet 1105). C'est un déplacement franc, qui ne dépend d'aucun historique : la génération est inconditionnelle, et la cible acquiert une position précédente."
     lines:
       - element: earth
@@ -691,7 +691,7 @@ spells:
 
     assumptions:
       - "Effets 950/951 : ce sort retire « {{spell,24510,1::Téléfrag}} » (3622). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Gousset », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Gousset », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "La frappe différée de 30-32 est comptée, et sa condition se lit à la FIN du tour, pas au lancer : le sort consomme lui-même le Téléfrag qu'il exige, et il faut en réappliquer un après lui, dans le même tour, pour que la glyphe se pose. Vérifié en jeu."
       - "La glyphe frappe toute entité présente, cible d'origine comprise. « En zone autour » n'exclut pas la cible."
       - "Le retrait de PA sur la cible n'est pas modélisé : il ne change rien à un calcul de dégâts."
@@ -726,7 +726,7 @@ spells:
     assumptions:
       - "Effets 950/951 : ce sort applique « Pendule » (6939) ; retire « Pendule » (6939). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effets 1160/2160 : les degats de ce sort arrivent par sous-sort, « Pendule » sur « C » : Air 33-36. Ils sont DEJA comptes et ne s'ajoutent pas."
-      - "Effets 1160/2160 : lance aussi « Pendule », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Pendule », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les données portent deux fois la même ligne Air : c'est la zone qui répète, et une cible unique ne la subit qu'une fois. Une seule est comptée."
       - "Le sort porte deux téléportations, le lanceur symétriquement par rapport à la cible (effet 1104) puis son retour à sa position précédente (effet 1100), mais une seule engendre un Téléfrag : la PREMIÈRE. Confirmé en jeu. Elle ne dépend d'aucun historique, la génération est donc inconditionnelle et disponible dès le tour 1."
       - "Ce sont les deux téléportations du LANCEUR : la cible ne bouge pas. Le sort ne lui donne donc pas de position précédente, contrairement à Permutation ou Engrenage qui la déplacent vraiment. Sans cela, il aurait permis à Gelure, Compte-goutte et Souvenir de générer dès le tour 1 sans qu'aucun déplacement ait eu lieu."
@@ -750,7 +750,7 @@ spells:
     casts_per_target: 2
     crit: { base_rate: unknown }
     assumptions:
-      - "Effets 1160/2160 : lance aussi « Perturbation », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Perturbation », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Téléportation symétrique de la cible (effet 1105), donc génération inconditionnelle. Le vol de vie n'est pas modélisé : c'est un optimiseur de dégâts."
     lines:
       - element: fire
@@ -774,7 +774,7 @@ spells:
     crit: { base_rate: unknown }
     assumptions:
       - "Effets 950/951 : ce sort retire « {{spell,24510,1::Téléfrag}} » (3622). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Rayon Obscur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Rayon Obscur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les dégâts montent de 12 par entité Téléfrag présente dans la zone, avant que les effets ne s'appliquent (effet 293, valeur 12, sans durée). Sur une cible unique cela vaut +12 si elle porte un Téléfrag. Le sort consomme ensuite ce Téléfrag, ce qui déclenche l'Aiguille."
     lines:
       - element: fire
@@ -796,7 +796,7 @@ spells:
     casts_per_turn: 2
     crit: { base_rate: unknown }
     assumptions:
-      - "Effets 1160/2160 : lance aussi « Rouage », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Rouage », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Téléportation symétrique par rapport au centre (effet 1106), le même effet que Poussière et Engrenage : génération inconditionnelle. Le vol de vie de zone n'est pas modélisé."
     lines:
       - element: earth
@@ -822,7 +822,7 @@ spells:
     crit: { base_rate: unknown }
     assumptions:
       - "Effets 950/951 : ce sort retire « {{spell,24510,1::Téléfrag}} » (3622). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Régulateur », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Régulateur », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "L'effet 290 est modélisé : lancer ce sort sur une cible Téléfrag donne droit à un second lancer dans le tour. La condition est lue AVANT la consommation, donc le sort gagne bien le lancer que le Téléfrag qu'il consomme lui accorde."
       - "Consomme le Téléfrag de la cible (effet 951 sur l'état 3622). L'effet 290, qui augmente d'un le nombre de lancers du sort pour le tour si la cible est Téléfrag, n'est pas modélisé : le vocabulaire ne sait pas encore exprimer une limite de lancers qui bouge en cours de tour."
     lines:
@@ -843,7 +843,7 @@ spells:
     assumptions:
       - "Effets 950/951 : ce sort applique « Sables du Temps (cible) » (6137) ; retire « Sables du Temps (cible) » (6137). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 2160 : le sort REBONDIT sur une autre entite, « Sables du Temps » sur « a,A » : Feu 33-36. Le rebond frappe l'entite la plus proche AUTRE que celle visee : sur une cible unique il n'a rien a toucher et n'ajoute rien, le chiffre affiche est donc exact. C'est le reglage « Ennemis touches » qui le fait compter, un rebond valant une cible de plus."
-      - "Effets 1160/2160 : lance aussi « Sables du Temps », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Sables du Temps », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Téléporte à la position précédente (effet 1100) : génération conditionnelle, comme Gelure. Le rebond sur l'entité la plus proche est du placement, non simulé."
     lines:
       - element: fire

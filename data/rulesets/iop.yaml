@@ -837,7 +837,7 @@ spells:
       Applique un bouclier sur les alliés en zone.
       Retire également de la Puissance au lanceur pour chaque allié à son contact (cumulable 4 fois).
     assumptions:
-      - "Effets 1160/2794 : lance aussi « Vertu », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2794 : lance aussi « Vertu », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     effects: []
 

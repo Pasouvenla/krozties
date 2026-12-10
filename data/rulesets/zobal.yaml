@@ -221,7 +221,7 @@ spells:
       • Attire les entités vers le centre en zone.
     assumptions:
       - "Effet 111, +1 PA au lanceur tant que le masque est porté (voir la ressource `masque_intrepide`). Les PA donnés aux alliés ne sont pas comptés, ce calculateur résolvant un personnage seul."
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque de l'Intrépide », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque de l'Intrépide », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effets 950/951 : ce sort applique « Intrépide » (98), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
@@ -260,7 +260,7 @@ spells:
       • Applique l'état Pleutre sur le lanceur.
       • Augmente les PM et la Fuite du lanceur et de ses alliés (hors Zobals) en zone.
     assumptions:
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Pleutre », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Pleutre », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effets 950/951 : ce sort applique « Pleutre » (100), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
@@ -298,7 +298,7 @@ spells:
       • Augmente les dommages en mêlée et le Tacle du lanceur et de ses alliés (hors Zobals) en zone.
     assumptions:
       - "Effet 2800 : +10 % de dommages en mêlée au lanceur, sans durée, comptés tant que le masque est porté ; un autre masque les retire, « Gestion des masques » retirant les effets du masque quitté. Ils s'ajoutent aux % mêlée de l'équipement en facteur à part : 10 % sur 10 % font 1,21 ici et 1,20 en jeu."
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Psychopathe », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Psychopathe », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effets 950/951 : ce sort applique « Psychopathe » (99), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
@@ -626,7 +626,7 @@ spells:
       • Augmente les dommages à distance et la Portée du lanceur et de ses alliés (hors Zobals) en zone.
     assumptions:
       - "Effet 2804 : +10 % de dommages à distance au lanceur, sans durée, comptés tant que le masque est porté ; un autre masque les retire, « Gestion des masques » retirant les effets du masque quitté. Ils s'ajoutent aux % distance de l'équipement en facteur à part : 10 % sur 10 % font 1,21 ici et 1,20 en jeu."
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Pleutre », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Pleutre », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effets 950/951 : ce sort applique « Pleutre » (100), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
@@ -693,7 +693,7 @@ spells:
       • Augmente les PA du lanceur et de ses alliés (hors Zobals) en zone.
     assumptions:
       - "Effet 111, +1 PA au lanceur tant que le masque est porté (voir la ressource `masque_intrepide`). Les PA donnés aux alliés ne sont pas comptés, ce calculateur résolvant un personnage seul."
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque de l'Intrépide », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque de l'Intrépide », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effets 950/951 : ce sort applique « Intrépide » (98), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
@@ -772,7 +772,7 @@ spells:
       • Augmente les Dommages Poussée du lanceur et de ses alliés (hors Zobals) en zone.
       • Repousse les cibles en zone.
     assumptions:
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Psychopathe », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Psychopathe », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effets 950/951 : ce sort applique « Psychopathe » (99), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."

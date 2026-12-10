@@ -2299,4 +2299,5 @@ fn verifier_les_tirages(lines: &[LineDef], ctx: &str, out: &mut Vec<String>) {
 // Merging vendored numbers
 // ---------------------------------------------------------------------------
 
+pub mod arbre;
 pub mod snapshot;
