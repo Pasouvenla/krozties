@@ -6184,8 +6184,8 @@ mod tests {
     }
 
     /// La taille de la Bellaura, lue tour par tour : Pyrolyse frappe plus fort
-    /// après Brasier (taille 1), moins après Expiration (taille 3), comme d'habitude
-    /// au tour suivant ; Ziggourat coûte 2, 3 ou 4 PA ; deux Inspiration de suite se
+    /// après Recueillement (taille 1), moins après Expiration (taille 3), comme
+    /// d'habitude au tour suivant ; Ziggourat coûte 2, 3 ou 4 PA ; deux Inspiration de suite se
     /// cumulent.
     #[test]
     fn la_taille_de_la_bellaura_se_lit_tour_par_tour() {
@@ -6193,7 +6193,7 @@ mod tests {
             let r: Request = serde_json::from_value(serde_json::json!({
                 "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": joues.len(),
                 "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
-                "deck": ["pyrolyse", "brasier", "expiration", "ziggourat", "inspiration", "barkhane"],
+                "deck": ["pyrolyse", "brasier", "recueillement", "expiration", "ziggourat", "inspiration", "barkhane"],
             }))
             .unwrap();
             rejouer(&r, &tours(joues)).unwrap_or_else(|e| panic!("{e}"))
@@ -6205,9 +6205,9 @@ mod tests {
             s.turns[0].casts.iter().find(|c| c.id == sort).map(|c| c.ap_cost).unwrap()
         };
         let seule = degats(&rejoue(&[&["pyrolyse"]]), 0, "pyrolyse");
-        let apres_brasier = rejoue(&[&["brasier", "pyrolyse"], &["pyrolyse"]]);
-        assert!(degats(&apres_brasier, 0, "pyrolyse") > seule, "taille 1");
-        assert_eq!(degats(&apres_brasier, 1, "pyrolyse"), seule, "taille 2 au tour suivant");
+        let rapetissee = rejoue(&[&["recueillement", "pyrolyse"], &["pyrolyse"]]);
+        assert!(degats(&rapetissee, 0, "pyrolyse") > seule, "taille 1");
+        assert_eq!(degats(&rapetissee, 1, "pyrolyse"), seule, "taille 2 au tour suivant");
         assert!(degats(&rejoue(&[&["expiration", "pyrolyse"]]), 0, "pyrolyse") < seule, "taille 3");
         assert_eq!(cout(&rejoue(&[&["ziggourat"]]), "ziggourat"), 3);
         assert_eq!(cout(&rejoue(&[&["expiration", "ziggourat"]]), "ziggourat"), 4);
@@ -6216,6 +6216,61 @@ mod tests {
         let sans = degats(&rejoue(&[&["barkhane"]]), 0, "barkhane");
         assert!(degats(&inspirees, 0, "barkhane") > sans, "une Inspiration");
         assert!(degats(&inspirees, 1, "barkhane") > degats(&inspirees, 0, "barkhane"), "deux cumulées");
+    }
+
+    /// Brasier donne 30 Puissance par entité dans la Bellaura, le lanceur compris,
+    /// pour ce tour et le suivant : 90 à deux ennemis. Deux lancers de suite se
+    /// cumulent, dix cumuls au plus ; au plafond, le second ne prend que la place
+    /// qui reste et la garde ses deux tours. Les cumuls d'un lancer comptent déjà
+    /// pour ses propres dommages.
+    #[test]
+    fn brasier_donne_sa_puissance_par_entite() {
+        let rejoue = |cibles: u8, puissance: i32, etats: serde_json::Value, joues: &[&[&str]]| {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": joues.len(), "targets": cibles,
+                "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+                "deck": ["brasier", "plongeon"],
+                "ajout": { "stat": "puissance", "montant": puissance },
+                "etats_declares": etats,
+            }))
+            .unwrap();
+            rejouer(&r, &tours(joues)).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let degats = |s: &dofus_engine::Solution, tour: usize, sort: &str| -> f64 {
+            s.turns[tour].casts.iter().filter(|c| c.id == sort).map(|c| c.damage.as_f64()).sum()
+        };
+        let aucun = serde_json::json!({});
+        // Plongeon seul, avec cette Puissance en plus.
+        let plongeon = |cibles: u8, puissance: i32| {
+            degats(&rejoue(cibles, puissance, aucun.clone(), &[&["plongeon"]]), 0, "plongeon")
+        };
+
+        let un = rejoue(2, 0, aucun.clone(), &[&["brasier", "plongeon"], &["plongeon"], &["plongeon"]]);
+        assert_eq!(degats(&un, 0, "plongeon"), plongeon(2, 90), "le lanceur et deux ennemis");
+        assert_eq!(degats(&un, 1, "plongeon"), plongeon(2, 90), "au tour suivant");
+        assert_eq!(degats(&un, 2, "plongeon"), plongeon(2, 0), "partie");
+
+        let deux = rejoue(2, 0, aucun.clone(), &[&["brasier"], &["brasier", "plongeon"], &["plongeon"]]);
+        assert_eq!(degats(&deux, 1, "plongeon"), plongeon(2, 180), "deux lancers");
+        assert_eq!(degats(&deux, 2, "plongeon"), plongeon(2, 90), "le premier parti");
+
+        // Cinq ennemis : six cumuls par lancer, dont le second ne prend que quatre,
+        // et le troisième de nouveau six.
+        let plein = rejoue(
+            5,
+            0,
+            aucun.clone(),
+            &[&["brasier"], &["brasier", "plongeon"], &["plongeon", "brasier"], &["plongeon"]],
+        );
+        assert_eq!(degats(&plein, 1, "plongeon"), plongeon(5, 300), "dix cumuls au plus");
+        assert_eq!(degats(&plein, 2, "plongeon"), plongeon(5, 120), "le second garde ses quatre");
+        assert_eq!(degats(&plein, 3, "plongeon"), plongeon(5, 180), "le troisième ses six");
+
+        // À huit cumuls déjà posés, le lancer atteint le plafond avant de frapper.
+        let brasier = |deja: u8| {
+            degats(&rejoue(1, 0, serde_json::json!({ "brasier_puissance": deja }), &[&["brasier"]]), 0, "brasier")
+        };
+        assert_eq!(brasier(8), brasier(10), "ses propres cumuls avant ses dommages");
     }
 
     /// Le niveau du sort ultime : au niveau 1, Creuset Écarlate coûte 6 PA et ne
@@ -6250,10 +6305,11 @@ mod tests {
         rejouer(&r, &tours(joues)).unwrap_or_else(|e| panic!("{e}"))
     }
 
-    /// Ovation redonne le bonus de la lignée une fois, puis une fois par ennemi
-    /// dans la Bellaura, quatre au plus, pour ce tour et le suivant : Ocre, à deux
-    /// ennemis, trois PA ; à six, cinq. Pourpre fait frapper plus fort la Barkhane
-    /// qui suit, Turquoise aussi ; sans lignée, ou avec Ébène, rien ne change.
+    /// Ovation redonne le bonus de la lignée une fois par ennemi dans la Bellaura,
+    /// quatre au plus, pour ce tour et le suivant : Ocre, à deux ennemis, deux PA ;
+    /// à six, quatre. Pourpre, à deux ennemis, donne deux fois 80 Puissance à la
+    /// Barkhane qui suit, Turquoise la fait aussi frapper plus fort ; sans lignée,
+    /// ou avec Ébène, rien ne change.
     #[test]
     fn ovation_redonne_la_lignee_par_ennemi() {
         let pa = |s: &dofus_engine::Solution, i: usize| -> i32 {
@@ -6263,10 +6319,23 @@ mod tests {
         let a_deux = bellaphone_rejoue(Some(16), 2, &[&["ovation"], &[], &[]]);
         assert_eq!(
             [pa(&a_deux, 0), pa(&a_deux, 1), pa(&a_deux, 2)],
-            [pa(&base, 0) + 3, pa(&base, 1) + 3, pa(&base, 2)]
+            [pa(&base, 0) + 2, pa(&base, 1) + 2, pa(&base, 2)]
         );
         let a_six = bellaphone_rejoue(Some(16), 6, &[&["ovation"]]);
-        assert_eq!(pa(&a_six, 0), pa(&base, 0) + 5, "quatre cumuls au plus");
+        assert_eq!(pa(&a_six, 0), pa(&base, 0) + 4, "quatre cumuls au plus");
+        let pourpre = |puissance: i32, joues: &[&[&str]]| -> f64 {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": joues.len(), "targets": 2,
+                "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+                "deck": ["ovation", "barkhane", "plongeon"],
+                "lignee": 14,
+                "ajout": { "stat": "puissance", "montant": puissance },
+            }))
+            .unwrap();
+            let s = rejouer(&r, &tours(joues)).unwrap_or_else(|e| panic!("{e}"));
+            s.turns[0].casts.iter().filter(|c| c.id == "barkhane").map(|c| c.damage.as_f64()).sum()
+        };
+        assert_eq!(pourpre(0, &[&["ovation", "barkhane"]]), pourpre(160, &[&["barkhane"]]), "Pourpre, deux fois 80");
         let apres = |lignee| bellaphone_rejoue(lignee, 2, &[&["ovation", "barkhane"]]).turns[0].casts[1].damage.as_f64();
         let seule = |lignee| bellaphone_rejoue(lignee, 2, &[&["barkhane"]]).turns[0].casts[0].damage.as_f64();
         assert!(apres(Some(14)) > seule(Some(14)), "Pourpre");

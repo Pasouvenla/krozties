@@ -85,12 +85,13 @@ resources:
     note: |
       La Bellaura Émeraude, qui ouvre Pic des Tempêtes.
 
-  # Ovation (33238) redonne au porteur le bonus de sa Bellaura pour deux tours :
-  # une fois par le sort, puis une fois par entité dans l'aura par son sous-sort
-  # (33259), cumulable quatre fois (`maxStack`). Une charge par bonus redonné.
+  # Ovation (33238) redonne au porteur le bonus de sa Bellaura pour deux tours,
+  # une fois par entité dans l'aura, lui excepté, par son sous-sort (33259),
+  # cumulable quatre fois (`maxStack`). Les bonus du sort lui-même ne font que
+  # l'infobulle. Une charge par bonus redonné.
   - id: ovation_pourpre
     scope: caster
-    max: 5
+    max: 4
     default: 0
     monotone: increasing
     duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
@@ -100,11 +101,11 @@ resources:
       - kind: characteristic
         amount: 80
     note: |
-      Les 80 Puissance de la Bellaura Pourpre qu'Ovation redonne au lanceur, une fois puis une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
+      Les 80 Puissance de la Bellaura Pourpre qu'Ovation redonne au lanceur, une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
 
   - id: ovation_ocre
     scope: caster
-    max: 5
+    max: 4
     default: 0
     monotone: increasing
     duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
@@ -112,11 +113,11 @@ resources:
     # Effet 111, `diceNum` 1, durée 2 : un PA par charge.
     grants_ap: 1
     note: |
-      Le PA de la Bellaura Ocre qu'Ovation redonne au lanceur, une fois puis une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
+      Le PA de la Bellaura Ocre qu'Ovation redonne au lanceur, une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
 
   - id: ovation_turquoise
     scope: caster
-    max: 5
+    max: 4
     default: 0
     monotone: increasing
     duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
@@ -126,7 +127,7 @@ resources:
       - kind: critical_rate
         percent: 10
     note: |
-      Les 10 % de critique de la Bellaura Turquoise qu'Ovation redonne au lanceur, une fois puis une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
+      Les 10 % de critique de la Bellaura Turquoise qu'Ovation redonne au lanceur, une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
 
   # La taille de la Bellaura (compteur 33276 du jeu), de 1 à 3, comme le jeu la
   # porte : l'état « taille min. » (7289) à 1, « taille max. » (7290) à 3, aucun
@@ -188,6 +189,41 @@ resources:
           amount: 120
     note: |
       La Puissance du lancer d'Inspiration suivant, quand le précédent tient encore.
+
+  # Brasier (33218) : son sous-sort 33250 (effet 1160) part de chaque entité
+  # dans la Bellaura, le lanceur compris, et donne 30 Puissance au lanceur
+  # pour deux tours, dix cumuls au plus (`maxStack`). Le total porte la
+  # Puissance ; la chaîne fait vieillir chaque lancer à part, pour ce qu'il a
+  # pris sous le plafond.
+  - id: brasier_puissance
+    scope: caster
+    max: 10
+    default: 0
+    monotone: increasing
+    dofusdb_source: 33218
+    ages_in: brasier_lancer
+    modifies_damage:
+      # Effet 138 du sous-sort, `diceNum` 30 : par cumul.
+      - kind: characteristic
+        amount: 30
+    note: |
+      La Puissance de Brasier : 30 par entité dans la Bellaura, le lanceur compris, pour deux tours, dix cumuls au plus.
+
+  - id: brasier_lancer
+    scope: caster
+    max: 10
+    default: 0
+    shifts_into: brasier_lancer_precedent
+    note: |
+      Les cumuls de Brasier pris ce tour-ci. Voir `brasier_puissance`.
+
+  - id: brasier_lancer_precedent
+    scope: caster
+    max: 10
+    default: 0
+    drains: brasier_puissance
+    note: |
+      Les cumuls de Brasier pris au tour précédent : ils vivent leur second et dernier tour, puis quittent le total.
 
 # Dans l'ordre des sorts du jeu (33262 à 33267). L'identifiant est la valeur
 # de l'aura, effet 403.
@@ -732,12 +768,9 @@ spells:
     note: |
       Applique les effets de la Bellaura sur son porteur pour chaque entité à l'intérieur.
     assumptions:
-      - "Effets 138, 111 et 115, sous condition de lignée (`HCH`) : le bonus de la Bellaura du lanceur, redonné une fois par le sort puis une fois par entité dans la Bellaura par le sous-sort 33259 (effet 1160), quatre fois au plus. Toutes vos cibles sont comptées dans la Bellaura, et aucun allié."
+      - "Effets 138, 111 et 115, sous condition de lignée (`HCH`) : le bonus de la Bellaura du lanceur, redonné une fois par entité dans la Bellaura par le sous-sort 33259 (effet 1160), quatre fois au plus. Le porteur de l'aura n'en est pas (`hch11` à `hch16`), et les bonus du sort lui-même ne font que l'infobulle (`forClientOnly`). Toutes vos cibles sont comptées dans la Bellaura, et aucun allié."
       - "Effets 752, 1076 et 1020 : la Fuite, les résistances et le bouclier des lignées Ébène, Ivoire et Émeraude ne changent pas les dégâts du lanceur. Ovation ne se lance donc que pour Pourpre, Ocre et Turquoise."
     effects:
-      - effect: gain
-        resource: ovation_pourpre
-        requires: { kind: caster_has, resource: bellaura_pourpre }
       - effect: gain
         resource: ovation_pourpre
         per_target_cap: 4
@@ -746,15 +779,8 @@ spells:
       - effect: gain
         resource: ovation_ocre
         ap_bonus: { amount: 1 }
-        requires: { kind: caster_has, resource: bellaura_ocre }
-      - effect: gain
-        resource: ovation_ocre
-        ap_bonus: { amount: 1 }
         per_target_cap: 4
         requires: { kind: caster_has, resource: bellaura_ocre }
-      - effect: gain
-        resource: ovation_turquoise
-        requires: { kind: caster_has, resource: bellaura_turquoise }
       - effect: gain
         resource: ovation_turquoise
         per_target_cap: 4
@@ -823,9 +849,19 @@ spells:
       Augmente la Puissance du lanceur pour chaque entité dans la Bellaura et occasionne des dommages Feu aux ennemis en zone.
 
       Réduit la taille de la Bellaura pour le tour en cours.
+    assumptions:
+      - "Effet 138 du sort, 30 Puissance au lanceur : pour l'infobulle seulement (`forClientOnly`). La Puissance vient du sous-sort 33250 (effet 1160), lancé depuis chaque entité dans la Bellaura (« a,A,ICH »), le lanceur compris, que le masque n'exclut pas comme le fait celui d'Ovation : 30 par entité, pour deux tours, dix cumuls au plus. Toutes vos cibles sont comptées dans la Bellaura, et aucun allié."
+      - "Au plafond de dix cumuls, un nouveau lancer ne prend que la place qui reste, et ses cumuls partent au bout de leurs deux tours."
     lines:
       - element: fire
     effects:
+      # Le sous-sort part avant les dommages (ordre 2 contre 3) : Brasier
+      # profite de sa propre Puissance. Un cumul pour le lanceur, un par ennemi.
+      - effect: gain
+        resource: brasier_puissance
+      - effect: gain
+        resource: brasier_puissance
+        per_target_cap: 9
       - effect: damage
       # La Bellaura rapetisse d'un cran pour le tour (effet 433) : à la taille 3
       # elle passe à 2, sinon à 1.

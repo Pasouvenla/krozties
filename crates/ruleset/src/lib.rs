@@ -131,6 +131,14 @@ pub struct ResourceDef {
     /// calcule sur le produit des plafonds.
     #[serde(default)]
     pub drains: Option<String>,
+    /// Ce qu'un gain ajoute à ce total, une fois son plafond appliqué, entre aussi
+    /// dans ce compteur-là, la tête de la chaîne qui le fait vieillir (`shifts_into`,
+    /// puis `drains` vers ce total). Avec un plafond de cumul, chaque lancer ne
+    /// compte ainsi que ce que le total a pris, et part au bout de sa propre durée
+    /// (Brasier du Bellaphone : dix cumuls au plus, chaque lancer pour deux tours).
+    /// Lu par les gains des sorts seulement.
+    #[serde(default)]
+    pub ages_in: Option<String>,
     /// Des tirages au hasard : chaque point de ce compteur est une carte tirée
     /// uniformément parmi ces compteurs-là, invisible à la rotation ; une carte à son
     /// plafond ne s'ajoute pas. Les dégâts comptent la moyenne sur tous les tirages,
@@ -1825,6 +1833,16 @@ impl Ruleset {
                     || !self.resources.iter().any(|x| x.shifts_into.as_deref() == Some(r.id.as_str()))
                 {
                     out.push(format!("resource `{}` drains without ending a shift chain", r.id));
+                }
+            }
+            if let Some(t) = &r.ages_in {
+                match self.resources.iter().find(|x| &x.id == t) {
+                    None => out.push(format!("resource `{}` ages in unknown resource `{t}`", r.id)),
+                    // La tête d'une chaîne : ce qu'elle reçoit doit glisser.
+                    Some(x) if x.shifts_into.is_none() => {
+                        out.push(format!("resource `{}` ages in `{t}`, which does not shift", r.id));
+                    }
+                    Some(_) => {}
                 }
             }
             if let Some(t) = &r.reset_at_turn_start_while {
