@@ -13,6 +13,7 @@ import {
   bilanDuRecalage, chargerCartes, choisir, garderLeSol, plateauActif, pourLeServeur,
   recaler, selecteur,
 } from '../commun/plateaux.js';
+import { ligneeCourante } from '../commun/personnages.js';
 
 /// Le plafond d'ennemis vient du moteur, par le catalogue ; le repli ne sert que
 /// si le catalogue manque.
@@ -63,6 +64,10 @@ export async function rendre(cible, etat, { appeler }) {
   const buildDeLaClasse = () => Boolean(etat.build) && classeId === classeDuBuild;
   const avecEquipement = () => buildDeLaClasse() && etat.zonesAvecBuild !== false;
   const buildPour = () => (avecEquipement() ? etat.build : { class: classeId, level: 200 });
+  /// Avec le build, la lignée de son personnage compte, son nom compris.
+  const ligneeComptee = () => (avecEquipement()
+    ? (((classes.find((c) => c.id === classeId) || {}).lignees || []).find((l) => l.id === ligneeCourante(etat)) || null)
+    : null);
 
   cible.innerHTML = `
     <section class="outil">
@@ -481,8 +486,10 @@ export async function rendre(cible, etat, { appeler }) {
     });
     // Sous les tableaux, seulement ce qui s'applique au sort ; le palier de base ne
     // se dit que pour un sort à charges.
+    const lignee = ligneeComptee();
     const conditions = [
       avecEquipement() ? '' : 'niveau 200 sans équipement',
+      lignee ? `lignée ${echapper(lignee.nom)}` : '',
       z.charges ? 'sans charge accumulée' : '',
       z.plafond ? `${z.plafond} ${pluriel(z.plafond, 'cible')} au plus` : '',
     ].filter(Boolean);
@@ -498,6 +505,8 @@ export async function rendre(cible, etat, { appeler }) {
         ...buildPour(),
         // Les bonus de Dofus que le joueur a écartés dans l'onglet Rotation.
         bonus_ecartes: avecEquipement() ? (etat.bonusEcartes || []) : [],
+        // La lignée du personnage, avec son build.
+        lignee: avecEquipement() ? ligneeCourante(etat) : null,
         deck: [sortChoisi],
         placement: {
           lanceur: placement.lanceur,

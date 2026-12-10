@@ -491,7 +491,7 @@ pub fn to_engine_build(request: &Request, resolved: &Resolved) -> Build {
 
 /// Le compteur que la lignée choisie allume, tout le combat, pour une classe
 /// qui en a. Une lignée que la classe ne connaît pas n'allume rien.
-fn compteur_de_lignee(request: &Request, ruleset: &dofus_ruleset::Ruleset) -> Option<(String, u8)> {
+pub(crate) fn compteur_de_lignee(request: &Request, ruleset: &dofus_ruleset::Ruleset) -> Option<(String, u8)> {
     let id = request.lignee?;
     let lignee = ruleset.lineages.iter().find(|l| l.id == id)?;
     Some((lignee.resource.clone()?, 1))

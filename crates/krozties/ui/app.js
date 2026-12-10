@@ -12,7 +12,7 @@ import { chargerBuild, courant, lire, oublierCourant } from './commun/personnage
 import { dessinerSelecteur } from './commun/selecteur-perso.js';
 import { lireUneReception, resumeDuPartage } from './commun/partage.js';
 import { cochesDuLien } from './commun/lien.js';
-import { sortsDuBuild } from './commun/deck.js';
+import { pourLaLignee, sortsDuBuild } from './commun/deck.js';
 import { reglagesRotation } from './commun/reglages-rotation.js';
 
 const $ = (id) => document.getElementById(id);
@@ -293,6 +293,8 @@ if (hote === 'bureau') {
 let recue = null;
 
 const classeDu = (id) => ((etat.classes && etat.classes.classes) || []).find((c) => c.id === id);
+/// Le nom d'une lignée de la classe `classe`.
+const nomDeLignee = (classe, id) => ((((classeDu(classe) || {}).lignees) || []).find((l) => l.id === id) || {}).nom;
 
 async function montrerLaRotationRecue(recu) {
   recue = null;
@@ -301,7 +303,8 @@ async function montrerLaRotationRecue(recu) {
     if (recu.erreur) throw new Error(recu.erreur);
     const d = lireUneReception(recu);
     await catalogue;
-    corps = `<span>${echapper(resumeDuPartage(d, (id) => (classeDu(id) || {}).label || `Classe ${id}`))}</span>`;
+    corps = `<span>${echapper(resumeDuPartage(d, (id) => (classeDu(id) || {}).label || `Classe ${id}`,
+      (id) => nomDeLignee(d.build.class, id)))}</span>`;
     recue = d;
   } catch (e) {
     corps = `<span class="alerte">${echapper(e.message)}</span>`;
@@ -328,13 +331,18 @@ async function ouvrirLaRotationRecue() {
     etat.luLe = null;
     etat.ficheDofusbook = null;
     // Une rotation reçue n'est à aucun personnage tant qu'on ne l'a pas
-    // enregistrée.
+    // enregistrée : sa lignée reste avec son build.
     oublierCourant();
+    etat.lignee = d.lignee ? d.lignee.id : null;
+    etat.ligneeNiveau = d.lignee ? d.lignee.niveau : null;
     etat.resolu = resolu;
     // Les sorts cochés d'un lien, sur la liste que la Rotation propose pour ce
-    // build ; leur défaut si elle a changé depuis.
+    // build et cette lignée ; leur défaut si elle a changé depuis.
     const reglages = { ...d.reglages };
-    if (d.cochesDuLien) reglages.coches = cochesDuLien(d.cochesDuLien, sortsDuBuild(classeDu(d.build.class), resolu));
+    if (d.cochesDuLien) {
+      reglages.coches = cochesDuLien(d.cochesDuLien,
+        pourLaLignee(sortsDuBuild(classeDu(d.build.class), resolu), etat.lignee, etat.ligneeNiveau || 5));
+    }
     etat.rotation = null;
     Object.assign(reglagesRotation(etat), reglages);
     etat.bonusEcartes = [...d.bonus.ecartes];

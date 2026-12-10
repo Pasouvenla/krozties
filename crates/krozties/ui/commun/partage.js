@@ -16,17 +16,20 @@ const EN_FRANCAIS = { Earth: 'Terre', Fire: 'Feu', Water: 'Eau', Air: 'Air', Neu
 const POSITIONS = { distance: 'à distance', melee: 'au corps à corps' };
 
 /// Le fichier d'une rotation calculée. Avec un placement, il passe en
-/// version 2 : une version qui ne sait pas le lire refuse le fichier, au lieu
-/// de calculer sans lui.
+/// version 2, avec une lignée en version 3 : une version qui ne sait pas les
+/// lire refuse le fichier, au lieu de calculer sans eux.
 export function contenuDuPartage(etat, resultat, demande) {
   const r = etat.resolu || {};
   const reglages = etat.rotation || {};
   const placement = reglages.placement && etat.placement
     ? { lanceur: etat.placement.lanceur, ennemis: etat.placement.ennemis, plateau: etat.plateau || null } : null;
+  // La lignée que le calcul a comptée, et le niveau de son sort ultime.
+  const lignee = demande.lignee ? { id: demande.lignee, niveau: demande.lignee_niveau || 5 } : null;
   return JSON.stringify({
     format: FORMAT,
-    version: placement ? 2 : 1,
+    version: lignee ? 3 : placement ? 2 : 1,
     ...(placement ? { placement } : {}),
+    ...(lignee ? { lignee } : {}),
     build: etat.build,
     // Les sorts cochés sont un ensemble, que le JSON n'écrit pas : une liste.
     reglages: { ...reglages, coches: reglages.coches ? [...reglages.coches] : null },
@@ -78,14 +81,16 @@ function depuisUnLien(lien) {
     reglages: { ...lu.reglages, classe: lu.build.class, coches: null },
     bonus: lu.bonus,
     placement: lu.placement,
+    lignee: lu.lignee,
     resume: lu.resume,
     cochesDuLien: lu.coches,
   };
 }
 
 /// Une rotation reçue, fichier ou lien, sous une seule forme : le build, les
-/// réglages de la Rotation, les bonus écartés ou inclus, le résumé. Les sorts
-/// cochés d'un lien attendent la liste que la Rotation proposera pour ce build.
+/// réglages de la Rotation, les bonus écartés ou inclus, la lignée, le résumé.
+/// Les sorts cochés d'un lien attendent la liste que la Rotation proposera pour
+/// ce build.
 export function lireUneReception({ texte, lien }) {
   if (lien) return depuisUnLien(lien);
   if (texte.length > POIDS_MAX) throw new Error('Ce fichier est trop lourd pour une rotation Krozties.');
@@ -98,28 +103,34 @@ export function lireUneReception({ texte, lien }) {
     || !d.reglages || typeof d.reglages !== 'object') {
     throw new Error("Ce fichier n'est pas une rotation Krozties.");
   }
-  if (d.version > 2) throw new Error('Cette rotation vient d\'une version plus récente : mettez Krozties à jour pour l\'ouvrir.');
+  if (d.version > 3) throw new Error('Cette rotation vient d\'une version plus récente : mettez Krozties à jour pour l\'ouvrir.');
   const coches = Array.isArray(d.reglages.coches)
     ? new Set(d.reglages.coches.filter((id) => typeof id === 'string')) : null;
   const placement = d.placement && Array.isArray(d.placement.lanceur) && Array.isArray(d.placement.ennemis)
     ? d.placement : null;
+  const lignee = d.lignee && Number.isInteger(d.lignee.id)
+    ? { id: d.lignee.id, niveau: [1, 2, 3, 4, 5].includes(d.lignee.niveau) ? d.lignee.niveau : 5 } : null;
   return {
     build: d.build,
     reglages: { ...d.reglages, coches, placement: Boolean(placement) },
     bonus: lesBonus(d.bonus),
     placement,
+    lignee,
     resume: d.resume || {},
     cochesDuLien: null,
   };
 }
 
-/// « Forgelance 200 · 10 tours · 4 ennemis · à distance ». Un lien ne porte
-/// que le numéro de la classe, que `nomDeClasse` traduit.
-export function resumeDuPartage(d, nomDeClasse) {
+/// « Forgelance 200 · 10 tours · 4 ennemis · à distance », et la lignée après
+/// la classe. Un lien ne porte que le numéro de la classe, que `nomDeClasse`
+/// traduit ; `nomDeLignee` traduit celui de la lignée.
+export function resumeDuPartage(d, nomDeClasse, nomDeLignee = () => null) {
   const r = d.resume || {};
   const classe = typeof r.classe === 'number' ? nomDeClasse(r.classe) : r.classe;
+  const lignee = d.lignee && nomDeLignee(d.lignee.id);
   return [
     [classe, r.niveau].filter(Boolean).join(' ') || 'Rotation',
+    lignee ? `lignée ${lignee}` : null,
     r.tours ? `${r.tours} ${pluriel(r.tours, 'tour')}` : null,
     r.ennemis ? `${r.ennemis} ${pluriel(r.ennemis, 'ennemi')}` : null,
     POSITIONS[r.position] || null,

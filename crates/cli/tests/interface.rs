@@ -69,6 +69,28 @@ fn sans_entites(s: &str) -> String {
         .replace("&amp;", "&")
 }
 
+/// La page d'un lien de rotation connaît les classes de l'application : sans
+/// la sienne, le lien d'une classe s'y dit « pas une rotation Krozties ».
+#[test]
+fn la_page_du_lien_connait_chaque_classe() {
+    let classes = |chemin: &str, debut: &str| -> Vec<(u32, String)> {
+        let texte = std::fs::read_to_string(manifeste().join(chemin)).unwrap();
+        let reste = &texte[texte.find(debut).unwrap_or_else(|| panic!("{debut} introuvable dans {chemin}")) + debut.len()..];
+        let mut paires: Vec<(u32, String)> = reste[..reste.find('}').unwrap()]
+            .split(',')
+            .filter_map(|e| {
+                let (n, nom) = e.split_once(':')?;
+                Some((n.trim().parse().ok()?, nom.trim().trim_matches('\'').to_string()))
+            })
+            .collect();
+        paires.sort();
+        paires
+    };
+    let appli = classes("../krozties/ui/commun/personnages.js", "export const CLASSES = {");
+    assert!(appli.len() >= 20, "{appli:?}");
+    assert_eq!(classes("../../docs/r/index.html", "const CLASSES = {"), appli);
+}
+
 #[test]
 fn chaque_outil_s_affiche_sans_erreur() {
     let chrome_exe = chrome();
@@ -468,6 +490,7 @@ fn chaque_outil_s_affiche_sans_erreur() {
         r["lien"],
         serde_json::json!({
             "entrees": ["Copier le lien", "Enregistrer le fichier"],
+            "version": 1,
             "court": true,
             "bandeau": true,
             "classe": true,
@@ -493,6 +516,27 @@ fn chaque_outil_s_affiche_sans_erreur() {
             "total": true,
             "ennemisSansPlacement": "4",
             "pousseesRendues": true,
+        }),
+        "{r}"
+    );
+    // La lignée d'un Bellaphone sans personnage : choisie dans la barre,
+    // comptée par KrozZone et KrozPortal, emportée par le lien et le fichier,
+    // retrouvée à la réception avec les sorts cochés et le total, puis donnée
+    // au personnage sous lequel on enregistre le build.
+    assert_eq!(
+        r["lignee"],
+        serde_json::json!({
+            "ebene": true,
+            "barre": true,
+            "zone": true,
+            "portail": true,
+            "lien": true,
+            "fichier": true,
+            "bandeau": true,
+            "recue": true,
+            "coches": true,
+            "total": true,
+            "enregistre": true,
         }),
         "{r}"
     );

@@ -35,7 +35,7 @@ export async function rendre(cible, etat, { appeler }) {
   const sortsDObjets = (etat.resolu && etat.resolu.sorts_d_objets) || [];
   /// Les sorts du build, avec ce que ses objets de classe leur changent : leur
   /// coût en PA d'abord, que le deck affiche et classe.
-  const sorts = pourLaLignee(sortsDuBuild(classe, etat.resolu), ligneeCourante(), niveauDeLigneeCourant());
+  const sorts = pourLaLignee(sortsDuBuild(classe, etat.resolu), ligneeCourante(etat), niveauDeLigneeCourant(etat));
   /// L'image d'un sort ou de l'arme, à la taille demandée.
   const imageDe = (x, taille) => {
     const dim = taille ? ` width="${taille}" height="${taille}"` : '';
@@ -574,8 +574,8 @@ export async function rendre(cible, etat, { appeler }) {
     invocations_de_classe: reglages.invocationsDeClasse !== false,
     invocations_communes: Boolean(reglages.invocationsCommunes),
     etats_declares: Object.fromEntries(declares.map((d) => [d.id, reglages.etats[d.id]])),
-    lignee: ligneeCourante(),
-    lignee_niveau: niveauDeLigneeCourant(),
+    lignee: ligneeCourante(etat),
+    lignee_niveau: niveauDeLigneeCourant(etat),
     bonus_ecartes: ecartes(),
     bonus_inclus: inclus(),
     ...(estRoublard ? { mur_de_bombes: mur() } : {}),
@@ -717,10 +717,12 @@ export async function rendre(cible, etat, { appeler }) {
       });
     });
     // Le lien de la rotation, celui que Partager copie et que le message pour
-    // Discord porte ; aucun sans le build résolu pour le partage.
+    // Discord porte ; aucun sans le build résolu pour le partage. La lignée
+    // part avec lui.
     const lienDeLaRotation = () => (etat.resolu && etat.resolu.partage
       ? lienDuPartage(etat.resolu.partage, reglages, sorts,
-        { ecartes: etat.bonusEcartes || [], inclus: etat.bonusInclus || [] }, declares, placementPourLaRequete(etat))
+        { ecartes: etat.bonusEcartes || [], inclus: etat.bonusInclus || [] }, declares, placementPourLaRequete(etat),
+        ligneeCourante(etat) ? { id: ligneeCourante(etat), niveau: niveauDeLigneeCourant(etat) } : null)
       : null);
     $('copierDiscord').addEventListener('click', async () => {
       const texte = discord.rotation({

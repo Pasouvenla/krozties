@@ -1,6 +1,7 @@
-// La barre du haut : le personnage, puis son build, en deux listes, et sa
-// lignée pour une classe qui en choisit une ; et « Enregistrer le build »
-// quand le build chargé n'est à aucun personnage.
+// La barre du haut : le personnage, puis son build, en deux listes, et la
+// lignée pour une classe qui en choisit une, celle du personnage ou du build
+// chargé ; et « Enregistrer le build » quand le build chargé n'est à aucun
+// personnage.
 
 import { echapper } from './format.js';
 import {
@@ -21,14 +22,16 @@ export function dessinerSelecteur(conteneur, etat, outils) {
   const c = courant(d);
   const perso = c && c.perso;
   const libelle = (p) => `${echapper(p.nom)} · ${echapper(nomDeClasse(etat, p.classe))} ${p.niveau}`;
-  // La lignée, gardée avec le personnage : la Rotation et la Comparaison la
-  // comptent.
-  const lignees = (perso && ((((etat.classes && etat.classes.classes) || [])
-    .find((k) => k.id === perso.classe) || {}).lignees)) || [];
-  const lignee = lignees.find((l) => l.id === perso.lignee);
+  // La lignée, gardée avec le personnage, ou avec le build chargé tant qu'il
+  // n'est à aucun : la Rotation, la Comparaison et les KrozTools la comptent.
+  const libre = !perso && Boolean(etat.build && etat.resolu);
+  const classeChargee = perso ? perso.classe : libre ? etat.resolu.class : null;
+  const lignees = ((((etat.classes && etat.classes.classes) || [])
+    .find((k) => k.id === classeChargee) || {}).lignees) || [];
+  const lignee = lignees.find((l) => l.id === (perso ? perso.lignee : libre ? etat.lignee : null));
   // Le niveau du sort ultime de la lignée, 5 par défaut : celui qu'un personnage
   // gagne à force d'expérience.
-  const niveau = (perso && perso.lignee_niveau) || 5;
+  const niveau = (perso ? perso.lignee_niveau : libre && etat.ligneeNiveau) || 5;
   const choixLignee = lignees.length ? `
     <details class="choix" data-choix>
       <summary><span class="etiquette">Lignée</span>
@@ -67,7 +70,7 @@ export function dessinerSelecteur(conteneur, etat, outils) {
           .join('') : '<p class="aide">Choisissez d\'abord un personnage.</p>'}
         <button type="button" class="option-gerer" data-gerer>Gérer les personnages</button>
       </div>
-    </details>${choixLignee}` : '';
+    </details>` : '';
 
   // Le build chargé à ranger : sous un personnage de sa classe, ou un nouveau.
   const r = etat.resolu;
@@ -92,7 +95,7 @@ export function dessinerSelecteur(conteneur, etat, outils) {
       </div>
     </details>` : '';
 
-  conteneur.innerHTML = `${listes}${enregistrer}<span class="alerte" id="etatSelecteur"></span>`;
+  conteneur.innerHTML = `${listes}${choixLignee}${enregistrer}<span class="alerte" id="etatSelecteur"></span>`;
 
   const q = (sel) => conteneur.querySelector(sel);
   const ouvertures = [...conteneur.querySelectorAll('[data-choix]')];
@@ -120,24 +123,26 @@ export function dessinerSelecteur(conteneur, etat, outils) {
     const b = p && p.builds.find((x) => x.id === bouton.dataset.build);
     if (b) charger(p, b);
   }));
-  conteneur.querySelectorAll('[data-lignee]').forEach((bouton) => bouton.addEventListener('click', async () => {
+  // Un choix de lignée se range chez le personnage chargé, sinon avec le build.
+  const garderLaLignee = async (chezLePerso, avecLeBuild) => {
+    if (perso) {
+      const donnees = lire();
+      const p = personnage(donnees, perso.id);
+      if (!p) return;
+      chezLePerso(p);
+      if (!ecrire(donnees)) { q('#etatSelecteur').textContent = "Cet ordinateur refuse l'enregistrement."; return; }
+    } else avecLeBuild();
+    outils.majIdentite();
+    await outils.afficher(etat.outil);
+  };
+  conteneur.querySelectorAll('[data-lignee]').forEach((bouton) => bouton.addEventListener('click', () => {
     ouvertures.forEach((o) => { o.open = false; });
-    const donnees = lire();
-    const p = perso && personnage(donnees, perso.id);
-    if (!p) return;
-    p.lignee = Number(bouton.dataset.lignee);
-    if (!ecrire(donnees)) { q('#etatSelecteur').textContent = "Cet ordinateur refuse l'enregistrement."; return; }
-    outils.majIdentite();
-    await outils.afficher(etat.outil);
+    const id = Number(bouton.dataset.lignee);
+    garderLaLignee((p) => { p.lignee = id; }, () => { etat.lignee = id; });
   }));
-  conteneur.querySelectorAll('input[name="niveauLignee"]').forEach((choix) => choix.addEventListener('change', async () => {
-    const donnees = lire();
-    const p = perso && personnage(donnees, perso.id);
-    if (!p) return;
-    p.lignee_niveau = Number(choix.value);
-    if (!ecrire(donnees)) { q('#etatSelecteur').textContent = "Cet ordinateur refuse l'enregistrement."; return; }
-    outils.majIdentite();
-    await outils.afficher(etat.outil);
+  conteneur.querySelectorAll('input[name="niveauLignee"]').forEach((choix) => choix.addEventListener('change', () => {
+    const n = Number(choix.value);
+    garderLaLignee((p) => { p.lignee_niveau = n; }, () => { etat.ligneeNiveau = n; });
   }));
   conteneur.querySelectorAll('[data-gerer]').forEach((bouton) => bouton.addEventListener('click', () => {
     ouvertures.forEach((o) => { o.open = false; });
@@ -162,7 +167,14 @@ export function dessinerSelecteur(conteneur, etat, outils) {
       });
       donnees.courant = { perso: p.id, build: b.id };
       p.dernier = b.id;
+      // La lignée donnée au build le suit chez un personnage qui n'en a pas.
+      if (etat.lignee && !p.lignee) {
+        p.lignee = etat.lignee;
+        if (etat.ligneeNiveau) p.lignee_niveau = etat.ligneeNiveau;
+      }
       if (!ecrire(donnees)) { q('#etatEnregistrement').textContent = "Cet ordinateur refuse l'enregistrement."; return; }
+      etat.lignee = null;
+      etat.ligneeNiveau = null;
       outils.majIdentite();
     });
   }

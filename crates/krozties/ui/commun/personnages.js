@@ -97,17 +97,19 @@ export function courant(d) {
   return b ? { perso: p, build: b } : null;
 }
 
-/// La lignée du personnage chargé, pour une classe qui en choisit une avant
-/// le combat ; nulle sinon.
-export function ligneeCourante() {
+/// La lignée du build chargé, pour une classe qui en choisit une avant le
+/// combat : celle de son personnage, ou, tant qu'il n'est à aucun (importé, ou
+/// reçu avec une rotation), celle gardée avec lui dans `etat` ; nulle sinon.
+export function ligneeCourante(etat) {
   const c = courant(lire());
-  return (c && c.perso.lignee) || null;
+  if (c) return c.perso.lignee || null;
+  return (etat && etat.build && etat.lignee) || null;
 }
 
-/// Le niveau du sort ultime de la lignée du personnage chargé, 5 par défaut.
-export function niveauDeLigneeCourant() {
+/// Le niveau du sort ultime de cette lignée, 5 par défaut.
+export function niveauDeLigneeCourant(etat) {
   const c = courant(lire());
-  return (c && c.perso.lignee_niveau) || 5;
+  return (c ? c.perso.lignee_niveau : etat && etat.ligneeNiveau) || 5;
 }
 
 /// Les éléments d'un build résolu : ceux dont la caractéristique atteint les
@@ -125,6 +127,9 @@ export async function chargerBuild(etat, p, b, { appeler, majIdentite }) {
   if (resolu.error) throw new Error(resolu.error);
   etat.build = b.charge;
   etat.resolu = resolu;
+  // Sa lignée est celle de son personnage.
+  etat.lignee = null;
+  etat.ligneeNiveau = null;
   etat.nomDuBuild = b.nom;
   etat.lienDuBuild = b.lien;
   etat.ficheDofusbook = b.dofusbook;

@@ -80,8 +80,10 @@ export async function rendre(cible, etat, { appeler, majIdentite, afficher }) {
       etat.luLe = lien ? new Date().toISOString() : null;
       etat.ficheDofusbook = dofusbook;
       // Un build importé ici n'est à aucun personnage tant qu'on ne l'a pas
-      // enregistré.
+      // enregistré, ni à aucune lignée tant qu'on ne lui en donne pas.
       oublierCourant();
+      etat.lignee = null;
+      etat.ligneeNiveau = null;
       etat.resolu = resolu;
       majIdentite();
       $('etatImport').textContent = '';

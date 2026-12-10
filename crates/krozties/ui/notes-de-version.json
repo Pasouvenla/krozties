@@ -1,6 +1,26 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "KrozZone et KrozPortal comptent la lignée du Bellaphone avec le build importé : sa Bellaura relève chaque coup (80 de Puissance en Pourpre, 7 % de dommages subis en Ébène, 10 % de critique en Turquoise), et le tableau la nomme.",
+            "Le lien et le fichier d'une rotation emportent la lignée et le niveau du sort ultime : celui qui les ouvre retrouve la même rotation. Une version plus ancienne de Krozties demande alors une mise à jour.",
+            "La lignée se choisit aussi pour un build qui n'est à aucun personnage, importé ou reçu, et le suit quand on l'enregistre sous un personnage qui n'en a pas encore."
+          ]
+        },
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "La page d'un lien de rotation reconnaît le Bellaphone : elle disait que ce n'était pas une rotation Krozties.",
+            "Une rotation de Bellaphone reçue par lien garde ses sorts cochés : ils reprenaient leur choix par défaut."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.25.0",
       "date": "2026-12-10",
       "rubriques": [

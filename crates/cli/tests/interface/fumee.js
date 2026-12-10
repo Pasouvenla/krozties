@@ -697,6 +697,7 @@ try {
   await attendre(() => app.etat.build.class === 5 && document.getElementById('partager'), 60000);
   resultat.lien = {
     entrees,
+    version: codec.enTete(codec.chargeDuLien(lien)).version,
     court: lien.length < 400,
     bandeau: Boolean(bandeauDuLien) && bandeauDuLien.startsWith('Rotation reçue Xélor 200 · 2 tours'),
     classe: app.etat.build.class === 5,
@@ -792,6 +793,141 @@ try {
   resultat.placement.pousseesRendues = !document.getElementById('pousseesBloquees').disabled;
   document.getElementById('cibles').value = '1';
   document.getElementById('cibles').dispatchEvent(new Event('input', { bubbles: true }));
+
+  // La lignée d'un Bellaphone dont le build n'est à aucun personnage : elle se
+  // choisit dans la barre, KrozZone compte sa Bellaura, le lien et le fichier
+  // l'emportent, la rotation reçue la retrouve jusqu'au total, et elle suit le
+  // build qu'on enregistre.
+  const Pl = await import('/commun/personnages.js');
+  const placementAvant = app.etat.placement;
+  Pl.oublierCourant();
+  const bellaphone = { class: 21, level: 200, invested: { chance: 400 } };
+  app.etat.build = bellaphone;
+  app.etat.resolu = await appeler('resoudre', bellaphone);
+  app.etat.lignee = null;
+  app.etat.ligneeNiveau = null;
+  app.majIdentite();
+  // Chaque choix redessine l'outil ouvert : on le laisse finir.
+  const cliquerLaLignee = async (id) => {
+    document.querySelector(`#selecteurPerso [data-lignee="${id}"]`).click();
+    await attendre(() => app.etat.lignee === id, 5000);
+    await pause(500);
+  };
+  await cliquerLaLignee(11);
+  const ebene = app.etat.lignee === 11;
+  await cliquerLaLignee(14);
+  const niveauTrois = document.querySelector('#selecteurPerso input[name=niveauLignee][value="3"]');
+  niveauTrois.checked = true;
+  niveauTrois.dispatchEvent(new Event('change', { bubbles: true }));
+  await attendre(() => app.etat.ligneeNiveau === 3, 5000);
+  await pause(500);
+  const barre = texte('#selecteurPerso');
+  // KrozZone, Plongeon sur un ennemi au contact, avec puis sans la lignée.
+  app.etat.placement = { lanceur: [-2, 0], visee: [0, 0], ennemis: [[0, 0]] };
+  app.etat.plateau = { carte: null, damier: 15 };
+  app.etat.kroztool = 'zone';
+  app.etat.zonesClasse = 21;
+  app.etat.zonesAvecBuild = true;
+  const plongeon = async () => {
+    await app.afficher('kroztools');
+    await attendre(() => document.getElementById('sortChoisi'), 5000);
+    const choix = document.getElementById('sortChoisi');
+    const avant = texte('#detailZone');
+    choix.value = 'plongeon';
+    choix.dispatchEvent(new Event('change', { bubbles: true }));
+    await attendre(() => texte('#detailZone') !== avant && / à /.test(texte('#detailZone') || ''), 10000);
+    return { table: texte('#detailZone table') || '', detail: texte('#detailZone') || '' };
+  };
+  const avecLignee = await plongeon();
+  app.etat.lignee = null;
+  const sansLignee = await plongeon();
+  // KrozPortal, le même Plongeon projeté par les portails, sans puis avec elle.
+  const portailsAvant = app.etat.portails;
+  app.etat.portails = { eliotrope: [-1, 0], portails: [[0, 0], [3, 0], [2, 4]], entree: [0, 0], ennemis: [[3, 4]] };
+  app.etat.kroztool = 'portal';
+  app.etat.portailsClasse = 21;
+  app.etat.portailsSort = 'plongeon';
+  app.etat.portailsAvecBuild = true;
+  const projete = async () => {
+    await app.afficher('kroztools');
+    await attendre(() => document.querySelector('#detailPortail table'), 10000);
+    return { table: texte('#detailPortail table') || '', detail: texte('#detailPortail') || '' };
+  };
+  const projeteSans = await projete();
+  app.etat.lignee = 14;
+  const projeteAvec = await projete();
+  app.etat.portails = portailsAvant;
+  app.majIdentite();
+  // La Rotation, sur quatre sorts cochés dont l'ultime de Pourpre.
+  await app.afficher('rotation');
+  const cochesEnvoyees = ['plongeon', 'creuset_ecarlate', 'brasier', 'pyrolyse'];
+  app.etat.rotation.coches = new Set(cochesEnvoyees);
+  await app.afficher('rotation');
+  document.getElementById('horizon').value = '2';
+  document.getElementById('horizon').dispatchEvent(new Event('input', { bubbles: true }));
+  document.getElementById('calculer').click();
+  await attendre(() => app.etat.build.class === 21 && document.getElementById('partager'), 60000);
+  const totalBellaphone = Number((texte('#contenu .chiffre') || '').replace(/\D/g, ''));
+  let lienCopie = null;
+  const ecrireAvant = navigator.clipboard && navigator.clipboard.writeText;
+  if (navigator.clipboard) navigator.clipboard.writeText = async (t) => { lienCopie = t; };
+  document.getElementById('partager').click();
+  document.getElementById('copierLien').click();
+  await attendre(() => lienCopie, 5000);
+  if (navigator.clipboard) navigator.clipboard.writeText = ecrireAvant;
+  let fichierBellaphone = null;
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.download) fichierBellaphone = { href: this.href, nom: this.download };
+    else cliquerUnLien.call(this);
+  };
+  document.getElementById('partager').click();
+  document.getElementById('enregistrerPartage').click();
+  await attendre(() => fichierBellaphone, 5000);
+  HTMLAnchorElement.prototype.click = cliquerUnLien;
+  const contenuBellaphone = fichierBellaphone ? JSON.parse(await (await fetch(fichierBellaphone.href)).text()) : {};
+  // Le lien collé dans Équipement pendant qu'un Iop sans lignée est chargé.
+  app.etat.build = autre;
+  app.etat.resolu = await appeler('resoudre', autre);
+  app.etat.lignee = null;
+  app.etat.ligneeNiveau = null;
+  await app.afficher('equipement');
+  document.getElementById('lien').value = lienCopie || '';
+  document.getElementById('ouvrir').click();
+  await attendre(() => !document.getElementById('rotationRecue').hidden, 5000);
+  const bandeauBellaphone = texte('#rotationRecue');
+  document.querySelector('#rotationRecue [data-recue=ouvrir]').click();
+  await attendre(() => app.etat.build.class === 21 && document.getElementById('partager'), 60000);
+  const recues = app.etat.rotation.coches instanceof Set ? [...app.etat.rotation.coches].sort() : [];
+  const ligneeRecue = app.etat.lignee === 14 && app.etat.ligneeNiveau === 3;
+  const totalRecu = Number((texte('#contenu .chiffre') || '').replace(/\D/g, ''));
+  // Enregistré sous un nouveau personnage, le build lui donne sa lignée.
+  const aEnregistrer = document.querySelector('#selecteurPerso .enregistrer');
+  if (aEnregistrer) aEnregistrer.open = true;
+  document.getElementById('nomBuildNeuf').value = 'Pourpre Eau';
+  document.getElementById('persoDuBuild').value = '';
+  document.getElementById('nomPersoNeuf').value = 'Essai';
+  document.getElementById('validerBuild').click();
+  const enregistres = Pl.lire().personnages;
+  const persoBellaphone = enregistres.find((p) => p.classe === 21) || {};
+  resultat.lignee = {
+    ebene,
+    barre: Boolean(barre) && barre.includes('Pourpre · niveau 3'),
+    zone: avecLignee.detail.includes('Lignée Pourpre') && Boolean(avecLignee.table)
+      && avecLignee.table !== sansLignee.table && !sansLignee.detail.includes('Lignée'),
+    portail: projeteAvec.detail.includes('lignée Pourpre comprise') && Boolean(projeteAvec.table)
+      && projeteAvec.table !== projeteSans.table && !projeteSans.detail.includes('lignée'),
+    lien: Boolean(lienCopie) && codec.enTete(codec.chargeDuLien(lienCopie)).version === 3,
+    fichier: contenuBellaphone.version === 3 && JSON.stringify(contenuBellaphone.lignee) === '{"id":14,"niveau":3}',
+    bandeau: Boolean(bandeauBellaphone) && bandeauBellaphone.includes('Bellaphone 200 · lignée Pourpre · 2 tours'),
+    recue: ligneeRecue,
+    coches: JSON.stringify(recues) === JSON.stringify([...cochesEnvoyees].sort()),
+    total: totalBellaphone > 0 && totalRecu === totalBellaphone,
+    enregistre: persoBellaphone.lignee === 14 && persoBellaphone.lignee_niveau === 3,
+  };
+  Pl.oublierCourant();
+  localStorage.removeItem('krozties.personnages');
+  app.etat.placement = placementAvant;
+  app.majIdentite();
 
   // L'arme du build, un sort de plus au deck de la Rotation, avec son réglage
   // de Maîtrise et sa fiche : la Hachebarde de Guerre d'un Ouginak, lancée dans
