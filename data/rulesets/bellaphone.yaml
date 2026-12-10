@@ -225,6 +225,54 @@ resources:
     note: |
       Les cumuls de Brasier pris au tour précédent : ils vivent leur second et dernier tour, puis quittent le total.
 
+  # Feu Sacré sur une cible dans la Bellaura : le sous-sort 33432, grade 7,
+  # donne 70 Puissance au lanceur pour deux tours, deux cumuls au plus
+  # (`maxStack`). Même mécanique que Brasier : un total, et une chaîne qui
+  # fait vieillir chaque lancer.
+  - id: feu_sacre_puissance
+    scope: caster
+    max: 2
+    default: 0
+    monotone: increasing
+    dofusdb_source: 33215
+    ages_in: feu_sacre_lancer
+    modifies_damage:
+      # Effet 138 du sous-sort, `diceNum` 70 : par cumul.
+      - kind: characteristic
+        amount: 70
+    note: |
+      La Puissance de Feu Sacré : 70 par lancer sur une cible dans la Bellaura, pour deux tours, deux cumuls au plus.
+
+  - id: feu_sacre_lancer
+    scope: caster
+    max: 2
+    default: 0
+    shifts_into: feu_sacre_lancer_precedent
+    note: |
+      Les cumuls de Feu Sacré pris ce tour-ci. Voir `feu_sacre_puissance`.
+
+  - id: feu_sacre_lancer_precedent
+    scope: caster
+    max: 2
+    default: 0
+    drains: feu_sacre_puissance
+    note: |
+      Les cumuls de Feu Sacré pris au tour précédent : ils vivent leur second et dernier tour, puis quittent le total.
+
+  # Réminiscence sur une cible dans la Bellaura : le sous-sort 33700, grade 3,
+  # donne 1 PA au lanceur pour deux tours, sans cumul (`maxStack` 1).
+  - id: reminiscence_pa
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 33203
+    # Effet 111, `diceNum` 1, durée 2.
+    grants_ap: 1
+    note: |
+      Le PA que Réminiscence donne au lanceur quand sa cible est dans la Bellaura : pour ce tour et le suivant, sans cumul.
+
 # Dans l'ordre des sorts du jeu (33262 à 33267). L'identifiant est la valeur
 # de l'aura, effet 403.
 lineages:
@@ -277,10 +325,18 @@ spells:
       Téléporte la cible à sa position précédente, occasionne des dommages Terre aux ennemis ou augmente les PA de l'allié ciblé.
 
       Augmente également les PA du lanceur si la cible est dans la Bellaura.
+    assumptions:
+      - "Effets 1160 et 792 : le sous-sort 33700 pose l'état Réminiscence (Bellaura) sur le lanceur quand la cible est dans la Bellaura, puis, grade 3, lui donne 1 PA pour deux tours et retire l'état. Toutes vos cibles sont comptées dans la Bellaura."
+      - "Sans cumul (`maxStack` 1) : un second lancer pendant que le PA tient n'en donne pas d'autre."
     lines:
       - element: earth
     effects:
       - effect: damage
+      # Le PA se joue dès le tour du lancer (`ap_bonus`), puis au suivant.
+      - effect: gain
+        resource: reminiscence_pa
+        at_cap: skip
+        ap_bonus: { amount: 1 }
   - id: barkhane
     dofusdb_id: 33314
     name: { fr: "Barkhane", en: "Barchan" }
@@ -400,10 +456,15 @@ spells:
       Occasionne des dommages Feu aux ennemis ou augmente la Puissance de l'allié ciblé.
 
       Augmente également la Puissance du lanceur si la cible est dans la Bellaura.
+    assumptions:
+      - "Effets 1160 et 792 : le sous-sort 33432 pose l'état Feu Sacré (Bellaura) sur le lanceur quand la cible est dans la Bellaura, puis, grade 7, lui donne 70 Puissance pour deux tours et retire l'état. Toutes vos cibles sont comptées dans la Bellaura, comme pour Brasier."
+      - "Les 70 Puissance arrivent après les dommages du sort (ordre 4 contre 1) : un lancer ne profite pas de son propre cumul. Au plafond de deux, le cumul en trop est refusé."
     lines:
       - element: fire
     effects:
       - effect: damage
+      - effect: gain
+        resource: feu_sacre_puissance
   - id: zephyr
     dofusdb_id: 33198
     name: { fr: "Zéphyr", en: "Zephyr" }

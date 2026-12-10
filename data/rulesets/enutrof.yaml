@@ -653,7 +653,7 @@ spells:
       Retire des PM non esquivables pour augmenter les PA des cibles en zone autour du lanceur.
       Retire également de la Puissance à toutes les entités hors de la zone d'effet pour augmenter la Puissance du lanceur pour chaque entité touchée (cumulable 10 fois).
     assumptions:
-      - "Effets 792/1160 : lance aussi « Avarice », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Avarice », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effet 111, +3 PA : va aux CIBLES EN ZONE autour du lanceur, ce qui depend du placement. Le sort les achete en retirant des PM, que ce calculateur ne suit pas non plus."

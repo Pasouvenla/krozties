@@ -192,7 +192,7 @@ spells:
       Sur un allié : soigne la cible.
     assumptions:
       - "Effet 786, « soin sur l'attaquant : 25 % des dommages » : le sort rend de la vie aux attaquants de la cible. Des points de vie rendus, pas des degats portes."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: water
@@ -437,7 +437,7 @@ spells:
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
       - "Effets 118, 119, 123 et 126 : +150 Force, Agilite, Chance et Intelligence pendant trois tours, sur la cible « a », c'est-a-dire un ALLIE et non le lanceur, dont les effets portent la marque « C » partout ailleurs dans ce fichier. Le bonus demande en outre que la Fiole soit attaquee PAR UN ALLIE. Ce calculateur resout un personnage seul : ni l'une ni l'autre condition ne se presente."
-      - "Effet 1160 : lance aussi « Mot Alchimique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Mot Alchimique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: earth
@@ -488,7 +488,7 @@ spells:
     assumptions:
       - "Effet 1160, Feu 25-28 sur les Feux Follets : « sur un Feu Follet du lanceur, applique les effets en zone ». C'est le sort relance depuis une invocation, meme fourchette que sa ligne propre. Ecarte au meme titre que les degats d'invocation."
       - "Effet 1171, +25 % de Dommages finaux : « augmente les dommages finaux de tous les Feux Follets du lanceur », ses invocations, non comptées ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -505,7 +505,7 @@ spells:
     note: |
       Occasionne des dommages Feu et retire des PA.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -522,7 +522,7 @@ spells:
     note: |
       Soigne les alliés et occasionne des dommages Feu aux ennemis en zone.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -540,7 +540,7 @@ spells:
       Vole de la Portée à la cible et de la vie dans l'élément Feu aux ennemis.
     assumptions:
       - "Effet 320, vol de 2 Portee : la Portee decide d'ou l'on peut lancer, jamais de ce que l'on inflige."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -559,7 +559,7 @@ spells:
       • Repousse les entités au contact de la cible à la fin de son tour.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,26215,1::Turbulent}} » (4201). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Turbulent », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Turbulent », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -582,7 +582,7 @@ spells:
       - "Effet 293, +5 dégâts de base par cran, trois au plus, sur le compteur `moquerie` : quatre sorts de la classe appliquent une Moquerie (Mot de Déclin, Mot Décourageant, Mot Déprimant et Mot Accablant). Seule la seconde source, la mort d'un Feu Follet, est hors de portée."
       - "« Les effets se decrementent apres utilisation du sort » : le lancer depense un cran, ecrit apres la ligne de degats pour que le sort profite du cran qu'il consomme. Trois tours de Moqueries sans lancer remplissent le compteur, un lancer par tour le maintient a l'equilibre."
       - "Effet 2935, +5 soins de base : le pendant du precedent cote soins, que ce calculateur ne mesure pas."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Chœur Strident », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Chœur Strident », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -609,7 +609,7 @@ spells:
       Attire les cibles vers le centre, soigne les alliés et occasionne des dommages Feu aux ennemis en zone.
       L'attirance n'affecte pas le lanceur.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -627,7 +627,7 @@ spells:
       Occasionne des dommages Terre aux ennemis et repousse les cibles en zone.
       Les dommages de zone ne sont pas dégressifs.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: unknown
@@ -647,7 +647,7 @@ spells:
       Occasionne également des dommages Terre aux ennemis dans la zone d'effet et soigne les alliés à l'intérieur de la zone.
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -665,7 +665,7 @@ spells:
     note: |
       Occasionne des dommages Terre aux ennemis et repousse les cibles en zone.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: unknown
@@ -694,7 +694,7 @@ spells:
       - "Trois modes de lancer, qui se partagent les deux lancers du tour. Sur une cible non peinte : 19 à 22 Terre, et la cible est peinte. Sur une cible peinte (effets 792 et 1160) : 19 à 22 à chaque ennemi du cercle de 2 cases, qui sont tous peints. Sur soi : 19 à 22, plus 8 par ennemi peint (cinq au plus), sur chaque ennemi peint, puis la Peinture disparaît (sous-sort 25924, grade 2)."
       - "Effets 950/951 : la Peinture (4440) dure deux tours et se compte en ennemis, jamais au-delà du nombre de cibles. Le sort ne part qu'une fois par cible : peindre un ennemi puis propager depuis lui attend le tour suivant, sauf s'il reste un autre ennemi déjà peint."
       - "Sans placement, les ennemis déclarés sont supposés dans le cercle de 2 cases de la cible propagée, comme pour toute zone : une propagation les peint tous."
-      - "Effets 792/1160 : lance aussi « Peinture », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Peinture », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: unknown
@@ -752,7 +752,7 @@ spells:
     note: |
       Occasionne des dommages Terre aux ennemis et repousse la cible.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: unknown
@@ -777,7 +777,7 @@ spells:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
       - "Effet 417, -N Resistance Poussee : la poussee n'est pas un element de degats et aucun sort n'en tire de dommages ici."
       - "Effets 950/951 : ce sort applique « {{spell,26214,3::Peinture}} » (4440). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Peinture », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Peinture », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: unknown
@@ -796,7 +796,7 @@ spells:
       Réduit également les soins reçus par l'ennemi ciblé ou augmente ceux par l'allié ciblé.
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: unknown
@@ -814,7 +814,7 @@ spells:
     note: |
       Vole de la vie dans l'élément Eau aux ennemis ou transfère une partie de la vie du lanceur à l'allié ciblé.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Vampirique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Vampirique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: unknown
@@ -835,7 +835,7 @@ spells:
       - "Effet 406 : il retire l'etat que le sort a pose. Sans mecanique modelisee derriere, il n'a rien a retirer."
       - "Effet 2973, « soin : N % des dommages occasionnes » : des points de vie rendus, pas des degats portes."
       - "Effets 950/951 : ce sort applique « Lamentations » (4230). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 1160/2960 : lance aussi « Alchi-Rhétorique », « Lamentations », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2960 : lance aussi « Alchi-Rhétorique », « Lamentations », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: unknown
@@ -854,7 +854,7 @@ spells:
     assumptions:
       - "Effet 406 : il retire l'etat que le sort a pose. Sans mecanique modelisee derriere, il n'a rien a retirer."
       - "Effet 2973, « soin : N % des dommages occasionnes » : des points de vie rendus, pas des degats portes."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Sanglots », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Sanglots », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: unknown
@@ -871,7 +871,7 @@ spells:
     note: |
       Réduit la durée des effets sur la cible, occasionne des dommages Eau aux ennemis ou soigne les alliés.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
       - "La réduction de durée des effets n'est pas modélisée : aucun buff ennemi n'est simulé, et les états posés ici vivent leur durée déclarée."
     lines:
@@ -913,7 +913,7 @@ spells:
       - "Effet 1160, Eau 14-16 : « retire les effets du sort pour soigner », dit le texte. C'est la seconde detente de l'etat Cryotherapie, qui frappe ou soigne selon la cible, et elle demande d'avoir pose l'etat au tour precedent. Meme fourchette que la ligne propre."
       - "Effet 754, -60 Fuite sur la cible : la Fuite decide si un corps a corps se quitte, jamais ce qu'un sort inflige."
       - "Effets 950/951 : ce sort applique « {{spell,26243,2::Cryothérapie}} » (4462). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: water
@@ -931,7 +931,7 @@ spells:
     note: |
       Vole de la vie dans l'élément Eau aux ennemis et attire les cibles vers la case ciblée en zone.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: unknown
@@ -949,7 +949,7 @@ spells:
     note: |
       Occasionne des dommages Air et retire des PM.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: air
         critical: unknown
@@ -970,7 +970,7 @@ spells:
     assumptions:
       - "Effet 186, -30 Puissance sur la CIBLE par PM qu'elle utilise, cumulable dix fois : c'est l'adversaire qui frappera moins fort, pas le lanceur qui frappera plus."
       - "Effets 950/951 : ce sort applique « {{spell,26211,1::Malice}} » (4205). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Malicieux », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Malicieux », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: air
         critical: unknown
@@ -990,7 +990,7 @@ spells:
     assumptions:
       - "Effet 1100, « teleporte la cible a sa position precedente a la fin de son tour » : un deplacement, et ce calculateur ne simule pas la grille."
       - "Effets 950/951 : ce sort applique « {{spell,26212,1::Farce}} » (4206). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Farceur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Farceur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1010,7 +1010,7 @@ spells:
       • Soigne les alliés en zone autour de la cible à la fin de son tour.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,26213,2::Floraison}} » (4438). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Fleuri », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Fleuri », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1033,7 +1033,7 @@ spells:
     assumptions:
       - "Effet 1160, Air 34-38 : « la zone s'etend autour des FEES du lanceur et des allies Encourages », et « les effets ne sont appliques qu'une seule fois par lancer ». Ce sous-sort est l'extension de la zone, pas une frappe de plus sur la meme cible : le texte l'exclut explicitement."
       - "Effets 950/951 : ce sort applique « Bosquet Enchanté » (4437) ; retire « Bosquet Enchanté » (4437). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1060,7 +1060,7 @@ spells:
       - "Effet 3793 : l'autre moitie de la maturation ci-dessus, sans description officielle."
       - "Effet 2935, +30 soins de base : le pendant du bonus de degats ci-dessous, cote soins."
       - "Effet 2971, +25 % de Soins finaux : ce calculateur mesure les degats portes, pas les points de vie rendus."
-      - "Effets 1160/2160 : lance aussi « Alchi-Rhétorique », « Mot Secret », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 1160/2160 : lance aussi « Alchi-Rhétorique », « Mot Secret », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1102,7 +1102,7 @@ spells:
     assumptions:
       - "Effet 128, +1 PM a un ALLIE, marque « a » : ce calculateur resout un personnage seul."
       - "Effet 77, vol d'un PM : un PM retire ne change aucun degat porte."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air

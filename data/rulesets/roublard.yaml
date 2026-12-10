@@ -81,6 +81,15 @@ resources:
           de savoir où les bombes sont posées les unes par rapport aux autres. Cumul 1 :
           une seule Bombe Collante à la fois.
 
+  - id: pa_rendu_par_le_detonateur
+    scope: caster
+    max: 1
+    default: 0
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Porte le PA que le Détonateur rend en visant une bombe : le compteur
+      lui-même ne fait rien et s'efface en fin de tour.
+
 budgets:
   - id: detonations_par_tour
     name: { fr: "Détonations de bombe par tour", en: "Bomb detonations per turn" }
@@ -159,14 +168,19 @@ spells:
       Ajoute 1 Combo à une Bombe du lanceur et déclenche son explosion.
       Rend 1 PA au lanceur avant l'explosion.
     assumptions:
-      - "Effets 792/1160 : lance aussi « +1 Combo », « Combo », « Détonateur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « +1 Combo », « Combo », « Détonateur ». Le sous-sort 20559 pose l'état Détonateur (3523) quand la cible est une bombe, puis, grade 2, rend 1 PA (effet 120) et retire l'état, avant l'explosion (ordre 8 contre 10). Le PA est compté quand le sort fait exploser une Bombe Collante, seule bombe que ses règles font exploser."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
     open_questions:
       - "Effets 950/951 : ce sort retire « Bombe Collante alliée » (641), lu par Détonateur, Étoupille ; retire « Bombe Collante ennemie » (665), lu par Détonateur, Étoupille. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
       - "Effet 1009 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
       - "Effet 406 : le sort retire les effets de « Poudre », que ce calculateur ne compte pas. L'annulation n'a donc rien a annuler et ne coute rien. La Bombe elle-meme n'est PAS retiree : le compteur qui la porte survit."
-    effects: []
+    effects:
+      # Avant l'explosion, que la Bombe Collante déclenche une fois le sort résolu.
+      - effect: gain
+        resource: pa_rendu_par_le_detonateur
+        requires: { kind: caster_has, resource: bombe_collante_posee }
+        ap_bonus: { amount: 1 }
 
   - id: extraction
     dofusdb_id: 13433
@@ -525,7 +539,7 @@ spells:
       Déclenche l'explosion d'une Bombe du lanceur.
       Rend 3 PA au lanceur avant l'explosion.
     assumptions:
-      - "Effet 1160 : lance aussi « Étoupille », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Étoupille », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
     open_questions:

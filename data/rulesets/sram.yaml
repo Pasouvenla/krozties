@@ -935,6 +935,7 @@ spells:
     name: { fr: "Méprise", en: "Misconstrual" }
     ap_cost: { base: 3 }
     casts_per_turn: 1
+    initial_cooldown: 1
     crit: { base_rate: 0, can_crit: false }
     note: |
       Échange de position avec la cible.
@@ -1029,7 +1030,6 @@ spells:
     ap_cost: { base: 2 }
     casts_per_turn: 1
     cooldown_turns: 3
-    initial_cooldown: 1
     crit: { base_rate: 0, can_crit: false }
     note: |
       Réduit les dommages subis par l'allié ciblé, le rend Intaclable et lui applique l'état Dérobade :

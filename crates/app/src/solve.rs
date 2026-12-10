@@ -6273,6 +6273,108 @@ mod tests {
         assert_eq!(brasier(8), brasier(10), "ses propres cumuls avant ses dommages");
     }
 
+    /// Feu Sacré sur une cible dans la Bellaura donne 70 Puissance au lanceur
+    /// pour ce tour et le suivant, deux cumuls au plus, APRÈS ses propres
+    /// dommages : le second lancer profite du premier, pas de lui-même.
+    #[test]
+    fn feu_sacre_donne_sa_puissance_apres_ses_degats() {
+        let rejoue = |puissance: i32, joues: &[&[&str]]| {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": joues.len(), "targets": 1,
+                "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+                "deck": ["feu_sacre", "plongeon"],
+                "ajout": { "stat": "puissance", "montant": puissance },
+            }))
+            .unwrap();
+            rejouer(&r, &tours(joues)).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let lancers = |s: &dofus_engine::Solution, tour: usize, sort: &str| -> Vec<f64> {
+            s.turns[tour].casts.iter().filter(|c| c.id == sort).map(|c| c.damage.as_f64()).collect()
+        };
+        let seul = |sort: &str, puissance: i32| lancers(&rejoue(puissance, &[&[sort]]), 0, sort)[0];
+
+        let un = rejoue(0, &[&["feu_sacre", "plongeon"], &["plongeon"], &["plongeon"]]);
+        assert_eq!(lancers(&un, 0, "feu_sacre"), vec![seul("feu_sacre", 0)], "pas de sa propre Puissance");
+        assert_eq!(lancers(&un, 0, "plongeon"), vec![seul("plongeon", 70)]);
+        assert_eq!(lancers(&un, 1, "plongeon"), vec![seul("plongeon", 70)], "au tour suivant");
+        assert_eq!(lancers(&un, 2, "plongeon"), vec![seul("plongeon", 0)], "partie");
+
+        let deux = rejoue(0, &[&["feu_sacre", "feu_sacre"], &["feu_sacre", "plongeon"], &["plongeon"]]);
+        assert_eq!(lancers(&deux, 0, "feu_sacre"), vec![seul("feu_sacre", 0), seul("feu_sacre", 70)]);
+        assert_eq!(lancers(&deux, 1, "plongeon"), vec![seul("plongeon", 140)], "deux cumuls, le troisième refusé");
+        assert_eq!(lancers(&deux, 2, "plongeon"), vec![seul("plongeon", 0)], "le refusé ne vit pas");
+    }
+
+    /// Réminiscence sur une cible dans la Bellaura donne 1 PA au lanceur pour ce
+    /// tour et le suivant, sans cumul : un second lancer n'en donne pas d'autre.
+    #[test]
+    fn reminiscence_donne_un_pa_pour_deux_tours() {
+        let rejoue = |joues: &[&[&str]]| {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": joues.len(), "targets": 1,
+                "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+                "deck": ["reminiscence", "plongeon", "feu_sacre"],
+            }))
+            .unwrap();
+            rejouer(&r, &tours(joues))
+        };
+        // Sept PA nus : 3 + 3 + 2 n'en demandent huit.
+        assert!(rejoue(&[&["plongeon", "plongeon", "feu_sacre"]]).is_err(), "sept PA sans Réminiscence");
+        assert!(rejoue(&[&["reminiscence", "plongeon", "feu_sacre"]]).is_ok(), "le PA dès le tour du lancer");
+        assert!(
+            rejoue(&[&["reminiscence"], &["plongeon", "plongeon", "feu_sacre"]]).is_ok(),
+            "et au tour suivant"
+        );
+        assert!(
+            rejoue(&[&["reminiscence"], &["plongeon"], &["plongeon", "plongeon", "feu_sacre"]]).is_err(),
+            "pas au troisième"
+        );
+        assert!(rejoue(&[&["reminiscence", "reminiscence", "feu_sacre"]]).is_ok());
+        assert!(rejoue(&[&["reminiscence", "reminiscence", "plongeon"]]).is_err(), "un seul PA pour deux lancers");
+    }
+
+    /// Le Détonateur rend 1 PA quand il fait exploser une Bombe Collante : il ne
+    /// coûte alors rien. Sans bombe à faire exploser, il coûte son PA.
+    #[test]
+    fn le_detonateur_rend_son_pa_sur_une_bombe_collante() {
+        let reste = |bombe: u8| -> i16 {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 13, "level": 200, "items": vec![0u32; 17], "horizon": 1, "targets": 1,
+                "invested": { "agility": 300 },
+                "deck": ["detonateur"],
+                "etats_declares": { "bombe_collante_posee": bombe },
+            }))
+            .unwrap();
+            let s = rejouer(&r, &tours(&[&["detonateur"]])).unwrap_or_else(|e| panic!("{e}"));
+            s.turns[0].casts[0].ap_left
+        };
+        assert_eq!(reste(1), reste(0) + 1);
+    }
+
+    /// Nouvelle Lune fait passer l'Ouginak en Forme Bestiale : 20 % de dommages
+    /// finaux pour ce tour et le suivant.
+    #[test]
+    fn nouvelle_lune_passe_en_forme_bestiale() {
+        let rejoue = |joues: &[&[&str]]| {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 18, "level": 200, "items": vec![0u32; 17], "horizon": joues.len(), "targets": 1,
+                "invested": { "strength": 400 },
+                "deck": ["nouvelle_lune", "dogue"],
+            }))
+            .unwrap();
+            rejouer(&r, &tours(joues)).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let dogue = |s: &dofus_engine::Solution, tour: usize| -> f64 {
+            s.turns[tour].casts.iter().filter(|c| c.id == "dogue").map(|c| c.damage.as_f64()).sum()
+        };
+        let nu = dogue(&rejoue(&[&["dogue"]]), 0);
+        let s = rejoue(&[&["nouvelle_lune", "dogue"], &["dogue"], &["dogue"]]);
+        let rapport = dogue(&s, 0) / nu;
+        assert!((rapport - 1.2).abs() < 0.01, "{} contre {nu} : {rapport:.3}", dogue(&s, 0));
+        assert_eq!(dogue(&s, 1), dogue(&s, 0), "au tour suivant");
+        assert_eq!(dogue(&s, 2), nu, "partie");
+    }
+
     /// Le niveau du sort ultime : au niveau 1, Creuset Écarlate coûte 6 PA et ne
     /// part qu'une fois par combat ; au niveau 5, 4 PA et une relance de 6 tours,
     /// donc deux fois en huit tours.

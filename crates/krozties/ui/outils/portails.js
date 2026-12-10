@@ -118,6 +118,11 @@ export async function rendre(cible, etat, { appeler }) {
     </section>`;
 
   const $ = (id) => cible.querySelector(`#${id}`);
+  /// La section de ce rendu, et le numéro de la dernière demande : seule la
+  /// dernière se peint, et seulement sur ce rendu. Une réponse plus lente, d'un
+  /// sort déjà quitté ou d'un rendu remplacé, arriverait sinon par-dessus.
+  const section = cible.firstElementChild;
+  let derniere = 0;
   const outilActif = () =>
     (cible.querySelector('input[name=outilPortail]:checked') || {}).value || 'portail';
   const estPortail = (c) => plan.portails.some((p) => memeCase(p, c));
@@ -455,8 +460,11 @@ export async function rendre(cible, etat, { appeler }) {
 
   async function interroger() {
     if (plan.portails.length < 2 || !plan.entree) { reponse = null; peindre(); return; }
+    const n = ++derniere;
+    let lue = null;
+    let refusee = null;
     try {
-      reponse = await appeler('portails', {
+      lue = await appeler('portails', {
         ...pourLeServeur(plateau),
         portails: plan.portails,
         entree: plan.entree,
@@ -474,9 +482,11 @@ export async function rendre(cible, etat, { appeler }) {
         } : undefined,
       });
     } catch (e) {
-      reponse = null;
-      message = ` ${e.message}`;
+      refusee = e;
     }
+    if (n !== derniere || !section.isConnected) return;
+    reponse = refusee ? null : lue;
+    if (refusee) message = ` ${refusee.message}`;
     peindre();
   }
 

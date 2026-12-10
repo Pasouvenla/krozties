@@ -68,6 +68,24 @@ REGLES = (
 )
 
 
+# Les effets qui lancent un sous-sort : `diceNum` le nomme, `diceSide` dit son
+# grade. Ce que le sous-sort fait est dans ses propres effets, que la fiche
+# range dans `subspells`.
+SOUS_SORTS = (1160, 2160, 2960, 792, 2794, 2795, 1017, 1018, 1019)
+
+# 3792 et 3793 jouent un script du sort lui-meme (`boundScriptUsageData`, dont
+# `value` est l'identifiant) : une animation, aucun effet de jeu.
+ANIMATIONS = (3792, 3793)
+
+# Le bit 4 du `m_flags` d'un effet : l'effet ne fait que l'infobulle, le jeu ne
+# l'applique pas (le vrai vient alors d'un sous-sort).
+INFOBULLE = 16
+
+
+def infobulle(effet: dict) -> bool:
+    return bool(effet.get("m_flags", 0) & INFOBULLE)
+
+
 # Les paires que le jeu range sous une autre classe : les sorts ultimes des
 # lignees du Bellaphone forment la paire 743, sous la classe 19.
 PAIRES_EN_PLUS = {21: (743,)}
@@ -172,14 +190,17 @@ def lignes(effets: list[dict], portee: int | None, zone_de=zone_de_ligne) -> lis
         if e["actionId"] not in ELEMENTS:
             continue
         element, nature = ELEMENTS[e["actionId"]]
-        out.append({
+        ligne = {
             "element": element,
             "kind": nature,
             "range": [e["diceNum"], e["diceSide"] or e["diceNum"]],
             "order": e.get("order", 0),
             "zone": zone_de(e, portee),
             "target": e.get("targetMask"),
-        })
+        }
+        if infobulle(e):
+            ligne["client_only"] = True
+        out.append(ligne)
     return out
 
 
@@ -202,8 +223,91 @@ def autres_effets(effets: list[dict], portee: int | None) -> list[dict]:
         z = zone(e, portee)
         if z:
             effet["zone"] = z
+        if infobulle(e):
+            effet["client_only"] = True
         out.append(effet)
     return out
+
+
+def effets_reels(effets: list[dict]) -> list[dict]:
+    """Les effets que le jeu applique vraiment : ni infobulle, ni animation.
+    Un sous-sort lance s'y lit par son identifiant et son grade, et ce qu'il
+    fait par la liste `subspells` de la fiche."""
+    return [{
+        "id": e["actionId"],
+        "value": e.get("value"),
+        "dice_num": e.get("diceNum"),
+        "dice_side": e.get("diceSide"),
+        "duration": e.get("duration"),
+        "delay": e.get("delay"),
+        "target": e.get("targetMask"),
+        "triggers": e.get("triggers"),
+    } for e in effets if not infobulle(e) and e["actionId"] not in ANIMATIONS]
+
+
+def sous_sort_lance(effet: dict) -> tuple[int, int] | None:
+    """Le sous-sort qu'un effet lance ou pose au sol (piege, glyphe),
+    (identifiant, grade)."""
+    if (effet["id"] in SOUS_SORTS or effet["id"] in POSES) and effet.get("dice_num"):
+        return effet["dice_num"], effet.get("dice_side") or 1
+    return None
+
+
+def sous_sorts(jeu, racines: list[list[dict]], textes: dict | None) -> list[dict]:
+    """Chaque sous-sort que ces listes d'effets reels lancent ou posent au sol,
+    de proche en proche, une fois chacun : son nom et ses effets reels. Un
+    graphe et non un arbre deplie, que les tirages de l'Ecaflip feraient
+    exploser."""
+    vus: dict[tuple[int, int], dict] = {}
+    pile = [x for effets in racines for e in effets if (x := sous_sort_lance(e))]
+    while pile:
+        cle = pile.pop()
+        if cle in vus:
+            continue
+        brut = jeu.par_grade.get(cle)
+        if brut is None:
+            continue
+        reels = effets_reels(tableau(brut.get("effects")))
+        sort = getattr(jeu, "sorts", {}).get(cle[0], {})
+        nom = (textes or {}).get("fr", {}).get(str(sort.get("nameId")), "") if textes else ""
+        vus[cle] = {"id": cle[0], "grade": cle[1], "name": nom, "real_effects": reels}
+        pile.extend(x for e in reels if (x := sous_sort_lance(e)))
+    return [vus[k] for k in sorted(vus)]
+
+
+def arbre_en_texte(a: dict) -> str:
+    """L'arbre en JSON, un sort ou un sous-sort par ligne : compact, et lisible
+    dans un diff."""
+    ligne = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
+    return "\n".join([
+        "{" + ligne({"breed": a["breed"], "game_version": a["game_version"]})[1:-1] + ",",
+        '"spells":[',
+        ",\n".join(ligne(x) for x in a["spells"]),
+        '],"subspells":[',
+        ",\n".join(ligne(x) for x in a["subspells"]),
+        "]}",
+    ]) + "\n"
+
+
+def arbre(jeu, fiche: dict, textes: dict | None) -> dict:
+    """Ce que chaque sort de la fiche fait vraiment, a son plus haut grade :
+    ses effets reels, et le graphe des sous-sorts qu'ils lancent. Les tests le
+    confrontent aux regles ; l'application ne le lit pas, d'ou un fichier a
+    part (`data/arbres`), que l'executable n'embarque pas."""
+    sorts = []
+    for s in fiche["spells"]:
+        brut = jeu.sorts.get(s["id"])
+        niveaux = jeu.niveaux_du_sort(brut) if brut else []
+        if not niveaux:
+            continue
+        haut = max(niveaux, key=lambda n: n.get("grade") or 0)
+        sorts.append({"id": s["id"], "grade": haut.get("grade"), "real_effects": effets_reels(tableau(haut.get("effects")))})
+    return {
+        "breed": fiche["breed"]["id"],
+        "game_version": fiche.get("game_version"),
+        "spells": sorts,
+        "subspells": sous_sorts(jeu, [s["real_effects"] for s in sorts], textes),
+    }
 
 
 def pose(jeu: Jeu, effet: dict) -> dict | None:
@@ -348,7 +452,7 @@ def fiche_neuve(jeu: Jeu, dossier: pathlib.Path, classe: int, version: str, date
     groupes = {s: v["id"] for v in variantes for s in tableau(v["spellIds"])}
     sorts = [jeu.sorts[i] for i in sorted(groupes)]
     detaille = pose_quelque_chose([n for s in sorts for n in jeu.niveaux_du_sort(s)])
-    return {
+    fiche = {
         "source": "fichiers du jeu",
         "fetched_at": date,
         "game_version": version,
@@ -366,6 +470,7 @@ def fiche_neuve(jeu: Jeu, dossier: pathlib.Path, classe: int, version: str, date
             for s in sorts
         ],
     }
+    return fiche
 
 
 def icones_manquantes(dossier: pathlib.Path) -> list[tuple[pathlib.Path, pathlib.Path | None]]:
@@ -456,6 +561,15 @@ def main() -> int:
                   f" -> {json.dumps(apres, ensure_ascii=False)}")
         if args.ecrire and trouves:
             chemin.write_text(json.dumps(neuve, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        chemin_arbre = ROOT / "data" / "arbres" / chemin.name
+        texte_arbre = arbre_en_texte(arbre(jeu, neuve, textes))
+        ancien = chemin_arbre.read_text(encoding="utf-8") if chemin_arbre.exists() else None
+        if ancien != texte_arbre:
+            total += 1
+            print(f"{fiche['breed']['name']} : arbre des sous-sorts {'cree' if ancien is None else 'change'}")
+            if args.ecrire:
+                chemin_arbre.parent.mkdir(exist_ok=True)
+                chemin_arbre.write_text(texte_arbre, encoding="utf-8")
     print(f"{total} valeur(s) {'recrite(s)' if args.ecrire else 'a changer'}", file=sys.stderr)
     return 0
 

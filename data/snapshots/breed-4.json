@@ -4243,7 +4243,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 128,
@@ -4260,7 +4261,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 141,
@@ -4277,7 +4279,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             }
           ],
           "critical_other_effects": [],
@@ -4389,7 +4392,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 128,
@@ -4406,7 +4410,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 141,
@@ -4423,7 +4428,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             }
           ],
           "critical_other_effects": [],
@@ -4535,7 +4541,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 128,
@@ -4552,7 +4559,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 141,
@@ -4569,7 +4577,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             }
           ],
           "critical_other_effects": [],
@@ -6270,7 +6279,8 @@
                 "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
-              }
+              },
+              "client_only": true
             },
             {
               "id": 406,
@@ -6357,7 +6367,8 @@
                 "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
-              }
+              },
+              "client_only": true
             },
             {
               "id": 406,
@@ -6523,7 +6534,8 @@
                 "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
-              }
+              },
+              "client_only": true
             },
             {
               "id": 406,
@@ -6610,7 +6622,8 @@
                 "cells": 12,
                 "falloff_percent": 0,
                 "falloff_steps": 0
-              }
+              },
+              "client_only": true
             },
             {
               "id": 406,
@@ -7264,7 +7277,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 406,
@@ -7300,7 +7314,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 406,
@@ -7412,7 +7427,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 406,
@@ -7448,7 +7464,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 406,
@@ -7528,7 +7545,8 @@
                 "falloff_steps": 4,
                 "size2": 0
               },
-              "target": "A"
+              "target": "A",
+              "client_only": true
             }
           ],
           "critical_lines": [],
@@ -7570,7 +7588,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             }
           ],
           "critical_other_effects": [],
@@ -7622,7 +7641,8 @@
                 "falloff_steps": 4,
                 "size2": 0
               },
-              "target": "A"
+              "target": "A",
+              "client_only": true
             }
           ],
           "critical_lines": [],
@@ -7664,7 +7684,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             }
           ],
           "critical_other_effects": [],
@@ -8377,7 +8398,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 2822,
@@ -8394,7 +8416,8 @@
                 "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 141,
@@ -8411,7 +8434,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             }
           ],
           "critical_other_effects": [],
@@ -8523,7 +8547,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 2822,
@@ -8540,7 +8565,8 @@
                 "cells": 4,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 141,
@@ -8557,7 +8583,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             }
           ],
           "critical_other_effects": [],
@@ -9692,7 +9719,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             }
           ],
           "critical_other_effects": [
@@ -9745,7 +9773,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             }
           ],
           "placed_lines": [],
@@ -9854,6 +9883,7 @@
                 "falloff_steps": 4
               },
               "target": "a,A",
+              "client_only": true,
               "placed_by": "piege",
               "subspell": 12954
             },
@@ -10507,7 +10537,8 @@
                 "falloff_steps": 4,
                 "size2": 0
               },
-              "target": "A"
+              "target": "A",
+              "client_only": true
             },
             {
               "element": "air",
@@ -10525,7 +10556,8 @@
                 "falloff_steps": 4,
                 "size2": 1
               },
-              "target": "A"
+              "target": "A",
+              "client_only": true
             }
           ],
           "critical_lines": [],
@@ -10550,7 +10582,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 950,
@@ -10567,7 +10600,8 @@
                 "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 1160,
@@ -10670,7 +10704,8 @@
                 "falloff_steps": 4,
                 "size2": 0
               },
-              "target": "A"
+              "target": "A",
+              "client_only": true
             },
             {
               "element": "air",
@@ -10688,7 +10723,8 @@
                 "falloff_steps": 4,
                 "size2": 1
               },
-              "target": "A"
+              "target": "A",
+              "client_only": true
             }
           ],
           "critical_lines": [],
@@ -10713,7 +10749,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 950,
@@ -10730,7 +10767,8 @@
                 "cells": 12,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 1160,
@@ -12173,7 +12211,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 950,
@@ -12190,7 +12229,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 950,
@@ -12207,7 +12247,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 1103,
@@ -12224,7 +12265,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 128,
@@ -12241,7 +12283,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 1160,
@@ -12318,7 +12361,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 950,
@@ -12335,7 +12379,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 950,
@@ -12352,7 +12397,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 1103,
@@ -12369,7 +12415,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 128,
@@ -12386,7 +12433,8 @@
                 "cells": 1,
                 "falloff_percent": 10,
                 "falloff_steps": 4
-              }
+              },
+              "client_only": true
             },
             {
               "id": 1160,

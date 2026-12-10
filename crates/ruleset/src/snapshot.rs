@@ -59,6 +59,9 @@ pub struct Level {
     pub max_cast_per_turn: Option<u8>,
     pub max_cast_per_target: Option<u8>,
     pub min_cast_interval: Option<u8>,
+    /// Les tours d'attente avant le premier lancer du combat.
+    #[serde(default)]
+    pub initial_cooldown: Option<u8>,
     pub base_crit_percent: Option<u8>,
     /// `[minRange, maxRange]`, either end possibly absent: a maximum of 1 means
     /// contact only, a minimum of 2 or more range only, anything else is up to the
@@ -118,6 +121,9 @@ pub const DAMAGE_EFFECT_IDS: [u32; 6] = [2822, 2832, 2828, 89, 279, 1118];
 #[derive(Clone, Debug, Deserialize)]
 pub struct Line {
     pub element: String,
+    /// `damage`, ou `life_steal` pour un vol de vie.
+    #[serde(default)]
+    pub kind: Option<String>,
     pub range: (i32, i32),
     /// Le masque de cible du jeu, tel quel (`A`, `a,A`, `a,A,v50`). Il se compare et
     /// ne se décode pas : deux lignes de même zone aux masques différents sont des
@@ -127,6 +133,10 @@ pub struct Line {
     /// La zone que cette ligne couvre, quand la donnée du jeu en décrit une.
     #[serde(default)]
     pub zone: Option<Zone>,
+    /// La ligne ne fait que l'infobulle (bit 4 du `m_flags` de l'effet) : le jeu
+    /// ne l'applique pas, ses vrais dégâts viennent d'un sous-sort.
+    #[serde(default)]
+    pub client_only: bool,
 }
 
 /// La zone d'une ligne de dégâts, telle que le jeu la décrit. Pour le calcul
@@ -174,6 +184,13 @@ pub struct PlacedEffect {
     pub target: Option<String>,
     #[serde(default)]
     pub zone: Option<Zone>,
+    /// Quand l'effet part : `I` tout de suite, sinon l'événement qui le déclenche
+    /// (`PD` une poussée subie, `TB` un début de tour…). Lu dans les arbres.
+    #[serde(default)]
+    pub triggers: Option<String>,
+    /// L'effet ne fait que l'infobulle : le jeu ne l'applique pas.
+    #[serde(default)]
+    pub client_only: bool,
 }
 
 /// Une poussée de la donnée, si elle vise l'ennemi : sa distance, et ce que son

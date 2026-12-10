@@ -518,6 +518,8 @@ fn manque_du_sous_sort(id: u32, grade: usize, sort: &str, deja: &[u32], profonde
                 delay: None,
                 target: None,
                 zone: None,
+                triggers: None,
+                client_only: false,
             };
             match lire(&vide, Qui::Cible, sort) {
                 Lecture::Caracteristique(sens, c) => Some(format!("{} {c}", sens.verbe())),

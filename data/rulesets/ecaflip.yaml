@@ -365,7 +365,7 @@ spells:
       
       Pioche un Valet de Carreau.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Pile ou Face », « Valet de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Pile ou Face », « Valet de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
       - "Les états « Pile » (5597) et « Face » (5598) ne changent AUCUN dégât. Les quatre sorts qui les lisent, Destin d'Ecaflip, Esprit Félin, Lapement et Mésaventure, s'en servent pour retirer l'aléatoire d'un déplacement ou d'un retrait de PA, jamais d'une fourchette : « Pile : l'aléatoire est supprimé pour téléporter la cible »."
       - "Effet 111, le PA rendu : le sort applique Pile OU Face au hasard, et seul Pile rend le PA. Non compté, par cohérence avec le vol de PA du Xélor, supposé ne pas aboutir plutôt que supposé réussir. Le relancer sous un état donne l'autre, si bien que deux lancers donnent le PA à coup sûr : un Ecaflip qui enchaîne vaut donc un peu plus que ce qui s'affiche."
@@ -395,7 +395,7 @@ spells:
       Joue immédiatement la Main et la défausse pour récupérer la Table au tour suivant.
       La Main n'est pas défaussée s'il n'y a aucune Carte sur la Table.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Défausse la Main », « Joue la Main », « Poker d'Ecaflip », « Récupère les Cartes sur la Table », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Défausse la Main », « Joue la Main », « Poker d'Ecaflip », « Récupère les Cartes sur la Table », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effet 1163 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
@@ -537,7 +537,7 @@ spells:
       - "Compté à son espérance, 19 en normal et 22 en critique : le hasard ne porte que sur la magnitude et ne fait pas brancher l'état, une espérance suffit."
       - "⚠️ CE QUI L'EMPECHAIT etait un garde, et le desaccord est maintenant DECLARE sur la ligne, champ `differs_from_snapshot`. Le motif exact : l'instantane range les trois valeurs du tirage en trois lignes de Feu, l'appariement par element prend la premiere, 16, et toute autre valeur passait pour une contradiction. Le desaccord etait de POSITION, pas de valeur, 19 et 22 etant tous deux dans la donnee. Le garde reste entier pour les 485 autres sorts, et `authored_magnitudes` verifie toujours que ces deux chiffres existent sur ce sort-la."
       - "Compté au plancher, le sort serait lancé deux fois moins souvent qu'il ne devrait : l'erreur porterait sur la rotation, pas sur un chiffre."
-      - "Effet 792 : lance aussi « Valet de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Valet de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Tirage uniforme : l'infobulle écrit « 16 dommages Feu (dans 16.7 % des cas) », « 19 » et « 22 » de même, et les critiques « 19 », « 22 », « 25 ». Ni un palier conditionné, ni une zone qui répète : le sort tire sa valeur à chaque lancer, et le coup critique fait monter d'un cran."
       - "Tirage sur trois, et non sur six : un sort ne rate jamais. L'infobulle donne 16,7 % à chacune des six lignes, trois de dégâts et trois de soins : les six lignes sont trois magnitudes vues des deux côtés, les soins sous masque « Allié » et les dégâts sous masque « Ennemi »."
     lines:
@@ -574,7 +574,7 @@ spells:
       
       Pioche une Dame de Carreau.
     assumptions:
-      - "Effet 792 : lance aussi « Dame de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Dame de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -602,7 +602,7 @@ spells:
       
       Joue les Cartes de Trèfle si le lanceur en possède initialement au moins une dans la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Baraka », « Dame de Trèfle », « Joue les Cartes de Trèfle », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Baraka », « Dame de Trèfle », « Joue les Cartes de Trèfle », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: unknown
@@ -640,7 +640,7 @@ spells:
       Pioche un Roi de Trèfle.
     assumptions:
       - "Effet 421, « -31 à -35 Résistances Critiques » sur les ennemis en zone pendant trois tours, compté à 33 : la résistance critique se soustrait du bonus critique du lanceur, donc en retirer en rend."
-      - "Effet 792 : lance aussi « Roi de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Roi de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: unknown
@@ -663,7 +663,7 @@ spells:
       Pioche une Carte aléatoire du Tarot d'Ecaflip pour appliquer ses effets sur le lanceur et sur tout le monde.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,30024,1::0. Le Fou}} » (5641) ; applique « {{spell,30003,1::I. Le Magicien}} » (5620) ; applique « {{spell,30004,1::II. La Cartomancienne}} » (5621) ; applique « {{spell,30005,1::III. L'Impératrice}} » (5622) ; applique « {{spell,30006,1::IV. L'Empereur}} » (5623) ; applique « {{spell,30007,1::V. Le Hiérophante}} » (5624) ; applique « {{spell,30008,1::VI. Les Amoureux}} » (5625) ; applique « {{spell,30009,1::VII. Le Chariot}} » (5626) ; applique « {{spell,30010,1::VIII. La Justice}} » (5627) ; applique « {{spell,30011,1::IX. L'Ermite}} » (5628) ; applique « {{spell,30012,1::X. La Roue de Fortune}} » (5629) ; applique « {{spell,30013,1::XI. Le Croupier}} » (5630) ; applique « {{spell,30014,1::XII. Le Pendu}} » (5631) ; applique « {{spell,30015,1::XIII. La Mort}} » (5632) ; applique « {{spell,30016,1::XIV. Le Temple}} » (5633) ; applique « {{spell,30017,1::XV. Le Diable}} » (5634) ; applique « {{spell,30018,1::XVI. La Tour}} » (5635) ; applique « {{spell,30019,1::XVII. L'Étoile}} » (5636) ; applique « {{spell,30020,1::XVIII. La Lune}} » (5637) ; applique « {{spell,30021,1::XIX. Le Soleil}} » (5638) ; applique « {{spell,30022,1::XX. Le Jugement}} » (5639) ; applique « {{spell,30023,1::XXI. Le Monde}} » (5640). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Tarot d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Tarot d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     effects: []
 
@@ -678,7 +678,7 @@ spells:
       
       Pioche une Dame de Pique.
     assumptions:
-      - "Effet 792 : lance aussi « Dame de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Dame de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: air
         critical: unknown
@@ -1502,7 +1502,7 @@ spells:
       
       Joue la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Joue la Main », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Joue la Main », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
@@ -1556,7 +1556,7 @@ spells:
       
       Pioche un Roi de Cœur.
     assumptions:
-      - "Effet 792 : lance aussi « Roi de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Roi de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -1595,7 +1595,7 @@ spells:
       
       Pioche un Valet de Pique.
     assumptions:
-      - "Effet 792 : lance aussi « Valet de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Valet de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: air
         critical: unknown
@@ -1620,7 +1620,7 @@ spells:
       Défausse la Main et récupère la Table.
     assumptions:
       - "Effet 3002, soins dans le meilleur element : ce calculateur ne mesure que les degats, les soins ne sont pas comptes."
-      - "Effets 792/1160 : lance aussi « Défausse la Main », « Récupère les Cartes sur la Table », « Tout ou Rien », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Défausse la Main », « Récupère les Cartes sur la Table », « Tout ou Rien », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Sort « dans le meilleur élément du lanceur » : la ligne frappe dans l'élément où le build a le plus de caractéristique, la même fourchette valant pour les cinq éléments."
     lines:
       - best_element: true
@@ -1682,7 +1682,7 @@ spells:
       Pioche un As de Carreau.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,29965,1::Destin d'Ecaflip}} » (5611). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 792/1160 : lance aussi « As de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « As de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "L'état Destin d'Ecaflip porte 25-27 Terre si la cible fait un coup critique (sous-sort 29965) : jamais compté, la rotation supposant une cible passive."
     lines:
       - element: earth
@@ -1705,7 +1705,7 @@ spells:
       
       Pioche un Roi de Trèfle.
     assumptions:
-      - "Effet 792 : lance aussi « Roi de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Roi de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: unknown
@@ -1730,7 +1730,7 @@ spells:
       Joue immédiatement la Main et la défausse pour récupérer la Table au tour suivant.
       La Main n'est pas défaussée s'il n'y a aucune Carte sur la Table.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Défausse la Main », « Joue la Main », « Poker d'Ecaflip », « Récupère les Cartes sur la Table », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Défausse la Main », « Joue la Main », « Poker d'Ecaflip », « Récupère les Cartes sur la Table », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effet 781 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
@@ -1789,7 +1789,7 @@ spells:
       
       Joue les Cartes de Pique si le lanceur en possède initialement au moins une dans la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Dame de Pique », « Jass », « Joue les Cartes de Pique », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Dame de Pique », « Jass », « Joue les Cartes de Pique », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: air
         critical: unknown
@@ -1847,7 +1847,7 @@ spells:
       
       Joue les Cartes de Carreau si le lanceur en possède initialement au moins une dans la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Belote », « Dame de Carreau », « Joue les Cartes de Carreau », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Belote », « Dame de Carreau », « Joue les Cartes de Carreau », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: unknown
@@ -1912,7 +1912,7 @@ spells:
       
       Joue les Cartes de Cœur si le lanceur en possède initialement au moins une dans la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Blakjak », « Dame de Cœur », « Joue les Cartes de Cœur », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Blakjak », « Dame de Cœur », « Joue les Cartes de Cœur », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -1949,7 +1949,7 @@ spells:
       
       Pioche un Roi de Cœur.
     assumptions:
-      - "Effet 792 : lance aussi « Roi de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Roi de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -1975,7 +1975,7 @@ spells:
       
       Pioche un Roi de Carreau.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Lapement », « Roi de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Lapement », « Roi de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: earth
         critical: unknown
@@ -2026,7 +2026,7 @@ spells:
       
       Pioche un Roi de Pique.
     assumptions:
-      - "Effet 792 : lance aussi « Roi de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Roi de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: air
         critical: unknown
@@ -2165,7 +2165,7 @@ spells:
       
       Pioche un Roi de Carreau.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Mésaventure », « Roi de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Mésaventure », « Roi de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -2190,7 +2190,7 @@ spells:
       Pioche un As de Trèfle.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,29964,2::Infortune}} » (5613). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 792/1160 : lance aussi « As de Trèfle », « Infortune », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « As de Trèfle », « Infortune », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "L'état Infortune porte 31-33 Eau, critique 38, à la fin du tour de la cible si elle n'a pas fait de coup critique (sous-sort 29964) : compté à chaque lancer, la rotation supposant une cible passive, qui ne critique jamais."
     lines:
       - element: water
@@ -2218,7 +2218,7 @@ spells:
       Pioche une Carte selon les conditions de lancer et l'élément du sort.
       Joue la Main avant de Piocher si elle est pleine.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Joue la Main », « Pioche une Carte », « Poker d'Ecaflip », « Tromperie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « Joue la Main », « Pioche une Carte », « Poker d'Ecaflip », « Tromperie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
       - "Son élément, sa fourchette et son coût en PA se tirent à chaque lancer : la Rotation compte la moyenne des seize issues au coût de base de 2 PA. Le coût réel varie avec la fourchette tirée, ce que la donnée ne dit pas."
     lines:
@@ -2261,7 +2261,7 @@ spells:
       Pioche un As de Pique.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,31041,1::Toupet}} » (6260). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 792/1160 : lance aussi « As de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « As de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "L'état Toupet porte 26-28 Air si la cible attire, repousse, échange de position ou occasionne des dommages de poussée (sous-sort 31041) : jamais compté, la rotation supposant une cible passive."
     lines:
       - element: air
@@ -2286,7 +2286,7 @@ spells:
       Pioche une Dame de Trèfle.
     assumptions:
       - "Effet 418, « 28 à 30 Dommages Critiques » pendant trois tours, compté à 29, la moyenne de la fourchette. Ces effets sont bâtis pour valoir exactement les dégâts du sort : la coïncidence est voulue."
-      - "Effet 792 : lance aussi « Dame de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Dame de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: unknown
@@ -2310,7 +2310,7 @@ spells:
       
       Pioche une Dame de Cœur.
     assumptions:
-      - "Effet 792 : lance aussi « Dame de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Dame de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: fire
         critical: unknown
@@ -2334,7 +2334,7 @@ spells:
       Pioche un As de Cœur.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,30133,1::Péril}} » (5745). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 792/1160 : lance aussi « As de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 792/1160 : lance aussi « As de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "L'état Péril porte 26-28 Feu si la cible est soignée (sous-sort 30133) : jamais compté, la rotation supposant une cible passive, que personne ne soigne."
     lines:
       - element: fire
@@ -2360,7 +2360,7 @@ spells:
       Pioche un Valet de Trèfle.
     assumptions:
       - "Effet 115, « 3 à 18 % Critique » pendant trois tours, compté à 10, la moyenne de la fourchette : une fourchette, tirée comme un jet de dégâts."
-      - "Effet 792 : lance aussi « Valet de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : lance aussi « Valet de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines:
       - element: water
         critical: unknown

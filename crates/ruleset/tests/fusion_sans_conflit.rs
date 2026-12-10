@@ -29,6 +29,7 @@ const CLASSES: &[(&str, u32)] = &[
     ("huppermage", 17),
     ("ouginak", 18),
     ("forgelance", 20),
+    ("bellaphone", 21),
 ];
 
 #[test]
@@ -142,4 +143,53 @@ fn le_desaccord_assume_reste_rare_et_motive() {
             declarations.iter().map(|(o, _)| o).collect::<Vec<_>>()
         );
     }
+}
+
+/// Les lancers, les relances et la relance initiale écrits à la main sont ceux
+/// du jeu, à son plus haut grade. La fusion ne les verse pas : sans ce test, une
+/// relance initiale inversée entre deux sorts passait inaperçue (Convection et
+/// Gardien Élémentaire, Méprise et Dérobade). Deux lectures se valent : un sort à
+/// relance que le jeu dit « sans limite » de lancers par tour s'écrit 1, et une
+/// limite écrite d'au moins six borne la recherche d'un sort que le jeu laisse
+/// libre (Esprit Glouton, Esprit Facétieux, Reuche).
+#[test]
+fn lancers_et_relances_ecrits_sont_ceux_du_jeu() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    let mut fautes = Vec::new();
+    let mut controles = 0usize;
+    for (classe, breed) in CLASSES {
+        let rs = Ruleset::load(format!("{root}/data/rulesets/{classe}.yaml"))
+            .unwrap_or_else(|e| panic!("{classe}: {e}"));
+        let snap = Snapshot::load(format!("{root}/data/snapshots/breed-{breed}.json"))
+            .unwrap_or_else(|e| panic!("{classe}: {e}"));
+        for s in &rs.spells {
+            let Some(id) = s.dofusdb_id else { continue };
+            let Some(haut) = snap.spells.iter().find(|x| x.id == id).and_then(|x| x.levels.iter().max_by_key(|l| l.grade.unwrap_or(0))) else {
+                continue;
+            };
+            controles += 1;
+            let relance = haut.min_cast_interval.unwrap_or(0);
+            let par_tour = haut.max_cast_per_turn.unwrap_or(0);
+            let ecrit_par_tour = s.casts_per_turn;
+            let lu_pareil = ecrit_par_tour == par_tour
+                || (par_tour == 0 && relance >= 1 && ecrit_par_tour == 1)
+                || (par_tour == 0 && ecrit_par_tour >= 6);
+            if !lu_pareil {
+                fautes.push(format!("{classe}: {} lancers par tour {ecrit_par_tour}, le jeu {par_tour}", s.id));
+            }
+            let par_cible = haut.max_cast_per_target.unwrap_or(0);
+            if s.casts_per_target.unwrap_or(0) != par_cible {
+                fautes.push(format!("{classe}: {} lancers par cible {:?}, le jeu {par_cible}", s.id, s.casts_per_target));
+            }
+            if s.cooldown_turns != relance {
+                fautes.push(format!("{classe}: {} relance {}, le jeu {relance}", s.id, s.cooldown_turns));
+            }
+            let initiale = haut.initial_cooldown.unwrap_or(0);
+            if s.initial_cooldown != initiale {
+                fautes.push(format!("{classe}: {} relance initiale {}, le jeu {initiale}", s.id, s.initial_cooldown));
+            }
+        }
+    }
+    assert!(controles > 800, "seulement {controles} sorts contrôlés : le test ne contrôle plus rien");
+    assert!(fautes.is_empty(), "{} écart(s) avec le jeu :\n{}", fautes.len(), fautes.join("\n"));
 }

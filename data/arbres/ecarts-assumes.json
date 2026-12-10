@@ -1,0 +1,1046 @@
+{
+  "_lire": "Les écarts assumés entre le jeu et les règles, que tests/effets_reels.rs contrôle. « effets_non_comptes » : ce qu'un sort donne au lanceur (identifiants d'effet du jeu) et que ses règles ne comptent pas. « infobulles » : les sorts dont une ligne d'infobulle n'a pas ses chiffres parmi les effets réels. « etats » : les états dont une fourchette écrite à la main n'existe pas parmi les effets réels de la classe. Une entrée nouvelle ou périmée fait échouer le test : la liste ne peut que maigrir.",
+  "effets_non_comptes": {
+    "bellaphone/choeur_cristallin": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "À trier."
+    },
+    "cra/balise_tactique": {
+      "effets": [
+        138
+      ],
+      "donne": "Puissance",
+      "raison": "Les 40 Puissance dépendent de ce que subit la Balise invoquée : les invocations ne sont pas simulées."
+    },
+    "ecaflip/baraka": {
+      "effets": [
+        115,
+        123,
+        293
+      ],
+      "donne": "critique, Chance, dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/belote": {
+      "effets": [
+        118,
+        293
+      ],
+      "donne": "Force, dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/blakjak": {
+      "effets": [
+        126,
+        293
+      ],
+      "donne": "Intelligence, dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/bluff": {
+      "effets": [
+        115,
+        118,
+        119,
+        120,
+        123,
+        126,
+        138,
+        293,
+        1171
+      ],
+      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/bonne_etoile": {
+      "effets": [
+        120,
+        293
+      ],
+      "donne": "PA rendus, dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/bonne_pioche": {
+      "effets": [
+        115,
+        118,
+        119,
+        123,
+        126,
+        138,
+        293,
+        1171
+      ],
+      "donne": "critique, Force, Agilité, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/chateau_de_cartes": {
+      "effets": [
+        115,
+        118,
+        119,
+        120,
+        123,
+        126,
+        138,
+        293,
+        1171
+      ],
+      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/coussinets": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/destin_d_ecaflip": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/esprit_felin": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/felintion": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/feulement": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/griffe_de_ceangal": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/griffe_joueuse": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/infortune": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/jass": {
+      "effets": [
+        119,
+        293
+      ],
+      "donne": "Agilité, dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/kraps": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/langue_rapeuse": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/lapement": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/mesaventure": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/neuf_vies": {
+      "effets": [
+        120,
+        293
+      ],
+      "donne": "PA rendus, dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/odorat": {
+      "effets": [
+        115,
+        118,
+        119,
+        120,
+        123,
+        126,
+        138,
+        293,
+        1171
+      ],
+      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/pelotage": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/peril": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/pile_ou_face": {
+      "effets": [
+        111,
+        120,
+        293
+      ],
+      "donne": "PA, PA rendus, dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/redistribution": {
+      "effets": [
+        115,
+        118,
+        119,
+        123,
+        126,
+        138,
+        293,
+        1171
+      ],
+      "donne": "critique, Force, Agilité, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/reflexes": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/roue_de_la_fortune": {
+      "effets": [
+        115,
+        118,
+        119,
+        120,
+        123,
+        126,
+        138,
+        293,
+        1171
+      ],
+      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/roulette": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/seconde_chance": {
+      "effets": [
+        115,
+        118,
+        119,
+        120,
+        123,
+        126,
+        138,
+        293,
+        1171
+      ],
+      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/tarot_d_ecaflip": {
+      "effets": [
+        115,
+        118,
+        119,
+        120,
+        123,
+        126,
+        138,
+        285,
+        293,
+        1171
+      ],
+      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, coût en PA réduit, dégâts de base d'un sort, dommages finaux",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/topkaj": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/toupet": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/tout_ou_rien": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/tromperie": {
+      "effets": [
+        115,
+        118,
+        119,
+        120,
+        123,
+        126,
+        138,
+        285,
+        293,
+        1171
+      ],
+      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, coût en PA réduit, dégâts de base d'un sort, dommages finaux",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "ecaflip/yams": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+    },
+    "eliotrope/entraide": {
+      "effets": [
+        111
+      ],
+      "donne": "PA",
+      "raison": "Le PA vient quand une entité traverse un portail : le placement n'est pas simulé."
+    },
+    "eliotrope/neutral": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "À trier."
+    },
+    "eliotrope/transcendance": {
+      "effets": [
+        290
+      ],
+      "donne": "lancers par tour",
+      "raison": "À trier."
+    },
+    "eniripsa/bosquet_enchante": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/ch_ur_strident": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/chapardage": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/cri_assourdissant": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/cri_de_guerre": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/cryotherapie": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/juron": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/lamentations": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_alchimique": {
+      "effets": [
+        118,
+        119,
+        120,
+        123,
+        126,
+        290
+      ],
+      "donne": "Force, Agilité, PA rendus, Chance, Intelligence, lancers par tour",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_defendu": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_distrayant": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_espiegle": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_exsangue": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_farceur": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_fleuri": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_furieux": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_interdit": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_malicieux": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_rituel": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_secret": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_tapageur": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_turbulent": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_vampirique": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/murmure": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/onguent_ancestral": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/peinture_de_guerre": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/pinceau_tribal": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/sanglots": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/vacarme": {
+      "effets": [
+        111,
+        120
+      ],
+      "donne": "PA, PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "enutrof/avarice": {
+      "effets": [
+        138
+      ],
+      "donne": "Puissance",
+      "raison": "Les 50 Puissance montent par entité hors de la zone : le placement n'est pas simulé."
+    },
+    "forgelance/eclipse": {
+      "effets": [
+        1036
+      ],
+      "donne": "relance réduite",
+      "raison": "À trier."
+    },
+    "huppermage/bouclier_elementaire": {
+      "effets": [
+        138,
+        293
+      ],
+      "donne": "Puissance, dégâts de base d'un sort",
+      "raison": "Selon les états élémentaires de la cible : à trier."
+    },
+    "huppermage/courant_quadramental": {
+      "effets": [
+        120,
+        138,
+        293
+      ],
+      "donne": "PA rendus, Puissance, dégâts de base d'un sort",
+      "raison": "Selon les états élémentaires de la cible : à trier."
+    },
+    "huppermage/cycle_elementaire": {
+      "effets": [
+        120,
+        138,
+        293
+      ],
+      "donne": "PA rendus, Puissance, dégâts de base d'un sort",
+      "raison": "Selon les états élémentaires de la cible : à trier."
+    },
+    "huppermage/propagation": {
+      "effets": [
+        138,
+        293
+      ],
+      "donne": "Puissance, dégâts de base d'un sort",
+      "raison": "Selon les états élémentaires de la cible : à trier."
+    },
+    "huppermage/sublimation": {
+      "effets": [
+        138,
+        293
+      ],
+      "donne": "Puissance, dégâts de base d'un sort",
+      "raison": "Selon les états élémentaires de la cible : à trier."
+    },
+    "huppermage/supernova": {
+      "effets": [
+        138,
+        293
+      ],
+      "donne": "Puissance, dégâts de base d'un sort",
+      "raison": "Selon les états élémentaires de la cible : à trier."
+    },
+    "huppermage/tribut": {
+      "effets": [
+        111
+      ],
+      "donne": "PA",
+      "raison": "Selon les états élémentaires de la cible : à trier."
+    },
+    "iop/vertu": {
+      "effets": [
+        186
+      ],
+      "donne": "Puissance retirée",
+      "raison": "La Puissance retirée l'est par allié au contact : aucun allié n'est simulé."
+    },
+    "osamodas/crocs_du_mulou": {
+      "effets": [
+        2800
+      ],
+      "donne": "dommages mêlée",
+      "raison": "À trier."
+    },
+    "osamodas/martinet": {
+      "effets": [
+        1172
+      ],
+      "donne": "dommages finaux retirés",
+      "raison": "À trier."
+    },
+    "ouginak/aboiement": {
+      "effets": [
+        1171
+      ],
+      "donne": "dommages finaux",
+      "raison": "À trier."
+    },
+    "ouginak/appel_de_la_meute": {
+      "effets": [
+        1036
+      ],
+      "donne": "relance réduite",
+      "raison": "À trier."
+    },
+    "ouginak/depouille": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "À trier."
+    },
+    "ouginak/gibier": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "À trier."
+    },
+    "ouginak/pelage_protecteur": {
+      "effets": [
+        1171
+      ],
+      "donne": "dommages finaux",
+      "raison": "À trier."
+    },
+    "ouginak/proie": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "À trier."
+    },
+    "roublard/etoupille": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "À trier."
+    },
+    "sacrieur/libation": {
+      "effets": [
+        1171
+      ],
+      "donne": "dommages finaux",
+      "raison": "À trier."
+    },
+    "sacrieur/mutilation": {
+      "effets": [
+        1171
+      ],
+      "donne": "dommages finaux",
+      "raison": "À trier."
+    },
+    "sacrieur/pacte_de_sang": {
+      "effets": [
+        1171
+      ],
+      "donne": "dommages finaux",
+      "raison": "À trier."
+    },
+    "sacrieur/transfusion": {
+      "effets": [
+        1171
+      ],
+      "donne": "dommages finaux",
+      "raison": "À trier."
+    },
+    "steamer/amarrage": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une Tourelle : le placement des Tourelles n'est pas simulé."
+    },
+    "steamer/ancrage": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une Tourelle : le placement des Tourelles n'est pas simulé."
+    },
+    "steamer/gouvernail": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une Tourelle : le placement des Tourelles n'est pas simulé."
+    },
+    "steamer/maree": {
+      "effets": [
+        120,
+        290,
+        1045
+      ],
+      "donne": "PA rendus, lancers par tour, relance fixée",
+      "raison": "À trier."
+    },
+    "steamer/ressac": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "Ce sort ne les donne qu'en visant une Tourelle : le placement des Tourelles n'est pas simulé."
+    },
+    "steamer/sabotage": {
+      "effets": [
+        293
+      ],
+      "donne": "dégâts de base d'un sort",
+      "raison": "Ce sort ne les donne qu'en visant une Tourelle : le placement des Tourelles n'est pas simulé."
+    },
+    "xelor/clepsydre": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/compte_goutte": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/dessechement": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/distorsion": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/engrenage": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/frappe_de_xelor": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/fuite_du_temps": {
+      "effets": [
+        111,
+        1045
+      ],
+      "donne": "PA, relance fixée",
+      "raison": "À trier."
+    },
+    "xelor/gelure": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/gousset": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/horloge": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/pendule": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/permutation": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/perturbation": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/petrification": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/poussiere": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/rayon_obscur": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/refraction": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/regulateur": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/rouage": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/sables_du_temps": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "xelor/souvenir": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+    },
+    "zobal/masque_de_l_hysterique": {
+      "effets": [
+        1036,
+        1045
+      ],
+      "donne": "relance réduite, relance fixée",
+      "raison": "À trier."
+    },
+    "zobal/masque_de_l_infatigable": {
+      "effets": [
+        1036,
+        1045
+      ],
+      "donne": "relance réduite, relance fixée",
+      "raison": "À trier."
+    },
+    "zobal/masque_de_l_intrepide": {
+      "effets": [
+        1036,
+        1045
+      ],
+      "donne": "relance réduite, relance fixée",
+      "raison": "À trier."
+    },
+    "zobal/masque_du_couard": {
+      "effets": [
+        1036,
+        1045
+      ],
+      "donne": "relance réduite, relance fixée",
+      "raison": "À trier."
+    },
+    "zobal/masque_du_pleutre": {
+      "effets": [
+        1036,
+        1045
+      ],
+      "donne": "relance réduite, relance fixée",
+      "raison": "À trier."
+    },
+    "zobal/masque_du_psychopathe": {
+      "effets": [
+        1036,
+        1045
+      ],
+      "donne": "relance réduite, relance fixée",
+      "raison": "À trier."
+    }
+  },
+  "infobulles": {
+    "ecaflip/rekop": {
+      "raison": "L'infobulle résume en 8-20 ce que le jeu applique par main gagnante (8, 12, 14, 16, 20 et le meilleur élément) : les règles portent ces valeurs-là."
+    },
+    "eniripsa/mot_alchimique": {
+      "raison": "Les 20 de l'infobulle sont les dégâts des invocations que le Mot touche : aucun effet de dégâts dans l'arbre du sort lui-même."
+    },
+    "forgelance/noa": {
+      "raison": "L'infobulle annonce 26-29 ; le jeu frappe pour 23-26 au coup et 28-31 à la poussée subie (sous-sort 24959, grades 4 et 6), chiffres que portent les règles."
+    },
+    "huppermage/manifestation": {
+      "raison": "Les dégâts passent par les runes déclenchées (effet 2023), que l'arbre ne suit pas : les règles modélisent les runes à part."
+    },
+    "huppermage/runification": {
+      "raison": "Les dégâts passent par les runes déclenchées (effet 2023), que l'arbre ne suit pas : les règles modélisent les runes à part."
+    },
+    "huppermage/surcharge_runique": {
+      "raison": "Les dégâts passent par les runes déclenchées (effet 2023), que l'arbre ne suit pas : les règles modélisent les runes à part."
+    },
+    "sadida/malediction_vaudou": {
+      "raison": "Les 14-16 sont ceux du sous-sort 29638, grade 5, lancé à la mort d'une Poupée : un déclenchement que l'arbre ne suit pas. Les règles les portent sur l'état Vaudou."
+    }
+  },
+  "etats": {
+    "sadida/malediction_vaudou": {
+      "raison": "Les 14-16 viennent du sous-sort 29638, grade 5, que le jeu lance à la mort d'une Poupée : l'arbre ne le rattache à aucun sort de la classe."
+    }
+  }
+}

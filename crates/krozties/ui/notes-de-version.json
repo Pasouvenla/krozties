@@ -1,6 +1,28 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "Feu Sacré donne au Bellaphone ses 70 de Puissance quand sa cible est dans la Bellaura, pour ce tour et le suivant, deux cumuls au plus, et Réminiscence son PA pour deux tours.",
+            "Le Détonateur du Roublard rend son PA quand il fait exploser une Bombe Collante.",
+            "Nouvelle Lune fait passer l'Ouginak en Forme Bestiale : 20 % de dommages finaux pour ce tour et le suivant.",
+            "L'état Noa du Forgelance frappe pour 28 à 31 quand la cible subit des dommages de poussée, et non 26 à 29.",
+            "Convection (Huppermage) et Méprise (Sram) ne se lancent plus au premier tour, comme dans le jeu ; Gardien Élémentaire et Dérobade le peuvent.",
+        "KrozZone et KrozPortal n'affichent plus les chiffres d'un sort quitté quand on en change pendant un calcul."
+          ]
+        },
+        {
+          "titre": "Données du jeu",
+          "lignes": [
+            "Les règles de chaque sort sont désormais confrontées à ce que le jeu applique vraiment, sous-sorts compris : un bonus que le calcul ne compte pas ne passe plus inaperçu."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.26.0",
       "date": "2026-12-10",
       "rubriques": [

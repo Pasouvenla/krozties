@@ -261,7 +261,7 @@ spells:
       Fixe le temps de relance du sort à 0 si la Proie est achevée.
     lines: []
     assumptions:
-      - "Effet 1160 : lance aussi « Proie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Proie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Pose l'état Proie sur la cible, sans limite de durée (effet 950 sur l'état 516, durée -1). Le marquer coûte 1 PA une fois et conditionne onze sorts de la classe."
       - "Le soin rendu aux entités qui attaquent la Proie n'est pas modélisé : ce calculateur ne simule ni les alliés ni les soins."
     open_questions:
@@ -708,7 +708,7 @@ spells:
       Ne peut pas être utilisé sous Forme Bestiale.
     assumptions:
       - "Effets 950/951 : ce sort applique « Pelage Protecteur » (4144). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « +1 Rage », « La Rage d'Ouginak », « Pelage Protecteur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « +1 Rage », « La Rage d'Ouginak », « Pelage Protecteur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Ce sort augmente la Rage, d'un montant que la donnee ne porte pas : il vit dans le script de classe 1160. Le gain n'est donc pas compte, ce qui sous-estime les sorts qui la depensent."
@@ -726,7 +726,7 @@ spells:
       • Retire les états et augmente la Rage si la cible subit des dommages en mêlée.
     assumptions:
       - "Effets 950/951 : ce sort applique « Inébranlable » (157) ; applique « Aboiement » (4145). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « +1 Rage », « Aboiement », « La Rage d'Ouginak », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « +1 Rage », « Aboiement », « La Rage d'Ouginak », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Ce sort augmente la Rage, d'un montant que la donnee ne porte pas : il vit dans le script de classe 1160. Le gain n'est donc pas compte, ce qui sous-estime les sorts qui la depensent."
@@ -777,7 +777,7 @@ spells:
       Fixe le temps de relance du sort à 0 si la Proie est achevée.
     lines: []
     assumptions:
-      - "Effet 1160 : lance aussi « Gibier », « Proie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Gibier », « Proie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Pose l'état Proie ET augmente de 7 % les dommages que la cible subit (effet 1163, paramètre 107). C'est ce qui la distingue de Proie, sa variante, à coût et relance identiques."
       - "Le passage de la relance à 0 quand la Proie est achevée n'est pas modélisé : rien ici ne tue la cible."
     open_questions:
@@ -856,7 +856,7 @@ spells:
       Augmente les dommages du sort pour chaque allié au contact de la cible avant d'appliquer les effets si c'est la Proie.
     assumptions:
       - "\"Effet 1160 : ce sort fait attaquer les invocations du lanceur, « Accrocs » et ce qu'il lance à son tour sur « a,A » : Neutre 6-7 en vol de vie, Neutre 15-16 en vol de vie, Neutre 9-10 en vol de vie, Neutre 25-26 en vol de vie, Neutre 12-13 en vol de vie, Neutre 30-31 en vol de vie. Ces dégâts ne sont pas comptés : ils dépendent de qui est invoqué, de sa portée et de sa ligne de vue au moment du lancer. Le chiffre affiché est celui de la ligne propre du sort.\""
-      - "Effet 1160 : lance aussi « Dépouille », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Dépouille », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements de ce sort, téléportation, attirance ou poussée, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: air
@@ -1297,9 +1297,13 @@ spells:
       
       Ne peut pas être utilisé sous Forme Bestiale.
     assumptions:
-      - "Effet 1160 : lance aussi « Applique la Forme Bestiale », « La Rage d'Ouginak », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance « La Rage d'Ouginak » au grade 3, qui passe directement en Forme Bestiale (sous-sort 13746 : état 517 et 20 % de dommages finaux pour deux tours) et retire la Rage (états 513, 514, 515)."
     lines: []
-    effects: []
+    effects:
+      - effect: reset
+        resource: rage
+      - effect: gain
+        resource: forme_bestiale
 
   - id: appel_de_la_meute
     dofusdb_id: 14357
@@ -1314,7 +1318,7 @@ spells:
       • Si la cible est la Proie : érode la cible et attire tous les alliés vers elle.
       L'attirance est plus importante si la cible est la Proie.
     assumptions:
-      - "Effet 1160 : lance aussi « Appel de la Meute », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Appel de la Meute », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les déplacements de ce sort, téléportation, attirance ou poussée, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
     effects: []

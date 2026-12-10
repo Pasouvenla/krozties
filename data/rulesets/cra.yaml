@@ -1043,7 +1043,7 @@ spells:
       
       Augmente également la Puissance du lanceur pour chaque ennemi dans la ligne de vue de la case ciblée.
     assumptions:
-      - "Effet 1160 : lance aussi « Balise Tactique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Balise Tactique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effet 1103 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."

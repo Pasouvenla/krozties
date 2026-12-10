@@ -517,7 +517,7 @@ spells:
       • Soigne le lanceur et ses alliés en zone autour de lui.
     assumptions:
       - "Effets 950/951 : ce sort applique « Entraide » (6252). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Entraide », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Entraide », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
     lines: []
     open_questions:
       - "Effet 111, +1 PA au lanceur : conditionné à ce qu'une entité traverse un portail, ce qui est du placement."
