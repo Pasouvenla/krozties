@@ -139,6 +139,12 @@ pub struct ResourceDef {
     /// Lu par les gains des sorts seulement.
     #[serde(default)]
     pub ages_in: Option<String>,
+    /// Un état de cible que seuls des sorts à cible unique posent : ses
+    /// modificateurs ne valent que pour la première cible d'un coup de zone,
+    /// les autres ne le portant pas (la vulnérabilité de la Marque Mortuaire du
+    /// Sram). Sans lui, un état de cible vaut pour toutes les cibles touchées.
+    #[serde(default)]
+    pub une_cible: bool,
     /// Des tirages au hasard : chaque point de ce compteur est une carte tirée
     /// uniformément parmi ces compteurs-là, invisible à la rotation ; une carte à son
     /// plafond ne s'ajoute pas. Les dégâts comptent la moyenne sur tous les tirages,
@@ -1844,6 +1850,9 @@ impl Ruleset {
                     }
                     Some(_) => {}
                 }
+            }
+            if r.une_cible && r.scope != Scope::Target {
+                out.push(format!("resource `{}` is on one target but not a target state", r.id));
             }
             if let Some(t) = &r.reset_at_turn_start_while {
                 if !known.contains(t.as_str()) {
