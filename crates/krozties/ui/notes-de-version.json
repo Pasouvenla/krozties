@@ -1,7 +1,8 @@
 {
   "versions": [
     {
-      "version": "prochaine",
+      "version": "0.27.0",
+      "date": "2026-12-10",
       "rubriques": [
         {
           "titre": "Corrections",
@@ -11,7 +12,7 @@
             "Nouvelle Lune fait passer l'Ouginak en Forme Bestiale : 20 % de dommages finaux pour ce tour et le suivant.",
             "L'état Noa du Forgelance frappe pour 28 à 31 quand la cible subit des dommages de poussée, et non 26 à 29.",
             "Convection (Huppermage) et Méprise (Sram) ne se lancent plus au premier tour, comme dans le jeu ; Gardien Élémentaire et Dérobade le peuvent.",
-        "KrozZone et KrozPortal n'affichent plus les chiffres d'un sort quitté quand on en change pendant un calcul."
+            "KrozZone et KrozPortal n'affichent plus les chiffres d'un sort quitté quand on en change pendant un calcul."
           ]
         },
         {
