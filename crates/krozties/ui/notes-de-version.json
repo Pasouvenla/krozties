@@ -1,6 +1,23 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "Brasier donne au Bellaphone 30 de Puissance par entité dans la Bellaura, lui compris, pour ce tour et le suivant, et ses propres dommages en profitent : deux lancers de suite se cumulent, jusqu'à 300 de Puissance. Les alliés dans la Bellaura ne sont pas comptés."
+          ]
+        },
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "Ovation redonne le bonus de la Bellaura une fois par ennemi dans l'aura, quatre fois au plus : elle en comptait un de plus, que le jeu ne donne pas (en Pourpre à deux ennemis, 160 de Puissance et non 240)."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.24.0",
       "date": "2026-12-09",
       "rubriques": [

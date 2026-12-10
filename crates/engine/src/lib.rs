@@ -480,6 +480,9 @@ struct Resource {
     /// Le total dont se retire ce que ce compteur perd en fin de tour. Voir
     /// [`dofus_ruleset::ResourceDef::drains`].
     vide: Option<usize>,
+    /// La tete de chaine ou entre ce qu'un gain ajoute a ce total. Voir
+    /// [`dofus_ruleset::ResourceDef::ages_in`].
+    vieillit_dans: Option<usize>,
     /// Les sorts compiles dont la relance retombe a zero quand cet etat
     /// s'acheve de lui-meme, en masque. Voir
     /// [`dofus_ruleset::DurationDef::then_reset_cooldowns`].
@@ -1244,6 +1247,7 @@ impl Engine {
                 remis_sous: None,
                 perd_sous: None,
                 vide: None,
+                vieillit_dans: None,
                 relances_a_l_expiration: 0,
                 tirage_parmi: Vec::new(),
                 modifiers: r.modifies_damage.iter().map(&compiler).collect(),
@@ -1268,6 +1272,7 @@ impl Engine {
             resources[i].remis_sous = r.reset_at_turn_start_while.as_ref().map(|t| res_index[t]);
             resources[i].perd_sous = r.lose_at_turn_start_while.as_ref().map(|t| res_index[t]);
             resources[i].vide = r.drains.as_ref().map(|t| res_index[t]);
+            resources[i].vieillit_dans = r.ages_in.as_ref().map(|t| res_index[t]);
             resources[i].tirage_parmi = r.random_among.iter().map(|t| res_index[t]).collect();
         }
         let glissement_cibles = resources
@@ -1812,11 +1817,14 @@ impl Engine {
             })
             .collect();
         // Et ce qu'un compteur atteignable verse dans un autre en fin de tour,
-        // ou pose en expirant, l'est aussi, de proche en proche.
+        // pose en expirant ou fait vieillir, l'est aussi, de proche en proche.
         loop {
             let mut change = false;
             for i in 0..resources.len() {
-                for t in [resources[i].glisse_vers, resources[i].puis].into_iter().flatten() {
+                for t in [resources[i].glisse_vers, resources[i].puis, resources[i].vieillit_dans]
+                    .into_iter()
+                    .flatten()
+                {
                     if atteignable[i] && !atteignable[t] {
                         atteignable[t] = true;
                         change = true;
@@ -2675,6 +2683,12 @@ impl Engine {
                         };
                         next.res[*resource] = monte.min(self.resources[*resource].max);
                         next.applied |= 1 << resource;
+                        // Ce que le total a pris, et seulement cela, entre dans la
+                        // chaine qui le fait vieillir.
+                        if let Some(h) = self.resources[*resource].vieillit_dans {
+                            let pris = next.res[*resource].saturating_sub(avant);
+                            next.res[h] = next.res[h].saturating_add(pris).min(self.resources[h].max);
+                        }
                         // Ce qui OUVRE les sorts suivants mérite d'être dit.
                         if recording
                             && self.gating_mask & (1 << resource) != 0
