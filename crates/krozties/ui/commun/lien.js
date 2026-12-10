@@ -6,7 +6,9 @@
 // L'en-tête vient d'abord, seul lu par la page du lien : version, classe,
 // niveau, tours, ennemis, position. Puis le build, puis les réglages ; en
 // version 2, le placement à la fin (plateau, case du joueur, cases des
-// ennemis). Les sorts
+// ennemis) ; en version 3, ce qui suit les réglages s'annonce d'abord, puis
+// vient : le placement, la lignée (son identifiant, le niveau de son sort
+// ultime). Les sorts
 // cochés s'écrivent en cases, dans l'ordre des sorts que la Rotation propose
 // pour ce build, avec leur nombre et une empreinte : une liste changée par une
 // mise à jour les fait reprendre leur défaut.
@@ -14,8 +16,10 @@
 export const ADRESSE = 'https://pasouvenla.github.io/krozties/r/';
 /// Le même lien, tel que le système le donne à l'application de bureau.
 export const PROTOCOLE = 'krozties://r';
-/// La version 1 n'a pas de placement ; la 2 en porte un.
-const VERSION = 2;
+/// La version 1 n'a pas de placement ; la 2 en porte un ; la 3 annonce ce qui
+/// suit, placement et lignée. Un lien sans lignée garde la 1 ou la 2, que les
+/// versions plus anciennes de Krozties lisent.
+const VERSION = 3;
 const EMPLACEMENTS = ['ch', 'am', 'a1', 'a2', 'ce', 'bo', 'ca', 'br', 'ar', 'fa', 'mo', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6'];
 const CARACTERISTIQUES = ['vitality', 'wisdom', 'strength', 'intelligence', 'chance', 'agility'];
 const POSITIONS = ['libre', 'distance', 'melee'];
@@ -123,10 +127,11 @@ const empreinte = (sorts) => [...sorts.map((s) => s.id).join(',')]
 /// pour ce build, dans leur ordre ; les bonus de Dofus écartés ou inclus ; les
 /// états que la classe déclare, dont seuls ceux qui quittent leur défaut
 /// s'écrivent : la Rotation de celui qui reçoit remet les autres ; le placement,
-/// s'il y en a un (`{ lanceur, ennemis, carte }` ou `damier`).
-export function lienDuPartage(essentiel, reglages, sorts, bonus, declares, placement) {
+/// s'il y en a un (`{ lanceur, ennemis, carte }` ou `damier`) ; la lignée, s'il
+/// y en a une (`{ id, niveau }`).
+export function lienDuPartage(essentiel, reglages, sorts, bonus, declares, placement, lignee) {
   const e = new Ecrit();
-  e.entier(placement ? 2 : 1);
+  e.entier(lignee ? 3 : placement ? 2 : 1);
   e.entier(essentiel.class);
   e.entier(essentiel.level);
   e.entier(reglages.horizon);
@@ -193,6 +198,8 @@ export function lienDuPartage(essentiel, reglages, sorts, bonus, declares, place
     e.entier(liste.length);
     liste.forEach((nom) => e.nom(nom, BONUS));
   }
+  // En version 3, ce qui suit s'annonce : 1, le placement ; 2, la lignée.
+  if (lignee) e.entier((placement ? 1 : 0) | 2);
   if (placement) {
     e.entier(placement.carte != null ? placement.carte + 1 : 0);
     if (placement.carte == null) e.entier(placement.damier || 15);
@@ -200,6 +207,10 @@ export function lienDuPartage(essentiel, reglages, sorts, bonus, declares, place
     e.signe(placement.lanceur[1]);
     e.entier(placement.ennemis.length);
     placement.ennemis.forEach(([x, y]) => { e.signe(x); e.signe(y); });
+  }
+  if (lignee) {
+    e.entier(lignee.id);
+    e.entier(lignee.niveau || 5);
   }
   return `${ADRESSE}#${versBase64(e.octets)}`;
 }
@@ -297,8 +308,11 @@ export function lireLeLien(charge) {
     const n = l.entier();
     for (let i = 0; i < n; i++) liste.push(l.nom(BONUS));
   }
+  // Ce qui suit les réglages : un placement en version 2, annoncé en version 3
+  // avec la lignée.
+  const suite = tete.version >= 3 ? l.entier() : tete.version === 2 ? 1 : 0;
   let placement = null;
-  if (tete.version >= 2) {
+  if (suite & 1) {
     const carte = l.entier();
     const plateau = carte ? { carte: carte - 1, damier: 15 } : { carte: null, damier: l.entier() };
     const lanceur = [l.signe(), l.signe()];
@@ -307,12 +321,19 @@ export function lireLeLien(charge) {
     for (let i = 0; i < n; i++) ennemis.push([l.signe(), l.signe()]);
     placement = { lanceur, ennemis, plateau };
   }
+  let lignee = null;
+  if (suite & 2) {
+    const id = l.entier();
+    const niveau = l.entier();
+    lignee = { id, niveau: niveau >= 1 && niveau <= 5 ? niveau : 5 };
+  }
   reglages.placement = Boolean(placement);
   return {
     build,
     reglages,
     bonus,
     placement,
+    lignee,
     coches,
     resume: { classe: tete.classe, niveau: tete.niveau, tours: tete.tours, ennemis: tete.ennemis, position: tete.position },
   };

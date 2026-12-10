@@ -624,7 +624,9 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
             pm_depenses: 0,
             etalement: 0,
             placement: None,
-            etats_declares: vec![],
+            // La lignée choisie, allumée tout le combat comme dans la rotation :
+            // sa Bellaura lève chaque coup du sort.
+            etats_declares: crate::solve::compteur_de_lignee(request, &ruleset).into_iter().collect(),
             targets: 1,
             starting_turn_is_odd: true,
             resistance: dofus_damage::Resistance::NONE,
@@ -659,10 +661,15 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
         let a_des_charges = table.iter().any(|r| r.charges > 0);
         // Le taux de critique de ce sort sur ce build, règle du moteur
         // comprise : à 78 de critique ou plus, tout coup qui peut critiquer
-        // critique.
+        // critique. La lignée y ajoute le sien (la Bellaura Turquoise).
         let critique = match def.crit.base_rate.known() {
             Some(b) if def.crit.can_crit => {
-                dofus_engine::taux_critique(i32::from(*b), resolved.crit_bonus_percent).permille()
+                moteur
+                    .taux_sous_les_etats_declares(dofus_engine::taux_critique(
+                        i32::from(*b),
+                        resolved.crit_bonus_percent,
+                    ))
+                    .permille()
                     / 10
             }
             _ => 0,
@@ -1120,6 +1127,45 @@ mod tests {
             r.build.invested.insert("critical_rate".into(), crit);
             assert_eq!(apercu(&r)["critique_du_build"], crit);
         }
+    }
+
+    /// La lignée du Bellaphone compte dans la zone comme dans la rotation : la
+    /// Bellaura Pourpre vaut 80 de Puissance au build, l'Ébène 7 % de dommages
+    /// subis, la Turquoise dix points de critique. L'Ocre ne change pas un coup,
+    /// et une lignée que la classe ne connaît pas n'y fait rien.
+    #[test]
+    fn la_lignee_compte_dans_la_zone() {
+        let zone = |classe: u8, lignee: Option<u8>, puissance: i32| -> serde_json::Value {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": classe,
+                "level": 200,
+                "invested": { "chance": 400 },
+                "fmGlobal": { "pu": puissance },
+                "deck": [if classe == 21 { "plongeon" } else { "epee_de_iop" }],
+                "lignee": lignee,
+                "placement": { "lanceur": [-2, 0], "visee": [0, 0], "ennemis": [[0, 0]] },
+            }))
+            .expect("la requête de test doit se lire");
+            apercu(&r)["sorts"][0].clone()
+        };
+        let coup = |z: &serde_json::Value| -> Vec<i64> {
+            z["touches"][0]["normal"].as_array().expect("un coup").iter().map(|v| v.as_i64().unwrap()).collect()
+        };
+        let sans = zone(21, None, 0);
+        assert!(coup(&sans)[0] > 0, "{sans}");
+        assert_eq!(coup(&zone(21, Some(14), 0)), coup(&zone(21, None, 80)));
+        assert_ne!(coup(&zone(21, Some(14), 0)), coup(&sans));
+        let ebene = coup(&zone(21, Some(11), 0));
+        for (a, b) in coup(&sans).into_iter().zip(ebene) {
+            assert!(b > a && b <= a * 107 / 100 + 1, "{a} sous l'Ébène : {b}");
+        }
+        let turquoise = zone(21, Some(15), 0);
+        let taux = sans["critique"].as_i64().unwrap();
+        assert!(taux > 0 && taux < 90, "{sans}");
+        assert_eq!(turquoise["critique"].as_i64().unwrap(), taux + 10, "{turquoise}");
+        assert_eq!(coup(&turquoise), coup(&sans));
+        assert_eq!(zone(21, Some(16), 0), sans);
+        assert_eq!(zone(8, Some(14), 0), zone(8, None, 0));
     }
 
     /// Sur un sort dont la portée se modifie, le bonus du build l'allonge et

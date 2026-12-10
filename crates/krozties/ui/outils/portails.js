@@ -14,6 +14,7 @@ import {
   bilanDuRecalage, chargerCartes, choisir, garderLeSol, plateauActif, pourLeServeur,
   recaler, selecteur,
 } from '../commun/plateaux.js';
+import { ligneeCourante } from '../commun/personnages.js';
 
 const ELIOTROPE = 16;
 /// Le portail tel qu'on le voit en jeu, aplati à la perspective du sol : deux
@@ -71,6 +72,10 @@ export async function rendre(cible, etat, { appeler }) {
   const buildDeLaClasse = () => Boolean(etat.build) && classeId === classeDuBuild;
   const avecEquipement = () => buildDeLaClasse() && etat.portailsAvecBuild !== false;
   const buildPour = () => (avecEquipement() ? etat.build : { class: classeId, level: 200 });
+  /// Avec le build, la lignée de son personnage compte, son nom compris.
+  const ligneeComptee = () => (avecEquipement()
+    ? (((classes.find((c) => c.id === classeId) || {}).lignees || []).find((l) => l.id === ligneeCourante(etat)) || null)
+    : null);
 
   cible.innerHTML = `
     <section class="outil">
@@ -444,7 +449,8 @@ export async function rendre(cible, etat, { appeler }) {
         <td${sur ? '' : ' class="attenue"'}>${plage(t.critique)}</td>
       </tr>`).join('')}</tbody></table>
       <p class="aide">Bonus de projection compris, au palier de base${
-        avecEquipement() ? '' : ', avec un niveau 200 sans équipement'}.</p>`;
+        avecEquipement() ? (ligneeComptee() ? `, lignée ${echapper(ligneeComptee().nom)} comprise` : '')
+          : ', avec un niveau 200 sans équipement'}.</p>`;
   }
 
   async function interroger() {
@@ -459,6 +465,8 @@ export async function rendre(cible, etat, { appeler }) {
           ...buildPour(),
           // Les bonus de Dofus que le joueur a écartés dans l'onglet Rotation.
           bonus_ecartes: etat.bonusEcartes || [],
+          // La lignée du personnage, avec son build.
+          lignee: avecEquipement() ? ligneeCourante(etat) : null,
           deck: [sortChoisi],
           // Le serveur remplace le lanceur par la sortie et la visée par
           // l'arrivée qu'il calcule.

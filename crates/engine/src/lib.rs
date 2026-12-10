@@ -4224,39 +4224,22 @@ pub fn taux_critique(base: i32, critique_du_build: i32) -> CritRate {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn compute_lines(
-    lines: &[Line],
+/// Le taux de coup critique d'un lancer à `crit_rate`, relevé par les états
+/// présents dans `res`. Il se connaît avant le reste de [`sous_les_etats`] :
+/// plusieurs modificateurs ont une valeur DIFFÉRENTE sur un jet critique, et le
+/// choix entre les deux se fait au seuil. Les Tirs Puissants du Crâ portent les
+/// deux à la fois, 250 Puissance ou 300 en critique ET quinze points de taux :
+/// les traiter dans une seule boucle ferait dépendre le résultat de l'ordre de
+/// déclaration.
+///
+/// `crit_modifiable` : le taux peut-il être relevé par une ressource. Faux pour
+/// un sort qui ne critique pas.
+fn taux_sous_les_etats(
     crit_rate: CritRate,
-    // `crit_modifiable` : le taux peut-il être relevé par une ressource. Faux
-    // pour un sort qui ne critique pas, et pour les charges utiles précalculées
-    // à compteurs nuls, où aucun modificateur ne s'applique de toute façon.
     crit_modifiable: bool,
     res: &[u8; MAX_RESOURCES],
-    mult: FinalMultiplier,
-    profile: &DamageProfile,
-    mode: Mode,
-    resistance: &Resistance,
     resources: &[Resource],
-    // Sort ou arme, mêlée ou distance : ce que lisent les % d'un domaine
-    // (`Modifier::DomainPercent`).
-    lancer: CastContext,
-) -> Damage {
-    // A state's buff can land at three different stages of the pipeline, and
-    // the same nominal figure is worth different amounts at each of them.
-    let mut mult = mult;
-    let mut adjusted = *profile;
-    let mut flat_base = 0i32;
-    let mut resistance_ajustee = *resistance;
-
-    // PREMIÈRE PASSE : le taux de coup critique, et lui seul.
-    //
-    // Il faut le connaître avant d'appliquer le reste, parce que plusieurs
-    // modificateurs ont une valeur DIFFÉRENTE sur un jet critique et que le
-    // choix entre les deux se fait au seuil. Les Tirs Puissants du Crâ portent
-    // les deux à la fois, 250 Puissance ou 300 en critique ET quinze points de
-    // taux : les traiter dans une seule boucle ferait dépendre le résultat de
-    // l'ordre de déclaration.
+) -> CritRate {
     let mut crit_bonus = 0i32;
     for (i, resource) in resources.iter().enumerate() {
         if res[i] == 0 {
@@ -4270,13 +4253,42 @@ fn compute_lines(
             }
         }
     }
-    let crit_rate = if crit_modifiable && crit_bonus != 0 && crit_rate != CritRate::ALWAYS {
+    if crit_modifiable && crit_bonus != 0 && crit_rate != CritRate::ALWAYS {
         CritRate::from_percent(crit_rate.permille() / 10 + crit_bonus)
     } else {
         crit_rate
-    };
+    }
+}
 
-    // SECONDE PASSE : tout le reste, au taux désormais connu.
+/// Ce que les états présents dans `res` font au reste d'un coup, au taux que
+/// [`taux_sous_les_etats`] a donné. La rotation et [`Engine::damage_table`]
+/// passent toutes deux par ici : un état ne s'y compte que d'une façon.
+struct SousLesEtats {
+    mult: FinalMultiplier,
+    profile: DamageProfile,
+    /// Des dommages de base en plus, sur chaque ligne.
+    flat_base: i32,
+    resistance: Resistance,
+}
+
+fn sous_les_etats(
+    crit_rate: CritRate,
+    res: &[u8; MAX_RESOURCES],
+    mult: FinalMultiplier,
+    profile: &DamageProfile,
+    resistance: &Resistance,
+    resources: &[Resource],
+    // Sort ou arme, mêlée ou distance : ce que lisent les % d'un domaine
+    // (`Modifier::DomainPercent`).
+    lancer: CastContext,
+) -> SousLesEtats {
+    // A state's buff can land at three different stages of the pipeline, and
+    // the same nominal figure is worth different amounts at each of them.
+    let mut mult = mult;
+    let mut adjusted = *profile;
+    let mut flat_base = 0i32;
+    let mut resistance_ajustee = *resistance;
+
     for (i, resource) in resources.iter().enumerate() {
         if res[i] == 0 {
             continue;
@@ -4375,6 +4387,39 @@ fn compute_lines(
             }
         }
     }
+    SousLesEtats {
+        mult,
+        profile: adjusted,
+        flat_base,
+        resistance: resistance_ajustee,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compute_lines(
+    lines: &[Line],
+    crit_rate: CritRate,
+    // `crit_modifiable` : le taux peut-il être relevé par une ressource. Faux
+    // pour un sort qui ne critique pas, et pour les charges utiles précalculées
+    // à compteurs nuls, où aucun modificateur ne s'applique de toute façon.
+    crit_modifiable: bool,
+    res: &[u8; MAX_RESOURCES],
+    mult: FinalMultiplier,
+    profile: &DamageProfile,
+    mode: Mode,
+    resistance: &Resistance,
+    resources: &[Resource],
+    // Sort ou arme, mêlée ou distance : ce que lisent les % d'un domaine
+    // (`Modifier::DomainPercent`).
+    lancer: CastContext,
+) -> Damage {
+    let crit_rate = taux_sous_les_etats(crit_rate, crit_modifiable, res, resources);
+    let SousLesEtats {
+        mult,
+        profile: adjusted,
+        flat_base,
+        resistance: resistance_ajustee,
+    } = sous_les_etats(crit_rate, res, mult, profile, resistance, resources, lancer);
     let profile = &adjusted;
     let mut total = Damage::ZERO;
     let gagnants = paliers_gagnants(lines, res);
@@ -6410,7 +6455,7 @@ impl Engine {
         &self,
         lines: &[Line],
         peut_crit: bool,
-        mult: FinalMultiplier,
+        etats: &SousLesEtats,
         res: &[u8; MAX_RESOURCES],
     ) -> ((i64, i64), Option<(i64, i64)>, Vec<ElementRow>) {
         let mut peut_crit = peut_crit;
@@ -6452,12 +6497,13 @@ impl Engine {
                     .iter()
                     .filter(|(r, _)| res[*r] > 0)
                     .map(|(_, a)| *a)
-                    .sum::<i32>();
-            let transmis = line.invocation.map(|f| profil_transmis(&self.build.profile, f));
-            let profil = transmis.as_ref().unwrap_or(&self.build.profile);
+                    .sum::<i32>()
+                + etats.flat_base;
+            let transmis = line.invocation.map(|f| profil_transmis(&etats.profile, f));
+            let profil = transmis.as_ref().unwrap_or(&etats.profile);
             let propre = dommages_propres(line, profil);
             let profil = propre.as_ref().unwrap_or(profil);
-            let base = if line.invocation.is_some() { FinalMultiplier::NEUTRAL } else { mult };
+            let base = if line.invocation.is_some() { FinalMultiplier::NEUTRAL } else { etats.mult };
             let mult = line.facteur.map_or(base, |f| base.times(f));
             let normale = line.normal.map(|(lo, hi)| {
                 let l = SpellLine {
@@ -6465,7 +6511,7 @@ impl Engine {
                     normal: (lo + bonus, hi + bonus),
                     critical: (lo + bonus, hi + bonus),
                 };
-                let (a, b) = dofus_damage::range(&l, profil, mult, false, &self.scenario.resistance);
+                let (a, b) = dofus_damage::range(&l, profil, mult, false, &etats.resistance);
                 (a * repetitions, b * repetitions)
             });
             // Une ligne sans critique vaut, sur un coup critique, son jet normal.
@@ -6482,7 +6528,7 @@ impl Engine {
                         profil,
                         mult,
                         !line.sans_critique,
-                        &self.scenario.resistance,
+                        &etats.resistance,
                     );
                     Some((a * repetitions, b * repetitions))
                 }
@@ -6626,6 +6672,14 @@ impl Engine {
                 reach: self.scenario.reach,
             },
         ));
+        // Aucun état déclaré : les détentes que la rotation précalcule ne lisent
+        // que leur palier.
+        let etats = SousLesEtats {
+            mult,
+            profile: self.build.profile,
+            flat_base: 0,
+            resistance: self.scenario.resistance,
+        };
         self.state_triggers
             .iter()
             .filter(|t| t.source == spell_id)
@@ -6633,7 +6687,7 @@ impl Engine {
                 let mut res = [0u8; MAX_RESOURCES];
                 res[t.state] = 1;
                 let (normal, critical, by_element) =
-                    self.fourchettes(&t.lines, t.crit_rate != CritRate::NEVER, mult, &res);
+                    self.fourchettes(&t.lines, t.crit_rate != CritRate::NEVER, &etats, &res);
                 StateDamageRow {
                     state: self.resources[t.state].label.clone(),
                     effect: t.effect,
@@ -6644,6 +6698,22 @@ impl Engine {
                 }
             })
             .collect()
+    }
+
+    /// Les compteurs déclarés pour tout le combat, à leur valeur, les autres à
+    /// zéro.
+    fn etats_declares(&self) -> [u8; MAX_RESOURCES] {
+        let mut res = [0u8; MAX_RESOURCES];
+        for (i, valeur) in &self.declares {
+            res[*i] = *valeur;
+        }
+        res
+    }
+
+    /// Le taux d'un lancer à `taux`, relevé par les états déclarés pour tout le
+    /// combat comme dans la rotation : la Bellaura Turquoise en ajoute dix.
+    pub fn taux_sous_les_etats_declares(&self, taux: CritRate) -> CritRate {
+        taux_sous_les_etats(taux, true, &self.etats_declares(), &self.resources)
     }
 
     /// What each spell actually hits for on this build, charge by charge: the
@@ -6684,14 +6754,11 @@ impl Engine {
             .next();
 
         let odd = self.turn_is_odd(0);
-        let context = FinalMultiplier::for_cast(
-            &self.build.profile,
-            &self.scenario.resistance,
-            CastContext {
-                delivery: if spell.arme { Delivery::Weapon } else { Delivery::Spell },
-                reach: reach_for(spell.range, self.scenario.reach),
-            },
-        );
+        let lancer = CastContext {
+            delivery: if spell.arme { Delivery::Weapon } else { Delivery::Spell },
+            reach: reach_for(spell.range, self.scenario.reach),
+        };
+        let context = FinalMultiplier::for_cast(&self.build.profile, &self.scenario.resistance, lancer);
         let percents: Vec<u32> = self
             .build
             .modifiers
@@ -6700,16 +6767,30 @@ impl Engine {
             .map(|m| m.percent)
             .collect();
         let mult = FinalMultiplier::from_percents(&percents).and(context);
+        // Les états que le joueur déclare pour tout le combat, que la rotation
+        // repose à chaque tour (la Bellaura d'une lignée) : ils lèvent chaque
+        // ligne comme dans la rotation.
+        let declares = self.etats_declares();
+        let taux = taux_sous_les_etats(spell.crit_rate, spell.can_crit, &declares, &self.resources);
+        let etats = sous_les_etats(
+            taux,
+            &declares,
+            mult,
+            &self.build.profile,
+            &self.scenario.resistance,
+            &self.resources,
+            lancer,
+        );
 
         let max_charges = propre.map_or(0, |r| self.resources[r].max);
         (0..=max_charges)
             .map(|charges| {
-                let mut res = [0u8; MAX_RESOURCES];
+                let mut res = declares;
                 if let Some(r) = propre {
                     res[r] = charges;
                 }
                 let (normal, critical, by_element) =
-                    self.fourchettes(&spell.lines, spell.crit_rate != CritRate::NEVER, mult, &res);
+                    self.fourchettes(&spell.lines, spell.crit_rate != CritRate::NEVER, &etats, &res);
                 let _ = odd;
                 DamageRow {
                     charges,

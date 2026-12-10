@@ -27,12 +27,15 @@ export async function rendre(cible, etat, { appeler, afficher }) {
   const nomDeClasse = (id) => (((etat.classes && etat.classes.classes) || [])
     .find((c) => c.id === id) || {}).label || CLASSES[id] || '';
   // Le build chargé sans être enregistré compte comme un personnage de plus, en
-  // tête : c'est lui qu'on confronte à un build enregistré.
+  // tête, avec la lignée gardée avec lui : c'est lui qu'on confronte à un build
+  // enregistré.
   const charge = etat.build && etat.resolu && !courant(d) ? {
     id: CHARGE,
     nom: 'Build chargé',
     classe: etat.resolu.class,
     niveau: etat.resolu.level,
+    lignee: etat.lignee || null,
+    lignee_niveau: etat.ligneeNiveau || 5,
     builds: [{ id: CHARGE, nom: etat.nomDuBuild || 'non enregistré', charge: etat.build }],
   } : null;
   const personnages = [...(charge ? [charge] : []), ...d.personnages];

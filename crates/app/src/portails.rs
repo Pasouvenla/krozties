@@ -644,6 +644,36 @@ mod tests {
         assert!((rapport - 1.16).abs() < 0.02, "{projete} contre {sec} : {rapport:.3}");
     }
 
+    /// Un Bellaphone projette ses sorts avec sa lignée : en Pourpre, comme
+    /// avec 80 de Puissance de plus au build.
+    #[test]
+    fn un_bellaphone_projette_ses_sorts_avec_sa_lignee() {
+        let projete = |lignee: Option<u8>, puissance: i32| -> i64 {
+            let tir: crate::solve::Request = serde_json::from_value(serde_json::json!({
+                "class": 21,
+                "level": 200,
+                "invested": { "chance": 400 },
+                "fmGlobal": { "pu": puissance },
+                "deck": ["plongeon"],
+                "lignee": lignee,
+                "placement": { "lanceur": [-5, -5], "visee": [3, 4], "ennemis": [[3, 4]] }
+            }))
+            .unwrap();
+            let requete = RequetePortails {
+                portails: vec![(0, 0), (3, 0), (2, 4)],
+                entree: (0, 0),
+                tir: Some(tir),
+                eliotrope: Some((-1, 0)),
+                carte: None,
+                damier: None,
+            };
+            let r: serde_json::Value = serde_json::from_str(&portails_json(&requete).unwrap()).unwrap();
+            r["tir"]["sorts"][0]["touches"][0]["normal"][1].as_i64().expect("un coup")
+        };
+        assert_eq!(projete(Some(14), 0), projete(None, 80));
+        assert!(projete(Some(14), 0) > projete(None, 0));
+    }
+
     /// Le portail d'entrée se vise depuis l'Éliotrope comme une cible
     /// ordinaire : collé à lui, rien à redire ; à six cases, hors de portée du
     /// Poing Fulgurant, et la réponse le dit.
