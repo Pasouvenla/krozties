@@ -411,6 +411,74 @@ fn howard_prend_le_relais_au_dela_des_bornes_de_karp() {
     );
 }
 
+/// Une boucle qui renonce s'arrête peu après le plafond d'états, au lieu de finir
+/// la vague de tours où il est passé.
+#[test]
+fn une_boucle_qui_renonce_s_arrete_au_plafond() {
+    let build = Build {
+        name: "test".into(),
+        profile: DamageProfile {
+            elements: [ElementStats {
+                characteristic: 400,
+                flat_damage: 60,
+            }; 5],
+            ..Default::default()
+        },
+        base_ap: 12,
+        base_mp: 6,
+        crit_bonus_percent: 10,
+        modifiers: vec![],
+        deck: [
+            "fleche_de_recul",
+            "fleche_cinglante",
+            "fleche_de_dispersion",
+            "fleche_perforante",
+            "pluie_de_fleches",
+            "fleche_persecutrice",
+            "fleche_glacee",
+            "fleche_d_immobilisation",
+            "fleche_d_expiation",
+            "fleche_ralentissante",
+            "fleche_paralysante",
+            "fleche_de_barrage",
+            "fleche_explosive",
+            "fleche_devorante",
+            "fleche_vagabonde",
+            "fleche_punitive",
+            "pas_chasse",
+            "tirs_eloignes",
+            "tirs_puissants",
+            "acuite_absolue",
+            "tir_de_repli",
+            "represailles",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect(),
+    };
+    let sc = Scenario {
+        poussees_bloquees: false,
+        horizon: 1,
+        pm_depenses: 0,
+        etalement: 0,
+        placement: None,
+        etats_declares: vec![],
+        targets: 1,
+        starting_turn_is_odd: true,
+        resistance: Resistance::NONE,
+        budgets: vec![],
+        dominance: true,
+        prune_spells: true,
+        mode: Mode::Expected,
+        reach: Reach::Ranged,
+    };
+    let moteur = Engine::new(&load("cra", 9), build, sc).unwrap();
+    let steady = moteur.steady_state();
+    assert_eq!(steady.gave_up, Some(GaveUp::TooManyStates), "sans quoi le test ne prouve rien");
+    let cherches = moteur.stats().turn_searches;
+    assert!(cherches < 1000, "{cherches} tours cherchés, quand la vague entière en demande trois mille");
+}
+
 /// Howard et Karp trouvent la même moyenne, au point près, partout où Karp
 /// répond : cinq sorts à dégâts par classe, les dix-neuf classes, sans les
 /// mécaniques coûteuses. Cette égalité donne à Howard le droit de chercher seul
