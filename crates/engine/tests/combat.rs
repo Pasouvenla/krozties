@@ -2,7 +2,7 @@
 //! ennemi, mêmes dégâts, tour par tour.
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
-use dofus_engine::combat::{Combat, Ennemi};
+use dofus_engine::combat::{Butee, Combat, Coup, Ennemi, Origine, Refus};
 use dofus_engine::*;
 use dofus_grid::tir::{tir, Contraintes};
 use dofus_ruleset::{snapshot::Snapshot, Aim, Ruleset, SpellDef};
@@ -30,7 +30,29 @@ const CLASSES: &[(&str, u32)] = &[
     ("bellaphone", 21),
 ];
 
-const LANCEUR: Case = Case::new(-6, 0);
+/// Où l'on se tient : le lanceur loin de tous, ou collé à chacun pour la classe dont
+/// l'aura compte ceux qui sont dedans. Le premier ennemi est à l'origine.
+struct Place {
+    lanceur: Case,
+    ennemis: [Case; 3],
+    portee: Reach,
+}
+
+fn place(rs: &Ruleset) -> Place {
+    if rs.aura.is_some() {
+        Place {
+            lanceur: Case::new(-1, 0),
+            ennemis: [Case::new(0, 0), Case::new(-2, 0), Case::new(-1, 1)],
+            portee: Reach::Melee,
+        }
+    } else {
+        Place {
+            lanceur: Case::new(-6, 0),
+            ennemis: [Case::new(0, 0), Case::new(1, 0), Case::new(0, 2)],
+            portee: Reach::Ranged,
+        }
+    }
+}
 
 fn regles(classe: &str, breed: u32) -> Ruleset {
     let racine = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -94,10 +116,10 @@ fn ennemi(case: Case) -> Ennemi {
 
 /// La case d'où ce sort touche le mieux un ennemi à l'origine : la sienne, ou la
 /// plus proche quand la zone laisse son centre libre.
-fn visee(def: &SpellDef) -> Case {
+fn visee(def: &SpellDef, lanceur: Case) -> Case {
     let origine = Case::new(0, 0);
     if def.on_self {
-        return LANCEUR;
+        return lanceur;
     }
     let mut cases: Vec<Case> = (-8..=8)
         .flat_map(|x| (-8..=8).map(move |y| Case::new(x, y)))
@@ -113,7 +135,7 @@ fn visee(def: &SpellDef) -> Case {
                     a.shape,
                     u16::from(a.size.unwrap_or(0)),
                     u16::from(a.size2),
-                    LANCEUR,
+                    lanceur,
                     c,
                     &[origine],
                     Contraintes::libre(0, u16::MAX),
@@ -143,28 +165,30 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
     let mut ecarts = Vec::new();
     for (classe, breed) in CLASSES {
         let rs = regles(classe, *breed);
+        let ou = place(&rs);
+        let regle = |placement| Scenario { reach: ou.portee, ..scenario(3, placement) };
         let ids: Vec<String> = rs.spells.iter().map(|s| s.id.clone()).collect();
         for paquet in ids.chunks(9) {
             let deck = paquet.to_vec();
             let placement = Placement {
-                lanceur: LANCEUR,
+                lanceur: ou.lanceur,
                 visee: Case::new(0, 0),
                 ennemis: vec![Case::new(0, 0)],
                 visees: rs
                     .spells
                     .iter()
                     .filter(|s| deck.contains(&s.id))
-                    .map(|s| (s.id.clone(), visee(s)))
+                    .map(|s| (s.id.clone(), visee(s, ou.lanceur)))
                     .collect(),
                 poussees: Default::default(),
             };
             let visees = placement.visees.clone();
-            let Ok(moteur) = Engine::new(&rs, build(deck.clone()), scenario(3, Some(placement))) else {
+            let Ok(moteur) = Engine::new(&rs, build(deck.clone()), regle(Some(placement))) else {
                 continue;
             };
             let solution = moteur.solve();
             let mut combat =
-                Combat::new(&rs, build(deck), scenario(3, None), LANCEUR, vec![ennemi(Case::new(0, 0))]).unwrap();
+                Combat::new(&rs, build(deck), regle(None), ou.lanceur, vec![ennemi(Case::new(0, 0))]).unwrap();
             for tour in &solution.turns {
                 let ouverture = combat.debut_de_tour().unwrap();
                 let recu: i64 = ouverture.iter().map(|c| c.degats.0).sum();
@@ -179,7 +203,7 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
                 }
                 for cast in &tour.casts {
                     let sur_soi = combat.sorts().iter().any(|s| s.name.fr == cast.spell && s.on_self);
-                    let case = if sur_soi { LANCEUR } else { visees[&cast.id] };
+                    let case = if sur_soi { ou.lanceur } else { visees[&cast.id] };
                     match combat.lancer(&cast.spell, case, &[]) {
                         Err(refus) => ecarts.push(format!("{classe}, tour {}, {} : {refus:?}", tour.turn, cast.spell)),
                         Ok(bilan) => {
@@ -206,4 +230,261 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
     }
     assert!(ecarts.is_empty(), "{} écarts sur {vus} lancers :\n{}", ecarts.len(), ecarts.join("\n"));
     assert!(vus > 400, "{vus} lancers seulement");
+}
+
+/// Chaque sort seul, sur trois ennemis que sa zone prend ou non : ce que chacun
+/// encaisse fait le total de la rotation. Les limites par cible sont levées, la
+/// rotation les comptant pour toutes ses cibles à la fois.
+#[test]
+fn chaque_sort_compte_trois_ennemis_comme_la_rotation() {
+    let mut vus = 0;
+    let mut a_plusieurs = 0;
+    let mut ecarts = Vec::new();
+    for (classe, breed) in CLASSES {
+        let mut rs = regles(classe, *breed);
+        for s in &mut rs.spells {
+            s.casts_per_target = None;
+        }
+        let ou = place(&rs);
+        for sort in &rs.spells {
+            let deck = vec![sort.id.clone()];
+            let placement = Placement {
+                lanceur: ou.lanceur,
+                visee: Case::new(0, 0),
+                ennemis: ou.ennemis.to_vec(),
+                visees: [(sort.id.clone(), visee(sort, ou.lanceur))].into_iter().collect(),
+                poussees: Default::default(),
+            };
+            let visees = placement.visees.clone();
+            let regle = |placement| Scenario { targets: 3, reach: ou.portee, ..scenario(3, placement) };
+            let solution = Engine::new(&rs, build(deck.clone()), regle(Some(placement))).unwrap().solve();
+            let ennemis = ou.ennemis.iter().map(|c| ennemi(*c)).collect();
+            let mut combat = Combat::new(&rs, build(deck), regle(None), ou.lanceur, ennemis).unwrap();
+            for tour in &solution.turns {
+                let recu: i64 = combat.debut_de_tour().unwrap().iter().map(|c| c.degats.0).sum();
+                if recu != tour.opening_damage.0 {
+                    ecarts.push(format!(
+                        "{classe}, {}, ouverture du tour {} : {} contre {}",
+                        sort.id,
+                        tour.turn,
+                        recu as f64 / 1e4,
+                        tour.opening_damage.as_f64()
+                    ));
+                }
+                for cast in &tour.casts {
+                    vus += 1;
+                    let case = if sort.on_self { ou.lanceur } else { visees[&cast.id] };
+                    // Un sort que la case refuse part sur un autre : un ennemi déjà
+                    // peint ne l'est pas deux fois.
+                    let refuse = |c: &Case| combat.permis(&cast.spell, *c) == Err(Refus::Condition);
+                    let case = std::iter::once(case).chain(ou.ennemis).find(|c| !refuse(c)).unwrap_or(case);
+                    match combat.lancer(&cast.spell, case, &[]) {
+                        Err(refus) => ecarts.push(format!("{classe}, tour {}, {} : {refus:?}", tour.turn, cast.spell)),
+                        Ok(bilan) => {
+                            a_plusieurs += u32::from(bilan.touches.len() > 1);
+                            let recu: i64 = bilan.coups.iter().map(|c| c.degats.0).sum();
+                            if recu != cast.damage.0 || bilan.pa != cast.ap_left {
+                                ecarts.push(format!(
+                                    "{classe}, tour {}, {} : {} dégâts et {} PA contre {} et {}, sur {:?}",
+                                    tour.turn,
+                                    cast.spell,
+                                    recu as f64 / 1e4,
+                                    bilan.pa,
+                                    cast.damage.as_f64(),
+                                    cast.ap_left,
+                                    bilan.touches
+                                ));
+                            }
+                        }
+                    }
+                }
+                combat.fin_de_tour().unwrap();
+            }
+        }
+    }
+    assert!(ecarts.is_empty(), "{} écarts sur {vus} lancers :\n{}", ecarts.len(), ecarts.join("\n"));
+    assert!(vus > 2000 && a_plusieurs > 500, "{vus} lancers, {a_plusieurs} sur plusieurs ennemis");
+}
+
+fn combat<'r>(rs: &'r Ruleset, deck: &[&str], build_: Build, regle: Scenario, lanceur: Case, ennemis: &[Case]) -> Combat<'r> {
+    let build_ = Build { deck: deck.iter().map(|d| d.to_string()).collect(), ..build_ };
+    let mut c = Combat::new(rs, build_, regle, lanceur, ennemis.iter().map(|c| ennemi(*c)).collect()).unwrap();
+    c.debut_de_tour().unwrap();
+    c
+}
+
+fn tour_suivant(c: &mut Combat) -> Vec<Coup> {
+    c.fin_de_tour().unwrap();
+    c.debut_de_tour().unwrap()
+}
+
+fn sur(coups: &[Coup], ennemi: usize) -> (i64, i64) {
+    coups.iter().find(|c| c.ennemi == ennemi).map_or((0, 0), |c| c.normal)
+}
+
+fn porte(c: &Combat, compteur: &str) -> u8 {
+    c.du_lanceur().iter().find(|p| p.id == compteur).map_or(0, |p| p.valeur)
+}
+
+/// Le bonus de la Distillation compte les poisons qui ont frappé depuis le lancer
+/// précédent, pas les ennemis du lancer qu'il augmente ; chaque poison garde celui du
+/// lancer qui l'a posé.
+#[test]
+fn la_distillation_compte_les_poisons_qui_ont_frappe() {
+    let rs = regles("pandawa", 12);
+    let ici = Case::new(0, 0);
+    let au_loin = |e: usize| Case::new(15, e as i16);
+    let ennemis = [ici, Case::new(1, 0), Case::new(0, 1)];
+    // `avant` ennemis empoisonnés au premier tour, `apres` au second.
+    let joue = |avant: usize, apres: usize| {
+        let sans_bonus = Build { modifiers: vec![], ..build(vec![]) };
+        let mut c = combat(&rs, &["distillation"], sans_bonus, scenario(3, None), Case::new(-6, 0), &ennemis);
+        for e in avant..3 {
+            c.placer(e, au_loin(e));
+        }
+        c.lancer("distillation", ici, &[]).unwrap();
+        let nu = sur(&tour_suivant(&mut c), 0);
+        for e in 0..3 {
+            c.placer(e, if e < apres { ennemis[e] } else { au_loin(e) });
+        }
+        let coup = sur(&c.lancer("distillation", ici, &[]).unwrap().coups, 0);
+        let poison = sur(&tour_suivant(&mut c), 0);
+        (nu, coup, poison)
+    };
+    let trois = joue(3, 3);
+    assert_eq!(trois, joue(3, 1), "trois poisons ont frappé, un seul ennemi est touché");
+    let un = joue(1, 1);
+    assert_eq!(un, joue(1, 3), "un poison a frappé, trois ennemis sont touchés");
+    assert_eq!(trois.0, un.0, "le poison du premier lancer est nu");
+    assert!(trois.1 > un.1 && trois.2 > un.2 && un.0 == un.2, "{trois:?} contre {un:?}");
+}
+
+/// La Bellaura est un cercle autour du lanceur, dont la taille change en cours de
+/// tour : elle seule dit qui elle prend, et combien d'ennemis elle compte.
+#[test]
+fn la_bellaura_se_lit_sur_les_positions() {
+    let rs = regles("bellaphone", 21);
+    let lanceur = Case::new(0, 0);
+    let ennemis = [Case::new(1, 0), Case::new(2, 0), Case::new(3, 0)];
+    let deck = ["reminiscence", "brasier", "concorde", "extension_du_territoire", "pyrolyse", "expiration"];
+    let nouveau = |lignee: &str| {
+        let regle = Scenario { etats_declares: vec![(lignee.to_string(), 1)], ..scenario(3, None) };
+        combat(&rs, &deck, build(vec![]), regle, lanceur, &ennemis)
+    };
+    let reste = |c: &mut Combat, sort: &str, case: Case| {
+        let avant = c.pa();
+        avant - c.lancer(sort, case, &[]).unwrap().pa
+    };
+    // Réminiscence rend un PA sur une cible dans la Bellaura.
+    assert_eq!(reste(&mut nouveau("bellaura_pourpre"), "reminiscence", ennemis[1]), 2);
+    assert_eq!(reste(&mut nouveau("bellaura_pourpre"), "reminiscence", ennemis[2]), 3);
+
+    // Brasier compte le lanceur et les deux ennemis qui y sont, puis la réduit.
+    let mut c = nouveau("bellaura_pourpre");
+    c.lancer("brasier", ennemis[1], &[]).unwrap();
+    assert_eq!(porte(&c, "brasier_puissance"), 3);
+    assert_eq!(c.aura(), Some(1));
+    assert_eq!(c.lancer("pyrolyse", lanceur, &[]).unwrap().touches, [0]);
+    assert_eq!(reste(&mut c, "reminiscence", ennemis[1]), 3);
+    tour_suivant(&mut c);
+    assert_eq!(c.lancer("pyrolyse", lanceur, &[]).unwrap().touches, [0, 1], "elle reprend sa taille");
+
+    // Personne dedans : le lanceur seul.
+    let mut c = nouveau("bellaura_pourpre");
+    for e in 0..3 {
+        c.placer(e, Case::new(5, e as i16));
+    }
+    c.lancer("brasier", Case::new(5, 0), &[]).unwrap();
+    assert_eq!(porte(&c, "brasier_puissance"), 1);
+
+    // Elle grandit, gagne tout le terrain, ou suit l'ennemi à qui il la donne.
+    let mut c = nouveau("bellaura_pourpre");
+    c.lancer("expiration", lanceur, &[]).unwrap();
+    assert_eq!(c.lancer("pyrolyse", lanceur, &[]).unwrap().touches, [0, 1, 2]);
+    let mut c = nouveau("bellaura_pourpre");
+    tour_suivant(&mut c);
+    c.placer(2, Case::new(9, 9));
+    c.lancer("extension_du_territoire", lanceur, &[]).unwrap();
+    assert!(c.dans_l_aura(2));
+    tour_suivant(&mut c);
+    assert!(!c.dans_l_aura(2));
+    c.lancer("concorde", Case::new(9, 9), &[]).unwrap();
+    assert_eq!((c.dans_l_aura(0), c.dans_l_aura(2)), (false, true));
+
+    // Les 7 % de la Bellaura Ébène ne valent que dedans.
+    let frappe = |lignee: &str, e: usize| sur(&nouveau(lignee).lancer("reminiscence", ennemis[e], &[]).unwrap().coups, e);
+    assert!(frappe("bellaura_ebene", 1) > frappe("bellaura_ivoire", 1));
+    assert_eq!(frappe("bellaura_ebene", 2), frappe("bellaura_ivoire", 2));
+}
+
+/// Un même lancer, trois ennemis : chacun le prend avec ses résistances, et selon
+/// qu'il est au contact ou non.
+#[test]
+fn chaque_ennemi_encaisse_avec_les_siennes() {
+    let rs = regles("iop", 8);
+    let profil = DamageProfile { percent_melee: 20, ..build(vec![]).profile };
+    let regle = scenario(1, None);
+    let build_ = Build { profile: profil, deck: vec!["zenith".into()], ..build(vec![]) };
+    let au_contact = Case::new(1, 0);
+    let ennemis = vec![
+        Ennemi { case: au_contact, resistance: Resistance { percent: [50; 5], ..Resistance::NONE }, present: true },
+        ennemi(Case::new(2, 0)),
+        ennemi(Case::new(3, 0)),
+    ];
+    let mut c = Combat::new(&rs, build_, regle, Case::new(0, 0), ennemis).unwrap();
+    c.debut_de_tour().unwrap();
+    c.retirer(2);
+    let bilan = c.lancer("zenith", au_contact, &[]).unwrap();
+    assert_eq!(bilan.touches, [0, 1], "un ennemi retiré n'est plus touché");
+    let zone = rs.spells.iter().find(|s| s.id == "zenith").unwrap().lines[0].area.unwrap();
+    assert_eq!(zone.falloff_percent, 10);
+    let plein = sur(&bilan.coups, 1).0 as f64 / 0.9;
+    let attendu = plein * 1.2 / 2.0;
+    let recu = sur(&bilan.coups, 0).0 as f64;
+    assert!((recu - attendu).abs() < 4.0, "{recu} au lieu de {attendu}");
+}
+
+/// Un état n'est porté que par les ennemis que son sort a touchés.
+#[test]
+fn seuls_les_ennemis_touches_portent_un_etat() {
+    let (mut poses, mut evites) = (0, 0);
+    for (classe, breed) in CLASSES {
+        let rs = regles(classe, *breed);
+        for sort in rs.spells.iter().filter(|s| !s.on_self) {
+            let ennemis = [Case::new(2, 0), Case::new(3, 0), Case::new(9, 9)];
+            let mut c = combat(&rs, &[&sort.id], build(vec![]), scenario(3, None), Case::new(0, 0), &ennemis);
+            let Ok(bilan) = c.lancer(&sort.id, ennemis[0], &[]) else { continue };
+            for e in 0..3 {
+                let porte = !c.de_l_ennemi(e).is_empty();
+                assert!(!porte || bilan.touches.contains(&e), "{classe}, {}, ennemi {e}", sort.id);
+                poses += u32::from(porte);
+                evites += u32::from(!porte && c.de_l_ennemi(0).len() > 0);
+            }
+        }
+    }
+    assert!(poses > 60 && evites > 60, "{poses} états posés, {evites} évités");
+}
+
+/// Une poussée arrêtée par un obstacle est un coup à part, sur celui qu'elle vise.
+#[test]
+fn une_poussee_qui_bute_donne_son_propre_coup() {
+    let mut vus = 0;
+    for (classe, breed) in CLASSES {
+        let rs = regles(classe, *breed);
+        for sort in rs.spells.iter().filter(|s| s.pushes.iter().any(|p| p.caster.is_none())) {
+            let ennemis = [Case::new(2, 0), Case::new(3, 0)];
+            let nouveau = || combat(&rs, &[&sort.id], build(vec![]), scenario(1, None), Case::new(0, 0), &ennemis);
+            let poussee = sort.pushes.iter().position(|p| p.caster.is_none()).unwrap();
+            let bute = |ennemi, percute| Butee { ennemi, poussee: PousseeSurLaCarte { poussee, cases: 2, percute } };
+            let Ok(sans) = nouveau().lancer(&sort.id, ennemis[0], &[]) else { continue };
+            let avec = nouveau().lancer(&sort.id, ennemis[0], &[bute(0, false), bute(1, true)]).unwrap();
+            let de = |e| avec.coups.iter().filter(|c| c.origine == Origine::Poussee && c.ennemi == e).map(|c| c.normal).collect::<Vec<_>>();
+            // (200 / 2 + 32) x 2 / 4, puis la moitié.
+            assert_eq!((de(0), de(1)), (vec![(66, 66)], vec![(33, 33)]), "{classe}, {}", sort.id);
+            let lancer = |b: &dofus_engine::combat::Bilan| b.coups.iter().filter(|c| c.origine == Origine::Lancer).count();
+            assert_eq!(lancer(&sans), lancer(&avec), "{classe}, {}", sort.id);
+            vus += 1;
+        }
+    }
+    assert!(vus > 10, "{vus} sorts seulement");
 }

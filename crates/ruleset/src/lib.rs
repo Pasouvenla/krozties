@@ -395,6 +395,9 @@ pub enum DamageModifier {
         critical_percent: Option<u32>,
         #[serde(default)]
         finaux: bool,
+        /// Sur les seules cibles dans l'aura du lanceur, voir [`AuraDef`].
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        in_aura: bool,
     },
     /// Adds to the characteristic driving each line, inside the first floor.
     Characteristic {
@@ -695,6 +698,14 @@ pub struct LineDef {
     /// Runification lancée sur soi : une rune par cible déclarée).
     #[serde(default)]
     pub every_target: bool,
+    /// La zone dit qui porte l'état, pas qui il frappe : chaque porteur ne prend que
+    /// le sien (le poison de la Distillation, posé en zone).
+    #[serde(default)]
+    pub par_porteur: bool,
+    /// La ligne frappe chaque ennemi dans l'aura du lanceur, sans perte, voir
+    /// [`AuraDef`].
+    #[serde(default)]
+    pub in_aura: bool,
     /// La ligne ne frappe qu'à ce nombre exact de charges, pour les paliers qui
     /// changent de largeur (la Flèche Dévorante du Crâ : 11-13, 23-27, 34-38) : un
     /// bonus décale une fourchette, il ne l'élargit pas.
@@ -969,7 +980,8 @@ pub enum BaseBonus {
     },
     /// `amount` par ennemi touché au-delà du premier, plafonné à `cap` crans (le
     /// Muspel du Forgelance : +12 par cran, Cumul 4). La fourchette de base correspond
-    /// à un ennemi touché. Résolu à la compilation depuis `Scenario::targets`.
+    /// à un ennemi touché. Résolu à la compilation, sur les ennemis dans la zone de la
+    /// ligne.
     PerExtraTarget {
         amount: i32,
         /// Combien de crans au plus. Quatre sur le Muspel.
@@ -1129,6 +1141,10 @@ pub enum Effect {
         /// dans la Bellaura et cumulable quatre fois.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         per_target_cap: Option<u8>,
+        /// Le gain n'a lieu que si la cible est dans l'aura du lanceur ; avec
+        /// `per_target_cap`, il compte les ennemis qui y sont. Voir [`AuraDef`].
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        in_aura: bool,
     },
     Consume {
         resource: String,
@@ -1508,7 +1524,31 @@ pub struct Ruleset {
     /// qu'elle change aux dégâts du lanceur.
     #[serde(default)]
     pub lineages: Vec<LineageDef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aura: Option<AuraDef>,
     pub spells: Vec<SpellDef>,
+}
+
+/// Un cercle autour du lanceur, où des effets lisent qui se tient : la Bellaura du
+/// Bellaphone. La rotation y compte toutes les cibles ; un combat, celles qui y sont.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AuraDef {
+    pub size: u8,
+    /// Sa taille tant qu'un compteur est là, le premier de la liste d'abord.
+    #[serde(default)]
+    pub sizes: Vec<AuraSize>,
+    /// Les sorts qui l'étendent à tout le terrain pour le tour.
+    #[serde(default)]
+    pub everywhere_after: Vec<String>,
+    /// Les sorts qui la donnent à leur cible jusqu'au tour suivant.
+    #[serde(default)]
+    pub given_by: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AuraSize {
+    pub resource: String,
+    pub size: u8,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

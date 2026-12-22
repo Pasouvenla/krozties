@@ -2695,6 +2695,7 @@ pub fn classes_json() -> Result<String, String> {
                                         percent,
                                         critical_percent,
                                         finaux,
+                                        in_aura: _,
                                     } => (
                                         // Deux statistiques s'écrivent ainsi :
                                         // les % finaux du lanceur, et les

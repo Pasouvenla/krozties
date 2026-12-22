@@ -973,8 +973,14 @@ trait Montants {
     fn detente(&self, moteur: &Engine, detente: &StateTrigger, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage;
     fn charge(&self, moteur: &Engine, charge: usize, impair: bool) -> Damage;
     fn poussees<'a>(&'a self, sort: &'a Spell) -> &'a [Poussee];
+    /// Une poussée de ce lancer vient de buter.
+    fn poussee(&self, _sort: &Spell, _degats: Damage) {}
     /// Un compteur que ce lancer ne fait pas monter.
     fn ferme(&self, _moteur: &Engine, _compteur: usize) -> bool {
+        false
+    }
+    /// Un gain de ce lancer, le `_effet`-ième de ses effets, qui n'a pas lieu.
+    fn sans_gain(&self, _effet: usize) -> bool {
         false
     }
     /// Une charge que ce lancer arme sur ce nœud.
@@ -1214,6 +1220,7 @@ impl Engine {
                 percent,
                 critical_percent,
                 finaux,
+                in_aura: _,
             } => Modifier::FinalMultiplier(
                 percent.known().copied().unwrap_or(100),
                 *critical_percent,
@@ -2765,7 +2772,7 @@ impl Engine {
             let bonus = self.dommages_poussee_en_plus(&node.res, spell.crit_rate);
             for (critere, degats, cases, percute) in poussees {
                 if critere.as_ref().is_none_or(|c| c.tient(&node.res)) {
-                    cast_damage += if bonus == 0 {
+                    let pris = if bonus == 0 {
                         *degats
                     } else {
                         Damage::from_int(i64::from(dofus_damage::degats_de_poussee(
@@ -2776,6 +2783,8 @@ impl Engine {
                             *percute,
                         )))
                     };
+                    montants.poussee(spell, pris);
+                    cast_damage += pris;
                     pousse = true;
                 }
             }
@@ -2794,7 +2803,7 @@ impl Engine {
         // droit.
         let mut procs: Vec<(String, Damage)> = Vec::new();
 
-        for eff in &spell.effects {
+        for (k, eff) in spell.effects.iter().enumerate() {
             match eff {
                 Eff::Damage => {
                     cast_damage += montants.lignes(self, spell, &next.res, odd);
@@ -2809,7 +2818,7 @@ impl Engine {
                     jusqu_a,
                     si_critique,
                 } => {
-                    if montants.ferme(self, *resource) {
+                    if montants.ferme(self, *resource) || montants.sans_gain(k) {
                         continue;
                     }
                     // Un gain de coup critique ne part que d'un lancer qui
@@ -5274,6 +5283,13 @@ fn compile_line(
     let mut while_resource = Vec::new();
     // Ce qui ne depend d'aucune ressource et se replie dans la fourchette.
     let mut fixe = 0i32;
+    let par_cible = if line.every_target {
+        vec![100; usize::from(cibles.nombre())]
+    } else {
+        taux_par_cible(line.area.as_ref(), cibles)
+    };
+    // Les ennemis dans la zone au-dela du premier.
+    let en_plus = |cap: u8| i32::from(cap).min(i32::try_from(par_cible.len()).unwrap_or(i32::MAX).saturating_sub(1).max(0));
     for b in &line.base_bonus {
         match b {
             BaseBonus::Steps {
@@ -5314,10 +5330,7 @@ fn compile_line(
                 amount,
                 cap,
                 critical_amount,
-            } => {
-                let crans = i32::from(cibles.nombre().saturating_sub(1)).min(i32::from(*cap));
-                fixe += magnitude(*amount, *critical_amount, crit_rate) * crans;
-            }
+            } => fixe += magnitude(*amount, *critical_amount, crit_rate) * en_plus(*cap),
             // Le produit se calcule ici, comme pour `PerExtraTarget`, mais il
             // ne se replie PAS dans la fourchette : il rejoint les termes lus a
             // chaque noeud de la recherche, pour ne compter que les tours ou la
@@ -5327,13 +5340,10 @@ fn compile_line(
                 amount,
                 cap,
                 critical_amount,
-            } => {
-                let crans = i32::from(cibles.nombre().saturating_sub(1)).min(i32::from(*cap));
-                while_resource.push((
-                    res_index[resource],
-                    magnitude(*amount, *critical_amount, crit_rate) * crans,
-                ));
-            }
+            } => while_resource.push((
+                res_index[resource],
+                magnitude(*amount, *critical_amount, crit_rate) * en_plus(*cap),
+            )),
             BaseBonus::WhileResource {
                 resource,
                 amount,
@@ -5379,11 +5389,7 @@ fn compile_line(
             .iter()
             .map(|r| res_index[r])
             .collect(),
-        par_cible: if line.every_target {
-            vec![100; usize::from(cibles.nombre())]
-        } else {
-            taux_par_cible(line.area.as_ref(), cibles)
-        },
+        par_cible,
         active_at: line
             .active_at
             .as_ref()
@@ -5482,6 +5488,7 @@ fn compile_effect(
             on_critical,
             // Multiplié dans `compile_spell`, qui seul connaît les cibles.
             per_target_cap: _,
+            in_aura: _,
         } => Eff::Gain {
             resource: res_index[resource],
             // Remplacé par la taille de la zone dans `compile_spell`, qui seul

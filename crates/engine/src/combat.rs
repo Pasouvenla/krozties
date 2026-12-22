@@ -176,6 +176,18 @@ struct ParEnnemiTouche {
     touches: u8,
 }
 
+/// Un bonus par ennemi au-delà du premier que compte un état : ce ne sont pas les
+/// ennemis du lancer, mais ceux que cet état a frappés depuis le précédent.
+#[derive(Clone)]
+struct ParFrappe {
+    /// Le compteur du lanceur qui ouvre le bonus.
+    compteur: usize,
+    etat: usize,
+    frappes: usize,
+    /// Le compte du lancer qui a posé l'état de chaque ennemi, que ses frappes gardent.
+    figees: Vec<usize>,
+}
+
 pub struct Combat<'r> {
     regles: &'r Ruleset,
     build: Build,
@@ -188,6 +200,7 @@ pub struct Combat<'r> {
     /// Les compteurs qui comptent des ennemis : un par ennemi qui le porte.
     denombre: u32,
     par_ennemi: Vec<ParEnnemiTouche>,
+    par_frappe: Vec<ParFrappe>,
     moteurs: RefCell<HashMap<(u8, bool, u8), Rc<Engine>>>,
     /// Le tour en cours, ou celui qui va s'ouvrir, à partir de zéro.
     tour: u8,
@@ -198,6 +211,10 @@ pub struct Combat<'r> {
     /// Un par ennemi, puis celui d'un lancer qui ne touche personne.
     suivis: Vec<Suivi>,
     au_sol: Vec<AuSol>,
+    /// L'aura couvre tout le terrain jusqu'au tour suivant.
+    aura_partout: bool,
+    /// L'ennemi qui porte l'aura jusqu'au tour suivant.
+    aura_sur: Option<usize>,
 }
 
 /// La mêlée, à une case ou moins.
@@ -276,6 +293,30 @@ impl<'r> Combat<'r> {
                 _ => None,
             })
             .collect();
+        let rang = |id: &str| regles.resources.iter().position(|r| r.id == id);
+        let par_frappe = sorts
+            .iter()
+            .filter_map(|s| {
+                let compteur = s.lines.iter().flat_map(|l| &l.base_bonus).find_map(|b| match b {
+                    BaseBonus::PerExtraTargetWhile { resource, .. } => rang(resource),
+                    _ => None,
+                })?;
+                let etat = s.effects.iter().find_map(|e| match e {
+                    Effect::Gain { resource, .. } => rang(resource).filter(|&r| {
+                        let def = &regles.resources[r];
+                        def.scope == Scope::Target
+                            && def.while_present.iter().any(|w| matches!(w.trigger, StateTriggerDef::TurnStart))
+                    }),
+                    _ => None,
+                })?;
+                Some(ParFrappe {
+                    compteur,
+                    etat,
+                    frappes: 0,
+                    figees: vec![0; ennemis.len()],
+                })
+            })
+            .collect();
         let mut combat = Combat {
             regles,
             build,
@@ -285,6 +326,7 @@ impl<'r> Combat<'r> {
             a_la_cible: masque(&|r| r.scope == Scope::Target),
             denombre: masque(&|r| r.capped_by_targets),
             par_ennemi,
+            par_frappe,
             moteurs: RefCell::new(HashMap::new()),
             tour: 0,
             ouvert: false,
@@ -293,9 +335,12 @@ impl<'r> Combat<'r> {
             pm_depenses: 0,
             suivis: Vec::new(),
             au_sol: Vec::new(),
+            aura_partout: false,
+            aura_sur: None,
         };
         let moteur = combat.moteur(1, Reach::Ranged)?;
         debug_assert_eq!(moteur.spells.len(), combat.sorts.len());
+        debug_assert!(moteur.spells.iter().zip(&combat.sorts).all(|(s, def)| s.effects.len() == def.effects.len()));
         debug_assert_eq!(moteur.schedules.len(), combat.charges.len());
         let etat = moteur.initial_state();
         combat.suivis = vec![
@@ -394,6 +439,32 @@ impl<'r> Combat<'r> {
         self.ennemis.iter().position(|e| e.present && e.case == case)
     }
 
+    /// Le rayon de l'aura du lanceur, quand sa classe en a une.
+    pub fn aura(&self) -> Option<u8> {
+        let aura = self.regles.aura.as_ref()?;
+        let res = &self.suivis[self.personne()].noeud.res;
+        let tient = |id: &str| self.regles.resources.iter().position(|r| r.id == id).is_some_and(|r| res[r] > 0);
+        Some(if self.aura_partout {
+            u8::MAX
+        } else {
+            aura.sizes.iter().find(|t| tient(&t.resource)).map_or(aura.size, |t| t.size)
+        })
+    }
+
+    /// La case autour de laquelle est l'aura : le lanceur, ou l'ennemi à qui il l'a
+    /// donnée.
+    pub fn centre_de_l_aura(&self) -> Case {
+        self.aura_sur
+            .filter(|&e| self.ennemis[e].present)
+            .map_or(self.lanceur, |e| self.ennemis[e].case)
+    }
+
+    /// Un ennemi que l'aura du lanceur couvre ; tous, pour une classe sans aura.
+    pub fn dans_l_aura(&self, ennemi: usize) -> bool {
+        let e = &self.ennemis[ennemi];
+        e.present && self.aura().is_none_or(|rayon| self.centre_de_l_aura().distance(e.case) <= u16::from(rayon))
+    }
+
     // -- le tour ---------------------------------------------------------------
 
     /// Le tour en cours ou à venir, à partir de un.
@@ -421,14 +492,21 @@ impl<'r> Combat<'r> {
             return Err(Refus::HorsDuTour);
         }
         self.pm_depenses = 0;
+        self.aura_partout = false;
+        self.aura_sur = None;
         let impair = self.impair();
         let mut coups = Vec::new();
+        let mut frappent: Vec<usize> = Vec::new();
         for i in 0..self.suivis.len() {
             let portee = self.portee_de(i);
             let moteur = self.moteur(1, portee)?;
             let montants = self.montants(&moteur, i, None, Vec::new(), None);
             let (_, etat) = moteur.ouvrir_le_tour(&montants, &self.suivis[i].etat, impair);
             let relevees = montants.releve.into_inner();
+            frappent.extend(relevees.iter().filter_map(|r| match r {
+                Relevee::Etat { etat, .. } => Some(*etat),
+                _ => None,
+            }));
             coups.extend(self.coups_releves(relevees, i, impair)?);
             self.suivis[i] = Suivi {
                 etat,
@@ -445,6 +523,11 @@ impl<'r> Combat<'r> {
         }
         self.ouvert = true;
         self.compter_les_porteurs();
+        let personne = self.personne();
+        for p in &mut self.par_frappe {
+            let deja = if self.suivis[personne].noeud.res[p.compteur] > 0 { p.frappes } else { 0 };
+            p.frappes = deja + frappent.iter().filter(|&&e| e == p.etat).count();
+        }
         Ok(coups)
     }
 
@@ -506,7 +589,8 @@ impl<'r> Combat<'r> {
                 lancer.touches.push(b.ennemi);
             }
         }
-        let moteur = self.moteur(lancer.touches.len(), self.portee_de(lancer.pilote))?;
+        let combien = self.ennemis_comptes(i, &lancer);
+        let moteur = self.moteur(combien, self.portee_de(lancer.pilote))?;
         let cout = self.cout_permis(&moteur, i, &lancer)?;
         let impair = self.impair();
         for p in &mut self.par_ennemi {
@@ -548,6 +632,21 @@ impl<'r> Combat<'r> {
         if let Some(cible) = lancer.compte_pour {
             self.suivis[cible].lances[i] += 1;
         }
+        for p in &mut self.par_frappe {
+            if moteur.spells[i].effects.iter().any(|e| matches!(e, Eff::Gain { resource, .. } if *resource == p.etat)) {
+                p.frappes = 0;
+                for &e in &lancer.touches {
+                    p.figees[e] = combien;
+                }
+            }
+        }
+        if let Some(aura) = &self.regles.aura {
+            let id = &self.sorts[i].id;
+            self.aura_partout |= aura.everywhere_after.contains(id);
+            if aura.given_by.contains(id) {
+                self.aura_sur = lancer.vise;
+            }
+        }
         for charge in posees {
             self.au_sol.push(AuSol {
                 charge,
@@ -564,6 +663,28 @@ impl<'r> Combat<'r> {
             touches: lancer.touches,
             coups,
         })
+    }
+
+    /// Combien d'ennemis comptent les bonus de ce lancer.
+    fn ennemis_comptes(&self, i: usize, lancer: &Visee) -> usize {
+        let lit = |b: &BaseBonus, compteur: usize| {
+            matches!(b, BaseBonus::PerExtraTargetWhile { resource, .. } if *resource == self.regles.resources[compteur].id)
+        };
+        let dans_l_aura = |e: &Effect| matches!(e, Effect::Gain { in_aura: true, per_target_cap: Some(_), .. });
+        if self.sorts[i].effects.iter().any(dans_l_aura) {
+            return self.combien_dans_l_aura();
+        }
+        self.par_frappe
+            .iter()
+            .find(|p| {
+                self.suivis[self.personne()].noeud.res[p.compteur] > 0
+                    && self.sorts[i].lines.iter().flat_map(|l| &l.base_bonus).any(|b| lit(b, p.compteur))
+            })
+            .map_or(lancer.touches.len(), |p| p.frappes)
+    }
+
+    fn combien_dans_l_aura(&self) -> usize {
+        (0..self.ennemis.len()).filter(|&e| self.dans_l_aura(e)).count()
     }
 
     /// Qui un lancer sur cette case atteint, ligne par ligne.
@@ -613,6 +734,8 @@ impl<'r> Combat<'r> {
             .map(|l| {
                 if l.rebound_within.is_some() {
                     Vec::new()
+                } else if l.par_porteur {
+                    sur_la_case()
                 } else if let Some(c) = self.denombre_par(l) {
                     // Une frappe par ennemi qui porte ce que la ligne compte.
                     presents
@@ -620,8 +743,9 @@ impl<'r> Combat<'r> {
                         .filter(|&&e| self.suivis[e].noeud.res[c] > 0)
                         .map(|&e| (e, 100))
                         .collect()
-                } else if l.every_target {
+                } else if l.every_target || l.in_aura {
                     let mut tous: Vec<usize> = presents.clone();
+                    tous.retain(|&e| !l.in_aura || self.dans_l_aura(e));
                     tous.sort_by_key(|&e| (visee.distance(self.ennemis[e].case), e));
                     tous.into_iter().map(|e| (e, 100)).collect()
                 } else {
@@ -786,6 +910,7 @@ impl<'r> Combat<'r> {
             combat: self,
             suivi,
             present,
+            sort: lancer.map(|(i, _)| i),
             vise: lancer.is_some_and(|(_, l)| l.vise == Some(suivi) || (l.vise.is_none() && l.pilote == suivi)),
             taux: lancer.map_or_else(Vec::new, |(_, l)| {
                 l.lignes
@@ -823,12 +948,20 @@ impl<'r> Combat<'r> {
     }
 
     /// Les compteurs du moteur, chaque bonus par ennemi touché au nombre du lancer
-    /// qui l'a donné.
-    fn compteurs_du_moment<'m>(&self, moteur: &'m Engine) -> std::borrow::Cow<'m, [Resource]> {
-        if self.par_ennemi.is_empty() {
+    /// qui l'a donné, et sans ceux de l'aura sur un ennemi qui n'y est pas.
+    fn compteurs_du_moment<'m>(&self, moteur: &'m Engine, ennemi: usize) -> std::borrow::Cow<'m, [Resource]> {
+        let hors_de_l_aura = !self.dans_l_aura(ennemi);
+        if self.par_ennemi.is_empty() && !hors_de_l_aura {
             return std::borrow::Cow::Borrowed(&moteur.resources);
         }
         let mut compteurs = moteur.resources.clone();
+        if hors_de_l_aura {
+            for (c, def) in compteurs.iter_mut().zip(&self.regles.resources) {
+                let mut defs = def.modifies_damage.iter();
+                c.modifiers
+                    .retain(|_| !matches!(defs.next(), Some(DamageModifier::FinalMultiplier { in_aura: true, .. })));
+            }
+        }
         for p in &self.par_ennemi {
             let defs = &self.regles.resources[p.compteur].modifies_damage;
             for (m, def) in compteurs[p.compteur].modifiers.iter_mut().zip(defs) {
@@ -858,7 +991,7 @@ impl<'r> Combat<'r> {
         let mult = self
             .multiplicateur(impair)
             .and(FinalMultiplier::for_cast(&self.build.profile, &e.resistance, contexte));
-        let compteurs = self.compteurs_du_moment(moteur);
+        let compteurs = self.compteurs_du_moment(moteur, ennemi);
         let taux_critique = taux_sous_les_etats(frappe.critique, frappe.critique_modifiable, &frappe.res, &compteurs);
         let etats = sous_les_etats(
             taux_critique,
@@ -942,7 +1075,10 @@ impl<'r> Combat<'r> {
         let def = &self.regles.resources[etat].while_present[effet];
         let centre = self.ennemis[porteur].case;
         let atteintes = self.atteintes(&def.lines, self.lanceur, centre, false);
-        let combien = atteintes.iter().map(Vec::len).max().unwrap_or(1);
+        let combien = match self.par_frappe.iter().find(|p| p.etat == etat) {
+            Some(p) => p.figees[porteur],
+            None => atteintes.iter().map(Vec::len).max().unwrap_or(1),
+        };
         let moteur = self.moteur(combien, Reach::Ranged)?;
         let Some(detente) = moteur.state_triggers.iter().find(|t| t.state == etat && t.effect == effet) else {
             return Ok(Vec::new());
@@ -1165,6 +1301,7 @@ struct SurUnEnnemi<'c, 'r> {
     combat: &'c Combat<'r>,
     suivi: usize,
     present: bool,
+    sort: Option<usize>,
     /// Ce suivi est-il la cible visée.
     vise: bool,
     taux: Vec<Option<(usize, u32)>>,
@@ -1184,8 +1321,7 @@ impl Montants for SurUnEnnemi<'_, '_> {
         // Une ligne qui frappe chaque porteur d'un compteur d'ennemis le lit à leur
         // nombre, et n'en frappe qu'un ici.
         let mut res = *res;
-        let i = moteur.spells.iter().position(|s| std::ptr::eq(s, sort));
-        let denombre = i.and_then(|i| combat.sorts[i].lines.iter().find_map(|l| combat.denombre_par(l)));
+        let denombre = self.sort.and_then(|i| combat.sorts[i].lines.iter().find_map(|l| combat.denombre_par(l)));
         if let Some(c) = denombre {
             res[c] = combat.suivis[combat.personne()].noeud.res[c];
         }
@@ -1234,15 +1370,39 @@ impl Montants for SurUnEnnemi<'_, '_> {
         &self.poussees
     }
 
+    fn poussee(&self, sort: &Spell, degats: Damage) {
+        if self.present {
+            let points = degats.round();
+            self.releve.borrow_mut().push(Relevee::Coup(Coup {
+                ennemi: self.suivi,
+                source: sort.id.clone(),
+                origine: Origine::Poussee,
+                degats,
+                normal: (points, points),
+                critique: None,
+            }));
+        }
+    }
+
     fn ferme(&self, _: &Engine, compteur: usize) -> bool {
         let combat = self.combat;
         let bit = 1u32 << compteur;
         if combat.a_la_cible & bit == 0 {
             return combat.denombre & bit != 0;
         }
-        // Un compteur de la cible ne monte que sur un ennemi, et un état à cible
-        // unique que sur celui qui est visé.
-        self.suivi == combat.personne() || (combat.regles.resources[compteur].une_cible && !self.vise)
+        // Un compteur de la cible ne monte que sur un ennemi.
+        self.suivi == combat.personne()
+    }
+
+    fn sans_gain(&self, effet: usize) -> bool {
+        let combat = self.combat;
+        match self.sort.map(|i| &combat.sorts[i].effects[effet]) {
+            Some(Effect::Gain { in_aura: true, per_target_cap: Some(_), .. }) => combat.combien_dans_l_aura() == 0,
+            Some(Effect::Gain { in_aura: true, .. }) => {
+                self.suivi == combat.personne() || !combat.dans_l_aura(self.suivi)
+            }
+            _ => false,
+        }
     }
 
     fn arme(&self, _: &Engine, charge: usize) -> bool {
