@@ -121,3 +121,16 @@ fn la_varappe_fait_porter_deux_fois_la_meme_cible() {
     assert!(karchams[1] > varappe, "le second Karcham suit la Varappe : {seq:?}");
     assert!(avec.total.as_f64() > sans.total.as_f64(), "{} contre {}", avec.total.as_f64(), sans.total.as_f64());
 }
+
+/// Le Téléfrag donne au Régulateur un lancer de plus par tour, pas par cible : un
+/// seul sur un ennemi, deux sur deux.
+#[test]
+fn le_second_regulateur_demande_une_autre_cible() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    let mut rs = Ruleset::load(format!("{root}/data/rulesets/xelor.yaml")).unwrap_or_else(|e| panic!("{e}"));
+    rs.merge_snapshot(&Snapshot::load(format!("{root}/data/snapshots/breed-5.json")).unwrap());
+    for (cibles, attendus) in [(1, 1), (2, 2)] {
+        let sol = moteur(&rs, &["frappe_de_xelor", "regulateur"], 14, cibles).solve();
+        assert_eq!(combien(&sol, "regulateur"), attendus, "{cibles} cible(s) : {:?}", lances(&sol));
+    }
+}

@@ -128,16 +128,18 @@ def zone_cells(forme: str, r: int, p2: int = 0) -> int | None:
     if forme == "C":
         # Sans ce qui est plus pres que `p2` : le centre des que `p2` vaut un.
         return 1 + 2 * r * (r + 1) - (1 + 2 * (p2 - 1) * p2 if p2 else 0)
-    if forme in ("-", "L"):
-        return max(r, 1)
-    if forme in ("T", "U"):
+    if forme in ("L", "/"):
+        # La case visee, puis `r` cases derriere elle.
+        return max(r - p2, 0) + 1
+    if forme in ("T", "-", "U"):
         return 1 + 2 * r
     if forme == "O":
         return max(4 * r, 1)
     if forme == "G":
         return (2 * r + 1) ** 2
     if forme == "W":
-        return (2 * r + 1) ** 2 - 4 if r else 1
+        # Un carre prive de ses deux diagonales.
+        return (2 * r + 1) ** 2 - (4 * r + 1)
     if forme == "R":
         return (2 * r + 1) * (p2 + 1)
     if forme == "V":
@@ -147,9 +149,9 @@ def zone_cells(forme: str, r: int, p2: int = 0) -> int | None:
     if forme == "F":
         return 3 * (r + 1) + 1
     if forme in ("X", "+", "Q", "#"):
-        # Quatre bras, de `p2` a `r` cases de l'impact, l'impact compris quand
-        # `p2` vaut zero.
-        return 4 * max(r - max(p2, 1) + 1, 0) + (1 if p2 == 0 else 0)
+        # Quatre bras, de `p2` a `r` cases de l'impact. `X` et `+` ont l'impact
+        # quand `p2` vaut zero, `Q` et `#` jamais.
+        return 4 * max(r - max(p2, 1) + 1, 0) + (1 if p2 == 0 and forme in ("X", "+") else 0)
     # `l`, du lanceur a la case visee, se borne a la portee du sort.
     return None
 

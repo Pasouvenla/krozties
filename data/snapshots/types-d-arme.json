@@ -167,7 +167,7 @@
         "shape": "L",
         "size": 3,
         "size2": 0,
-        "cells": 3,
+        "cells": 4,
         "falloff_percent": 10,
         "falloff_steps": 3
       }
