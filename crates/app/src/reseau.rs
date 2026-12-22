@@ -21,6 +21,7 @@ use crate::solve::{load_ruleset, resolve_build, snapshot_for};
 use dofus_build::BuildInput;
 use dofus_damage::{CastContext, DamageProfile, Delivery, Element, FinalMultiplier, Reach, Resistance, SpellLine};
 use dofus_engine::Case;
+use dofus_grid::deplacement::{direction, file, trajet, Arret, Pas, Trajet};
 use dofus_ruleset::snapshot::{Level, Spell as SpellSnap};
 
 /// Un piège posé : le sort, la case où il tombe, et le tour où il est lancé.
@@ -2719,8 +2720,8 @@ pub enum Etape {
         arretee_par_piege: bool,
     },
     /// Les dommages de poussée d'une poussée qui a buté, sur l'entité poussée,
-    /// ou sur celle qu'elle a percutée (`percutee`, divisés par huit). Sans
-    /// piège, c'est le sort de déclenchement qui a poussé.
+    /// ou sur l'une de la file qu'elle a percutée (`percutee`). Sans piège, c'est
+    /// le sort de déclenchement qui a poussé.
     Poussee {
         piege: Option<usize>,
         entite: usize,
@@ -2962,22 +2963,22 @@ impl Resolution<'_> {
         match (mouvement, lanceur, self.sram) {
             (Mouvement::Pousse(voulu) | Mouvement::Attire(voulu) | Mouvement::JusquA(voulu), Some(l), _) => {
                 let sens: i8 = if matches!(mouvement, Mouvement::Attire(_)) { -1 } else { 1 };
-                let t = trajet(depart, l, depart, sens, voulu, &self.barrees(0), &self.zones_posees());
-                self.positions[0] = t.vers;
-                let arretee_par_piege = t.arretee_par_piege(voulu);
+                let g = glisser(depart, l, depart, sens, voulu, &self.barrees(0), &self.zones_posees());
+                self.positions[0] = g.vers;
+                let arretee_par_piege = g.arretee_par_piege();
                 self.trace.push(Etape::Amene {
                     de: depart,
-                    vers: t.vers,
+                    vers: g.vers,
                     voulu,
-                    fait: t.fait,
+                    fait: g.fait,
                     sens,
                     arretee_par_piege,
                 });
                 // Peur ne fait pas de dommages de poussée.
-                if matches!(mouvement, Mouvement::Pousse(_)) && t.restantes > 0 && !arretee_par_piege {
-                    self.dommages_de_poussee(None, 0, t.restantes, t.devant);
+                if matches!(mouvement, Mouvement::Pousse(_)) {
+                    self.dommages_de_poussee(None, 0, &g);
                 }
-                t.croisees.into_iter().flat_map(|c| self.declencher(c)).collect()
+                g.trajet.cases.into_iter().flat_map(|c| self.declencher(c)).collect()
             }
             (Mouvement::Echange, Some(l), Some(s)) => {
                 // ⚠️ À vérifier en jeu : la cible amenée par échange déclenche
@@ -3066,58 +3067,54 @@ impl Resolution<'_> {
             return Vec::new();
         };
         let de = self.positions[entite];
-        let t = trajet(de, p.centre, depuis, d.sens, d.distance, &self.barrees(entite), &self.zones_posees());
-        self.positions[entite] = t.vers;
-        let arretee_par_piege = t.arretee_par_piege(d.distance);
+        let g = glisser(de, p.centre, depuis, d.sens, d.distance, &self.barrees(entite), &self.zones_posees());
+        self.positions[entite] = g.vers;
+        let arretee_par_piege = g.arretee_par_piege();
         self.trace.push(Etape::Deplace {
             piege,
             entite,
             de,
-            vers: t.vers,
+            vers: g.vers,
             voulu: d.distance,
-            fait: t.fait,
+            fait: g.fait,
             arretee_par_piege,
         });
-        // Une poussée qui bute sur un obstacle ou une entité frappe ; une
-        // attirance ou une poussée qu'un piège arrête, non.
-        if d.sens > 0 && t.restantes > 0 && !arretee_par_piege {
-            self.dommages_de_poussee(Some(piege), entite, t.restantes, t.devant);
+        // Une attirance ne frappe jamais.
+        if d.sens > 0 {
+            self.dommages_de_poussee(Some(piege), entite, &g);
         }
-        t.croisees.into_iter().flat_map(|c| self.declencher(c)).collect()
+        g.trajet.cases.into_iter().flat_map(|c| self.declencher(c)).collect()
     }
 
-    /// Les dommages de poussée d'une poussée qui a buté, pour `cases` cases
-    /// manquées : sur l'entité poussée, puis, divisés par huit, sur celle
-    /// qu'elle a percutée en `devant`.
-    fn dommages_de_poussee(&mut self, piege: Option<usize>, entite: usize, cases: i32, devant: Option<Case>) {
-        let poussee = self.terrain.poussee;
-        let formule = |percutee| {
-            i64::from(dofus_damage::degats_de_poussee(
-                poussee.niveau,
-                poussee.do_poussee,
-                0,
-                cases,
-                percutee,
-            ))
+    /// Les dommages d'une poussée qu'un obstacle ou une entité arrête, pour les
+    /// cases qu'elle n'a pas faites : sur l'entité poussée, puis sur la file
+    /// qu'elle percute, chacune prenant la moitié de la précédente. Un piège qui
+    /// arrête n'en fait pas.
+    fn dommages_de_poussee(&mut self, piege: Option<usize>, entite: usize, g: &Glissade) {
+        let Some(pas) = g.pas.filter(|_| g.trajet.arret == Arret::Barre) else {
+            return;
         };
-        if subit_la_poussee(self.camps[entite]) {
-            self.trace.push(Etape::Poussee {
-                piege,
-                entite,
-                cases,
-                percutee: false,
-                degats: formule(false),
-            });
-        }
-        let percutee = devant.and_then(|c| (0..self.positions.len()).find(|&j| j != entite && self.positions[j] == c));
-        if let Some(autre) = percutee.filter(|&a| subit_la_poussee(self.camps[a])) {
-            self.trace.push(Etape::Poussee {
-                piege,
-                entite: autre,
-                cases,
-                percutee: true,
-                degats: formule(true),
-            });
+        let cases = g.trajet.restantes;
+        let percutees = file(g.vers, pas, cases, |c| {
+            (0..self.positions.len()).find(|&j| j != entite && self.positions[j] == c)
+        });
+        let poussee = self.terrain.poussee;
+        for (rang, qui) in (0u8..).zip(std::iter::once(entite).chain(percutees)) {
+            if subit_la_poussee(self.camps[qui]) {
+                self.trace.push(Etape::Poussee {
+                    piege,
+                    entite: qui,
+                    cases,
+                    percutee: rang > 0,
+                    degats: i64::from(dofus_damage::degats_de_poussee(
+                        poussee.niveau,
+                        poussee.do_poussee,
+                        0,
+                        cases,
+                        rang,
+                    )),
+                });
+            }
         }
     }
 
@@ -3149,25 +3146,19 @@ impl Resolution<'_> {
 }
 
 /// Ce qu'un déplacement a fait.
-struct Trajet {
+struct Glissade {
+    /// Sa direction ; aucune pour une cible qui se tenait sur le centre.
+    pas: Option<Pas>,
     vers: Case,
     /// La distance parcourue, en cases, comme le sort l'annonce.
     fait: i32,
-    /// Les cases traversées, dans l'ordre.
-    croisees: Vec<Case>,
-    /// Arrêté en entrant dans la zone d'un piège encore posé.
-    par_piege: bool,
-    /// Ce qui reste à parcourir quand le chemin est barré, en cases : deux par
-    /// pas diagonal.
-    restantes: i32,
-    /// La case qui barre le chemin.
-    devant: Option<Case>,
+    trajet: Trajet,
 }
 
-impl Trajet {
+impl Glissade {
     /// Un piège n'a arrêté le déplacement que s'il l'a raccourci.
-    fn arretee_par_piege(&self, voulu: i32) -> bool {
-        self.par_piege && self.fait < voulu
+    fn arretee_par_piege(&self) -> bool {
+        self.trajet.arret == Arret::Retenu && self.trajet.restantes > 0
     }
 }
 
@@ -3180,13 +3171,9 @@ impl Trajet {
 /// impulsions s'additionnent. Une cible qui se tenait sur le centre n'a pas de
 /// direction et ne bouge pas.
 ///
-/// ⚠️ À écarts égaux, le déplacement est diagonal (l'Insidieux attire en
-/// diagonale) : un pas couvre deux cases, et les deux cases d'angle doivent
-/// être libres. Sinon il suit l'axe du plus grand écart.
-///
 /// La cible entre dans une case piégée puis s'y arrête ; devant ce qui barre le
 /// chemin, elle s'arrête sans y entrer.
-fn trajet(
+fn glisser(
     position: Case,
     centre: Case,
     depuis: Case,
@@ -3194,53 +3181,18 @@ fn trajet(
     distance: i32,
     barrees: &[Case],
     pieges_poses: &[Case],
-) -> Trajet {
-    let mut t = Trajet {
-        vers: position,
-        fait: 0,
-        croisees: Vec::new(),
-        par_piege: false,
-        restantes: 0,
-        devant: None,
+) -> Glissade {
+    let pas = direction(centre, depuis).map(|(x, y)| if sens < 0 { (-x, -y) } else { (x, y) });
+    let trajet = match pas {
+        Some(pas) => trajet(position, pas, distance, |c| !barrees.contains(&c), |c| pieges_poses.contains(&c)),
+        None => Trajet { cases: Vec::new(), arret: Arret::AuBout, restantes: 0 },
     };
-    let (dx, dy) = (depuis.x - centre.x, depuis.y - centre.y);
-    if dx == 0 && dy == 0 {
-        return t;
-    }
-    let diagonal = dx.abs() == dy.abs();
-    let (mut ux, mut uy) = if diagonal {
-        (dx.signum(), dy.signum())
-    } else if dx.abs() > dy.abs() {
-        (dx.signum(), 0)
-    } else {
-        (0, dy.signum())
+    let fait = match pas {
+        None => 0,
+        Some(_) if trajet.restantes == 0 => distance.max(0),
+        Some((x, y)) => trajet.cases.len() as i32 * if x != 0 && y != 0 { 2 } else { 1 },
     };
-    if sens < 0 {
-        (ux, uy) = (-ux, -uy);
-    }
-    let distance = distance.max(0);
-    let largeur = if diagonal { 2 } else { 1 };
-    let pas_voulus = (distance + largeur - 1) / largeur;
-    let libre = |c: Case| !barrees.contains(&c);
-    while (t.croisees.len() as i32) < pas_voulus {
-        let ici = t.vers;
-        let suivante = Case::new(ici.x + ux, ici.y + uy);
-        let angles_libres = !diagonal || (libre(Case::new(suivante.x, ici.y)) && libre(Case::new(ici.x, suivante.y)));
-        if !libre(suivante) || !angles_libres {
-            t.devant = Some(suivante);
-            break;
-        }
-        t.vers = suivante;
-        t.croisees.push(suivante);
-        if pieges_poses.contains(&suivante) {
-            t.par_piege = true;
-            break;
-        }
-    }
-    let faits = t.croisees.len() as i32;
-    t.fait = if faits == pas_voulus { distance } else { faits * largeur };
-    t.restantes = (pas_voulus - faits) * largeur;
-    t
+    Glissade { pas, vers: trajet.arrivee(position), fait, trajet }
 }
 
 #[cfg(test)]
@@ -3844,11 +3796,11 @@ mod tests {
         }
     }
 
-    /// L'entité percutée prend la même formule divisée par huit, si c'est un
-    /// ennemi : un allié ou le Sram ne prennent rien, comme pour les dégâts de
-    /// piège.
+    /// L'entité percutée prend la moitié, celle collée derrière elle le quart, si ce
+    /// sont des ennemis : un allié ou le Sram ne prennent rien, comme pour les dégâts
+    /// de piège, mais comptent dans la file.
     #[test]
-    fn l_entite_percutee_prend_la_moitie() {
+    fn la_file_percutee_prend_de_moitie_en_moitie() {
         let mut r = requete(&[("piege_repulsif", (2, 0))]);
         r.entree = Some((3, 0));
         r.ennemis = vec![(4, 0)];
@@ -3868,6 +3820,16 @@ mod tests {
         let poussee = etapes(&c, "poussee");
         assert_eq!(poussee.len(), 1, "l'allié percuté ne prend rien : {poussee:?}");
         assert_eq!(poussee[0]["entite"], 0);
+
+        // L'ennemi derrière l'allié garde son rang ; le suivant est au-delà des deux
+        // cases de la poussée.
+        let mut r = requete(&[("piege_repulsif", (2, 0))]);
+        r.entree = Some((3, 0));
+        r.allies = vec![(4, 0)];
+        r.ennemis = vec![(5, 0), (6, 0)];
+        let c = reseau(&r)["chaine"].clone();
+        let degats: Vec<i64> = etapes(&c, "poussee").iter().map(|e| e["degats"][0].as_i64().unwrap()).collect();
+        assert_eq!(degats, vec![66, 16]);
     }
 
     /// Un piège ne part qu'une fois : c'est ce qui borne une chaîne, sans quoi un

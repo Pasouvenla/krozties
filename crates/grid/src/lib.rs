@@ -238,6 +238,7 @@ pub fn crans_de_perte(
     rang.saturating_sub(premier)
 }
 
+pub mod deplacement;
 /// Le tir : placer le lanceur et les cibles, et dire qui est touché.
 pub mod tir;
 pub mod vue;

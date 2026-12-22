@@ -132,6 +132,35 @@ def test_effets_reels_et_sous_sorts() -> None:
     assert len(texte.splitlines()) == 7, "une ligne par sort et par sous-sort"
 
 
+def test_deplacements() -> None:
+    def avec(e, **champs):
+        e.update(champs)
+        return e
+
+    # 901 pose l'etat 77 sur sa cible, puis repousse qui le porte.
+    sous = {"spellId": 901, "grade": 2, "effects": {"Array": [
+        avec(effet(950, 0, 0), value=77, duration=1), avec(effet(950, 0, 0), value=88),
+        effet(5, 3, 1, cible="a,A,E77"), effet(1160, 901, 2), effet(99, 5, 6)]}}
+    brut = {"spellId": 900, "grade": 1, "range": 4, "effects": {"Array": [
+        avec(effet(5, 2, 0), m_flags=16),
+        effet(6, 1, 0, cible="a,A,*E12"),
+        avec(effet(5, 4, 0), delay=1), avec(effet(5, 4, 0), triggers="PD"), effet(5, 4, 0, cible="J,A"),
+        avec(effet(4, 0, 0, cible="C"), random=50),
+        effet(1160, 901, 2, forme=ord("C"), p1=2), effet(1160, 902, 1)]}}
+    jeu = FauxJeu([sous, {"spellId": 902, "grade": 1, "effects": {"Array": [effet(99, 1, 2)]}}])
+    trouves = m.deplacements_des_sorts(jeu, {900: [{"grade": 0, "effects": {"Array": []}}, brut], 903: []}, {12})
+    assert list(trouves) == [900]
+    un_a_un = [(e["id"], e["target"], e.get("dice_num"), e.get("random")) for e in trouves[900]]
+    assert un_a_un == [(6, "a,A,*E12", 1, None), (4, "C", 0, 50), (1160, "A", None, None)], \
+        "ni infobulle, ni delai, ni declencheur, ni effet reserve, ni sous-sort qui ne deplace pas"
+    relais = trouves[900][2]
+    assert relais["zone"] == {"shape": "C", "size": 2, "size2": 0}
+    assert [(e["id"], e.get("value"), e.get("dice_side")) for e in relais["moves"]] == [(950, 77, None), (5, None, 1)], \
+        "le seul etat qu'un deplacement lit, une fois dans la boucle"
+    assert [x["id"] for x in m.deplacements_des_sorts(jeu, {900: [brut]}, {77})[900][2]["moves"]] == [5], \
+        "un etat que suit un compteur n'est pas pose ici"
+
+
 def test_paire_rangee_ailleurs() -> None:
     class Jeu:
         sorts = {7: {"id": 7, "nameId": 1, "descriptionId": 2, "iconId": 70},
@@ -160,5 +189,6 @@ if __name__ == "__main__":
     test_lecture_des_niveaux()
     test_relecture_des_textes()
     test_effets_reels_et_sous_sorts()
+    test_deplacements()
     test_paire_rangee_ailleurs()
     print("import_jeu : tout passe")

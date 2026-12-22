@@ -679,6 +679,52 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "a,E256",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 6,
+              "target": "a,A",
+              "zone": {
+                "shape": "C",
+                "size": 3,
+                "size2": 1
+              },
+              "dice_num": 2,
+              "dice_side": 0
+            }
+          ]
+        },
+        {
+          "id": 1160,
+          "target": "c",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 6,
+              "target": "a,A",
+              "zone": {
+                "shape": "C",
+                "size": 3,
+                "size2": 1
+              },
+              "dice_num": 2,
+              "dice_side": 0
+            }
+          ]
+        }
       ]
     },
     {

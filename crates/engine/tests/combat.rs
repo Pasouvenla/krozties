@@ -472,19 +472,52 @@ fn une_poussee_qui_bute_donne_son_propre_coup() {
     for (classe, breed) in CLASSES {
         let rs = regles(classe, *breed);
         for sort in rs.spells.iter().filter(|s| s.pushes.iter().any(|p| p.caster.is_none())) {
-            let ennemis = [Case::new(2, 0), Case::new(3, 0)];
+            let ennemis = [Case::new(2, 0), Case::new(3, 0), Case::new(4, 0)];
             let nouveau = || combat(&rs, &[&sort.id], build(vec![]), scenario(1, None), Case::new(0, 0), &ennemis);
-            let poussee = sort.pushes.iter().position(|p| p.caster.is_none()).unwrap();
-            let bute = |ennemi, percute| Butee { ennemi, poussee: PousseeSurLaCarte { poussee, cases: 2, percute } };
+            let bute = |ennemi, rang| Butee { ennemi, cases: 2, rang };
             let Ok(sans) = nouveau().lancer(&sort.id, ennemis[0], &[]) else { continue };
-            let avec = nouveau().lancer(&sort.id, ennemis[0], &[bute(0, false), bute(1, true)]).unwrap();
+            let avec = nouveau().lancer(&sort.id, ennemis[0], &[bute(0, 0), bute(1, 1), bute(2, 2)]).unwrap();
             let de = |e| avec.coups.iter().filter(|c| c.origine == Origine::Poussee && c.ennemi == e).map(|c| c.normal).collect::<Vec<_>>();
-            // (200 / 2 + 32) x 2 / 4, puis la moitié.
-            assert_eq!((de(0), de(1)), (vec![(66, 66)], vec![(33, 33)]), "{classe}, {}", sort.id);
+            // (200 / 2 + 32) x 2 / 4, puis la moitié, et encore la moitié.
+            assert_eq!([de(0), de(1), de(2)], [vec![(66, 66)], vec![(33, 33)], vec![(16, 16)]], "{classe}, {}", sort.id);
             let lancer = |b: &dofus_engine::combat::Bilan| b.coups.iter().filter(|c| c.origine == Origine::Lancer).count();
             assert_eq!(lancer(&sans), lancer(&avec), "{classe}, {}", sort.id);
             vus += 1;
         }
     }
     assert!(vus > 10, "{vus} sorts seulement");
+}
+
+/// Les états du jeu se lisent sur les compteurs : ceux du lanceur sur lui, ceux d'un
+/// ennemi sur lui seul. Un état qu'aucun compteur ne suit ne se sait pas.
+#[test]
+fn un_etat_du_jeu_se_lit_sur_qui_le_porte() {
+    let sort = |rs: &Ruleset, nom: &str| rs.spells.iter().find(|s| s.name.fr == nom).unwrap().id.clone();
+    let ennemis = [Case::new(1, 0), Case::new(2, 0)];
+
+    let pandawa = regles("pandawa", 12);
+    let (karcham, jet) = (sort(&pandawa, "Karcham"), sort(&pandawa, "Eau-de-vie"));
+    let mut c = combat(&pandawa, &[&karcham, &jet], build(vec![]), scenario(1, None), Case::new(0, 0), &ennemis);
+    let (saoul, sobre, porteur) = (498, 3531, 3);
+    assert_eq!([saoul, sobre, porteur].map(|e| c.le_lanceur_porte(e)), [Some(false), Some(true), Some(false)]);
+    assert_eq!(c.le_lanceur_porte(5380), None);
+    c.lancer(&karcham, ennemis[0], &[]).unwrap();
+    assert_eq!(c.le_lanceur_porte(porteur), Some(true));
+    assert_eq!(c.l_ennemi_porte(0, porteur), None, "un état du lanceur");
+
+    let ouginak = regles("ouginak", 18);
+    let proie = 516;
+    let (marque, _) = ouginak
+        .spells
+        .iter()
+        .find_map(|s| {
+            let mut c = combat(&ouginak, &[&s.id], build(vec![]), scenario(1, None), Case::new(0, 0), &ennemis);
+            assert_eq!(c.l_ennemi_porte(0, proie), Some(false));
+            c.lancer(&s.id, ennemis[0], &[]).ok()?;
+            (c.l_ennemi_porte(0, proie) == Some(true)).then(|| (s.id.clone(), c.l_ennemi_porte(1, proie)))
+        })
+        .expect("un sort de l'Ouginak marque une Proie");
+    let mut c = combat(&ouginak, &[&marque], build(vec![]), scenario(1, None), Case::new(0, 0), &ennemis);
+    c.lancer(&marque, ennemis[0], &[]).unwrap();
+    assert_eq!([0, 1].map(|e| c.l_ennemi_porte(e, proie)), [Some(true), Some(false)], "{marque}");
 }

@@ -52,11 +52,14 @@ pub struct Coup {
     pub critique: Option<(i64, i64)>,
 }
 
-/// Une poussée d'un lancer qui bute, et l'ennemi qui en prend les dommages.
+/// Une poussée d'un lancer qui bute, pour un ennemi qui en prend les dommages : les
+/// cases que l'obstacle retire, et sa place, 0 s'il est poussé, puis 1, 2, 3 dans la
+/// file percutée.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Butee {
     pub ennemi: usize,
-    pub poussee: PousseeSurLaCarte,
+    pub cases: i32,
+    pub rang: u8,
 }
 
 /// Ce qu'un lancer a fait.
@@ -199,6 +202,9 @@ pub struct Combat<'r> {
     a_la_cible: u32,
     /// Les compteurs qui comptent des ennemis : un par ennemi qui le porte.
     denombre: u32,
+    /// Quels compteurs disent quels états du jeu, sur le lanceur et sur un ennemi.
+    etats_du_lanceur: HashMap<u32, Vec<Porteur>>,
+    etats_d_un_ennemi: HashMap<u32, Vec<Porteur>>,
     par_ennemi: Vec<ParEnnemiTouche>,
     par_frappe: Vec<ParFrappe>,
     moteurs: RefCell<HashMap<(u8, bool, u8), Rc<Engine>>>,
@@ -325,6 +331,8 @@ impl<'r> Combat<'r> {
             charges,
             a_la_cible: masque(&|r| r.scope == Scope::Target),
             denombre: masque(&|r| r.capped_by_targets),
+            etats_du_lanceur: porteurs_d_etats(regles, Scope::Caster),
+            etats_d_un_ennemi: porteurs_d_etats(regles, Scope::Target),
             par_ennemi,
             par_frappe,
             moteurs: RefCell::new(HashMap::new()),
@@ -373,9 +381,8 @@ impl<'r> Combat<'r> {
                 reach: portee,
                 dominance: false,
                 prune_spells: false,
-                // Les conditions de chaque poussée, compilées ; ses dommages se
-                // refont sur ce qu'elle rencontre.
-                poussees_bloquees: true,
+                // Les poussées qui butent viennent de chaque lancer.
+                poussees_bloquees: false,
                 ..self.scenario.clone()
             },
         )?;
@@ -500,7 +507,7 @@ impl<'r> Combat<'r> {
         for i in 0..self.suivis.len() {
             let portee = self.portee_de(i);
             let moteur = self.moteur(1, portee)?;
-            let montants = self.montants(&moteur, i, None, Vec::new(), None);
+            let montants = self.montants(i, None, &[], None);
             let (_, etat) = moteur.ouvrir_le_tour(&montants, &self.suivis[i].etat, impair);
             let relevees = montants.releve.into_inner();
             frappent.extend(relevees.iter().filter_map(|r| match r {
@@ -605,8 +612,7 @@ impl<'r> Combat<'r> {
         let mut posees = Vec::new();
         let atteints = if lancer.touches.is_empty() { vec![self.personne()] } else { lancer.touches.clone() };
         for &e in &atteints {
-            let poussees = butees.iter().filter(|b| b.ennemi == e).map(|b| b.poussee).collect();
-            let montants = self.montants(&moteur, e, Some((i, &lancer)), poussees, Some(visee));
+            let montants = self.montants(e, Some((i, &lancer)), butees, Some(visee));
             let fait = moteur.appliquer(&montants, i, &self.suivis[e].noeud, cout, impair, false);
             if e == lancer.pilote {
                 posees = montants.au_sol.take();
@@ -899,10 +905,9 @@ impl<'r> Combat<'r> {
 
     fn montants<'c>(
         &'c self,
-        moteur: &Engine,
         suivi: usize,
         lancer: Option<(usize, &Visee)>,
-        poussees: Vec<PousseeSurLaCarte>,
+        butees: &[Butee],
         visee: Option<Case>,
     ) -> SurUnEnnemi<'c, 'r> {
         let present = self.ennemis.get(suivi).is_some_and(|e| e.present);
@@ -918,33 +923,17 @@ impl<'r> Combat<'r> {
                     .map(|t| t.iter().enumerate().find(|(_, (e, _))| *e == suivi).map(|(rang, (_, taux))| (rang, *taux)))
                     .collect()
             }),
-            poussees: lancer.map_or_else(Vec::new, |(i, _)| self.poussees_de(moteur, i, &poussees)),
+            poussees: butees.iter().filter(|b| b.ennemi == suivi).map(|b| self.poussee_qui_bute(b)).collect(),
             personne: lancer.is_some_and(|(_, l)| l.touches.is_empty()) && visee.is_some(),
             au_sol: RefCell::new(Vec::new()),
             releve: RefCell::new(Vec::new()),
         }
     }
 
-    /// Les poussées qui butent, avec la condition et les dommages de chacune.
-    fn poussees_de(&self, moteur: &Engine, i: usize, butees: &[PousseeSurLaCarte]) -> Vec<Poussee> {
-        butees
-            .iter()
-            .filter_map(|b| {
-                let (critere, ..) = moteur.spells[i].poussees.get(b.poussee)?;
-                Some((
-                    critere.clone(),
-                    Damage::from_int(i64::from(dofus_damage::degats_de_poussee(
-                        self.build.profile.level,
-                        self.build.profile.push_damage,
-                        0,
-                        b.cases,
-                        b.percute,
-                    ))),
-                    b.cases,
-                    b.percute,
-                ))
-            })
-            .collect()
+    fn poussee_qui_bute(&self, b: &Butee) -> Poussee {
+        let profil = &self.build.profile;
+        let degats = dofus_damage::degats_de_poussee(profil.level, profil.push_damage, 0, b.cases, b.rang);
+        (None, Damage::from_int(i64::from(degats)), b.cases, b.rang)
     }
 
     /// Les compteurs du moteur, chaque bonus par ennemi touché au nombre du lancer
@@ -1235,6 +1224,21 @@ impl<'r> Combat<'r> {
     /// Ce qu'un ennemi porte.
     pub fn de_l_ennemi(&self, ennemi: usize) -> Vec<Porte> {
         self.portes(ennemi, self.a_la_cible)
+    }
+
+    /// Le lanceur porte-t-il cet état du jeu ? `None` quand aucun compteur ne le suit.
+    pub fn le_lanceur_porte(&self, etat: u32) -> Option<bool> {
+        self.porte(self.personne(), self.etats_du_lanceur.get(&etat))
+    }
+
+    /// Cet ennemi porte-t-il cet état du jeu ? `None` quand aucun compteur ne le suit.
+    pub fn l_ennemi_porte(&self, ennemi: usize, etat: u32) -> Option<bool> {
+        self.porte(ennemi, self.etats_d_un_ennemi.get(&etat))
+    }
+
+    fn porte(&self, suivi: usize, porteurs: Option<&Vec<Porteur>>) -> Option<bool> {
+        let res = &self.suivis[suivi].noeud.res;
+        porteurs.map(|p| p.iter().any(|p| p.porte(res)))
     }
 }
 

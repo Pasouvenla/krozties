@@ -22,6 +22,8 @@ use std::fmt;
 use dofus_damage::Element;
 use serde::{Deserialize, Serialize};
 
+pub use deplacements::{CastAt, CounterIn, MaskDef, MoveDef, MoveKind};
+
 // ---------------------------------------------------------------------------
 // Unknowns
 // ---------------------------------------------------------------------------
@@ -1331,6 +1333,9 @@ pub struct SpellDef {
     /// pour qu'elle parte (« Sobre : la poussée est plus importante »).
     #[serde(default)]
     pub pushes: Vec<PushDef>,
+    /// Ce que le sort fait des places, étape par étape. Lu dans la donnée.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moves: Vec<MoveDef>,
     /// Ce sort est interdit tant que le lanceur porte cette ressource, l'inverse de
     /// `requires` : les glyphes élémentaires du Féca (`HS!238`) s'appliquent l'état
     /// 238 en se lançant, d'où un seul par tour.
@@ -2194,6 +2199,17 @@ impl Ruleset {
                 out.push(format!("tier_states : aucun palier du groupe `{}`", t.group));
             }
         }
+        // Un nom faux laisserait l'aura à sa taille de départ, autour du lanceur.
+        if let Some(a) = &self.aura {
+            for t in a.sizes.iter().filter(|t| self.resource(&t.resource).is_none()) {
+                out.push(format!("aura : compteur `{}` inconnu", t.resource));
+            }
+            for id in a.everywhere_after.iter().chain(&a.given_by) {
+                if !self.spells.iter().any(|s| &s.id == id) {
+                    out.push(format!("aura : sort `{id}` inconnu"));
+                }
+            }
+        }
         let mut vus = BTreeSet::new();
         out.retain(|m| vus.insert(m.clone()));
         out
@@ -2366,4 +2382,5 @@ fn verifier_les_tirages(lines: &[LineDef], ctx: &str, out: &mut Vec<String>) {
 // ---------------------------------------------------------------------------
 
 pub mod arbre;
+pub mod deplacements;
 pub mod snapshot;
