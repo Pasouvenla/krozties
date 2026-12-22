@@ -2,7 +2,7 @@
 //! L'éloignement de chaque cible se mesure sur la grille. Ni ligne de vue (c'est
 //! `vue`, pour l'appelant qui a une carte), ni dégâts (c'est le moteur).
 
-use crate::{cases_de_zone, Case};
+use crate::{cases_de_zone, crans_de_perte, Case};
 
 /// Les contraintes de lancement d'un sort. `en_ligne` veut dire « que sur un
 /// axe » ; les deux booléens à vrai autorisent l'un ou l'autre, les deux à faux
@@ -41,8 +41,8 @@ pub enum Refus {
     },
     /// Le sort exige un axe ou une diagonale, la visée n'en suit aucun.
     HorsAxe,
-    /// La forme lit la direction du tir, et la visée n'est pas alignée : la
-    /// donnée ne dit pas comment le jeu oriente une zone visée en biais.
+    /// La forme lit la direction du tir, et la visée n'est pas alignée : un tir en
+    /// biais n'oriente aucune zone.
     DirectionIndeterminee,
     /// La forme n'est pas dessinée. Voir `cases_de_zone`.
     FormeNonDessinee(char),
@@ -54,9 +54,10 @@ pub struct Touche {
     /// Son rang dans la liste passée à `tir`, pour la retrouver.
     pub indice: usize,
     pub case: Case,
-    /// Sa distance à la case d'impact, en cases (zéro sur l'impact), que la
-    /// dégressivité consomme.
+    /// Sa distance à la case d'impact, en cases (zéro sur l'impact).
     pub eloignement: u16,
+    /// Les crans de perte qu'elle subit, voir [`crans_de_perte`].
+    pub crans: u16,
 }
 
 /// Ce qu'un tir couvre et qui il atteint.
@@ -72,19 +73,30 @@ pub struct Tir {
 
 /// Les formes qui lisent la direction du tir. Un test vérifie que les autres
 /// rendent les mêmes cases dans les quatre directions.
-pub const FORMES_ORIENTEES: [char; 7] = ['T', 'L', '-', 'U', 'V', 'R', 'F'];
+pub const FORMES_ORIENTEES: [char; 8] = ['T', '-', 'L', '/', 'U', 'V', 'R', 'F'];
 
-/// La direction d'un tir, du lanceur vers la case visée. `None` hors des quatre
-/// axes, diagonale comprise : rien ne dit quel axe oriente alors une zone. Un sort
-/// à zone symétrique s'en passe, les autres se refusent.
+/// La direction d'un tir, du lanceur vers la case visée : un des quatre axes, ou une
+/// diagonale exacte. `None` pour un tir en biais, qui n'oriente aucune zone, et pour
+/// qui se vise lui-même.
 pub fn direction_de_tir(lanceur: Case, visee: Case) -> Option<(i16, i16)> {
     let dx = visee.x - lanceur.x;
     let dy = visee.y - lanceur.y;
-    match (dx == 0, dy == 0) {
-        (false, true) => Some((dx.signum(), 0)),
-        (true, false) => Some((0, dy.signum())),
-        _ => None,
+    let aligne = dx == 0 || dy == 0 || dx.abs() == dy.abs();
+    (aligne && (dx, dy) != (0, 0)).then_some((dx.signum(), dy.signum()))
+}
+
+/// Le sens dans lequel cette forme se dessine. Les lignes suivent aussi une
+/// diagonale ; les autres formes orientées ne se tirent que sur un axe. Une forme
+/// symétrique se moque du sens : un test le vérifie forme par forme.
+fn orientation(forme: char, lanceur: Case, visee: Case) -> Option<(i16, i16)> {
+    let direction = direction_de_tir(lanceur, visee);
+    if matches!(forme, 'T' | '-' | 'L' | '/') {
+        return direction;
     }
+    if forme == 'l' || FORMES_ORIENTEES.contains(&forme) {
+        return direction.filter(|&(dx, dy)| dx == 0 || dy == 0);
+    }
+    Some(direction.unwrap_or((1, 0)))
 }
 
 /// La visée respecte-t-elle la portée et l'axe.
@@ -131,26 +143,16 @@ pub fn tir(
     contraintes: Contraintes,
 ) -> Result<Tir, Refus> {
     visee_permise(lanceur, visee, contraintes)?;
-    let direction = direction_de_tir(lanceur, visee);
+    let direction = orientation(forme, lanceur, visee).ok_or(Refus::DirectionIndeterminee)?;
     let cases = if forme == 'l' {
         // La ligne depuis le lanceur, seule forme dont la longueur vient du tir : de la
         // case qui suit le lanceur jusqu'à la visée incluse, soit `distance` cases.
-        let Some((dx, dy)) = direction else {
-            return Err(Refus::DirectionIndeterminee);
-        };
+        let (dx, dy) = direction;
         let longueur = i16::try_from(lanceur.distance(visee)).unwrap_or(0);
         (1..=longueur)
             .map(|i| Case::new(lanceur.x + dx * i, lanceur.y + dy * i))
             .collect()
     } else {
-        let direction = match direction {
-            Some(d) => d,
-            // Une forme symétrique se moque de la direction : un test le
-            // vérifie forme par forme. Une forme orientée, elle, ne peut pas
-            // être devinée, et le tir se refuse.
-            None if FORMES_ORIENTEES.contains(&forme) => return Err(Refus::DirectionIndeterminee),
-            None => (1, 0),
-        };
         cases_de_zone(forme, taille, taille2, visee, direction)
             .ok_or(Refus::FormeNonDessinee(forme))?
     };
@@ -162,6 +164,7 @@ pub fn tir(
             indice,
             case,
             eloignement: visee.distance(case),
+            crans: crans_de_perte(forme, taille, taille2, visee, direction, case),
         })
         .collect();
     touches.sort_by_key(|t| (t.eloignement, t.indice));

@@ -4,7 +4,7 @@
 //! moteur quand les ennemis sont alignés à intervalle régulier.
 
 use dofus_grid::tir::{direction_de_tir, tir, visee_permise, Contraintes, Refus, FORMES_ORIENTEES};
-use dofus_grid::{cases_de_zone, Case, DIRECTIONS};
+use dofus_grid::{cases_de_zone, crans_de_perte, Case, DIRECTIONS};
 
 /// Les formes du parc, aux tailles que les sorts portent : une forme orientée
 /// testée à une taille dégénérée serait symétrique par accident.
@@ -26,12 +26,14 @@ const FORMES_DU_PARC: &[(char, u16, u16)] = &[
     ('W', 2, 0),
     ('Q', 1, 0),
     ('Q', 3, 0),
+    ('#', 1, 0),
     ('T', 1, 0),
     ('T', 2, 0),
     ('L', 2, 0),
     ('L', 3, 0),
     ('L', 4, 0),
     ('-', 2, 0),
+    ('/', 2, 0),
     ('U', 1, 0),
     ('U', 2, 0),
     ('V', 1, 0),
@@ -81,8 +83,8 @@ fn la_liste_des_formes_orientees_se_verifie_forme_par_forme() {
 
 /// La règle de dégressivité du moteur (`taux_par_cible`), recopiée à la main :
 /// les deux chemins doivent rester écrits séparément.
-fn taux(eloignement: u32, percent: u32, steps: u32) -> u32 {
-    100u32.saturating_sub(eloignement.min(steps) * percent)
+fn taux(crans: u32, percent: u32, steps: u32) -> u32 {
+    100u32.saturating_sub(crans.min(steps) * percent)
 }
 
 #[test]
@@ -103,7 +105,7 @@ fn sur_une_ligne_reguliere_la_grille_redonne_le_modele_du_moteur() {
                 .collect();
             let t = tir(
                 'C',
-                60,
+                20,
                 0,
                 lanceur,
                 impact,
@@ -118,7 +120,7 @@ fn sur_une_ligne_reguliere_la_grille_redonne_le_modele_du_moteur() {
             );
             for (i, touche) in t.touches.iter().enumerate() {
                 let du_moteur = taux(u32::from(etalement) * i as u32, percent, steps);
-                let de_la_grille = taux(u32::from(touche.eloignement), percent, steps);
+                let de_la_grille = taux(u32::from(touche.crans), percent, steps);
                 assert_eq!(
                     de_la_grille, du_moteur,
                     "étalement {etalement}, cible {i} : la grille dit {de_la_grille} % \
@@ -148,7 +150,7 @@ fn sur_un_placement_reel_la_grille_dit_autre_chose_que_l_etalement_declare() {
         Contraintes::libre(1, 6),
     )
     .expect("le cercle de rayon 2 couvre les trois");
-    let mesures: Vec<u16> = t.touches.iter().map(|x| x.eloignement).collect();
+    let mesures: Vec<u16> = t.touches.iter().map(|x| x.crans).collect();
     assert_eq!(
         mesures,
         vec![0, 1, 1],
@@ -168,6 +170,67 @@ fn sur_un_placement_reel_la_grille_dit_autre_chose_que_l_etalement_declare() {
         "le placement réel vaut mieux que l'étalement déclaré, et c'est bien pour ça \
          qu'on le mesure au lieu de le supposer"
     );
+}
+
+/// Chaque forme compte sa perte à sa façon. Les cases sont écrites pour un tir vers
+/// la droite, l'impact à l'origine.
+#[test]
+fn chaque_forme_compte_sa_perte_depuis_son_premier_rang() {
+    let impact = Case::new(0, 0);
+    for (forme, taille, taille2, attendus) in [
+        ('C', 2u16, 0u16, vec![((0, 0), 0u16), ((1, 0), 1), ((1, 1), 2)]),
+        // Percées au centre : le premier rang prend tout.
+        ('C', 3, 1, vec![((1, 0), 0), ((1, 1), 1), ((3, 0), 2)]),
+        ('Q', 3, 1, vec![((1, 0), 0), ((3, 0), 2)]),
+        ('O', 2, 0, vec![((2, 0), 0), ((1, 1), 0)]),
+        ('+', 3, 1, vec![((1, 1), 0), ((3, 3), 2)]),
+        // En diagonale, un cran par case.
+        ('+', 1, 0, vec![((0, 0), 0), ((1, 1), 1)]),
+        ('-', 2, 0, vec![((1, 1), 1), ((2, 2), 2)]),
+        ('U', 2, 0, vec![((0, 0), 0), ((-1, 1), 1), ((-2, 2), 2)]),
+        // Un carré compte le plus grand des deux écarts.
+        ('G', 2, 0, vec![((1, 1), 1), ((2, 1), 2), ((2, 2), 2)]),
+        ('R', 1, 3, vec![((0, 1), 1), ((3, 1), 3)]),
+        // Un cône et une fourche, leurs rangs.
+        ('V', 2, 0, vec![((0, 0), 0), ((1, 1), 1), ((2, 0), 2), ((2, 2), 2)]),
+        ('F', 2, 0, vec![((1, 1), 1), ((3, 0), 3), ((3, 3), 3)]),
+        ('X', 2, 0, vec![((0, 0), 0), ((2, 0), 2)]),
+        ('L', 3, 0, vec![((0, 0), 0), ((3, 0), 3)]),
+        ('T', 2, 0, vec![((0, 0), 0), ((0, 2), 2)]),
+        // Une zone sans bornes ne perd rien.
+        ('C', 63, 0, vec![((40, 0), 0)]),
+    ] {
+        for ((x, y), crans) in attendus {
+            assert_eq!(
+                crans_de_perte(forme, taille, taille2, impact, (1, 0), Case::new(x, y)),
+                crans,
+                "{forme}{taille},{taille2} sur la case ({x}, {y})"
+            );
+        }
+    }
+    // Le cône lit ses rangs dans le sens du tir, quel qu'il soit.
+    assert_eq!(crans_de_perte('V', 2, 0, impact, (0, -1), Case::new(2, -1)), 1);
+}
+
+/// Un tir en diagonale oriente une ligne, droit devant ou en travers ; un cône ne se
+/// tire que sur un axe.
+#[test]
+fn une_ligne_suit_un_tir_en_diagonale() {
+    let (lanceur, visee) = (Case::new(0, 0), Case::new(2, 2));
+    let tirer = |forme| tir(forme, 2, 0, lanceur, visee, &[], Contraintes::libre(1, 9)).map(|t| t.cases);
+    let trie = |mut v: Vec<Case>| {
+        v.sort_unstable();
+        v
+    };
+    assert_eq!(
+        tirer('L').unwrap(),
+        trie(vec![Case::new(2, 2), Case::new(3, 3), Case::new(4, 4)])
+    );
+    assert_eq!(
+        tirer('-').unwrap(),
+        trie(vec![Case::new(0, 4), Case::new(1, 3), Case::new(2, 2), Case::new(3, 1), Case::new(4, 0)])
+    );
+    assert_eq!(tirer('V'), Err(Refus::DirectionIndeterminee));
 }
 
 #[test]

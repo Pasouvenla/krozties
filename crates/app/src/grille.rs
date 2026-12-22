@@ -128,7 +128,7 @@ pub fn meilleures_visees(
                         .touches
                         .iter()
                         .take(aire.max_targets.map_or(usize::MAX, usize::from).max(1))
-                        .map(|x| (x.indice, taux(x.eloignement, aire.falloff_percent, aire.falloff_steps)))
+                        .map(|x| (x.indice, taux(x.crans, aire.falloff_percent, aire.falloff_steps)))
                         .collect();
                     Some((t.cases, touches))
                 }
@@ -466,17 +466,14 @@ fn element_dessine(ligne: &dofus_ruleset::LineDef, profil: &dofus_damage::Damage
 /// écrit en chiffres.
 const PLAFOND_LISIBLE: u16 = 20;
 
-/// Le taux qu'une cible subit à cet éloignement. Recopie la règle du moteur,
-/// dont `taux_par_cible` est privé : un test compare les deux chemins sur toutes
-/// les zones du parc.
-fn taux(eloignement: u16, percent: u8, steps: u8) -> u32 {
+/// Le taux d'une cible qui subit `crans` crans de perte. Recopie la règle du
+/// moteur, dont `taux_par_cible` est privé : un test compare les deux chemins sur
+/// toutes les zones du parc.
+fn taux(crans: u16, percent: u8, steps: u8) -> u32 {
     if percent == 0 || steps == 0 {
         return 100;
     }
-    // `min(steps)` ne mord que sur l'Afflux du Sacrieur, dont la croix en
-    // diagonale a ses pointes à six cases de l'impact pour quatre crans. Un
-    // test fixe la liste.
-    let crans = u32::from(eloignement).min(u32::from(steps));
+    let crans = u32::from(crans).min(u32::from(steps));
     100u32.saturating_sub(crans * u32::from(percent))
 }
 
@@ -515,7 +512,7 @@ fn touches_de(
         .iter()
         .take(plafond)
         .map(|x| {
-            let taux = taux(x.eloignement, aire.falloff_percent, aire.falloff_steps);
+            let taux = taux(x.crans, aire.falloff_percent, aire.falloff_steps);
             let echelle =
                 |(a, b): (i64, i64)| [a * i64::from(taux) / 100, b * i64::from(taux) / 100];
             serde_json::json!({
@@ -850,7 +847,7 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
                     .iter()
                     .take(plafond)
                     .map(|x| {
-                        let taux = taux(x.eloignement, aire.falloff_percent, aire.falloff_steps);
+                        let taux = taux(x.crans, aire.falloff_percent, aire.falloff_steps);
                         serde_json::json!({
                             // Le rang de l'ennemi dans la liste posée, que la
                             // page dessine sur le damier et reprend dans son
@@ -1365,6 +1362,60 @@ mod tests {
         );
     }
 
+    /// Une zone percée ou un anneau frappe à plein son premier rang : un ennemi posé
+    /// là prend, dans l'aperçu comme dans la rotation, ce que le sort inflige sans
+    /// placement.
+    #[test]
+    fn le_premier_rang_d_une_zone_percee_ne_perd_rien() {
+        let mut vus = Vec::new();
+        for classe in (1..=18u32).chain([20, 21]) {
+            let regles = load_ruleset(classe).unwrap();
+            for sort in &regles.spells {
+                let Some(aire) = sort.lines.first().and_then(|l| l.area.as_ref()) else {
+                    continue;
+                };
+                let percee = aire.falloff_percent > 0
+                    && match aire.shape {
+                        'O' => aire.size.unwrap_or(0) > 1,
+                        'C' | 'Q' | '+' | 'X' => aire.size2 > 0,
+                        _ => false,
+                    };
+                if !percee || sort.lines.iter().any(|l| l.area.as_ref() != Some(aire)) || !sort.modes.is_empty() {
+                    continue;
+                }
+                let premier = dofus_grid::cases_de_zone(
+                    aire.shape,
+                    u16::from(aire.size.unwrap_or(0)),
+                    u16::from(aire.size2),
+                    Case::new(0, 0),
+                    (1, 0),
+                )
+                .unwrap()
+                .into_iter()
+                .min_by_key(|c| (c.distance(Case::new(0, 0)), c.x, c.y))
+                .unwrap();
+                let mut r = requete(&[&sort.id], vec![(premier.x, premier.y)]);
+                r.build.class = classe;
+                // À portée de l'impact, la rotation visant d'elle-même, et hors du
+                // chemin d'un ennemi poussé.
+                let (mini, maxi) = sort.range.unwrap_or((1, 6));
+                r.placement.as_mut().unwrap().lanceur = (0, -i16::from(maxi.min(4).max(mini)));
+                let touches = apercu(&r)["sorts"][0]["touches"].clone();
+                assert_eq!(touches[0]["taux"], 100, "{classe} {} : {touches}", sort.id);
+                let total = |r: &Request| crate::solve::run(r).unwrap().solution.total.as_f64();
+                let pose = total(&r);
+                r.placement = None;
+                let plein = total(&r);
+                if pose == 0.0 || plein == 0.0 {
+                    continue;
+                }
+                assert!((pose - plein).abs() < 2.0, "{classe} {} : {pose:.1} au lieu de {plein:.1}", sort.id);
+                vus.push(sort.id.clone());
+            }
+        }
+        assert!(vus.len() >= 14, "contrôle trop maigre : {vus:?}");
+    }
+
     /// La fourche : sept cases pour le Trident de la Mer.
     #[test]
     fn la_fourche_du_trident_se_dessine() {
@@ -1377,12 +1428,11 @@ mod tests {
         assert_eq!(sort["cases"].as_array().unwrap().len(), 7, "{sort}");
     }
 
-    /// Le plafond de crans mord sur un seul sort du parc. Le carré, l'étoile et la
-    /// croix en diagonale portent des cases à deux fois leur taille de l'impact :
-    /// comparer le rayon déclaré au nombre de crans ne suffit pas, il faut dessiner
-    /// les zones.
+    /// Aucune zone du parc ne va au-delà de son plafond de crans : ses cases les
+    /// plus lointaines perdent encore à chaque rang. La mesure se fait sur les cases
+    /// dessinées, une taille ne disant pas combien de crans une forme compte.
     #[test]
-    fn le_plafond_de_crans_mord_sur_un_seul_sort() {
+    fn aucune_zone_ne_depasse_son_plafond_de_crans() {
         let mut degressives = 0;
         let mut non_dessinees = 0;
         let mut mordues: Vec<(String, char, u16, u8)> = Vec::new();
@@ -1416,7 +1466,16 @@ mod tests {
                         };
                         let loin = cases
                             .iter()
-                            .map(|c| c.distance(Case::new(0, 0)))
+                            .map(|c| {
+                                dofus_grid::crans_de_perte(
+                                    z.shape,
+                                    u16::from(z.size.unwrap_or(0)),
+                                    u16::from(z.size2),
+                                    Case::new(0, 0),
+                                    (1, 0),
+                                    *c,
+                                )
+                            })
                             .max()
                             .unwrap_or(0);
                         if loin > u16::from(z.falloff_steps) {
@@ -1429,17 +1488,10 @@ mod tests {
                 }
             }
         }
-        // Les Carreaux Destructeurs en 3.7, dégressifs : leur fourche porte à 6
-        // cases, et le plafond de 4 crans y mord (10 % par case et 4 crans, la
-        // règle des autres zones, la note ne les chiffrant pas).
-        // La Barkhane du Bellaphone, en demi-cercle de 3 quand la Bellaura est à 3,
-        // porte aussi à 6 cases pour 4 crans.
         assert_eq!(
             mordues,
-            vec![("Carreaux Destructeurs".to_string(), 'F', 6, 4), ("Barkhane".to_string(), 'U', 6, 4)],
-            "la liste des zones où le plafond mord a changé : s'il s'en ajoute une, \
-             elle doit être regardée, et s'il n'en reste aucune le plafond redevient \
-             du code que rien ne visite"
+            Vec::new(),
+            "une zone dépasse maintenant son plafond de crans : à regarder"
         );
         assert!(
             degressives >= 500 && non_dessinees < degressives / 10,
@@ -1447,14 +1499,8 @@ mod tests {
              {non_dessinees} non dessinées"
         );
 
-        // Et la conséquence, chiffrée : sur cette zone-là, s'éloigner au-delà
-        // de quatre cases ne coûte plus rien.
-        assert_eq!(taux(4, 10, 4), 60);
-        assert_eq!(taux(5, 10, 4), 60);
-        assert_eq!(taux(6, 10, 4), 60);
-        // Sans le plafond, la pointe tomberait à 40 %, et une pointe plus loin
-        // encore passerait sous zéro.
-        assert_eq!(100u32.saturating_sub(6 * 10), 40);
+        // Le plafond du jeu tient quand même : au-delà, plus rien ne se perd.
+        assert_eq!((taux(4, 10, 4), taux(6, 10, 4)), (60, 60));
     }
 
     /// Le plafond d'ennemis tient aussi hors de la page : il vit dans

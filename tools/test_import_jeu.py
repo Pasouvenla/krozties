@@ -28,9 +28,10 @@ class FauxJeu:
 
 def test_lecture_des_niveaux() -> None:
     assert m.zone_cells("C", 2) == 13
-    assert (m.zone_cells("Q", 1, 1), m.zone_cells("Q", 3, 1), m.zone_cells("Q", 1, 0)) == (4, 12, 5)
+    assert (m.zone_cells("Q", 1, 1), m.zone_cells("Q", 3, 1), m.zone_cells("Q", 1, 0)) == (4, 12, 4)
     assert (m.zone_cells("C", 3, 1), m.zone_cells("C", 2, 2)) == (24, 8), "le cercle part de sa distance minimale"
     assert (m.zone_cells("X", 3, 3), m.zone_cells("+", 2, 0)) == (4, 9), "les croix aussi"
+    assert (m.zone_cells("L", 3), m.zone_cells("T", 2), m.zone_cells("-", 2)) == (4, 5, 5), "les lignes, impact compris"
     assert m.zone_cells("l", 1, 63) is None
     assert m.zone(effet(99, 1, 2, forme=ord("l"), p2=63), portee=6)["cells"] == 6, "la ligne depuis le lanceur"
     assert m.lignes([effet(99, 6, 0)], 1)[0]["range"] == [6, 6], "un diceSide nul : valeur fixe"

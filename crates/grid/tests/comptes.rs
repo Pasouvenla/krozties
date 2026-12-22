@@ -12,17 +12,11 @@ fn formule(forme: char, r: u16, p2: u16) -> Option<u16> {
         'X' | '+' => 1 + 4 * r,
         'O' => (4 * r).max(1),
         '*' => 8 * r + 1,
-        'Q' => 4 * (r.saturating_sub(p2.max(1)) + 1) + u16::from(p2 == 0),
+        'Q' | '#' => 4 * (r + 1).saturating_sub(p2.max(1)),
         'G' => (2 * r + 1) * (2 * r + 1),
-        'W' => {
-            if r == 0 {
-                1
-            } else {
-                (2 * r + 1) * (2 * r + 1) - 4
-            }
-        }
-        'T' => 1 + 2 * r,
-        'L' | '-' => r.max(1),
+        'W' => 4 * r * r,
+        'T' | '-' => 1 + 2 * r,
+        'L' | '/' => 1 + r,
         'U' => 2 * r + 1,
         'F' => 3 * (r + 1) + 1,
         'V' => (r + 1) * (r + 1),
@@ -37,7 +31,7 @@ const VERS_LA_DROITE: (i16, i16) = (1, 0);
 fn chaque_forme_dessine_autant_de_cases_qu_elle_en_compte() {
     let mut vues = 0;
     for forme in [
-        'P', 'C', 'X', '+', 'O', '*', 'G', 'W', 'T', 'L', '-', 'U', 'V', 'F',
+        'P', 'C', 'X', '+', 'O', '*', 'G', 'W', 'T', 'L', '-', '/', 'U', 'V', 'F',
     ] {
         for r in 0..=4u16 {
             let Some(attendu) = formule(forme, r, 0) else {
@@ -54,17 +48,20 @@ fn chaque_forme_dessine_autant_de_cases_qu_elle_en_compte() {
             );
         }
     }
-    // La croix sans son centre se lit avec ses deux paramètres.
-    for (r, p2) in [(1u16, 1u16), (3, 1), (1, 0), (2, 0), (2, 1)] {
-        let attendu = formule('Q', r, p2).unwrap();
-        let cases = cases_de_zone('Q', r, p2, IMPACT, VERS_LA_DROITE).unwrap();
-        vues += 1;
-        assert_eq!(
-            cases.len(),
-            usize::from(attendu),
-            "croix sans centre {r}/{p2} : {attendu} contre {}",
-            cases.len()
-        );
+    // Les croix sans leur centre se lisent avec leurs deux paramètres.
+    for forme in ['Q', '#'] {
+        for (r, p2) in [(1u16, 1u16), (3, 1), (1, 0), (2, 0), (2, 1)] {
+            let attendu = formule(forme, r, p2).unwrap();
+            let cases = cases_de_zone(forme, r, p2, IMPACT, VERS_LA_DROITE).unwrap();
+            vues += 1;
+            assert_eq!(
+                cases.len(),
+                usize::from(attendu),
+                "croix sans centre {forme}{r}/{p2} : {attendu} contre {}",
+                cases.len()
+            );
+            assert!(!cases.contains(&IMPACT), "{forme}{r}/{p2} n'a pas de centre");
+        }
     }
     assert!(vues >= 50, "ce test n'a regardé que {vues} cas");
 }
@@ -96,7 +93,7 @@ fn les_formes_mesurees_en_jeu_tombent_juste() {
 /// le dessin déborde dans certains sens.
 #[test]
 fn une_zone_orientee_garde_sa_taille_dans_les_quatre_sens() {
-    for forme in ['V', 'U', 'T', 'L', 'F'] {
+    for forme in ['V', 'U', 'T', '-', 'L', '/', 'F'] {
         for r in 1..=3u16 {
             let tailles: Vec<usize> = DIRECTIONS
                 .iter()

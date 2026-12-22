@@ -120,7 +120,7 @@ fn visee(def: &SpellDef) -> Case {
                 )
                 .map_or(0, |t| {
                     t.touches.first().map_or(0, |x| {
-                        100 - u32::from(x.eloignement).min(u32::from(a.falloff_steps)) * u32::from(a.falloff_percent)
+                        100 - u32::from(x.crans).min(u32::from(a.falloff_steps)) * u32::from(a.falloff_percent)
                     })
                 }),
             })

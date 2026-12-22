@@ -4849,14 +4849,14 @@ fn touches_de_la_zone(area: &AreaDef, lanceur: Case, visee: Case, ennemis: &[Cas
         t.touches
             .iter()
             .take(plafond)
-            .map(|x| (x.indice, taux_a(area, u32::from(x.eloignement))))
+            .map(|x| (x.indice, taux_a(area, u32::from(x.crans))))
             .collect(),
     )
 }
 
-/// Le taux d'une ligne à `eloignement` cases de l'impact.
-fn taux_a(area: &AreaDef, eloignement: u32) -> u32 {
-    let crans = eloignement.min(u32::from(area.falloff_steps));
+/// Le taux d'une ligne sur une cible qui subit `crans` crans de perte.
+fn taux_a(area: &AreaDef, crans: u32) -> u32 {
+    let crans = crans.min(u32::from(area.falloff_steps));
     100u32.saturating_sub(crans * u32::from(area.falloff_percent))
 }
 
