@@ -2917,6 +2917,9 @@ pub fn classes_json() -> Result<String, String> {
                     "id": s.id,
                     "dofusdb_id": s.dofusdb_id,
                     "orientation": { "elements": degats, "meilleur": meilleur, "agit": agit },
+                    // Le sort a une zone de dégâts à dessiner : KrozZone et
+                    // KrozPortal ne proposent que ceux-là.
+                    "zone": crate::grille::ligne_dessinee(&ruleset, s).is_some(),
                     "variant_group": s.dofusdb_id.and_then(|d| {
                         variants.get(&d).copied().flatten().or_else(|| {
                             VARIANTES_COMMUNES.iter().find(|(id, _)| *id == d).map(|(_, g)| *g)

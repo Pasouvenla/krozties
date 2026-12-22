@@ -53,7 +53,7 @@ export async function rendre(cible, etat, { appeler }) {
     || classeDuBuild
     || (classes[0] && classes[0].id);
   const sortsDe = (id) => ((classes.find((c) => c.id === id) || {}).spells || [])
-    .filter((s) => (s.elements || []).length)
+    .filter((s) => s.zone)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
   let sorts = sortsDe(classeId);
 
@@ -261,6 +261,8 @@ export async function rendre(cible, etat, { appeler }) {
       p = d.coups == null ? `au début de chaque tour${de}`
         : d.coups === 1 ? `au début ${cible ? 'du prochain tour de la cible' : 'de votre prochain tour'}`
           : `au début de chacun ${cible ? 'des' : 'de vos'} ${d.coups} prochains tours${de}`;
+    } else if (d.quand === 'differe') {
+      p = d.tours > 1 ? `${d.tours} tours plus tard` : 'au tour suivant';
     } else if (d.quand === 'sort') {
       p = `quand vous lancez ${echapper(liste(d.sorts))}`;
     } else if (d.quand === 'poussee') {
@@ -411,7 +413,8 @@ export async function rendre(cible, etat, { appeler }) {
       : 'Aucun ennemi posé.';
     if (parEtat) {
       details += ` Les nombres sur la carte sont la moyenne d'un coup${
-        parEtat.critique >= 100 ? ' critique' : ''} de l'état posé, au palier de base${
+        parEtat.critique >= 100 ? ' critique' : ''} ${
+        parEtat.etat ? "de l'état posé" : 'de la frappe différée'}, au palier de base${
         coups > 1 ? ', suivie du nombre de coups' : ''}.`;
     } else if (direct) {
       details += critiqueSur(z)
