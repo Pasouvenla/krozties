@@ -119,7 +119,10 @@ function tauxCritique(sort, critique) {
 export function ficheDeSort(sortDuCatalogue, { critique, tables, certain, modifs } = {}) {
   const modif = (modifs && modifs[sortDuCatalogue.id]) || null;
   const sort = modif ? { ...sortDuCatalogue, ...modif } : sortDuCatalogue;
-  const uniques = [...new Set((sort.elements || []).map((e) => FR_ELEMENT[e] || e))];
+  // Les éléments où le sort frappe, pièges et invocations compris.
+  const oriente = sort.orientation || { elements: sort.elements || [], meilleur: false };
+  const uniques = [...new Set(oriente.elements.map((e) => FR_ELEMENT[e] || e))];
+  if (oriente.meilleur) uniques.push('Meilleur élément');
   const portee = sort.range
     ? (sort.range[0] === sort.range[1] ? `portée ${sort.range[0]}`
       : `portée ${sort.range[0]} à ${sort.range[1]}`)

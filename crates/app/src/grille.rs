@@ -413,13 +413,53 @@ pub fn placement_json(
     }))
 }
 
-/// La ligne dont la zone est la plus large : c'est elle qui décide du dessin.
+/// La ligne dont la zone est la plus large : c'est elle qui décide du dessin. À
+/// zone égale, une ligne au pire élément laisse sa couleur à une autre.
 fn la_plus_large<'a>(
     lignes: impl Iterator<Item = &'a dofus_ruleset::LineDef>,
 ) -> Option<&'a dofus_ruleset::LineDef> {
-    lignes
-        .filter(|l| l.area.is_some())
-        .max_by_key(|l| l.area.as_ref().and_then(|a| a.max_targets).unwrap_or(0))
+    lignes.filter(|l| l.area.is_some()).max_by_key(|l| {
+        let cases = l.area.as_ref().and_then(|a| a.max_targets).unwrap_or(0);
+        (cases, !l.worst_element)
+    })
+}
+
+/// La ligne dont KrozZone dessine la zone : la plus large de celles que le sort
+/// frappe au lancer ; à défaut, de l'état qu'il pose (un poison, un glyphe) ; à
+/// défaut, de sa frappe différée. `None` pour un sort sans zone de dégâts, que la
+/// page ne propose pas.
+pub fn ligne_dessinee<'a>(
+    ruleset: &'a dofus_ruleset::Ruleset,
+    sort: &'a SpellDef,
+) -> Option<&'a dofus_ruleset::LineDef> {
+    use dofus_ruleset::Effect;
+    let etats = || {
+        sort.effects
+            .iter()
+            .filter_map(|e| match e {
+                Effect::Gain { resource, .. } => ruleset.resources.iter().find(|r| &r.id == resource),
+                _ => None,
+            })
+            .flat_map(|r| r.while_present.iter().flat_map(|w| w.lines.iter()))
+    };
+    let differees = || {
+        sort.effects.iter().flat_map(|e| match e {
+            Effect::Schedule { payload, .. } => payload.iter(),
+            _ => [].iter(),
+        })
+    };
+    la_plus_large(sort.lines.iter())
+        .or_else(|| la_plus_large(etats()))
+        .or_else(|| la_plus_large(differees()))
+}
+
+/// L'élément d'une ligne, pour la couleur de sa zone et de ses étiquettes : au
+/// meilleur ou au pire élément, celui du build. Aucun sur un personnage dont rien
+/// ne départage les éléments.
+fn element_dessine(ligne: &dofus_ruleset::LineDef, profil: &dofus_damage::DamageProfile) -> Option<String> {
+    let selon_le_build = ligne.best_element || ligne.worst_element;
+    let egaux = profil.elements.iter().all(|e| *e == profil.elements[0]);
+    (!(selon_le_build && egaux)).then(|| format!("{:?}", dofus_engine::element_de_la_ligne(ligne, profil)))
 }
 
 /// Au-delà, un plafond de cibles n'est plus un plafond mais un « sans limite »
@@ -440,6 +480,56 @@ fn taux(eloignement: u16, percent: u8, steps: u8) -> u32 {
     100u32.saturating_sub(crans * u32::from(percent))
 }
 
+/// Le tir qui sert à chiffrer une zone : d'où, vers où, et sur qui.
+struct Tir<'a> {
+    lanceur: Case,
+    visee: Case,
+    ennemis: &'a [Case],
+}
+
+/// Ce que chaque ennemi de la zone d'une ligne prend, sa fourchette ramenée à son
+/// éloignement. Vide quand la ligne n'a pas de zone ou que la grille ne sait pas la
+/// dessiner.
+fn touches_de(
+    ligne: Option<&dofus_ruleset::LineDef>,
+    tir: &Tir,
+    normal: (i64, i64),
+    critique: Option<(i64, i64)>,
+) -> Vec<serde_json::Value> {
+    let Some(aire) = ligne.and_then(|l| l.area.as_ref()) else {
+        return Vec::new();
+    };
+    let Ok(t) = dofus_grid::tir::tir(
+        aire.shape,
+        u16::from(aire.size.unwrap_or(0)),
+        u16::from(aire.size2),
+        tir.lanceur,
+        tir.visee,
+        tir.ennemis,
+        Contraintes::libre(0, u16::MAX),
+    ) else {
+        return Vec::new();
+    };
+    let plafond = aire.max_targets.map_or(usize::MAX, usize::from).max(1);
+    t.touches
+        .iter()
+        .take(plafond)
+        .map(|x| {
+            let taux = taux(x.eloignement, aire.falloff_percent, aire.falloff_steps);
+            let echelle =
+                |(a, b): (i64, i64)| [a * i64::from(taux) / 100, b * i64::from(taux) / 100];
+            serde_json::json!({
+                "indice": x.indice,
+                "case": [x.case.x, x.case.y],
+                "eloignement": x.eloignement,
+                "taux": taux,
+                "normal": echelle(normal),
+                "critique": critique.map(echelle),
+            })
+        })
+        .collect()
+}
+
 /// Ce que les états que ce sort pose infligent à chaque coup, ennemi par
 /// ennemi : un poison, un glyphe, une Sentence. Le sort qui les pose n'a souvent
 /// aucune ligne à lui. Une entrée par état, ses détentes réunies : elles portent
@@ -449,10 +539,9 @@ fn taux(eloignement: u16, percent: u8, steps: u8) -> u32 {
 fn coups_d_etat(
     ruleset: &dofus_ruleset::Ruleset,
     moteur: &Engine,
+    profil: &dofus_damage::DamageProfile,
     sort: &str,
-    lanceur: Case,
-    visee: Case,
-    ennemis: &[Case],
+    tir: &Tir,
 ) -> Vec<serde_json::Value> {
     let mut etats: Vec<(String, Vec<dofus_engine::StateDamageRow>)> = Vec::new();
     for coup in moteur.state_damage_table(sort) {
@@ -467,43 +556,6 @@ fn coups_d_etat(
             let def = ruleset.resources.iter().find(|r| r.id == etat)?;
             let premier = &coups[0];
             let ligne = la_plus_large(def.while_present.get(premier.effect)?.lines.iter());
-            let touches: Vec<serde_json::Value> = ligne
-                .and_then(|l| l.area.as_ref())
-                .and_then(|aire| {
-                    let t = dofus_grid::tir::tir(
-                        aire.shape,
-                        u16::from(aire.size.unwrap_or(0)),
-                        u16::from(aire.size2),
-                        lanceur,
-                        visee,
-                        ennemis,
-                        Contraintes::libre(0, u16::MAX),
-                    )
-                    .ok()?;
-                    let plafond = aire.max_targets.map_or(usize::MAX, usize::from).max(1);
-                    Some(
-                        t.touches
-                            .iter()
-                            .take(plafond)
-                            .map(|x| {
-                                let taux =
-                                    taux(x.eloignement, aire.falloff_percent, aire.falloff_steps);
-                                let echelle = |(a, b): (i64, i64)| {
-                                    [a * i64::from(taux) / 100, b * i64::from(taux) / 100]
-                                };
-                                serde_json::json!({
-                                    "indice": x.indice,
-                                    "case": [x.case.x, x.case.y],
-                                    "eloignement": x.eloignement,
-                                    "taux": taux,
-                                    "normal": echelle(premier.normal),
-                                    "critique": premier.critical.map(echelle),
-                                })
-                            })
-                            .collect(),
-                    )
-                })
-                .unwrap_or_default();
             let declencheurs: Vec<serde_json::Value> = coups
                 .iter()
                 .filter_map(|c| def.while_present.get(c.effect))
@@ -511,27 +563,61 @@ fn coups_d_etat(
                 .collect();
             Some(serde_json::json!({
                 "etat": etat,
-                "element": ligne.and_then(|l| l.element).map(|e| format!("{e:?}")),
+                "element": ligne.and_then(|l| element_dessine(l, profil)),
                 "critique": premier.crit_permille / 10,
                 "declencheurs": declencheurs,
-                "touches": touches,
+                "touches": touches_de(ligne, tir, premier.normal, premier.critical),
             }))
         })
         .collect()
 }
 
-/// Quand une détente part, en données : la page en fait sa phrase.
-fn declencheur(
+/// Les frappes que ce sort remet à plus tard, dans la même forme que
+/// [`coups_d_etat`] : leur moment, et ce que chaque ennemi de leur zone y prend.
+fn coups_differes(
     ruleset: &dofus_ruleset::Ruleset,
-    etat: &dofus_ruleset::ResourceDef,
-    effet: &dofus_ruleset::StateEffect,
-) -> serde_json::Value {
-    use dofus_ruleset::{Condition, Scope, StateTrigger as D};
-    let porteur = |s: Scope| if s == Scope::Caster { "lanceur" } else { "cible" };
-    // La condition d'une détente, quand c'est un réglage que le joueur
-    // déclare dans la rotation : la page le cite par son libellé. Toute autre
-    // condition se dit seulement présente.
-    let (si, sous_condition) = match &effet.requires {
+    moteur: &Engine,
+    profil: &dofus_damage::DamageProfile,
+    sort: &SpellDef,
+    tir: &Tir,
+) -> Vec<serde_json::Value> {
+    let differees = sort.effects.iter().filter_map(|e| match e {
+        dofus_ruleset::Effect::Schedule { payload, requires, .. } if !payload.is_empty() => {
+            Some((payload, requires))
+        }
+        _ => None,
+    });
+    moteur
+        .scheduled_damage_table(&sort.id)
+        .into_iter()
+        .zip(differees)
+        .map(|(coup, (payload, requires))| {
+            let ligne = la_plus_large(payload.iter());
+            let (si, sous_condition) = condition_dite(ruleset, requires.as_ref());
+            serde_json::json!({
+                "etat": null,
+                "element": ligne.and_then(|l| element_dessine(l, profil)),
+                "critique": coup.crit_permille / 10,
+                "declencheurs": [{
+                    "quand": "differe",
+                    "tours": coup.delay,
+                    "si": si,
+                    "sous_condition": sous_condition,
+                }],
+                "touches": touches_de(ligne, tir, coup.normal, coup.critical),
+            })
+        })
+        .collect()
+}
+
+/// La condition d'un coup : le libellé du réglage quand c'en est un que le joueur
+/// déclare dans la rotation, que la page cite, et sinon si une condition existe.
+fn condition_dite(
+    ruleset: &dofus_ruleset::Ruleset,
+    condition: Option<&dofus_ruleset::Condition>,
+) -> (Option<String>, bool) {
+    use dofus_ruleset::Condition;
+    match condition {
         None => (None, false),
         Some(Condition::CasterHas { resource } | Condition::TargetHas { resource }) => {
             let declare = ruleset
@@ -544,7 +630,18 @@ fn declencheur(
             (declare, sous)
         }
         Some(_) => (None, true),
-    };
+    }
+}
+
+/// Quand une détente part, en données : la page en fait sa phrase.
+fn declencheur(
+    ruleset: &dofus_ruleset::Ruleset,
+    etat: &dofus_ruleset::ResourceDef,
+    effet: &dofus_ruleset::StateEffect,
+) -> serde_json::Value {
+    use dofus_ruleset::{Scope, StateTrigger as D};
+    let porteur = |s: Scope| if s == Scope::Caster { "lanceur" } else { "cible" };
+    let (si, sous_condition) = condition_dite(ruleset, effet.requires.as_ref());
     let mut d = match &effet.trigger {
         // Un état de d tours frappe d fois : le dernier coup part au moment
         // où il s'en va.
@@ -608,6 +705,7 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
     // qu'elles sortent du pipeline complet. Les mêmes chiffres que l'infobulle,
     // par construction : c'est le même appel.
     let mut build_moteur = to_engine_build(request, &resolved);
+    let profil = build_moteur.profile;
     if bonus > 0 {
         build_moteur.modifiers.push(dofus_engine::BuildModifier {
             id: "portail".into(),
@@ -675,24 +773,9 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
             _ => 0,
         };
 
-        // La ligne dont la zone est la plus large décide de la portée du dessin :
-        // les autres lignes du sort frappent dans une zone incluse. On garde la
-        // ligne, pas seulement son aire, pour lire aussi son élément. Un sort qui
-        // ne frappe pas au lancer frappe par l'état qu'il pose (poison, glyphe,
-        // Sentence) : sa zone est alors celle des lignes de cet état.
-        let ligne = la_plus_large(def.lines.iter()).or_else(|| {
-            la_plus_large(
-                def.effects
-                    .iter()
-                    .filter_map(|e| match e {
-                        dofus_ruleset::Effect::Gain { resource, .. } => {
-                            ruleset.resources.iter().find(|r| &r.id == resource)
-                        }
-                        _ => None,
-                    })
-                    .flat_map(|r| r.while_present.iter().flat_map(|w| w.lines.iter())),
-            )
-        });
+        // La ligne dont la zone est la plus large décide du dessin : les autres
+        // lignes du sort frappent dans une zone incluse.
+        let ligne = ligne_dessinee(&ruleset, def);
         let aire = ligne.and_then(|l| l.area.as_ref());
         // Les cases d'où le sort part, vues de la case du lanceur, et ce qui
         // l'empêche de partir sur la case visée. À portée mais hors de vue,
@@ -797,11 +880,10 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
             // simplement pas où.
             Err(e) => (Vec::new(), Vec::new(), Some(format!("{e:?}"))),
         };
-        // L'élément de cette ligne, pour la couleur de l'étiquette de dégâts.
-        // Une ligne en meilleur ou pire élément n'en a pas d'écrit : il dépend
-        // du build.
-        let element = ligne.and_then(|l| l.element).map(|e| format!("{e:?}"));
-        let etats = coups_d_etat(&ruleset, &moteur, id, lanceur, visee, &ennemis);
+        let element = ligne.and_then(|l| element_dessine(l, &profil));
+        let depuis = Tir { lanceur, visee, ennemis: &ennemis };
+        let mut etats = coups_d_etat(&ruleset, &moteur, &profil, id, &depuis);
+        etats.extend(coups_differes(&ruleset, &moteur, &profil, def, &depuis));
         sorts.push(serde_json::json!({
             "sort": id,
             "nom": def.name.fr,
@@ -1572,6 +1654,87 @@ mod tests {
             }
         }
         assert!(vus >= 32, "{vus} états chiffrés seulement");
+    }
+
+    /// Un sort qui frappe est proposé dans KrozZone et KrozPortal, quel que soit
+    /// son élément, écrit ou choisi selon le build, et l'aperçu sait le dessiner.
+    /// Les pièges et les invocations ont leurs propres écrans.
+    #[test]
+    fn tout_sort_qui_frappe_est_propose() {
+        let catalogue: serde_json::Value =
+            serde_json::from_str(&crate::solve::classes_json().unwrap()).unwrap();
+        let mut au_choix = 0;
+        for classe in catalogue["classes"].as_array().unwrap() {
+            let id = classe["id"].as_u64().unwrap() as u32;
+            let rs = load_ruleset(id).expect("les règles de la classe");
+            for sort in classe["spells"].as_array().unwrap() {
+                let Some(def) = rs.spells.iter().find(|s| sort["id"] == s.id.as_str()) else {
+                    continue; // un sort commun, qui invoque
+                };
+                let lignes: Vec<&dofus_ruleset::LineDef> = def
+                    .lines
+                    .iter()
+                    .chain(def.effects.iter().flat_map(|e| match e {
+                        dofus_ruleset::Effect::Schedule { payload, .. } => payload.iter().collect(),
+                        dofus_ruleset::Effect::Gain { resource, .. } => rs
+                            .resources
+                            .iter()
+                            .filter(|r| &r.id == resource)
+                            .flat_map(|r| r.while_present.iter().flat_map(|w| w.lines.iter()))
+                            .collect(),
+                        _ => Vec::new(),
+                    }))
+                    .collect();
+                assert_eq!(sort["zone"], !lignes.is_empty(), "{id} : {}", def.id);
+                if lignes.is_empty() {
+                    continue;
+                }
+                let vu = apercu(&sur_carte(id, &def.id, (-3, 0), (0, 0), vec![(0, 0)], None));
+                assert!(vu["sorts"][0]["refus"].is_null(), "{id} : {}, {}", def.id, vu["sorts"][0]["refus"]);
+                au_choix += usize::from(lignes.iter().all(|l| l.element.is_none()));
+            }
+        }
+        assert!(au_choix >= 29, "{au_choix} sorts au meilleur élément seulement");
+    }
+
+    /// Une zone au meilleur élément prend la couleur de celui du build, et aucune
+    /// sur un personnage que rien n'oriente. Supernova frappe au meilleur puis au
+    /// pire élément : c'est le meilleur qui la colore.
+    #[test]
+    fn le_meilleur_element_du_build_colore_la_zone() {
+        let element = |classe: u32, sort: &str, investi: Option<&str>| {
+            let mut r = sur_carte(classe, sort, (-3, 0), (0, 0), vec![(0, 0)], None);
+            r.build.invested.clear();
+            if let Some(carac) = investi {
+                r.build.invested.insert(carac.into(), 300);
+            }
+            apercu(&r)["sorts"][0]["element"].clone()
+        };
+        assert_eq!(element(21, "choeur_cristallin", Some("intelligence")), "Fire");
+        assert_eq!(element(21, "choeur_cristallin", Some("chance")), "Water");
+        assert_eq!(element(21, "choeur_cristallin", None), serde_json::Value::Null);
+        assert_eq!(element(17, "supernova", Some("agility")), "Air");
+        // Un élément écrit ne dépend pas du build.
+        assert_eq!(element(21, "plongeon", None), "Water");
+    }
+
+    /// L'Éclipse du Forgelance ne frappe qu'au tour suivant, par le Disque de
+    /// Sigel, en cercle de trois ; le Sablier du Xélor frappe au lancer, puis deux
+    /// tours plus tard.
+    #[test]
+    fn une_frappe_differee_dit_son_moment_et_ses_degats() {
+        let vu = apercu(&sur_carte(20, "eclipse", (-3, 0), (0, 0), vec![(0, 0), (2, 0)], None));
+        let sort = &vu["sorts"][0];
+        assert_eq!((&sort["forme"], &sort["taille"]), (&serde_json::json!("C"), &serde_json::json!(3)), "{sort}");
+        let coup = &sort["etats"][0];
+        assert_eq!((&coup["declencheurs"][0]["quand"], &coup["declencheurs"][0]["tours"]), (&serde_json::json!("differe"), &serde_json::json!(1)), "{coup}");
+        let plein = coup["touches"][0]["normal"][0].as_i64().unwrap();
+        assert!(plein >= 67, "{coup}");
+        assert_eq!(coup["touches"][1]["normal"][0].as_i64().unwrap(), plein * 80 / 100, "{coup}");
+        let vu = apercu(&sur_carte(5, "sablier", (-3, 0), (0, 0), vec![(0, 0)], None));
+        let sort = &vu["sorts"][0];
+        assert!(sort["touches"][0]["normal"].is_array(), "{sort}");
+        assert_eq!(sort["etats"][0]["declencheurs"][0]["tours"], 2, "{sort}");
     }
 
     /// Le Glas monte par charges, l'Épée de Iop non : seul le premier dit

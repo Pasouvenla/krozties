@@ -60,7 +60,7 @@ export async function rendre(cible, etat, { appeler }) {
   const classeDuBuild = etat.resolu && etat.resolu.class;
   let classeId = etat.portailsClasse || classeDuBuild || ELIOTROPE;
   const sortsDe = (id) => ((classes.find((c) => c.id === id) || {}).spells || [])
-    .filter((s) => (s.elements || []).length)
+    .filter((s) => s.zone)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
   let sorts = sortsDe(classeId);
   let sortChoisi = (sorts.find((s) => s.id === etat.portailsSort) || sorts[0] || {}).id || null;
@@ -437,8 +437,8 @@ export async function rendre(cible, etat, { appeler }) {
       return;
     }
     if (z.touches.every((t) => !t.normal)) {
-      hote.innerHTML = '<p class="aide">Ce sort ne frappe pas au lancer : il pose un état dont'
-        + ' les dégâts tombent au début des tours suivants.</p>';
+      hote.innerHTML = '<p class="aide">Ce sort ne frappe pas au lancer : ses dégâts tombent'
+        + ' aux tours suivants.</p>';
       return;
     }
     const sur = critiqueSur(z);

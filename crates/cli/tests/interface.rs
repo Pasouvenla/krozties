@@ -540,6 +540,14 @@ fn chaque_outil_s_affiche_sans_erreur() {
         }),
         "{r}"
     );
+    // Les sorts au meilleur élément, dans KrozZone et KrozPortal.
+    assert_eq!(
+        r["meilleurElement"],
+        serde_json::json!({
+            "couleur": true, "degats": true, "fiche": true, "differe": "Au tour suivant :", "portail": true,
+        }),
+        "{r}"
+    );
     // Sans bêta à calculer, rien n'en parle, et la demander est refusé.
     assert_eq!(
         r["donnee"],

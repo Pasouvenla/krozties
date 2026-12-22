@@ -716,6 +716,10 @@ struct Schedule {
     label: String,
     source: String,
     delay: u8,
+    /// Ses lignes compilées et leur taux de critique, pour les fourchettes que
+    /// KrozZone affiche. Vides pour une charge qui ne pose qu'un compteur.
+    lines: Vec<Line>,
+    crit_rate: CritRate,
     /// (resource consumed, turns removed, resolve on reaching zero).
     acceleration: Vec<(usize, u8, bool)>,
     damage_odd: Damage,
@@ -1821,6 +1825,8 @@ impl Engine {
                 ),
                 label: s.label,
                 delay: s.delay,
+                lines: s.lines,
+                crit_rate: s.crit_rate,
                 acceleration: s.acceleration,
             })
             .collect();
@@ -4732,6 +4738,18 @@ pub fn meilleur_element(profile: &DamageProfile) -> Element {
     best_element(profile)
 }
 
+/// L'élément dans lequel une ligne frappe sur ce build : celui qu'elle écrit, ou
+/// celui que ses caractéristiques désignent.
+pub fn element_de_la_ligne(line: &dofus_ruleset::LineDef, profile: &DamageProfile) -> Element {
+    match (line.best_element, line.worst_element) {
+        (true, _) => best_element(profile),
+        (_, true) => worst_element(profile),
+        // `Ruleset::problems()` refuse au chargement toute ligne sans
+        // element ET sans l'un des deux drapeaux : ce cas n'arrive pas.
+        _ => line.element.unwrap_or(Element::Fire),
+    }
+}
+
 /// L'element sur lequel le build frappe le plus faiblement (effet 2832).
 fn worst_element(profile: &DamageProfile) -> Element {
     extreme_element(profile, false)
@@ -5289,13 +5307,7 @@ fn compile_line(
     let decale = |r: Option<(i32, i32)>| r.map(|(a, b)| (a + fixe, b + fixe));
     Line {
         per_resource_gated,
-        element: match (line.best_element, line.worst_element) {
-            (true, _) => best_element(profile),
-            (_, true) => worst_element(profile),
-            // `Ruleset::problems()` refuse au chargement toute ligne sans
-            // element ET sans l'un des deux drapeaux : ce cas n'arrive pas.
-            _ => line.element.unwrap_or(Element::Fire),
-        },
+        element: element_de_la_ligne(line, profile),
         normal: decale(normal),
         critical: decale(critical),
         facteur: line.facteur,
@@ -6470,6 +6482,19 @@ pub struct StateDamageRow {
     pub by_element: Vec<ElementRow>,
 }
 
+/// Ce qu'une frappe différée inflige à son échéance, sur ce build. Voir
+/// [`Engine::scheduled_damage_table`].
+#[derive(Clone, Debug)]
+pub struct ScheduledDamageRow {
+    /// Le nombre de tours entre le lancer et le coup.
+    pub delay: u8,
+    /// Le taux de critique du coup, en pour mille.
+    pub crit_permille: i32,
+    pub normal: (i64, i64),
+    pub critical: Option<(i64, i64)>,
+    pub by_element: Vec<ElementRow>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ElementRow {
     pub element: Element,
@@ -6760,29 +6785,7 @@ impl Engine {
     /// test vérifie, sur les dix-neuf classes, que le montant que la rotation
     /// compte à chaque coup tombe au milieu de la fourchette affichée.
     pub fn state_damage_table(&self, spell_id: &str) -> Vec<StateDamageRow> {
-        let percents: Vec<u32> = self
-            .build
-            .modifiers
-            .iter()
-            .filter(|m| m.when != When::EvenTurns)
-            .map(|m| m.percent)
-            .collect();
-        let mult = FinalMultiplier::from_percents(&percents).and(FinalMultiplier::for_cast(
-            &self.build.profile,
-            &self.scenario.resistance,
-            CastContext {
-                delivery: Delivery::Spell,
-                reach: self.scenario.reach,
-            },
-        ));
-        // Aucun état déclaré : les détentes que la rotation précalcule ne lisent
-        // que leur palier.
-        let etats = SousLesEtats {
-            mult,
-            profile: self.build.profile,
-            flat_base: 0,
-            resistance: self.scenario.resistance,
-        };
+        let etats = self.hors_du_lancer(true);
         self.state_triggers
             .iter()
             .filter(|t| t.source == spell_id)
@@ -6801,6 +6804,60 @@ impl Engine {
                 }
             })
             .collect()
+    }
+
+    /// Les frappes que ce sort remet à plus tard, dans l'ordre où ses règles les
+    /// écrivent, pour un lancer au premier tour. Une charge qui ne pose qu'un
+    /// compteur n'en est pas une.
+    pub fn scheduled_damage_table(&self, spell_id: &str) -> Vec<ScheduledDamageRow> {
+        self.schedules
+            .iter()
+            .filter(|s| s.source == spell_id && !s.lines.is_empty())
+            .map(|s| {
+                let etats = self.hors_du_lancer(s.delay % 2 == 0);
+                let (normal, critical, by_element) = self.fourchettes(
+                    &s.lines,
+                    s.crit_rate != CritRate::NEVER,
+                    &etats,
+                    &[0u8; MAX_RESOURCES],
+                );
+                ScheduledDamageRow {
+                    delay: s.delay,
+                    crit_permille: s.crit_rate.permille(),
+                    normal,
+                    critical,
+                    by_element,
+                }
+            })
+            .collect()
+    }
+
+    /// Le contexte d'un coup qui tombe hors d'un lancer, celui d'un état ou d'une
+    /// frappe différée, à un tour impair ou pair : aucun état déclaré, la rotation
+    /// le précalcule sans eux.
+    fn hors_du_lancer(&self, impair: bool) -> SousLesEtats {
+        let absent = if impair { When::EvenTurns } else { When::OddTurns };
+        let percents: Vec<u32> = self
+            .build
+            .modifiers
+            .iter()
+            .filter(|m| m.when != absent)
+            .map(|m| m.percent)
+            .collect();
+        let mult = FinalMultiplier::from_percents(&percents).and(FinalMultiplier::for_cast(
+            &self.build.profile,
+            &self.scenario.resistance,
+            CastContext {
+                delivery: Delivery::Spell,
+                reach: self.scenario.reach,
+            },
+        ));
+        SousLesEtats {
+            mult,
+            profile: self.build.profile,
+            flat_base: 0,
+            resistance: self.scenario.resistance,
+        }
     }
 
     /// Les compteurs déclarés pour tout le combat, à leur valeur, les autres à
@@ -6938,6 +6995,58 @@ mod coups_d_etat {
         ("bellaphone", 21),
     ];
 
+    /// Un moteur sans critique, au build qui porte de tout ce qui lève un coup :
+    /// Puissance, caractéristiques, dommages, pourcentages, et deux
+    /// multiplicateurs, dont un des tours impairs seulement.
+    fn banc(rs: &Ruleset, deck: &[String]) -> Result<Engine, EngineError> {
+        let build = Build {
+            name: "banc".into(),
+            profile: DamageProfile {
+                power: 200,
+                percent_spell: 15,
+                percent_ranged: 20,
+                elements: [ElementStats {
+                    characteristic: 700,
+                    flat_damage: 90,
+                }; 5],
+                ..Default::default()
+            },
+            base_ap: 12,
+            base_mp: 3,
+            crit_bonus_percent: -200,
+            modifiers: vec![
+                BuildModifier {
+                    id: "banc".into(),
+                    percent: 110,
+                    when: When::Always,
+                },
+                BuildModifier {
+                    id: "impairs".into(),
+                    percent: 120,
+                    when: When::OddTurns,
+                },
+            ],
+            deck: deck.to_vec(),
+        };
+        let scenario = Scenario {
+            poussees_bloquees: false,
+            horizon: 1,
+            pm_depenses: 0,
+            etalement: 0,
+            placement: None,
+            etats_declares: vec![],
+            targets: 1,
+            starting_turn_is_odd: true,
+            resistance: Resistance::NONE,
+            budgets: vec![],
+            dominance: true,
+            prune_spells: false,
+            mode: Mode::Expected,
+            reach: Reach::Ranged,
+        };
+        Engine::new(rs, build, scenario)
+    }
+
     /// Sans critique, le montant qu'une détente vaut dans la rotation tombe au
     /// milieu de la fourchette que la table donne, à un point près d'arrondi,
     /// pour chaque sort des dix-neuf classes qui pose un état qui frappe. Le
@@ -6969,46 +7078,7 @@ mod coups_d_etat {
             if deck.is_empty() {
                 continue;
             }
-            let build = Build {
-                name: "banc".into(),
-                profile: DamageProfile {
-                    power: 200,
-                    percent_spell: 15,
-                    percent_ranged: 20,
-                    elements: [ElementStats {
-                        characteristic: 700,
-                        flat_damage: 90,
-                    }; 5],
-                    ..Default::default()
-                },
-                base_ap: 12,
-                base_mp: 3,
-                crit_bonus_percent: -200,
-                modifiers: vec![BuildModifier {
-                    id: "banc".into(),
-                    percent: 110,
-                    when: When::Always,
-                }],
-                deck: deck.clone(),
-            };
-            let scenario = Scenario {
-                poussees_bloquees: false,
-                horizon: 1,
-                pm_depenses: 0,
-                etalement: 0,
-                placement: None,
-                etats_declares: vec![],
-                targets: 1,
-                starting_turn_is_odd: true,
-                resistance: Resistance::NONE,
-                budgets: vec![],
-                dominance: true,
-                prune_spells: false,
-                mode: Mode::Expected,
-                reach: Reach::Ranged,
-            };
-            let moteur =
-                Engine::new(&rs, build, scenario).unwrap_or_else(|e| panic!("{classe} : {e}"));
+            let moteur = banc(&rs, &deck).unwrap_or_else(|e| panic!("{classe} : {e}"));
             for id in &deck {
                 let table = moteur.state_damage_table(id);
                 assert!(!table.is_empty(), "{classe} : {id} pose un état qui frappe, sans coup");
@@ -7038,5 +7108,53 @@ mod coups_d_etat {
             }
         }
         assert!(vus >= 39, "{vus} détentes seulement");
+    }
+
+    /// La même règle pour une frappe différée, sur le tour où elle tombe : un
+    /// tour pair n'a pas le multiplicateur des tours impairs.
+    #[test]
+    fn la_frappe_differee_affichee_est_celle_que_la_rotation_compte() {
+        let racine = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+        let mut vues = (0, 0);
+        for (classe, breed) in CLASSES {
+            let mut rs = Ruleset::load(format!("{racine}/data/rulesets/{classe}.yaml"))
+                .unwrap_or_else(|e| panic!("{e}"));
+            let snap =
+                Snapshot::load(format!("{racine}/data/snapshots/breed-{breed}.json")).unwrap();
+            rs.merge_snapshot(&snap);
+            for sort in &rs.spells {
+                let attendues = sort
+                    .effects
+                    .iter()
+                    .filter(|e| matches!(e, Eff::Schedule { payload, .. } if !payload.is_empty()))
+                    .count();
+                if attendues == 0 {
+                    continue;
+                }
+                let moteur = banc(&rs, std::slice::from_ref(&sort.id))
+                    .unwrap_or_else(|e| panic!("{classe} : {e}"));
+                let table = moteur.scheduled_damage_table(&sort.id);
+                assert_eq!(table.len(), attendues, "{classe} : {}", sort.id);
+                let charges = moteur.schedules.iter().filter(|s| !s.lines.is_empty());
+                for (ligne, charge) in table.iter().zip(charges) {
+                    let impair = ligne.delay % 2 == 0;
+                    let compte = if impair { charge.damage_odd } else { charge.damage_even }.as_f64();
+                    let milieu = (ligne.normal.0 + ligne.normal.1) as f64 / 2.0;
+                    assert!(
+                        ligne.normal.0 > 0 && (compte - milieu).abs() <= 1.0,
+                        "{classe} : {}, dans {} tours : la rotation compte {compte}, la table donne {:?}",
+                        sort.id,
+                        ligne.delay,
+                        ligne.normal
+                    );
+                    if impair {
+                        vues.0 += 1;
+                    } else {
+                        vues.1 += 1;
+                    }
+                }
+            }
+        }
+        assert!(vues.0 >= 2 && vues.1 >= 4, "{vues:?} frappes différées, tours impairs puis pairs");
     }
 }

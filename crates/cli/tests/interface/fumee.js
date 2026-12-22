@@ -841,6 +841,26 @@ try {
   const avecLignee = await plongeon();
   app.etat.lignee = null;
   const sansLignee = await plongeon();
+  // Chœur Cristallin frappe dans le meilleur élément du lanceur : sa zone prend
+  // la couleur de l'Eau du build. L'Éclipse du Forgelance, elle, ne frappe qu'au
+  // tour suivant.
+  const { COULEUR_ELEMENT } = await import('/commun/format.js');
+  const observer = async (champ, valeur, pret) => {
+    const choix = document.getElementById(champ);
+    choix.value = valeur;
+    choix.dispatchEvent(new Event('change', { bubbles: true }));
+    await attendre(pret, 10000);
+  };
+  await observer('sortChoisi', 'choeur_cristallin', () => texte('#ficheZone h4') === 'Chœur Cristallin');
+  const teintes = new Set([...document.querySelectorAll('#plateauZone .zone-fond')].map((p) => p.getAttribute('fill')));
+  resultat.meilleurElement = {
+    couleur: teintes.size === 1 && teintes.has(COULEUR_ELEMENT.Water),
+    degats: / à /.test(texte('#detailZone table') || ''),
+    fiche: (texte('#ficheZone .ligne1') || '').startsWith('Meilleur élément'),
+  };
+  await observer('classeZone', '20', () => document.querySelector('#sortChoisi [value=eclipse]'));
+  await observer('sortChoisi', 'eclipse', () => texte('#ficheZone h4') === 'Éclipse');
+  resultat.meilleurElement.differe = texte('#detailZone p.aide');
   // KrozPortal, le même Plongeon projeté par les portails, sans puis avec elle.
   const portailsAvant = app.etat.portails;
   app.etat.portails = { eliotrope: [-1, 0], portails: [[0, 0], [3, 0], [2, 4]], entree: [0, 0], ennemis: [[3, 4]] };
@@ -854,6 +874,7 @@ try {
     return { table: texte('#detailPortail table') || '', detail: texte('#detailPortail') || '' };
   };
   const projeteSans = await projete();
+  resultat.meilleurElement.portail = Boolean(document.querySelector('#sortPortail [value=choeur_cristallin]'));
   app.etat.lignee = 14;
   const projeteAvec = await projete();
   app.etat.portails = portailsAvant;
