@@ -16,10 +16,14 @@ const texte = (sel) => {
   const e = document.querySelector(sel);
   return e ? e.innerText.replace(/\s+/g, ' ').trim() : null;
 };
+// Le temps de la page est virtuel et ne s'arrête que pour une requête au serveur.
+// Un aller-retour à chaque pas laisse le temps réel à ce qui n'en est pas une,
+// comme la lecture d'un fichier déposé.
 async function attendre(condition, max) {
   for (let t = 0; t < max; t += 100) {
     if (condition()) return true;
     await pause(100);
+    await fetch('/fumee.js', { cache: 'no-store' });
   }
   return false;
 }
