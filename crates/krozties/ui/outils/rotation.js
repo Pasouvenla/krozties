@@ -69,7 +69,7 @@ export async function rendre(cible, etat, { appeler }) {
     reglages.coches = null;
     reglages.mur = null;
   }
-  const declares = (classe && classe.etats_declares) || [];
+  const declares = pourLaLignee((classe && classe.etats_declares) || [], ligneeCourante(etat));
   /// Les bonus de Dofus qui dépendent du combat, ceux du build chargé : une case
   /// décochée les écarte du calcul. L'écart vit dans `etat`, que KrozZone suit
   /// aussi.

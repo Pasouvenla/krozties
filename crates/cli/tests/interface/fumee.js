@@ -858,9 +858,26 @@ try {
     degats: / à /.test(texte('#detailZone table') || ''),
     fiche: (texte('#ficheZone .ligne1') || '').startsWith('Meilleur élément'),
   };
+  // Ses dégâts se lisent Pilier par Pilier ; un autre sort garde ses charges.
+  const paliers = (classe, sort, resolu) => {
+    const fiche = document.createElement('div');
+    const s = app.etat.classes.classes.find((c) => c.id === classe).spells.find((x) => x.id === sort);
+    fiche.innerHTML = ficheDeSort(s, { critique: 30, tables: resolu.damage_tables, certain: 78 });
+    return [...fiche.querySelectorAll('dt')].map((d) => d.textContent).filter((t) => /pilier|charge/i.test(t));
+  };
+  resultat.piliers = {
+    zone: /sans Pilier/i.test(texte('#detailZone') || ''),
+    choeur: paliers(21, 'choeur_cristallin', app.etat.resolu),
+    glas: paliers(5, 'glas', await appeler('resoudre', { class: 5, level: 200, invested: { chance: 400 } })).slice(0, 3),
+  };
   await observer('classeZone', '20', () => document.querySelector('#sortChoisi [value=eclipse]'));
   await observer('sortChoisi', 'eclipse', () => texte('#ficheZone h4') === 'Éclipse');
   resultat.meilleurElement.differe = texte('#detailZone p.aide');
+  // La Transfusion du Sacrieur frappe en pourcentage de vie : un seul montant.
+  await observer('classeZone', '11', () => document.querySelector('#sortChoisi [value=transfusion]'));
+  await observer('sortChoisi', 'transfusion', () => texte('#ficheZone h4') === 'Transfusion');
+  resultat.piliers.transfusion = [...document.querySelectorAll('#detailZone tbody tr, #detailZone tr')]
+    .map((l) => l.lastElementChild.textContent.trim()).filter((t) => /\d/.test(t))[0];
   // KrozPortal, le même Plongeon projeté par les portails, sans puis avec elle.
   const portailsAvant = app.etat.portails;
   app.etat.portails = { eliotrope: [-1, 0], portails: [[0, 0], [3, 0], [2, 4]], entree: [0, 0], ennemis: [[3, 4]] };
@@ -879,6 +896,14 @@ try {
   const projeteAvec = await projete();
   app.etat.portails = portailsAvant;
   app.majIdentite();
+  // Le réglage des Piliers de la Terre ne se montre qu'à la lignée qui les pose.
+  resultat.piliers.reglage = [];
+  for (const id of [14, 16]) {
+    app.etat.lignee = id;
+    await app.afficher('rotation');
+    resultat.piliers.reglage.push(Boolean(document.querySelector('[data-etat=piliers_intacts]')));
+  }
+  app.etat.lignee = 14;
   // La Rotation, sur quatre sorts cochés dont l'ultime de Pourpre.
   await app.afficher('rotation');
   const cochesEnvoyees = ['plongeon', 'creuset_ecarlate', 'brasier', 'pyrolyse'];

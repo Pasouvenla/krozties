@@ -98,6 +98,11 @@ pub struct DamageProfile {
     pub level: i32,
 }
 
+/// Les points de vie de base d'un personnage, sans sa Vitalité.
+pub fn vie_de_base(niveau: i32) -> i32 {
+    50 + 5 * niveau
+}
+
 /// Les dommages qu'une entité prend quand sa poussée bute :
 /// `(niveau / 2 + 32 + Dommages Poussée - Résistance Poussée) × cases / 4`, où
 /// `cases` est ce que la poussée n'a pas pu faire ; une entité percutée prend la

@@ -206,6 +206,14 @@ pub struct ResourceDef {
     /// Ce que la page affiche au-dessus du champ, quand le joueur le renseigne.
     #[serde(default)]
     pub player_label: Option<String>,
+    /// La lignée sans laquelle ce réglage ne sert à rien : la page ne le montre
+    /// qu'avec elle.
+    #[serde(default)]
+    pub lineage: Option<u8>,
+    /// Ce que compte un point de ce compteur, quand les dégâts d'un sort se lisent
+    /// point par point : « 4 Piliers ». Absent, la page dit « charge ».
+    #[serde(default)]
+    pub unit: Option<Localised>,
     /// Des PA donnés au début de chaque tour où l'état est porté (le Pacte Bestial
     /// de l'Osamodas : deux PA pendant trois tours), à distinguer de `ap_bonus`,
     /// remboursé sur le lancer. Compté par charge. Le plafond d'élagage en tient
@@ -787,6 +795,9 @@ pub enum LifeShare {
     Larger,
     /// La vie érodée (effet 1118) : l'érosion déclarée appliquée à la vie perdue.
     Eroded,
+    /// Sa vie de base, sans la Vitalité, dont celle de ses invocations est une part
+    /// (les Piliers de la Terre du Bellaphone).
+    Base,
 }
 
 /// Un nom seul ou une liste de noms, lus tous deux comme une liste.
@@ -1728,11 +1739,12 @@ impl Ruleset {
                 // doit déclarer : sans eux le moteur prendrait ses défauts, et
                 // le joueur n'aurait aucun champ où dire sa vie.
                 if let Some(p) = l.percent_of_life {
-                    let mut exiges = vec!["vie_restante"];
-                    if p.of == LifeShare::Eroded {
-                        exiges.push("erosion");
-                    }
-                    for nom in exiges {
+                    let exiges: &[&str] = match p.of {
+                        LifeShare::Remaining | LifeShare::Larger => &["vie_restante"],
+                        LifeShare::Eroded => &["vie_restante", "erosion"],
+                        LifeShare::Base => &[],
+                    };
+                    for &nom in exiges {
                         if !self
                             .resources
                             .iter()
@@ -1849,6 +1861,11 @@ impl Ruleset {
                         out.push(format!("resource `{}` ages in `{t}`, which does not shift", r.id));
                     }
                     Some(_) => {}
+                }
+            }
+            if let Some(l) = r.lineage {
+                if !self.lineages.iter().any(|x| x.id == l) {
+                    out.push(format!("resource `{}` belongs to unknown lineage {l}", r.id));
                 }
             }
             if r.une_cible && r.scope != Scope::Target {

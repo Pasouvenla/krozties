@@ -4,7 +4,7 @@
 
 import { contourZone, dessiner, distance, losange, memeCase, versEcran } from '../commun/damier.js';
 import { placer } from '../commun/etiquettes.js';
-import { COULEUR_ELEMENT, echapper, majuscule, nb, pluriel } from '../commun/format.js';
+import { COULEUR_ELEMENT, echapper, intervalle, majuscule, nb, pluriel } from '../commun/format.js';
 import { ficheDeSort } from '../commun/infobulle.js';
 import {
   HAUTEUR_POUTCH, fantome, icone, interdit, jetonLettre, poutchs, retrait,
@@ -470,7 +470,7 @@ export async function rendre(cible, etat, { appeler }) {
         + ' dans la zone. Ce sort ne frappe pas au lancer.</p>';
       return;
     }
-    const plage = (f) => (f ? `${nb(f[0])} à ${nb(f[1])}` : '?');
+    const plage = (f) => (f ? intervalle(f) : '?');
     // Un état qui ne critique jamais n'a pas de colonne Critique ; celui qui
     // critique à un autre taux le dit dans l'en-tête de sa colonne.
     const tableau = (touches, sur, critiques, taux) => `<table class="mini selectionnable" style="margin-top:.6rem">
@@ -498,7 +498,7 @@ export async function rendre(cible, etat, { appeler }) {
     const conditions = [
       avecEquipement() ? '' : 'niveau 200 sans équipement',
       lignee ? `lignée ${echapper(lignee.nom)}` : '',
-      z.charges ? 'sans charge accumulée' : '',
+      z.charges ? (z.unite ? `sans ${echapper(z.unite)}` : 'sans charge accumulée') : '',
       z.plafond ? `${z.plafond} ${pluriel(z.plafond, 'cible')} au plus` : '',
     ].filter(Boolean);
     hote.innerHTML = html

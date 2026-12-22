@@ -548,6 +548,19 @@ fn chaque_outil_s_affiche_sans_erreur() {
         }),
         "{r}"
     );
+    // Les Piliers de la Terre : comptés dans la fiche de Chœur Cristallin, et
+    // réglés dans la Rotation de la seule lignée Ocre.
+    assert_eq!(
+        r["piliers"],
+        serde_json::json!({
+            "zone": true,
+            "choeur": ["Sans Pilier", "1 Pilier", "2 Piliers", "3 Piliers", "4 Piliers"],
+            "glas": ["Sans charge", "1 charge", "2 charges"],
+            "reglage": [false, true],
+            "transfusion": "105",
+        }),
+        "{r}"
+    );
     // Sans bêta à calculer, rien n'en parle, et la demander est refusé.
     assert_eq!(
         r["donnee"],
