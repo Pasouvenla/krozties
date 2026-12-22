@@ -3,6 +3,9 @@
 export const nb = (v, d = 0) => Number(v).toLocaleString('fr-FR',
   { minimumFractionDigits: d, maximumFractionDigits: d });
 
+/// « 205 à 230 », ou « 205 » quand les deux bouts se valent.
+export const intervalle = ([min, max], lien = ' à ') => (min === max ? nb(min) : `${nb(min)}${lien}${nb(max)}`);
+
 export const echapper = (s) => String(s).replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

@@ -3002,6 +3002,7 @@ pub fn classes_json() -> Result<String, String> {
                     // de 100, pas de zéro.
                     "defaut": r.default,
                     "aide": r.note.clone().unwrap_or_default(),
+                    "lignee": r.lineage,
                 }))
                 .collect::<Vec<_>>(),
             // Les lignées que la classe choisit avant le combat : la barre du
@@ -3796,6 +3797,16 @@ fn table_de_degats(
     tables_par_lots(build, resolved, dofus_engine::MAX_SPELLS)
 }
 
+/// Ce que compte une charge de cette ligne : « Pilier ». `None`, la page dit
+/// « charge ».
+pub(crate) fn unite_des_charges<'a>(
+    ruleset: &'a dofus_ruleset::Ruleset,
+    ligne: &dofus_engine::DamageRow,
+) -> Option<&'a str> {
+    let compteur = ruleset.resource(ligne.resource.as_deref()?)?;
+    compteur.unit.as_ref().map(|u| u.fr.as_str())
+}
+
 /// La même chose, en lots d'au plus `places_max` places de moteur : un seul
 /// sort par moteur à `1`, la référence du test qui vérifie que le découpage ne
 /// perd aucune table.
@@ -3891,6 +3902,7 @@ fn tables_par_lots(
                 .map(|r| {
                     serde_json::json!({
                         "charges": r.charges,
+                        "unite": unite_des_charges(&ruleset, &r),
                         "normal": [r.normal.0, r.normal.1],
                         "critical": r.critical.map(|(a, b)| vec![a, b]),
                         "by_element": r.by_element.iter().map(|e| serde_json::json!({
@@ -6656,6 +6668,146 @@ mod tests {
         assert!(apres(Some(15)) > seule(Some(15)), "Turquoise");
         assert_eq!(apres(None), seule(None), "sans lignée");
         assert_eq!(apres(Some(11)), seule(Some(11)), "Ébène");
+    }
+
+    /// Un Bellaphone Ocre au niveau 200, 300 dans chaque élément, qui rejoue
+    /// `joues` ; `extra` complète la requête.
+    fn bellaphone_ocre(joues: &[&[&str]], extra: serde_json::Value) -> dofus_engine::Solution {
+        let mut r = serde_json::json!({
+            "class": 21, "level": 200, "items": vec![0u32; 17], "horizon": joues.len(),
+            "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+            "deck": ["piliers_de_la_terre", "choeur_cristallin", "brasier", "ovation"],
+            "lignee": 16,
+        });
+        for (cle, v) in extra.as_object().unwrap() {
+            r[cle] = v.clone();
+        }
+        let r: Request = serde_json::from_value(r).unwrap();
+        rejouer(&r, &tours(joues)).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// Les dégâts du lancer de ce sort, au tour `i`.
+    fn coup(s: &dofus_engine::Solution, i: usize, sort: &str) -> f64 {
+        s.turns[i].casts.iter().find(|c| c.id == sort).unwrap_or_else(|| panic!("{sort} au tour {i}")).damage.as_f64()
+    }
+
+    /// Chœur Cristallin gagne 6 de base par allié dans la Bellaura : le Bellaphone
+    /// lui-même, et ses quatre Piliers de la Terre s'il vient de les poser. À 300
+    /// d'élément, chaque point de base en vaut quatre : 35 à 39 (41 à 46 en
+    /// critique, 20 % du temps) font 153,2, et 59 à 63 en font 96 de plus. Deux
+    /// tours plus tard, les Piliers ne sont plus là.
+    #[test]
+    fn choeur_cristallin_compte_le_bellaphone_et_ses_piliers() {
+        let rien = serde_json::json!({});
+        let seul = bellaphone_ocre(&[&["choeur_cristallin"]], rien.clone());
+        assert_eq!(coup(&seul, 0, "choeur_cristallin"), 153.2);
+        let apres = bellaphone_ocre(&[&["piliers_de_la_terre", "choeur_cristallin"], &[], &["choeur_cristallin"]], rien.clone());
+        assert_eq!(coup(&apres, 0, "choeur_cristallin"), 153.2 + 96.0);
+        assert_eq!(coup(&apres, 2, "choeur_cristallin"), 153.2);
+        let avant = bellaphone_ocre(&[&["choeur_cristallin", "piliers_de_la_terre"]], rien);
+        assert_eq!(coup(&avant, 0, "choeur_cristallin"), 153.2, "les Piliers posés après ne comptent pas");
+    }
+
+    /// Brasier donne 30 Puissance par entité dans la Bellaura, Piliers compris :
+    /// posés le même tour, les quatre valent 120 Puissance de plus au build.
+    #[test]
+    fn brasier_compte_les_piliers() {
+        let puissance = |p: i32| serde_json::json!({ "ajout": { "stat": "puissance", "montant": p } });
+        let avec = bellaphone_ocre(&[&["piliers_de_la_terre", "brasier"]], puissance(0));
+        let sans = |p| coup(&bellaphone_ocre(&[&["brasier"]], puissance(p)), 0, "brasier");
+        assert_eq!(coup(&avec, 0, "brasier"), sans(120));
+        assert!(sans(120) > sans(0));
+    }
+
+    /// Ovation redonne le PA de la Bellaura Ocre par entité, quatre fois au plus :
+    /// une seule face à un ennemi, les quatre dès que les Piliers sont là, ce
+    /// tour-ci et le suivant. Jamais plus de quatre, quel que soit le nombre
+    /// d'ennemis.
+    #[test]
+    fn ovation_compte_les_piliers() {
+        let pa = |s: &dofus_engine::Solution, i: usize| -> i32 {
+            s.turns[i].casts.iter().map(|c| i32::from(c.ap_cost)).sum::<i32>() + i32::from(s.turns[i].ap_left)
+        };
+        let gagnes = |joues: &[&str], cibles: u8| -> [i32; 3] {
+            let s = bellaphone_ocre(&[joues, &[], &[]], serde_json::json!({ "targets": cibles }));
+            let base = bellaphone_ocre(&[&[], &[], &[]], serde_json::json!({ "targets": cibles }));
+            [0, 1, 2].map(|i| pa(&s, i) - pa(&base, i))
+        };
+        assert_eq!(gagnes(&["ovation"], 1), [1, 1, 0]);
+        assert_eq!(gagnes(&["piliers_de_la_terre", "ovation"], 1), [4, 4, 0]);
+        assert_eq!(gagnes(&["piliers_de_la_terre", "ovation"], 6), [4, 4, 0]);
+        assert_eq!(gagnes(&["ovation", "piliers_de_la_terre"], 1), [1, 1, 0], "posés après");
+    }
+
+    /// Au début du tour suivant, chaque Pilier resté intact au contact d'un ennemi
+    /// lui inflige sa vie en Terre : 50 % des 1 050 points de vie de base du niveau
+    /// 200, dont une case retire 10 %, soit 472. Ni la Force ni la Vitalité n'y
+    /// changent rien, la résistance Terre si. Sans Pilier déclaré, rien.
+    #[test]
+    fn les_piliers_intacts_frappent_au_tour_suivant() {
+        let ouverture = |extra: serde_json::Value| -> Vec<f64> {
+            let s = bellaphone_ocre(&[&["piliers_de_la_terre"], &[], &[]], extra);
+            s.turns.iter().map(|t| t.opening_damage.as_f64()).collect()
+        };
+        let intacts = |n: u8| serde_json::json!({ "piliers_intacts": n });
+        assert_eq!(ouverture(serde_json::json!({})), [0.0, 0.0, 0.0], "rien de déclaré");
+        assert_eq!(ouverture(serde_json::json!({ "etats_declares": intacts(1) })), [0.0, 472.0, 0.0]);
+        assert_eq!(ouverture(serde_json::json!({ "etats_declares": intacts(4) })), [0.0, 4.0 * 472.0, 0.0]);
+        assert_eq!(
+            ouverture(serde_json::json!({ "etats_declares": intacts(4), "targets": 6, "etalement": 2 })),
+            [0.0, 6.0 * 4.0 * 472.0, 0.0],
+            "autour de chaque ennemi, si loin qu'il soit des autres"
+        );
+        let force = serde_json::json!({ "strength": 900, "vitality": 2000 });
+        assert_eq!(ouverture(serde_json::json!({ "etats_declares": intacts(4), "invested": force })), [0.0, 4.0 * 472.0, 0.0]);
+        // Feu, Terre, Air, Eau, Neutre.
+        let resiste = |r: [i32; 5]| serde_json::json!({ "etats_declares": intacts(4), "resistance_percent": r });
+        assert_eq!(ouverture(resiste([0, 50, 0, 0, 0])), [0.0, 4.0 * 236.0, 0.0]);
+        assert_eq!(ouverture(resiste([50, 0, 50, 50, 50])), [0.0, 4.0 * 472.0, 0.0]);
+        let s = bellaphone_ocre(&[&["piliers_de_la_terre"], &[]], serde_json::json!({ "etats_declares": intacts(4) }));
+        assert_eq!(s.turns[1].opening_sources[0].0, "piliers_de_la_terre", "au compte du sort");
+    }
+
+    /// L'infobulle de Chœur Cristallin compte le Bellaphone, et détaille ses
+    /// dégâts Pilier par Pilier ; les autres sorts à charges disent « charge ».
+    #[test]
+    fn l_infobulle_detaille_les_piliers() {
+        let b: dofus_build::BuildInput = serde_json::from_value(serde_json::json!({
+            "class": 21, "level": 200, "items": [],
+            "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+        }))
+        .unwrap();
+        let tables = super::table_de_degats(&b, &super::resolve_build(&b).unwrap()).unwrap();
+        let lignes: Vec<(u64, &str, i64, i64)> = tables["choeur_cristallin"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| {
+                (l["charges"].as_u64().unwrap(), l["unite"].as_str().unwrap(),
+                 l["normal"][0].as_i64().unwrap(), l["critical"][1].as_i64().unwrap())
+            })
+            .collect();
+        assert_eq!(
+            lignes,
+            [(0, "Pilier", 140, 184), (1, "Pilier", 164, 208), (2, "Pilier", 188, 232), (3, "Pilier", 212, 256), (4, "Pilier", 236, 280)]
+        );
+        let glas: dofus_build::BuildInput =
+            serde_json::from_value(serde_json::json!({ "class": 5, "level": 200, "items": [] })).unwrap();
+        let tables = super::table_de_degats(&glas, &super::resolve_build(&glas).unwrap()).unwrap();
+        assert!(tables["glas"].as_array().unwrap().iter().all(|l| l["unite"].is_null()), "{:?}", tables["glas"]);
+    }
+
+    /// Le réglage des Piliers appartient à la lignée Ocre ; ceux des autres
+    /// classes, à aucune.
+    #[test]
+    fn le_reglage_des_piliers_suit_la_lignee_ocre() {
+        let v: serde_json::Value = serde_json::from_str(&classes_json().unwrap()).unwrap();
+        for c in v["classes"].as_array().unwrap() {
+            for e in c["etats_declares"].as_array().unwrap() {
+                let attendu = if e["id"] == "piliers_intacts" { serde_json::json!(16) } else { serde_json::Value::Null };
+                assert_eq!(e["lignee"], attendu, "{} : {}", c["label"], e["id"]);
+            }
+        }
     }
 }
 

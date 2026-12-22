@@ -6,7 +6,7 @@
 
 import { contourZone, dessiner, losange, memeCase, versEcran } from '../commun/damier.js';
 import { placer } from '../commun/etiquettes.js';
-import { COULEUR_ELEMENT, echapper, majuscule, nb, pluriel } from '../commun/format.js';
+import { COULEUR_ELEMENT, echapper, intervalle, majuscule, nb, pluriel } from '../commun/format.js';
 import {
   HAUTEUR_POUTCH, fantome, interdit, jetonLettre, poutchs, retrait,
 } from '../commun/pions.js';
@@ -442,7 +442,7 @@ export async function rendre(cible, etat, { appeler }) {
       return;
     }
     const sur = critiqueSur(z);
-    const plage = (f) => (f ? `${nb(f[0])} à ${nb(f[1])}` : '?');
+    const plage = (f) => (f ? intervalle(f) : '?');
     hote.innerHTML = `<table class="mini selectionnable" style="margin-top:.6rem">
       <thead><tr><th>Ennemi</th><th>Éloignement</th><th>Taux</th>
         <th${sur ? ' class="attenue"' : ''}>Dégâts</th><th${sur ? '' : ' class="attenue"'}>Critique</th></tr></thead>

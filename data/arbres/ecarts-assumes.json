@@ -1,13 +1,6 @@
 {
   "_lire": "Les écarts assumés entre le jeu et les règles, que tests/effets_reels.rs contrôle. « effets_non_comptes » : ce qu'un sort donne au lanceur (identifiants d'effet du jeu) et que ses règles ne comptent pas. « infobulles » : les sorts dont une ligne d'infobulle n'a pas ses chiffres parmi les effets réels. « etats » : les états dont une fourchette écrite à la main n'existe pas parmi les effets réels de la classe. Une entrée nouvelle ou périmée fait échouer le test : la liste ne peut que maigrir.",
   "effets_non_comptes": {
-    "bellaphone/choeur_cristallin": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "À trier."
-    },
     "cra/balise_tactique": {
       "effets": [
         138

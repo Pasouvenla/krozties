@@ -608,6 +608,8 @@ fn tirages(defs: &[LineDef]) -> Vec<Option<Tirage>> {
 #[derive(Clone, Copy, Debug)]
 struct Vie {
     max: i32,
+    /// Sans la Vitalité.
+    base: i32,
     restante: u8,
     erosion: u8,
 }
@@ -626,6 +628,7 @@ impl Vie {
             dofus_ruleset::LifeShare::Eroded => {
                 max * i64::from(self.erosion.min(100)) * (100 - r) / 100
             }
+            dofus_ruleset::LifeShare::Base => i64::from(self.base.max(0)) * 100,
         };
         i32::try_from(part * i64::from(p.percent) / 10_000).unwrap_or(i32::MAX)
     }
@@ -1155,6 +1158,7 @@ impl Engine {
         };
         let vie = Vie {
             max: build.profile.life,
+            base: dofus_damage::vie_de_base(build.profile.level),
             restante: reglage("vie_restante", 100).min(100),
             erosion: reglage("erosion", 10).min(100),
         };
@@ -1671,10 +1675,11 @@ impl Engine {
                     .iter()
                     .enumerate()
                     .map(|(j, l)| {
-                        if l.critical.known().is_none() {
+                        // Une ligne en pourcentage de vie n'a pas de fourchette.
+                        if l.critical.known().is_none() && !l.sans_fourchette() {
                             missing.push(format!("{}.while_present.lines[{j}].critical", def.id));
                         }
-                        if l.normal.known().is_none() && scenario.mode == Mode::Expected {
+                        if l.normal.known().is_none() && scenario.mode == Mode::Expected && !l.sans_fourchette() {
                             missing.push(format!("{}.while_present.lines[{j}].normal", def.id));
                         }
                         compile_line(
@@ -6602,6 +6607,17 @@ impl Engine {
             if repetitions == 0 {
                 continue;
             }
+            // Des dégâts en pourcentage de vie : un seul montant, critique ou non.
+            if let Some(valeur) = line.brut {
+                let coup = raw_line(valeur, line.element, &etats.resistance).0 / SCALE * repetitions;
+                coups.push((
+                    line.element,
+                    line.tirage.map(|t| (t.groupe, t.issue)),
+                    Some((coup, coup)),
+                    Some((coup, coup)),
+                ));
+                continue;
+            }
             let echelonne: i32 = line
                 .per_resource
                 .iter()
@@ -6790,7 +6806,12 @@ impl Engine {
             .iter()
             .filter(|t| t.source == spell_id)
             .map(|t| {
+                // Un réglage du joueur que ses lignes lisent garde sa valeur, comme
+                // dans la rotation : les Piliers de la Terre restés intacts.
                 let mut res = [0u8; MAX_RESOURCES];
+                for (i, valeur) in &self.declares {
+                    res[*i] = *valeur;
+                }
                 res[t.state] = 1;
                 let (normal, critical, by_element) =
                     self.fourchettes(&t.lines, t.crit_rate != CritRate::NEVER, &etats, &res);
@@ -6860,20 +6881,10 @@ impl Engine {
         }
     }
 
-    /// Les compteurs déclarés pour tout le combat, à leur valeur, les autres à
-    /// zéro.
-    fn etats_declares(&self) -> [u8; MAX_RESOURCES] {
-        let mut res = [0u8; MAX_RESOURCES];
-        for (i, valeur) in &self.declares {
-            res[*i] = *valeur;
-        }
-        res
-    }
-
-    /// Le taux d'un lancer à `taux`, relevé par les états déclarés pour tout le
-    /// combat comme dans la rotation : la Bellaura Turquoise en ajoute dix.
-    pub fn taux_sous_les_etats_declares(&self, taux: CritRate) -> CritRate {
-        taux_sous_les_etats(taux, true, &self.etats_declares(), &self.resources)
+    /// Le taux d'un lancer à `taux`, relevé par les états du départ du combat comme
+    /// dans la rotation : la Bellaura Turquoise en ajoute dix.
+    pub fn taux_au_depart(&self, taux: CritRate) -> CritRate {
+        taux_sous_les_etats(taux, true, &self.initial_state().res, &self.resources)
     }
 
     /// What each spell actually hits for on this build, charge by charge: the
@@ -6889,7 +6900,7 @@ impl Engine {
         // Aiguille is the case: it carries `lines: []` and hits through the
         // state it applies, so a table would read "Dégâts 0 - 0" where the
         // honest answer is that the damage is not the spell's own.
-        if !spell.lines.iter().any(|l| l.normal.is_some()) {
+        if !spell.lines.iter().any(|l| l.normal.is_some() || l.brut.is_some_and(|v| v > 0)) {
             return Vec::new();
         }
 
@@ -6927,14 +6938,14 @@ impl Engine {
             .map(|m| m.percent)
             .collect();
         let mult = FinalMultiplier::from_percents(&percents).and(context);
-        // Les états que le joueur déclare pour tout le combat, que la rotation
-        // repose à chaque tour (la Bellaura d'une lignée) : ils lèvent chaque
-        // ligne comme dans la rotation.
-        let declares = self.etats_declares();
-        let taux = taux_sous_les_etats(spell.crit_rate, spell.can_crit, &declares, &self.resources);
+        // Les compteurs au départ du combat : ceux que le joueur déclare et que la
+        // rotation repose à chaque tour (la Bellaura d'une lignée), les autres à
+        // leur défaut. Ils lèvent chaque ligne comme dans la rotation.
+        let depart = self.initial_state().res;
+        let taux = taux_sous_les_etats(spell.crit_rate, spell.can_crit, &depart, &self.resources);
         let etats = sous_les_etats(
             taux,
-            &declares,
+            &depart,
             mult,
             &self.build.profile,
             &self.scenario.resistance,
@@ -6945,7 +6956,7 @@ impl Engine {
         let max_charges = propre.map_or(0, |r| self.resources[r].max);
         (0..=max_charges)
             .map(|charges| {
-                let mut res = declares;
+                let mut res = depart;
                 if let Some(r) = propre {
                     res[r] = charges;
                 }
@@ -6954,7 +6965,7 @@ impl Engine {
                 let _ = odd;
                 DamageRow {
                     charges,
-                    resource: None,
+                    resource: propre.map(|r| self.resources[r].label.clone()),
                     normal,
                     critical,
                     by_element,
@@ -7034,7 +7045,14 @@ mod coups_d_etat {
             pm_depenses: 0,
             etalement: 0,
             placement: None,
-            etats_declares: vec![],
+            // Les réglages à zéro par défaut, à leur plafond : un coup qui les
+            // attend se compare aussi.
+            etats_declares: rs
+                .resources
+                .iter()
+                .filter(|r| r.declared_by_player && r.default == 0)
+                .map(|r| (r.id.clone(), r.max))
+                .collect(),
             targets: 1,
             starting_turn_is_odd: true,
             resistance: Resistance::NONE,
@@ -7092,7 +7110,13 @@ mod coups_d_etat {
                                 && moteur.resources[t.state].label == row.state
                         })
                         .expect("la ligne vient d'une détente");
-                    let k = t.palier.map_or(0, |r| usize::from(r == t.state));
+                    let k = t.palier.map_or(0, |r| {
+                        if r == t.state {
+                            1
+                        } else {
+                            moteur.declares.iter().find(|(d, _)| *d == r).map_or(0, |(_, v)| usize::from(*v))
+                        }
+                    });
                     let compte = t.damage_odd[k.min(t.damage_odd.len() - 1)].as_f64();
                     let milieu = (row.normal.0 + row.normal.1) as f64 / 2.0;
                     assert!(

@@ -4,7 +4,7 @@
 // premier survol ; `data-sort` reçoit la fiche du sort, `data-objet` celle de
 // l'objet de l'emplacement.
 
-import { echapper, FR_ELEMENT, majuscule, nb } from './format.js';
+import { echapper, FR_ELEMENT, intervalle, majuscule, nb, pluriel } from './format.js';
 
 let bulle = null;
 
@@ -163,13 +163,13 @@ export function ficheDeSort(sortDuCatalogue, { critique, tables, certain, modifs
   // Les dégâts sur le build importé, une ligne par palier de charge ; sans build,
   // le jet de base.
   const table = (tables && tables[sort.id]) || null;
-  const etiquetteCharge = (n, total) => {
+  const etiquetteCharge = (r, total) => {
     if (total <= 1) return 'Dégâts';
-    if (n === 0) return 'Sans charge';
-    return `${n} ${n > 1 ? 'charges' : 'charge'}`;
+    const unite = r.unite || 'charge';
+    return r.charges === 0 ? `Sans ${unite}` : `${r.charges} ${pluriel(r.charges, unite)}`;
   };
-  const fourchette = (n, cc) => `${nb(n[0])} - ${nb(n[1])}`
-    + (cc ? `<span class="calcul"> · ${nb(cc[0])} - ${nb(cc[1])} CC</span>` : '');
+  const fourchette = (n, cc) => intervalle(n, ' - ')
+    + (cc ? `<span class="calcul"> · ${intervalle(cc, ' - ')} CC</span>` : '');
   // Un sort à plusieurs éléments se détaille, sur le DERNIER palier seulement :
   // ventiler les sept paliers du Glas donnait trente-cinq lignes.
   const ventiler = (r, dernier) => ((dernier && (r.by_element || []).length > 1)
@@ -178,7 +178,7 @@ export function ficheDeSort(sortDuCatalogue, { critique, tables, certain, modifs
     ).join('<br>')}</dd>`
     : '');
   const lignes = table
-    ? table.map((r, i) => `<dt>${echapper(etiquetteCharge(r.charges, table.length))}</dt>`
+    ? table.map((r, i) => `<dt>${echapper(etiquetteCharge(r, table.length))}</dt>`
       + `<dd>${fourchette(r.normal, r.critical)}</dd>${ventiler(r, i === table.length - 1)}`).join('')
     : (sort.lines || []).filter((l) => l.normal || l.critical).map((l) => {
       const n = l.normal ? `${l.normal[0]} - ${l.normal[1]}` : '?';

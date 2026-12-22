@@ -113,7 +113,7 @@ resources:
     # Effet 111, `diceNum` 1, durée 2 : un PA par charge.
     grants_ap: 1
     note: |
-      Le PA de la Bellaura Ocre qu'Ovation redonne au lanceur, une fois par ennemi dans la Bellaura, quatre au plus, pour deux tours.
+      Le PA de la Bellaura Ocre qu'Ovation redonne au lanceur, une fois par ennemi ou Pilier de la Terre dans la Bellaura, quatre au plus, pour deux tours.
 
   - id: ovation_turquoise
     scope: caster
@@ -272,6 +272,42 @@ resources:
     grants_ap: 1
     note: |
       Le PA que Réminiscence donne au lanceur quand sa cible est dans la Bellaura : pour ce tour et le suivant, sans cumul.
+
+  # Les Piliers de la Terre (33208) : le monstre 8434, statique, posé sur les cases
+  # libres au contact de chaque entité dans la Bellaura. Ce sont des alliés, que
+  # comptent les sous-sorts de Chœur Cristallin, de Brasier et d'Ovation. Au début
+  # du tour suivant, chacun inflige en Terre la vie qui lui reste aux ennemis à son
+  # contact, puis meurt (sort 33246, effets 86 et 141).
+  - id: piliers
+    scope: caster
+    max: 4
+    default: 0
+    unit: { fr: "Pilier", en: "Pillar" }
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    while_present:
+      - trigger: turn_start
+        requires: { kind: caster_has, resource: piliers_intacts }
+        lines:
+          # Sa vie : 50 % de la vie de base du lanceur (`lifePoints` 50). La
+          # dégressivité en laisse 90 % à une case, soit 45 % de la vie de base.
+          - element: earth
+            every_target: true
+            percent_of_life: { percent: 45, of: base }
+            repeats_per: piliers_intacts
+            area: { shape: Q, size: 1, size2: 1, max_targets: 4, falloff_percent: 10, falloff_steps: 4 }
+    note: |
+      Les Piliers de la Terre au contact du lanceur, du lancer au début du tour suivant.
+
+  - id: piliers_intacts
+    scope: caster
+    max: 4
+    default: 0
+    monotone: increasing
+    declared_by_player: true
+    lineage: 16
+    player_label: "Piliers intacts au contact de chaque ennemi"
+    note: |
+      Combien de vos Piliers de la Terre touchent encore chaque ennemi au début de votre tour suivant : chacun lui inflige en Terre la vie qui lui reste.
 
 # Dans l'ordre des sorts du jeu (33262 à 33267). L'identifiant est la valeur
 # de l'aura, effet 403.
@@ -829,19 +865,25 @@ spells:
     note: |
       Applique les effets de la Bellaura sur son porteur pour chaque entité à l'intérieur.
     assumptions:
-      - "Effets 138, 111 et 115, sous condition de lignée (`HCH`) : le bonus de la Bellaura du lanceur, redonné une fois par entité dans la Bellaura par le sous-sort 33259 (effet 1160), quatre fois au plus. Le porteur de l'aura n'en est pas (`hch11` à `hch16`), et les bonus du sort lui-même ne font que l'infobulle (`forClientOnly`). Toutes vos cibles sont comptées dans la Bellaura, et aucun allié."
+      - "Effets 138, 111 et 115, sous condition de lignée (`HCH`) : le bonus de la Bellaura du lanceur, redonné une fois par entité dans la Bellaura par le sous-sort 33259 (effet 1160), quatre fois au plus. Le porteur de l'aura n'en est pas (`hch11` à `hch16`), et les bonus du sort lui-même ne font que l'infobulle (`forClientOnly`). Comptés dans la Bellaura : toutes vos cibles, et les Piliers de la Terre posés le même tour au contact du lanceur, qui suffisent à atteindre les quatre fois. Aucun autre allié."
       - "Effets 752, 1076 et 1020 : la Fuite, les résistances et le bouclier des lignées Ébène, Ivoire et Émeraude ne changent pas les dégâts du lanceur. Ovation ne se lance donc que pour Pourpre, Ocre et Turquoise."
     effects:
       - effect: gain
         resource: ovation_pourpre
         per_target_cap: 4
         requires: { kind: caster_has, resource: bellaura_pourpre }
-      # Les PA se jouent dès le tour du lancer (`ap_bonus`), puis au suivant.
+      # Les PA se jouent dès le tour du lancer (`ap_bonus`), puis au suivant. Les
+      # Piliers de la Terre, réservés à Ocre, donnent à eux seuls les quatre cumuls.
       - effect: gain
         resource: ovation_ocre
         ap_bonus: { amount: 1 }
         per_target_cap: 4
-        requires: { kind: caster_has, resource: bellaura_ocre }
+        requires: { kind: all, all: [{ kind: caster_has, resource: bellaura_ocre }, { kind: none_of, none_of: [piliers] }] }
+      - effect: gain
+        resource: ovation_ocre
+        amount: 4
+        ap_bonus: { amount: 4 }
+        requires: { kind: caster_has, resource: piliers }
       - effect: gain
         resource: ovation_turquoise
         per_target_cap: 4
@@ -858,11 +900,15 @@ spells:
 
       Les soins sont augmentés pour chaque ennemi dans la Bellaura, et les dommages pour chaque allié, avant d'être appliqués.
     assumptions:
-      - "Le bonus de dommages par allié dans la Bellaura n'est pas compté."
+      - "Effet 1160 : le sous-sort 33252, lancé depuis chaque allié dans la Bellaura (« a,ICH »), ajoute 6 aux dommages de base de ce lancer, en normal comme en critique, dix fois au plus. Comptés : le lanceur, et les Piliers de la Terre posés le même tour au contact du lanceur. Aucun autre allié."
     lines:
       - best_element: true
         normal: [29, 33]
         critical: [35, 40]
+        base_bonus:
+          # Le lanceur, dans sa propre Bellaura.
+          - { kind: while_resource, resource: bellaura_portee, amount: 6 }
+          - { kind: per_resource, resource: piliers, amount: 6 }
     effects:
       - effect: damage
   - id: funerailles
@@ -911,18 +957,23 @@ spells:
 
       Réduit la taille de la Bellaura pour le tour en cours.
     assumptions:
-      - "Effet 138 du sort, 30 Puissance au lanceur : pour l'infobulle seulement (`forClientOnly`). La Puissance vient du sous-sort 33250 (effet 1160), lancé depuis chaque entité dans la Bellaura (« a,A,ICH »), le lanceur compris, que le masque n'exclut pas comme le fait celui d'Ovation : 30 par entité, pour deux tours, dix cumuls au plus. Toutes vos cibles sont comptées dans la Bellaura, et aucun allié."
+      - "Effet 138 du sort, 30 Puissance au lanceur : pour l'infobulle seulement (`forClientOnly`). La Puissance vient du sous-sort 33250 (effet 1160), lancé depuis chaque entité dans la Bellaura (« a,A,ICH »), le lanceur compris, que le masque n'exclut pas comme le fait celui d'Ovation : 30 par entité, pour deux tours, dix cumuls au plus. Comptés dans la Bellaura : toutes vos cibles, et les Piliers de la Terre posés le même tour au contact du lanceur. Aucun autre allié."
       - "Au plafond de dix cumuls, un nouveau lancer ne prend que la place qui reste, et ses cumuls partent au bout de leurs deux tours."
     lines:
       - element: fire
     effects:
       # Le sous-sort part avant les dommages (ordre 2 contre 3) : Brasier
-      # profite de sa propre Puissance. Un cumul pour le lanceur, un par ennemi.
+      # profite de sa propre Puissance. Un cumul pour le lanceur, un par ennemi,
+      # quatre pour les Piliers de la Terre.
       - effect: gain
         resource: brasier_puissance
       - effect: gain
         resource: brasier_puissance
         per_target_cap: 9
+      - effect: gain
+        resource: brasier_puissance
+        amount: 4
+        requires: { kind: caster_has, resource: piliers }
       - effect: damage
       # La Bellaura rapetisse d'un cran pour le tour (effet 433) : à la taille 3
       # elle passe à 2, sinon à 1.
@@ -1158,7 +1209,8 @@ spells:
     assumptions:
       - "Sort ultime de la lignée Ocre, au niveau 5 de son évolution : 4 PA, relancé tous les 6 tours. Aux niveaux 1 à 4, il coûte 6 ou 5 PA et se relance tous les 9 ou 6 tours, une seule fois par combat au niveau 1."
       - "Il frappe tous les ennemis dans la Bellaura, où toutes vos cibles sont comptées : avec Extension du Territoire, toute la carte."
-      - "Les dommages des Piliers, selon leur vie restante au tour suivant, ne sont pas comptés."
+      - "Effet 181 du sous-sort 33300 : un Pilier sur chacune des quatre cases au contact du lanceur, supposées libres, jusqu'au début du tour suivant. Chœur Cristallin, Brasier et Ovation les comptent dans la Bellaura, sans ceux posés autour des ennemis."
+      - "Au début du tour suivant, chaque Pilier inflige en Terre la vie qui lui reste aux ennemis à son contact : intact, 50 % de la vie de base du lanceur, moins 10 % à une case, que seules les résistances réduisent. Compté au nombre de Piliers intacts que vous déclarez."
     lines:
       - best_element: true
         every_target: true
@@ -1166,6 +1218,9 @@ spells:
         critical: [52, 56]
     effects:
       - effect: damage
+      - effect: gain
+        resource: piliers
+        amount: 4
 
   - id: cite_engloutie
     dofusdb_id: 33214

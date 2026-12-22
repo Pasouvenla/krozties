@@ -1420,7 +1420,7 @@ pub fn resolve_with_class_spells(
             percent_melee: get("percent_melee"),
             percent_ranged: get("percent_ranged"),
             // La formule de la fiche de build : 50, plus 5 par niveau, plus la Vitalité.
-            life: 50 + 5 * i32::try_from(input.level).unwrap_or(0) + get("vitality"),
+            life: dofus_damage::vie_de_base(i32::try_from(input.level).unwrap_or(0)) + get("vitality"),
             push_damage: get("push_damage"),
             level: i32::try_from(input.level).unwrap_or(0),
         },

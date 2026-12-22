@@ -4,11 +4,20 @@
       "version": "prochaine",
       "rubriques": [
         {
+          "titre": "Nouveautés",
+          "lignes": [
+            "Chœur Cristallin (Bellaphone) gagne 6 dommages de base par allié dans la Bellaura : le Bellaphone, et ses quatre Piliers de la Terre quand il les pose le même tour, soit 30 en tout. Vos autres alliés ne sont pas comptés.",
+            "Les Piliers de la Terre comptent aussi pour Brasier, 120 de Puissance à quatre, et pour Ovation, qui rend ses 4 PA dès le premier ennemi.",
+            "L'explosion des Piliers au tour suivant se règle dans la Rotation, sous « Votre combat » : dites combien touchent encore chaque ennemi. Au niveau 200, chacun inflige 472 dommages Terre."
+          ]
+        },
+        {
           "titre": "Corrections",
           "lignes": [
             "KrozZone et KrozPortal proposent les sorts qui frappent dans votre meilleur élément : il en manquait 29, dans treize classes, dont Chœur Cristallin (Bellaphone), Comploteur (Sram) et Éclipse (Forgelance). Leur zone prend la couleur de l'élément du build.",
             "KrozZone chiffre les frappes qui tombent aux tours suivants, comme celles du Sablier (Xélor) ou de la Pluie de Flèches (Crâ), et dit quand elles tombent.",
-            "La fiche d'un sort au meilleur élément, d'un piège ou d'une invocation donne son élément : elle affichait « Sans élément »."
+            "La fiche d'un sort au meilleur élément, d'un piège ou d'une invocation donne son élément : elle affichait « Sans élément ».",
+            "Transfusion et Châtiment (Sacrieur) et Mascarade (Zobal), qui frappent en pourcentage de vie, affichent leurs dégâts dans KrozZone et dans leur fiche. KrozZone disait que ces sorts ne frappaient pas."
           ]
         }
       ]

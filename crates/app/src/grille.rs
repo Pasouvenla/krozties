@@ -555,6 +555,11 @@ fn coups_d_etat(
         .filter_map(|(etat, coups)| {
             let def = ruleset.resources.iter().find(|r| r.id == etat)?;
             let premier = &coups[0];
+            // Un coup que rien ne compte sans un réglage de la rotation (les
+            // Piliers de la Terre restés intacts) n'a pas de montant à montrer.
+            if premier.normal == (0, 0) && premier.critical.is_none_or(|c| c == (0, 0)) {
+                return None;
+            }
             let ligne = la_plus_large(def.while_present.get(premier.effect)?.lines.iter());
             let declencheurs: Vec<serde_json::Value> = coups
                 .iter()
@@ -757,13 +762,14 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
         // Un sort à charges le dit sous ses dégâts, « sans charge accumulée » ;
         // sur les autres, la mention ne dirait rien.
         let a_des_charges = table.iter().any(|r| r.charges > 0);
+        let unite = base.and_then(|r| crate::solve::unite_des_charges(&ruleset, r));
         // Le taux de critique de ce sort sur ce build, règle du moteur
         // comprise : à 78 de critique ou plus, tout coup qui peut critiquer
         // critique. La lignée y ajoute le sien (la Bellaura Turquoise).
         let critique = match def.crit.base_rate.known() {
             Some(b) if def.crit.can_crit => {
                 moteur
-                    .taux_sous_les_etats_declares(dofus_engine::taux_critique(
+                    .taux_au_depart(dofus_engine::taux_critique(
                         i32::from(*b),
                         resolved.crit_bonus_percent,
                     ))
@@ -896,6 +902,7 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
             "plafond": aire.max_targets.filter(|n| *n <= PLAFOND_LISIBLE),
             "degressive": aire.falloff_percent > 0 && aire.falloff_steps > 0,
             "charges": a_des_charges,
+            "unite": unite,
             "cases": cases,
             "touches": touches,
             // Le taux de critique du sort sur ce build, en pour cent.
@@ -1248,6 +1255,45 @@ mod tests {
         assert_eq!(coup(&turquoise), coup(&sans));
         assert_eq!(zone(21, Some(16), 0), sans);
         assert_eq!(zone(8, Some(14), 0), zone(8, None, 0));
+    }
+
+    /// Des dégâts en pourcentage de vie se montrent comme les autres, un seul
+    /// montant au lieu d'une fourchette : 10 % des 1 050 points de vie de la
+    /// Transfusion, un quart de ceux de la Mascarade.
+    #[test]
+    fn les_degats_en_pourcentage_de_vie_se_montrent() {
+        for (classe, sort, attendu) in [(11, "transfusion", 105), (14, "mascarade", 262)] {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": classe, "level": 200, "deck": [sort],
+                "placement": { "lanceur": [-1, 0], "visee": [0, 0], "ennemis": [[0, 0]] },
+            }))
+            .expect("la requête de test doit se lire");
+            let z = apercu(&r)["sorts"][0].clone();
+            assert_eq!(z["touches"][0]["normal"], serde_json::json!([attendu, attendu]), "{sort} : {z}");
+        }
+    }
+
+    /// Chœur Cristallin montre son coup sans Pilier, celui que donne le Bellaphone
+    /// seul dans sa Bellaura. Les Piliers de la Terre montrent leur frappe du
+    /// lancer, sans l'explosion, que seul un réglage de la rotation compte.
+    #[test]
+    fn choeur_cristallin_et_les_piliers_dans_krozzone() {
+        let zone = |sort: &str| -> serde_json::Value {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 21, "level": 200, "deck": [sort], "lignee": 16,
+                "invested": { "strength": 300, "intelligence": 300, "chance": 300, "agility": 300 },
+                "placement": { "lanceur": [0, 0], "visee": [0, 0], "ennemis": [[0, 0]] },
+            }))
+            .expect("la requête de test doit se lire");
+            apercu(&r)["sorts"][0].clone()
+        };
+        let choeur = zone("choeur_cristallin");
+        assert_eq!(choeur["touches"][0]["normal"], serde_json::json!([140, 156]), "{choeur}");
+        assert_eq!(choeur["touches"][0]["critique"], serde_json::json!([164, 184]), "{choeur}");
+        assert_eq!((&choeur["charges"], &choeur["unite"]), (&serde_json::json!(true), &serde_json::json!("Pilier")));
+        let piliers = zone("piliers_de_la_terre");
+        assert_eq!(piliers["touches"][0]["normal"], serde_json::json!([172, 188]), "{piliers}");
+        assert_eq!(piliers["etats"], serde_json::json!([]), "{piliers}");
     }
 
     /// Sur un sort dont la portée se modifie, le bonus du build l'allonge et
@@ -1620,8 +1666,17 @@ mod tests {
         let mut vus = 0;
         for (classe, _, _) in crate::solve::CLASSES {
             let rs = load_ruleset(*classe).expect("les règles de la classe");
+            // Un coup compté par un réglage de la rotation, à zéro par défaut (les
+            // Piliers de la Terre restés intacts), n'a rien à montrer ici.
+            let regle = |id: &String| {
+                rs.resource(id).is_some_and(|r| r.declared_by_player && r.default == 0)
+            };
             let frappe = |id: &str| {
-                rs.resources.iter().any(|r| r.id == id && !r.while_present.is_empty())
+                rs.resource(id).is_some_and(|r| {
+                    r.while_present
+                        .iter()
+                        .any(|w| w.lines.iter().any(|l| !l.repeats_per.iter().any(regle)))
+                })
             };
             for sort in rs.spells.iter().filter(|s| {
                 s.effects.iter().any(|e| {
@@ -1694,7 +1749,7 @@ mod tests {
                 au_choix += usize::from(lignes.iter().all(|l| l.element.is_none()));
             }
         }
-        assert!(au_choix >= 29, "{au_choix} sorts au meilleur élément seulement");
+        assert!(au_choix >= 28, "{au_choix} sorts au meilleur élément seulement");
     }
 
     /// Une zone au meilleur élément prend la couleur de celui du build, et aucune
