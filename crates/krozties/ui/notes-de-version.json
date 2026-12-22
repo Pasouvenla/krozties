@@ -17,7 +17,9 @@
             "KrozZone et KrozPortal proposent les sorts qui frappent dans votre meilleur élément : il en manquait 29, dans treize classes, dont Chœur Cristallin (Bellaphone), Comploteur (Sram) et Éclipse (Forgelance). Leur zone prend la couleur de l'élément du build.",
             "KrozZone chiffre les frappes qui tombent aux tours suivants, comme celles du Sablier (Xélor) ou de la Pluie de Flèches (Crâ), et dit quand elles tombent.",
             "La fiche d'un sort au meilleur élément, d'un piège ou d'une invocation donne son élément : elle affichait « Sans élément ».",
-            "Transfusion et Châtiment (Sacrieur) et Mascarade (Zobal), qui frappent en pourcentage de vie, affichent leurs dégâts dans KrozZone et dans leur fiche. KrozZone disait que ces sorts ne frappaient pas."
+            "Transfusion et Châtiment (Sacrieur) et Mascarade (Zobal), qui frappent en pourcentage de vie, affichent leurs dégâts dans KrozZone et dans leur fiche. KrozZone disait que ces sorts ne frappaient pas.",
+            "Le calcul est plus rapide avec un deck complet, surtout pour le Huppermage et l'Ecaflip. Celui du Huppermage reçoit plus souvent sa rotation exacte.",
+            "La moyenne sur la durée se calcule aussi pour un deck complet du Crâ, de l'Ecaflip, du Huppermage, de l'Osamodas ou de l'Ouginak : elle manquait."
           ]
         }
       ]

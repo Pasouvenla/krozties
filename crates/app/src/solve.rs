@@ -580,53 +580,42 @@ pub fn demander_arret() {
 /// recherche. Le Xélor en demande 27 millions sur vingt sorts et sept tours.
 const BUDGET_EXACT: u64 = 40_000_000;
 
-/// Et le plafond de ses tables de dégâts, en entrées : trois secondes de
-/// construction. Le Huppermage en demande neuf millions sur douze sorts, plus
-/// de soixante-dix sur vingt-huit.
-const PLAFOND_EXACT: usize = 10_000_000;
-
 /// Une demande dont une mécanique coûteuse est cochée. La première passe
 /// cherche sans ces mécaniques : elle dit quels sorts portent la rotation, et
 /// elle coûte moins que la recherche exacte. Si elle tient dans le budget, la
-/// recherche exacte est tentée sous ce même budget et sous le plafond de
-/// tables, et sa rotation est rendue si elle aboutit. Sinon, la seconde passe
-/// rallume les mécaniques sur les sorts que la première a joués, plus ceux que
-/// les mécaniques font vivre : sans ces derniers, un deck réduit à ce que la
-/// première a joué n'aurait aucune rune à déclencher. Elle peut manquer un sort
-/// que la première a écarté, comme un sort à 3 PA qui complète un tour une fois
-/// les runes comptées.
+/// recherche exacte est tentée sous ce même budget, et sa rotation est rendue si
+/// elle aboutit. Sinon, la seconde passe rallume les mécaniques sur les sorts
+/// que la première a joués, plus ceux que les mécaniques font vivre : sans ces
+/// derniers, un deck réduit à ce que la première a joué n'aurait aucune rune à
+/// déclencher. Elle peut manquer un sort que la première a écarté, comme un sort
+/// à 3 PA qui complète un tour une fois les runes comptées. Rend aussi les sorts
+/// que la première passe a joués.
 fn exacte_ou_deux_passes(
     ruleset: &Ruleset,
     build: Build,
     scenario: Scenario,
     mecaniques: &[String],
-    (budget, plafond): (u64, usize),
-) -> Result<(Engine, Solution), String> {
+    budget: u64,
+) -> Result<(Engine, Solution, std::collections::BTreeSet<String>), String> {
     let pauvre = ruleset.sans_mecaniques_couteuses();
     let moteur = Engine::new(&pauvre, build.clone(), scenario.clone()).map_err(|e| e.to_string())?;
     let Some(premiere) = moteur.solve_annulable() else {
         return Err(ANNULE.to_string());
     };
+    let de_la_premiere = sorts_joues(&premiere);
     if moteur.stats().nodes <= budget {
-        let exacte = Engine::sous_plafond(ruleset, build.clone(), scenario.clone(), plafond)
-            .map_err(|e| e.to_string())?;
-        if let Some(exacte) = exacte {
-            let exacte = exacte.sous_budget(budget);
-            if let Some(solution) = exacte.solve_annulable() {
-                exacte.sans_budget();
-                return Ok((exacte, solution));
-            }
-            if dofus_engine::ARRET.demande() {
-                return Err(ANNULE.to_string());
-            }
+        let exacte = Engine::new(ruleset, build.clone(), scenario.clone())
+            .map_err(|e| e.to_string())?
+            .sous_budget(budget);
+        if let Some(solution) = exacte.solve_annulable() {
+            exacte.sans_budget();
+            return Ok((exacte, solution, de_la_premiere));
+        }
+        if dofus_engine::ARRET.demande() {
+            return Err(ANNULE.to_string());
         }
     }
-    let mut retenus: std::collections::BTreeSet<String> = premiere
-        .turns
-        .iter()
-        .flat_map(|t| t.casts.iter())
-        .map(|c| c.id.clone())
-        .collect();
+    let mut retenus = de_la_premiere.clone();
     retenus.extend(sorts_nourris(ruleset, mecaniques));
     let mut reduit = build;
     reduit.deck.retain(|s| retenus.contains(s));
@@ -634,7 +623,12 @@ fn exacte_ou_deux_passes(
     let Some(solution) = engine.solve_annulable() else {
         return Err(ANNULE.to_string());
     };
-    Ok((engine, solution))
+    Ok((engine, solution, de_la_premiere))
+}
+
+/// Les sorts que cette rotation joue, par leur identifiant.
+fn sorts_joues(rotation: &Solution) -> std::collections::BTreeSet<String> {
+    rotation.turns.iter().flat_map(|t| t.casts.iter()).map(|c| c.id.clone()).collect()
 }
 
 /// Les sorts dont les dégâts lisent une ressource des mécaniques nommées : ils
@@ -2443,14 +2437,14 @@ impl Request {
 }
 
 pub fn run(request: &Request) -> Result<Outcome, String> {
-    run_sous(request, (BUDGET_EXACT, PLAFOND_EXACT))
+    run_sous(request, BUDGET_EXACT)
 }
 
-/// [`run`], sous ces limites de la recherche exacte : des limites nulles
-/// forcent les deux passes.
-fn run_sous(request: &Request, limites: (u64, usize)) -> Result<Outcome, String> {
+/// [`run`], sous ce budget de la recherche exacte : un budget nul force les deux
+/// passes.
+fn run_sous(request: &Request, budget: u64) -> Result<Outcome, String> {
     let request = &*request.telle_que_jouee()?;
-    let (build, resolved, ruleset, scenario, remarques) = preparer(request)?;
+    let (build, resolved, ruleset, scenario, mut remarques) = preparer(request)?;
     let hors_position = ecartes_par_la_position(request, &ruleset);
     let dans_la_position = |s: &String| !hors_position.iter().any(|(id, _)| id == s);
     let mecaniques = request.mecaniques_de(&ruleset);
@@ -2458,36 +2452,44 @@ fn run_sous(request: &Request, limites: (u64, usize)) -> Result<Outcome, String>
     engine_build.name = format!("classe {}", build.class);
     engine_build.deck.retain(dans_la_position);
     let cibles = scenario.targets;
-    // `Engine::new` consomme le scénario, et le placement se relit après le
-    // solve pour dire ce qu'il a ignoré.
-    let scenario_pour_ignores = scenario.clone();
+    // Le moteur consomme le build et le scénario : la boucle les reprend après
+    // la recherche, et le placement s'y relit pour dire ce qu'il a ignoré.
+    let (mut build_joue, scenario_joue) = (engine_build.clone(), scenario.clone());
     let started = std::time::Instant::now();
     // ⚠️ LE CHEMIN ANNULABLE, et pas `solve()`. Dix tours de Huppermage passent
     // les six minutes : le joueur doit pouvoir reprendre la main, et il le fait
     // par le bouton qui appelle `demander_arret`.
-    let (engine, solution) = if !mecaniques.is_empty() && !request.exhaustif {
-        exacte_ou_deux_passes(&ruleset, engine_build, scenario, &mecaniques, limites)?
+    let (engine, solution, de_la_premiere) = if !mecaniques.is_empty() && !request.exhaustif {
+        exacte_ou_deux_passes(&ruleset, engine_build, scenario, &mecaniques, budget)?
     } else {
         let engine = Engine::new(&ruleset, engine_build, scenario).map_err(|e| e.to_string())?;
         let Some(solution) = engine.solve_annulable() else {
             return Err(ANNULE.to_string());
         };
-        (engine, solution)
+        (engine, solution, std::collections::BTreeSet::new())
     };
-    // La boucle se calcule sur le même moteur : le graphe entre tours est
-    // minuscule (une centaine d'états), donc c'est gratuit à côté du solve.
-    let steady = engine.steady_state();
+    let joues = sorts_joues(&solution);
+    // La boucle se cherche sur le même moteur : le graphe entre tours tient le
+    // plus souvent en une centaine d'états. Un deck qui en a trop pour elle la
+    // cherche sur les seuls sorts que ses rotations jouent.
+    let mut steady = engine.steady_state();
+    if steady.gave_up.is_some() {
+        build_joue.deck.retain(|s| joues.contains(s) || de_la_premiere.contains(s));
+        let moteur = Engine::new(&ruleset, build_joue, scenario_joue.clone()).map_err(|e| e.to_string())?;
+        let boucle = moteur.steady_state();
+        if boucle.gave_up.is_none() {
+            steady = boucle;
+            remarques.push((
+                "Sur la durée",
+                "La moyenne sur la durée ne compte pas tous les sorts du deck".to_string(),
+            ));
+        }
+    }
     let zones = zones_sans_plafond(&ruleset, &solution, cibles);
     let degressives = zones_degressives(&ruleset, &solution, cibles);
     // Restreint aux sorts que la rotation joue vraiment : lister la forme non
     // dessinée d'un sort qui n'est pas dans le deck serait du bruit.
-    let joues: std::collections::BTreeSet<&str> = solution
-        .turns
-        .iter()
-        .flat_map(|t| t.casts.iter())
-        .map(|c| c.id.as_str())
-        .collect();
-    let ignores: Vec<String> = dofus_engine::Cibles::depuis(&scenario_pour_ignores)
+    let ignores: Vec<String> = dofus_engine::Cibles::depuis(&scenario_joue)
         .placement_ignore(&ruleset)
         .into_iter()
         .filter(|libelle| {
@@ -4137,7 +4139,7 @@ mod tests {
             .expect("requete valide")
         };
         let joue = |r: Request| -> (f64, usize) {
-            let out = run_sous(&r, (0, 0)).unwrap_or_else(|e| panic!("{e}"));
+            let out = run_sous(&r, 0).unwrap_or_else(|e| panic!("{e}"));
             let voleurs = out
                 .solution
                 .turns
@@ -4217,7 +4219,7 @@ mod tests {
             .expect("requete valide")
         };
         let total = |r: Request| {
-            run_sous(&r, (0, 0))
+            run_sous(&r, 0)
                 .unwrap_or_else(|e| panic!("{e}"))
                 .solution
                 .total
@@ -4248,16 +4250,15 @@ mod tests {
         let total = |o: Outcome| o.solution.total.as_f64();
         let defaut = total(run(&requete(false)).unwrap_or_else(|e| panic!("{e}")));
         let exhaustif = total(run(&requete(true)).unwrap_or_else(|e| panic!("{e}")));
-        let deux = total(run_sous(&requete(false), (0, 0)).unwrap_or_else(|e| panic!("{e}")));
+        let deux = total(run_sous(&requete(false), 0).unwrap_or_else(|e| panic!("{e}")));
         assert_eq!(defaut, exhaustif, "sous le budget, la recherche rendue d'office est l'exacte");
         assert!(deux < exhaustif * 0.95, "les deux passes perdent ici : {deux:.1} contre {exhaustif:.1}");
     }
 
-    /// Le budget et le plafond de la recherche exacte : au-delà, elle renonce
-    /// sans rendre de rotation ; en deçà, elle rend celle de la recherche sans
-    /// limite.
+    /// Au-delà de son budget, la recherche exacte renonce sans rendre de
+    /// rotation ; en deçà, elle rend celle de la recherche sans limite.
     #[test]
-    fn la_recherche_exacte_renonce_au_dela_de_ses_limites() {
+    fn la_recherche_exacte_renonce_au_dela_de_son_budget() {
         let r: Request = serde_json::from_value(serde_json::json!({
             "class": 5, "level": 200, "horizon": 3, "targets": 1,
             "invested": { "intelligence": 400 },
@@ -4266,14 +4267,61 @@ mod tests {
         .unwrap();
         let r = &*r.telle_que_jouee().unwrap();
         let (_, resolved, ruleset, scenario, _) = preparer(r).unwrap_or_else(|e| panic!("{e}"));
-        let build = || to_engine_build(r, &resolved);
-        let sans_limite = Engine::new(&ruleset, build(), scenario.clone()).unwrap().solve().total;
-        let construit = |entrees| Engine::sous_plafond(&ruleset, build(), scenario.clone(), entrees).unwrap();
-        assert!(construit(0).is_none(), "aucune table ne tient dans zéro entrée");
-        let large = construit(usize::MAX).expect("tout tient sous un plafond sans fin");
-        assert!(large.sous_budget(0).solve_annulable().is_none(), "aucune recherche ne tient dans zéro nœud");
-        let large = construit(usize::MAX).unwrap().sous_budget(u64::MAX);
-        assert_eq!(large.solve_annulable().map(|s| s.total), Some(sans_limite));
+        let moteur = || Engine::new(&ruleset, to_engine_build(r, &resolved), scenario.clone()).unwrap();
+        let sans_limite = moteur().solve().total;
+        assert!(moteur().sous_budget(0).solve_annulable().is_none(), "aucune recherche ne tient dans zéro nœud");
+        assert_eq!(moteur().sous_budget(u64::MAX).solve_annulable().map(|s| s.total), Some(sans_limite));
+    }
+
+    /// Un deck dont la boucle a trop d'états la cherche sur les sorts que la
+    /// rotation joue, et le dit. Un petit deck la cherche entier, sans rien dire.
+    #[test]
+    fn un_deck_trop_large_garde_sa_moyenne_sur_la_duree() {
+        let joue = |deck: &[&str]| {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 9, "level": 200, "horizon": 2, "targets": 1,
+                "invested": { "intelligence": 400 },
+                "deck": deck,
+            }))
+            .unwrap();
+            run(&r).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let dit = |o: &Outcome| o.sujets_des_remarques.iter().any(|s| s == "Sur la durée");
+        let petit = joue(&["fleche_punitive", "fleche_d_expiation"]);
+        assert!(petit.steady.gave_up.is_none() && !dit(&petit));
+        let large = joue(&[
+            "fleche_d_expiation", "fleche_de_barrage", "fleche_devorante", "fleche_punitive", "tirs_eloignes",
+            "tirs_puissants", "acuite_absolue", "invocation_de_l_arakne", "invocation_de_chaferfu",
+        ]);
+        assert!(large.steady.gave_up.is_none(), "{:?}", large.steady.gave_up);
+        assert!(dit(&large), "sans quoi le deck entier tenait, et le test ne prouve rien");
+        // Sur la durée, le même jeu vaut au moins la moitié de ses deux premiers tours.
+        assert!(large.steady.per_turn_value() * 4.0 > large.solution.total.as_f64());
+    }
+
+    /// La boucle d'un deck réduit garde les sorts de la première passe : ceux que
+    /// la rotation joue valent moins à eux seuls.
+    #[test]
+    fn la_boucle_reduite_garde_les_sorts_de_la_premiere_passe() {
+        let joue = |deck: &[String], exhaustif: bool| {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 17, "level": 200, "horizon": 1, "targets": 1,
+                "invested": { "strength": 400, "intelligence": 400, "chance": 400, "agility": 400 },
+                "deck": deck, "exhaustif": exhaustif,
+            }))
+            .unwrap();
+            run(&r).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let deck = [
+            "runification", "bouclier_elementaire", "torrent_arcanique", "empreinte", "stalagmite",
+            "onde_sismique", "volcan", "lance_solaire", "lame_astrale", "asteroide",
+        ]
+        .map(String::from);
+        let large = joue(&deck, false);
+        let joues: Vec<String> = sorts_joues(&large.solution).into_iter().collect();
+        let des_joues = joue(&joues, true);
+        let (large, des_joues) = (large.steady.per_turn_value(), des_joues.steady.per_turn_value());
+        assert!(large > des_joues * 1.05, "{large:.1} contre {des_joues:.1}");
     }
 
     /// A refusal shown to a player names the class and never leaks internal

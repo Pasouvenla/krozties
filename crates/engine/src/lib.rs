@@ -14,6 +14,7 @@
 #![forbid(unsafe_code)]
 
 mod howard;
+mod table;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -26,6 +27,7 @@ use dofus_damage::{
     Delivery, Element, FinalMultiplier, Resistance, SpellLine, SCALE,
 };
 pub use dofus_grid::Case;
+use table::Table;
 use dofus_ruleset::{
     AreaDef, Aim, AtCap, BaseBonus, Condition, DamageModifier, Effect, LineDef, Maybe, Monotone,
     OnExpire, Refresh, RequiresAt, Ruleset, SpellDef, StateTrigger as StateTriggerDef,
@@ -796,7 +798,7 @@ impl StateTrigger {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct Spell {
     id: String,
     name: String,
@@ -876,11 +878,14 @@ struct Spell {
     /// Resources whose value changes this spell's damage. Almost always empty:
     /// only a spell like Glas, whose base scales with a stack count, has any.
     damage_deps: Vec<usize>,
-    /// Damage for every reachable combination of `damage_deps`, one table per
-    /// turn parity. The pipeline runs once per entry at compile time instead of
-    /// once per node visited, which is several million times per solve.
-    damage_odd: Vec<Damage>,
-    damage_even: Vec<Damage>,
+    /// Damage for every combination of `damage_deps` and each turn parity. The
+    /// pipeline runs once per entry read instead of once per node visited, which
+    /// is several million times per solve.
+    table: Table,
+    /// The final multiplier of an even turn, then of an odd one, cast context
+    /// included.
+    mult: [FinalMultiplier; 2],
+    lancer: CastContext,
 }
 
 // ---------------------------------------------------------------------------
@@ -1117,30 +1122,6 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(ruleset: &Ruleset, build: Build, scenario: Scenario) -> Result<Engine, EngineError> {
-        Ok(Self::construire(ruleset, build, scenario, None)?
-            .expect("sans plafond, la construction aboutit toujours"))
-    }
-
-    /// Comme [`Self::new`], mais renonce, avant de les remplir, quand les tables
-    /// de dégâts compteraient plus de `entrees` entrées : chacune se calcule
-    /// d'avance pour toutes les valeurs des états qui changent les dégâts, et
-    /// c'est elles qui coûtent quand ces états sont nombreux (les runes du
-    /// Huppermage), avant même la recherche.
-    pub fn sous_plafond(
-        ruleset: &Ruleset,
-        build: Build,
-        scenario: Scenario,
-        entrees: usize,
-    ) -> Result<Option<Engine>, EngineError> {
-        Self::construire(ruleset, build, scenario, Some(entrees))
-    }
-
-    fn construire(
-        ruleset: &Ruleset,
-        build: Build,
-        scenario: Scenario,
-        plafond_tables: Option<usize>,
-    ) -> Result<Option<Engine>, EngineError> {
         // Le placement l'emporte sur le nombre d'ennemis et l'étalement
         // déclarés, et retombe sur eux forme par forme. Construit une seule
         // fois : rien ne bouge pendant la résolution.
@@ -1931,54 +1912,21 @@ impl Engine {
             deps.dedup();
             spell.damage_deps = deps;
         }
-        let entrees = spells
-            .iter()
-            .map(|s| s.damage_deps.iter().map(|&d| radix(&resources, d)).product::<usize>().max(1))
-            .fold(0usize, usize::saturating_add);
-        if plafond_tables.is_some_and(|p| entrees > p) {
-            return Ok(None);
-        }
         for spell in &mut spells {
-            let deps = spell.damage_deps.clone();
-            let size = deps
-                .iter()
-                .map(|&d| radix(&resources, d))
-                .product::<usize>()
-                .max(1);
-            let mut odd_table = Vec::with_capacity(size);
-            let mut even_table = Vec::with_capacity(size);
             // `% Dommages aux sorts` (`% Dommages d'armes` pour l'arme) and
             // whichever of `% mêlée` / `% distance` this spell's range selects.
-            // Composed ONCE per spell here rather than per node visited: it
-            // cannot change during a fight, and the search walks these tables
-            // millions of times.
-            let lancer = CastContext {
+            // Composed ONCE per spell here: it cannot change during a fight.
+            spell.lancer = CastContext {
                 delivery: if spell.arme { Delivery::Weapon } else { Delivery::Spell },
                 reach: reach_for(spell.range, scenario.reach),
             };
-            let context = FinalMultiplier::for_cast(&build.profile, &scenario.resistance, lancer);
-            let odd_mult = odd_mult.and(context);
-            let even_mult = even_mult.and(context);
-            for index in 0..size {
-                let res = decode(index, &deps, &resources);
-                // Une carte tirée en attente : l'entrée se calcule après, sur
-                // celles qui n'en ont pas.
-                if deps.iter().any(|&d| !resources[d].tirage_parmi.is_empty() && res[d] > 0) {
-                    odd_table.push(Damage::ZERO);
-                    even_table.push(Damage::ZERO);
-                    continue;
-                }
-                let args = (&build.profile, scenario.mode, &scenario.resistance);
-                odd_table.push(compute_damage(
-                    spell, &res, odd_mult, args.0, args.1, args.2, &resources, lancer,
-                ));
-                even_table.push(compute_damage(
-                    spell, &res, even_mult, args.0, args.1, args.2, &resources, lancer,
-                ));
-            }
-            moyenner_les_tirages(&deps, &resources, &mut odd_table, &mut even_table);
-            spell.damage_odd = odd_table;
-            spell.damage_even = even_table;
+            let context = FinalMultiplier::for_cast(&build.profile, &scenario.resistance, spell.lancer);
+            spell.mult = [even_mult.and(context), odd_mult.and(context)];
+            let entrees = spell
+                .damage_deps
+                .iter()
+                .fold(2usize, |n, &d| n.saturating_mul(radix(&resources, d)));
+            spell.table = Table::de(entrees);
         }
 
         // Un compteur que rien ne lit ne doit pas démultiplier les états : chaque
@@ -2053,7 +2001,19 @@ impl Engine {
                         + r.pa_par_valeur.iter().copied().max().map_or(0, |p| i32::from(p.max(0)))
                 })
                 .sum();
-            prune_dominated(&mut spells, build.base_ap, pa_des_etats)
+            let degats = |s: &Spell, impair: bool| {
+                compute_damage(
+                    s,
+                    &zero,
+                    s.mult[usize::from(impair)],
+                    &build.profile,
+                    scenario.mode,
+                    &scenario.resistance,
+                    &resources,
+                    s.lancer,
+                )
+            };
+            prune_dominated(&mut spells, build.base_ap, pa_des_etats, degats)
         } else {
             Vec::new()
         };
@@ -2063,7 +2023,7 @@ impl Engine {
             .filter(|t| t.kind == TriggerKind::TurnStart)
             .fold(0u32, |m, t| m | (1 << t.state));
 
-        Ok(Some(Engine {
+        Ok(Engine {
             pruned,
             resources,
             spells,
@@ -2081,7 +2041,7 @@ impl Engine {
             stats: Counters::default(),
             budget: std::sync::atomic::AtomicU64::new(u64::MAX),
             outcomes_cache: std::sync::Mutex::new(Map::default()),
-        }))
+        })
     }
 
     fn initial_state(&self) -> State {
@@ -2167,12 +2127,57 @@ impl Engine {
 
     #[inline]
     fn line_damage(&self, spell: &Spell, res: &[u8; MAX_RESOURCES], odd: bool) -> Damage {
-        let index = encode(&spell.damage_deps, &self.resources, res);
-        if odd {
-            spell.damage_odd[index]
-        } else {
-            spell.damage_even[index]
+        self.entree(spell, encode(&spell.damage_deps, &self.resources, res), odd)
+    }
+
+    /// Une entrée de la table d'un sort, calculée à sa première lecture.
+    #[inline]
+    fn entree(&self, spell: &Spell, index: usize, odd: bool) -> Damage {
+        spell
+            .table
+            .lire(2 * index + usize::from(odd), || self.calculer_l_entree(spell, index, odd))
+    }
+
+    /// Les dégâts d'une entrée, sur les seuls compteurs que son indice porte.
+    #[cold]
+    fn calculer_l_entree(&self, spell: &Spell, index: usize, odd: bool) -> Damage {
+        let res = decode(index, &spell.damage_deps, &self.resources);
+        let tirage = spell
+            .damage_deps
+            .iter()
+            .find(|&&d| res[d] > 0 && !self.resources[d].tirage_parmi.is_empty());
+        if let Some(&t) = tirage {
+            return self.moyenne_du_tirage(spell, &res, t, odd);
         }
+        compute_damage(
+            spell,
+            &res,
+            spell.mult[usize::from(odd)],
+            &self.build.profile,
+            self.scenario.mode,
+            &self.scenario.resistance,
+            &self.resources,
+            spell.lancer,
+        )
+    }
+
+    /// Une entrée où des cartes tirées au hasard attendent dans le compteur `t`
+    /// ([`dofus_ruleset::ResourceDef::random_among`]) : la moyenne, sur chaque
+    /// carte que le premier tirage peut donner, de l'entrée qui la tient avec un
+    /// tirage de moins. Une carte déjà à son plafond ne s'ajoute pas ; une carte
+    /// que le sort ne lit pas laisse son entrée telle quelle.
+    fn moyenne_du_tirage(&self, spell: &Spell, res: &[u8; MAX_RESOURCES], t: usize, odd: bool) -> Damage {
+        let parmi = &self.resources[t].tirage_parmi;
+        let somme: i64 = parmi
+            .iter()
+            .map(|&c| {
+                let mut apres = *res;
+                apres[t] -= 1;
+                apres[c] = (apres[c] + 1).min(self.resources[c].max);
+                self.entree(spell, encode(&spell.damage_deps, &self.resources, &apres), odd).0
+            })
+            .sum();
+        Damage(somme / parmi.len() as i64)
     }
 
     // -- within a turn ------------------------------------------------------
@@ -4147,8 +4152,13 @@ fn compile_spell(
         effects,
         lines,
         damage_deps: Vec::new(),
-        damage_odd: Vec::new(),
-        damage_even: Vec::new(),
+        // Posés par l'appelant, qui connaît les autres compteurs.
+        table: Table::de(0),
+        mult: [FinalMultiplier::NEUTRAL; 2],
+        lancer: CastContext {
+            delivery: Delivery::Spell,
+            reach,
+        },
     })
 }
 
@@ -4190,66 +4200,6 @@ fn encode(deps: &[usize], resources: &[Resource], res: &[u8; MAX_RESOURCES]) -> 
     deps.iter().fold(0usize, |idx, &d| {
         idx * radix(resources, d) + usize::from(res[d])
     })
-}
-
-/// Les entrées d'une table de dégâts où des cartes tirées au hasard attendent
-/// ([`dofus_ruleset::ResourceDef::random_among`]) : la moyenne, sur chaque
-/// carte que le premier tirage peut donner, de l'entrée qui la tient avec un
-/// tirage de moins. Une carte déjà à son plafond ne s'ajoute pas ; une carte
-/// que le sort ne lit pas laisse son entrée telle quelle.
-///
-/// Les entrées sans tirage sont déjà calculées : on remonte par nombre de
-/// tirages croissant, chacune lisant des entrées d'un tirage de moins.
-fn moyenner_les_tirages(deps: &[usize], resources: &[Resource], odd: &mut [Damage], even: &mut [Damage]) {
-    let tirages: Vec<usize> = deps
-        .iter()
-        .copied()
-        .filter(|&d| !resources[d].tirage_parmi.is_empty())
-        .collect();
-    if tirages.is_empty() {
-        return;
-    }
-    // Le pas de chaque compteur dans l'indice, comme `encode` le compose ;
-    // zéro pour un compteur que la table ne lit pas.
-    let mut pas = [0usize; MAX_RESOURCES];
-    let mut p = 1usize;
-    for &d in deps.iter().rev() {
-        pas[d] = p;
-        p *= radix(resources, d);
-    }
-    let valeur = |index: usize, r: usize| -> u8 {
-        if pas[r] == 0 {
-            0
-        } else {
-            ((index / pas[r]) % radix(resources, r)) as u8
-        }
-    };
-    let total: usize = tirages.iter().map(|&t| usize::from(resources[t].max)).sum();
-    for niveau in 1..=total {
-        for index in 0..odd.len() {
-            if tirages.iter().map(|&t| usize::from(valeur(index, t))).sum::<usize>() != niveau {
-                continue;
-            }
-            let t = tirages
-                .iter()
-                .copied()
-                .find(|&t| valeur(index, t) > 0)
-                .expect("un tirage en attente");
-            let parmi = &resources[t].tirage_parmi;
-            let (mut a, mut b) = (0i64, 0i64);
-            for &c in parmi {
-                let mut apres = index - pas[t];
-                if pas[c] != 0 && valeur(index, c) < resources[c].max {
-                    apres += pas[c];
-                }
-                a += odd[apres].0;
-                b += even[apres].0;
-            }
-            let n = parmi.len() as i64;
-            odd[index] = Damage(a / n);
-            even[index] = Damage(b / n);
-        }
-    }
 }
 
 fn decode(mut idx: usize, deps: &[usize], resources: &[Resource]) -> [u8; MAX_RESOURCES] {
@@ -5549,6 +5499,8 @@ fn prune_dominated(
     // Ce que les etats portes peuvent ajouter au budget, tous a leur plafond.
     // Zero partout sauf sur l'Osamodas.
     pa_des_etats: i32,
+    // Les degats d'un sort sans compteur, sur un tour pair ou impair.
+    degats: impl Fn(&Spell, bool) -> Damage,
 ) -> Vec<(String, String)> {
     // An upper bound on the AP one turn can hold. What matters is the net: a
     // spell costing 3 and refunding 2 shrinks the turn's budget, so only spells
@@ -5591,6 +5543,11 @@ fn prune_dominated(
         })
         .collect();
 
+    let valeur: HashMap<usize, [Damage; 2]> = plain
+        .iter()
+        .map(|&i| (i, [degats(&spells[i], false), degats(&spells[i], true)]))
+        .collect();
+
     let mut pruned = Vec::new();
     for &a in &plain {
         // Who beats `a`: no dearer, never less damage on either turn parity,
@@ -5604,12 +5561,9 @@ fn prune_dominated(
             }
             let (x, y) = (&spells[a], &spells[b]);
             let cheaper = y.ap_base <= x.ap_base;
-            let stronger =
-                y.damage_odd[0] >= x.damage_odd[0] && y.damage_even[0] >= x.damage_even[0];
-            let strict = y.ap_base < x.ap_base
-                || y.damage_odd[0] > x.damage_odd[0]
-                || y.damage_even[0] > x.damage_even[0]
-                || b < a;
+            let ([xp, xi], [yp, yi]) = (valeur[&a], valeur[&b]);
+            let stronger = yi >= xi && yp >= xp;
+            let strict = y.ap_base < x.ap_base || yi > xi || yp > xp || b < a;
             if cheaper && stronger && strict {
                 absorbable += i32::from(y.ap_base) * i32::from(y.cast_cap);
                 if best_reason.is_none() {
@@ -5795,6 +5749,9 @@ impl Engine {
     /// Les iterations de Howard avant de renoncer, plutot que de rendre une
     /// boucle que rien ne garantit.
     const MAX_HOWARD_ITERATIONS: usize = 1_000;
+    /// Les états cherchés avant la première lecture de ces plafonds : assez pour
+    /// occuper tous les fils, assez peu pour renoncer tôt.
+    const PREMIER_LOT: usize = 64;
 
     /// The rotation that maximises damage per turn over an unbounded fight.
     ///
@@ -5809,7 +5766,7 @@ impl Engine {
         // ici, en parallèle, sans relancer la barre d'avancement. Jamais au-delà
         // du plafond d'états : la boucle y renonce, et `states` ne dit alors
         // qu'un minimum (les pages écrivent « plus de »).
-        self.chauffer(
+        let entier = self.chauffer(
             false,
             None,
             false,
@@ -5818,12 +5775,13 @@ impl Engine {
         // Karp tant qu'il tient, comme avant : ses boucles n'ont pas bougé.
         // Howard au-delà, qui trouve la même moyenne, les tests les
         // confrontant sur les petits graphes.
-        let (order, edges, complet) = self.reachable_graph(Self::MAX_LOOP_STATES);
-        let aretes: usize = edges.values().map(Vec::len).sum();
-        if complet && order.len().saturating_mul(aretes) <= Self::MAX_LOOP_WORK {
-            return self.karp(&order, &edges, aretes);
+        if entier {
+            let (order, edges, complet) = self.reachable_graph(Self::MAX_LOOP_STATES);
+            let aretes: usize = edges.values().map(Vec::len).sum();
+            if complet && order.len().saturating_mul(aretes) <= Self::MAX_LOOP_WORK {
+                return self.karp(&order, &edges, aretes);
+            }
         }
-        drop(edges);
         self.boucle_howard()
     }
 
@@ -6315,14 +6273,15 @@ impl Engine {
     /// [`Self::warm`], arrêté après `vagues` tours ou au-delà de `plafond`
     /// (états, arêtes) quand ils sont donnés, et sans barre d'avancement quand
     /// `suivi` est faux. `solve` ne chauffe que son horizon : la vague k porte les
-    /// états du tour k, et la descente ne lit rien au-delà du dernier tour.
+    /// états du tour k, et la descente ne lit rien au-delà du dernier tour. Faux
+    /// quand le plafond ou un arrêt l'a coupée.
     fn chauffer(
         &self,
         annulable: bool,
         vagues: Option<u8>,
         suivi: bool,
         plafond: Option<(usize, usize)>,
-    ) {
+    ) -> bool {
         // `DOFUS_MONOFIL` force la version séquentielle, pour mesurer ce que le
         // parallélisme rend réellement.
         let fils = if std::env::var_os("DOFUS_MONOFIL").is_some() {
@@ -6342,68 +6301,88 @@ impl Engine {
             AVANCEMENT.demarre(u32::from(self.scenario.horizon));
         }
 
+        // Sous un plafond, par lots qui doublent : une vague porte des milliers
+        // d'états, et les premiers suffisent souvent à le passer.
+        let mut lot = if plafond.is_some() { Self::PREMIER_LOT } else { usize::MAX };
         let mut numero = 0;
         let mut aretes = 0usize;
         while !vague.is_empty() {
             if self.interrompre(annulable) {
-                return;
+                return false;
             }
             if suivi {
                 AVANCEMENT.vague(numero, vague.len());
             }
             numero += 1;
-            // Une file partagée plutôt qu'un découpage en lots. Deux recherches
-            // intra-tour n'ont aucune raison de coûter pareil : découper la
-            // vague à l'avance donnait à un fil le lot contenant la plus lourde,
-            // et les quinze autres l'attendaient. Chaque fil prend l'état
-            // suivant quand il a fini le précédent.
-            let curseur = std::sync::atomic::AtomicUsize::new(0);
-            let travail = &vague;
-            std::thread::scope(|portee| {
-                for _ in 0..fils.min(travail.len()) {
-                    let curseur = &curseur;
-                    portee.spawn(move || loop {
-                        let i = curseur.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let Some((etat, odd)) = travail.get(i) else {
-                            break;
-                        };
-                        // L'arrêt se lit ici, et pas seulement entre les
-                        // vagues : une vague porte des milliers d'états.
-                        if self.interrompre(annulable) {
-                            break;
-                        }
-                        let (_, ouvert) = self.turn_start(etat, *odd);
-                        let _ = self.turn_outcomes(&ouvert, *odd);
-                        if suivi {
-                            AVANCEMENT.un_de_plus();
-                        }
-                    });
-                }
-            });
-
-            if self.interrompre(annulable) {
-                return;
-            }
-            if vagues.is_some_and(|n| numero >= u32::from(n)) {
-                return;
-            }
+            let derniere = vagues.is_some_and(|n| numero >= u32::from(n));
             let mut suivante = Vec::new();
-            for (etat, odd) in &vague {
-                let (_, ouvert) = self.turn_start(etat, *odd);
-                let issues = self.turn_outcomes(&ouvert, *odd);
-                aretes += issues.len();
-                for &(_, issue, _) in issues.iter() {
-                    let prochain = (self.advance(&ouvert, &issue), !odd);
-                    if vus.insert(prochain) {
-                        suivante.push(prochain);
+            let mut reste = &vague[..];
+            while !reste.is_empty() {
+                let (travail, suite) = reste.split_at(lot.min(reste.len()));
+                reste = suite;
+                if travail.len() == lot {
+                    lot = lot.saturating_mul(2);
+                }
+                self.chercher_les_tours(travail, fils, annulable, suivi);
+                if self.interrompre(annulable) {
+                    return false;
+                }
+                if derniere {
+                    continue;
+                }
+                for (etat, odd) in travail {
+                    let (_, ouvert) = self.turn_start(etat, *odd);
+                    let issues = self.turn_outcomes(&ouvert, *odd);
+                    aretes += issues.len();
+                    for &(_, issue, _) in issues.iter() {
+                        let prochain = (self.advance(&ouvert, &issue), !odd);
+                        if vus.insert(prochain) {
+                            suivante.push(prochain);
+                        }
                     }
                 }
+                if plafond.is_some_and(|(etats, max_aretes)| vus.len() > etats || aretes > max_aretes) {
+                    return false;
+                }
             }
-            if plafond.is_some_and(|(etats, max_aretes)| vus.len() > etats || aretes > max_aretes) {
-                return;
+            if derniere {
+                return true;
             }
             vague = suivante;
         }
+        true
+    }
+
+    /// Les tours possibles depuis chacun de ces états, laissés au cache.
+    ///
+    /// Une file partagée plutôt qu'un découpage par fil. Deux recherches
+    /// intra-tour n'ont aucune raison de coûter pareil : découper le travail à
+    /// l'avance donnait à un fil la part contenant la plus lourde, et les quinze
+    /// autres l'attendaient. Chaque fil prend l'état suivant quand il a fini le
+    /// précédent.
+    fn chercher_les_tours(&self, travail: &[(State, bool)], fils: usize, annulable: bool, suivi: bool) {
+        let curseur = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|portee| {
+            for _ in 0..fils.min(travail.len()) {
+                let curseur = &curseur;
+                portee.spawn(move || loop {
+                    let i = curseur.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some((etat, odd)) = travail.get(i) else {
+                        break;
+                    };
+                    // L'arrêt se lit ici, et pas seulement entre les vagues :
+                    // une vague porte des milliers d'états.
+                    if self.interrompre(annulable) {
+                        break;
+                    }
+                    let (_, ouvert) = self.turn_start(etat, *odd);
+                    let _ = self.turn_outcomes(&ouvert, *odd);
+                    if suivi {
+                        AVANCEMENT.un_de_plus();
+                    }
+                });
+            }
+        });
     }
 }
 
