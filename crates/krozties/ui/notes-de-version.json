@@ -14,6 +14,7 @@
         {
           "titre": "Corrections",
           "lignes": [
+            "Régulateur (Xélor) ne part plus deux fois sur le même ennemi : le Téléfrag lui donne un lancer de plus par tour, pas par cible. Il en faut un second à viser pour s'en servir.",
             "KrozZone et KrozPortal proposent les sorts qui frappent dans votre meilleur élément : il en manquait 29, dans treize classes, dont Chœur Cristallin (Bellaphone), Comploteur (Sram) et Éclipse (Forgelance). Leur zone prend la couleur de l'élément du build.",
             "KrozZone chiffre les frappes qui tombent aux tours suivants, comme celles du Sablier (Xélor) ou de la Pluie de Flèches (Crâ), et dit quand elles tombent.",
             "La fiche d'un sort au meilleur élément, d'un piège ou d'une invocation donne son élément : elle affichait « Sans élément ».",

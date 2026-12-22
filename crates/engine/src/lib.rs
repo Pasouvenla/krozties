@@ -13,6 +13,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod combat;
 mod howard;
 mod table;
 
@@ -862,7 +863,7 @@ struct Spell {
     /// aux Dommages Poussée du build, ses cases et si l'ennemi est percuté, pour
     /// les recalculer quand un buff en ajoute. Vide si le joueur ne déclare pas
     /// que ses poussées butent, ou si aucune ne bute sur la carte.
-    poussees: Vec<(Option<CritereCompile>, Damage, i32, bool)>,
+    poussees: Vec<Poussee>,
     /// Interdit tant que cette ressource est la, l'inverse de `requires`. Les
     /// huit glyphes elementaires du Feca s'excluent ainsi les uns les autres
     /// dans le tour.
@@ -949,6 +950,68 @@ struct Outcome {
     arming: u32,
     /// Voir `Node::remises`.
     remises: u32,
+}
+
+/// Ce qu'un lancer laisse : le nœud d'après, ses dégâts, et pour la rotation
+/// affichée ce qu'il faut en dire.
+struct Lancer {
+    next: Node,
+    degats: Damage,
+    notes: Vec<String>,
+    /// Ce que le lancer déclenche chez d'autres sorts, compris dans `degats`.
+    procs: Vec<(String, Damage)>,
+}
+
+/// Une poussée qui bute : sa condition, ses dommages sans les états portés, les
+/// cases que l'obstacle retire, et si l'ennemi la subit en étant percuté.
+type Poussee = (Option<CritereCompile>, Damage, i32, bool);
+
+/// D'où un lancer tire ses montants : des tables de la recherche, qui comptent
+/// toutes les cibles, ou de ce qu'un seul ennemi en prend.
+trait Montants {
+    fn lignes(&self, moteur: &Engine, sort: &Spell, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage;
+    fn detente(&self, moteur: &Engine, detente: &StateTrigger, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage;
+    fn charge(&self, moteur: &Engine, charge: usize, impair: bool) -> Damage;
+    fn poussees<'a>(&'a self, sort: &'a Spell) -> &'a [Poussee];
+    /// Un compteur que ce lancer ne fait pas monter.
+    fn ferme(&self, _moteur: &Engine, _compteur: usize) -> bool {
+        false
+    }
+    /// Une charge que ce lancer arme sur ce nœud.
+    fn arme(&self, _moteur: &Engine, _charge: usize) -> bool {
+        true
+    }
+    /// Ce que vaut ici une poussée qu'un compteur inflige au début du tour.
+    fn poussee_de_tour(&self, _moteur: &Engine, _compteur: usize, degats: Damage) -> Damage {
+        degats
+    }
+}
+
+/// Les montants de la recherche.
+struct Tables;
+
+impl Montants for Tables {
+    #[inline(always)]
+    fn lignes(&self, moteur: &Engine, sort: &Spell, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage {
+        moteur.line_damage(sort, res, impair)
+    }
+    #[inline(always)]
+    fn detente(&self, _: &Engine, detente: &StateTrigger, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage {
+        detente.damage(res, impair)
+    }
+    #[inline(always)]
+    fn charge(&self, moteur: &Engine, charge: usize, impair: bool) -> Damage {
+        let charge = &moteur.schedules[charge];
+        if impair {
+            charge.damage_odd
+        } else {
+            charge.damage_even
+        }
+    }
+    #[inline(always)]
+    fn poussees<'a>(&'a self, sort: &'a Spell) -> &'a [Poussee] {
+        &sort.poussees
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2186,15 +2249,16 @@ impl Engine {
     /// coming due, a state ticking. Returns the damage and the state as the
     /// turn actually starts, with resolved schedules cleared.
     fn turn_start(&self, state: &State, odd: bool) -> (Damage, State) {
+        self.ouvrir_le_tour(&Tables, state, odd)
+    }
+
+    #[inline(always)]
+    fn ouvrir_le_tour<M: Montants>(&self, montants: &M, state: &State, odd: bool) -> (Damage, State) {
         let mut opened = *state;
         let mut damage = Damage::ZERO;
         for (i, schedule) in self.schedules.iter().enumerate() {
             if opened.pending[i] == 1 {
-                damage += if odd {
-                    schedule.damage_odd
-                } else {
-                    schedule.damage_even
-                };
+                damage += montants.charge(self, i, odd);
                 if let Some((r, amount)) = schedule.grants {
                     opened.res[r] = (opened.res[r] + amount).min(self.resources[r].max);
                     // Un gain differe vit a partir du tour ou il arrive : sans
@@ -2236,11 +2300,11 @@ impl Engine {
                 && opened.res[trigger.state] > 0
                 && condition_met(&trigger.requires, &opened.res)
             {
-                damage += trigger.damage(&opened.res, odd);
+                damage += montants.detente(self, trigger, &opened.res, odd);
             }
         }
-        for (_, d) in self.poussees_de_tour(&opened.res) {
-            damage += d;
+        for (i, d) in self.poussees_de_tour(&opened.res) {
+            damage += montants.poussee_de_tour(self, i, d);
         }
         // Les etats dont la duree s'est achevee viennent de tiquer une
         // derniere fois : ils partent avant le premier lancer du tour.
@@ -2551,15 +2615,7 @@ impl Engine {
                 }
             }
         }
-        let outcome = Outcome {
-            res: node.res,
-            carry: node.carry,
-            applied: node.applied & self.duration_mask,
-            fired: node.fired & self.cooldown_mask,
-            pending: node.pending,
-            arming: node.arming,
-            remises: node.remises & self.cooldown_mask,
-        };
+        let outcome = self.issue(&node);
         if fin {
             search.fin = Some((outcome, damage, seq.clone(), node.ap));
             return;
@@ -2644,352 +2700,12 @@ impl Engine {
                 continue;
             }
 
-            let mut next = node;
-            next.ap -= i16::from(cost);
-            next.used[i] += 1;
-            next.fired |= 1 << i;
-            let mut cast_damage = Damage::ZERO;
-            // Les dommages de poussée, quand le joueur déclare que ses poussées
-            // butent : lus sur l'état d'AVANT le lancer, comme le masque du jeu.
-            let mut pousse = false;
-            if !spell.poussees.is_empty() {
-                let bonus = self.dommages_poussee_en_plus(&node.res, spell.crit_rate);
-                for (critere, degats, cases, percute) in &spell.poussees {
-                    if critere.as_ref().is_none_or(|c| c.tient(&node.res)) {
-                        cast_damage += if bonus == 0 {
-                            *degats
-                        } else {
-                            Damage::from_int(i64::from(dofus_damage::degats_de_poussee(
-                                self.build.profile.level,
-                                self.build.profile.push_damage + bonus,
-                                0,
-                                *cases,
-                                *percute,
-                            )))
-                        };
-                        pousse = true;
-                    }
-                }
-            }
-            let mut notes = Vec::new();
-            // Dire ce que le lancer EXIGEAIT rend lisible l'ordre choisi : sans
-            // ça, un sort placé en deuxième position a l'air d'y être par hasard.
-            if recording {
-                if let Some(exigence) = spell.requires {
-                    notes.push(format!("exige {}", self.resources[exigence.res].label));
-                }
-            }
-            // Ce que ce lancer déclenche chez d'AUTRES sorts. Compté dans
-            // `cast_damage` parce que c'est bien ce tour-là qu'il tombe, mais
-            // listé à part pour que la répartition par sort le rende à qui de
-            // droit.
-            let mut procs: Vec<(String, Damage)> = Vec::new();
-
-            for eff in &spell.effects {
-                match eff {
-                    Eff::Damage => {
-                        cast_damage += self.line_damage(spell, &next.res, odd);
-                    }
-                    Eff::Gain {
-                        resource,
-                        amount,
-                        ap_bonus,
-                        budget,
-                        at_cap,
-                        requires,
-                        jusqu_a,
-                        si_critique,
-                    } => {
-                        // Un gain de coup critique ne part que d'un lancer qui
-                        // critique : au seuil de la règle, comme les
-                        // valeurs critiques des effets.
-                        if *si_critique
-                            && spell.crit_rate.permille() < dofus_ruleset::CRITICAL_EFFECT_THRESHOLD * 10
-                        {
-                            continue;
-                        }
-                        // La condition porte sur le GAIN, pas sur le lancer :
-                        // Poussière frappe toujours mais ne téléporte que ce qui
-                        // est déjà Téléfrag, donc n'en génère que s'il y en a un.
-                        if !condition_met(requires, &next.res) {
-                            if recording {
-                                notes.push("sans génération".to_string());
-                            }
-                            continue;
-                        }
-                        let at_max = next.res[*resource] >= self.resources[*resource].max;
-                        let budget_left = match budget {
-                            Some(b) => next.budget_used[*b] < self.budget_limits[*b],
-                            None => true,
-                        };
-                        // Un compteur plafonne a un gain par tour : le bit
-                        // porte sur la RESSOURCE, pas sur le sort, quatre
-                        // sorts pouvant se partager la meme permission.
-                        let deja_monte = self.resources[*resource].gain_once_per_turn
-                            && next.gain_proc & (1 << resource) != 0;
-                        if (at_max && *at_cap == AtCap::Skip) || !budget_left || deja_monte {
-                            if recording && (budget.is_some() || deja_monte) {
-                                notes.push("sans génération".to_string());
-                            }
-                            continue;
-                        }
-                        let avant = next.res[*resource];
-                        let monte = if *jusqu_a {
-                            next.res[*resource].max(*amount)
-                        } else {
-                            next.res[*resource].saturating_add(*amount)
-                        };
-                        next.res[*resource] = monte.min(self.resources[*resource].max);
-                        next.applied |= 1 << resource;
-                        // Ce que le total a pris, et seulement cela, entre dans la
-                        // chaine qui le fait vieillir.
-                        if let Some(h) = self.resources[*resource].vieillit_dans {
-                            let pris = next.res[*resource].saturating_sub(avant);
-                            next.res[h] = next.res[h].saturating_add(pris).min(self.resources[h].max);
-                        }
-                        // Ce qui OUVRE les sorts suivants mérite d'être dit.
-                        if recording
-                            && self.gating_mask & (1 << resource) != 0
-                            && next.res[*resource] > avant
-                        {
-                            notes.push(format!("pose {}", self.resources[*resource].label));
-                        }
-                        if self.resources[*resource].gain_once_per_turn {
-                            next.gain_proc |= 1 << resource;
-                        }
-                        if let Some(b) = budget {
-                            next.budget_used[*b] += 1;
-                        }
-                        if let Some((bonus, once_per_spell)) = ap_bonus {
-                            let claimed = next.ap_bonus_claimed & (1 << i) != 0;
-                            if !once_per_spell || !claimed {
-                                next.ap += i16::from(*bonus);
-                                next.ap_bonus_claimed |= 1 << i;
-                                if recording {
-                                    notes.push(format!("+{bonus} PA"));
-                                }
-                            }
-                        }
-                    }
-                    Eff::Consume {
-                        resource,
-                        amount,
-                        requires,
-                    } => {
-                        if !condition_met(requires, &next.res) {
-                            continue;
-                        }
-                        let avant = next.res[*resource];
-                        next.res[*resource] = next.res[*resource].saturating_sub(*amount);
-                        // Ce qui FERME les sorts suivants aussi.
-                        if recording
-                            && self.gating_mask & (1 << resource) != 0
-                            && next.res[*resource] < avant
-                        {
-                            notes.push(format!("retire {}", self.resources[*resource].label));
-                        }
-
-                        // A consumption can bring a pending payload forward.
-                        for (si, schedule) in self.schedules.iter().enumerate() {
-                            if next.pending[si] == 0 {
-                                continue;
-                            }
-                            for (source, reduce, immediate) in &schedule.acceleration {
-                                if source != resource {
-                                    continue;
-                                }
-                                next.pending[si] = next.pending[si].saturating_sub(*reduce).max(1);
-                                if next.pending[si] == 1 && *immediate {
-                                    cast_damage += if odd {
-                                        schedule.damage_odd
-                                    } else {
-                                        schedule.damage_even
-                                    };
-                                    next.pending[si] = 0;
-                                    if recording {
-                                        notes.push("charge déclenchée".to_string());
-                                    }
-                                }
-                            }
-                        }
-
-                        // A state can answer the loss.
-                        for (ti, trigger) in self.state_triggers.iter().enumerate() {
-                            if trigger.kind != TriggerKind::Consumed(*resource)
-                                || next.res[trigger.state] == 0
-                                || !condition_met(&trigger.requires, &next.res)
-                            {
-                                continue;
-                            }
-                            if trigger.once_per_turn && next.state_proc & (1 << ti) != 0 {
-                                continue;
-                            }
-                            let du_proc = trigger.damage(&next.res, odd);
-                            cast_damage += du_proc;
-                            next.state_proc |= 1 << ti;
-                            if recording {
-                                notes.push(trigger.label.clone());
-                                procs.push((trigger.source.clone(), du_proc));
-                            }
-                        }
-                    }
-                    Eff::StealAp { amount, requires } => {
-                        // Le vol de PA n'aboutit pas : voir AP_THEFT_LANDS. On
-                        // garde la trace du lancer, sans le PA.
-                        if AP_THEFT_LANDS && condition_met(requires, &next.res) {
-                            next.ap += i16::from(*amount);
-                            if recording {
-                                notes.push(format!("vole {amount} PA"));
-                            }
-                        }
-                    }
-                    Eff::CarryAp {
-                        amount,
-                        cap,
-                        requires,
-                    } => {
-                        if condition_met(requires, &next.res) {
-                            next.carry = (next.carry + amount).min(*cap);
-                            if recording {
-                                notes.push(format!("reporte {amount} PA"));
-                            }
-                        }
-                    }
-                    Eff::Reset { resource, requires } => {
-                        if condition_met(requires, &next.res) {
-                            next.res[*resource] = self.resources[*resource].default;
-                        }
-                    }
-                    // Un seul cran : le chargement du fichier le vérifie. Rendu à
-                    // un, l'état repart pour toute sa durée, comme un gain.
-                    Eff::Toggle { resource } => {
-                        next.res[*resource] = u8::from(next.res[*resource] == 0);
-                        if next.res[*resource] == 1 {
-                            next.applied |= 1 << resource;
-                        }
-                    }
-                    // Plus rien ne part après lui : ses PA restants sont perdus.
-                    Eff::FinDuTour => {
-                        next.ap = 0;
-                        if recording {
-                            notes.push("termine le tour".to_string());
-                        }
-                    }
-                    // Les sorts remis repartent dans le tour ; leurs lancers
-                    // d'avant la remise ne comptent plus pour la relance, ceux
-                    // d'après la reposent. Les lancers par tour, eux, restent
-                    // comptés.
-                    Eff::RemiseDesRelances { masque, requires, .. } => {
-                        if condition_met(requires, &next.res) && *masque != 0 {
-                            next.remises |= masque;
-                            next.fired &= !masque;
-                            if recording {
-                                notes.push("relances remises".to_string());
-                            }
-                        }
-                    }
-                    // Aucun état ni aucune charge n'écoute ces compteurs, le
-                    // chargement du fichier le vérifie : un simple retrait.
-                    Eff::ConsumeAcross {
-                        resources, amount, ..
-                    } => {
-                        let mut reste = *amount;
-                        for &r in resources {
-                            let pris = next.res[r].min(reste);
-                            next.res[r] -= pris;
-                            reste -= pris;
-                        }
-                    }
-                    Eff::Schedule { index, requires } => {
-                        // La condition se lit sur l'état AU MOMENT DU LANCER.
-                        // Non remplie, rien n'est armé : le sort se réduit à sa
-                        // ligne immédiate, ce qui est exactement ce qui se passe
-                        // en jeu quand la cible ne porte pas l'état attendu.
-                        // Une charge dont la condition se lit en fin de tour
-                        // s'arme toujours ICI : c'est `advance` qui tranchera,
-                        // sur l'etat final, si elle tient.
-                        if self.schedules[*index].requires_at_turn_end.is_some() {
-                            next.arming |= 1 << index;
-                            if recording {
-                                notes.push("glyphe posée en fin de tour".to_string());
-                            }
-                            continue;
-                        }
-                        let armable = requires.is_none_or(|e| e.tient(&next.res));
-                        if armable {
-                            next.pending[*index] = self.schedules[*index].delay + 1;
-                            if recording {
-                                let d = self.schedules[*index].delay;
-                                notes.push(if d == 1 {
-                                    "retardé d'un tour".to_string()
-                                } else {
-                                    format!("retardé de {d} tours")
-                                });
-                            }
-                        } else if recording {
-                            notes.push("sans effet différé".to_string());
-                        }
-                    }
-                }
-            }
-
-            // Les marques qui répondent au sort lui-même, une fois tous ses
-            // effets résolus. L'Enutrof pose Éboulement, puis chaque sort qui
-            // tente un retrait de Portée fait répondre la marque et lui coûte
-            // une charge ; à zéro la marque disparaît. Après les effets, et non
-            // avant : un sort qui poserait la marque et porterait l'étiquette ne
-            // doit pas se déclencher sur lui-même au tour de sa pose.
-            if spell.tags != 0 {
-                for (ti, trigger) in self.state_triggers.iter().enumerate() {
-                    let TriggerKind::Tagged(bit) = trigger.kind else {
-                        continue;
-                    };
-                    if spell.tags & bit == 0
-                        || next.res[trigger.state] == 0
-                        || !condition_met(&trigger.requires, &next.res)
-                    {
-                        continue;
-                    }
-                    if trigger.once_per_turn && next.state_proc & (1 << ti) != 0 {
-                        continue;
-                    }
-                    let du_proc = trigger.damage(&next.res, odd);
-                    cast_damage += du_proc;
-                    next.state_proc |= 1 << ti;
-                    next.res[trigger.state] =
-                        next.res[trigger.state].saturating_sub(trigger.spends);
-                    if recording {
-                        notes.push(trigger.label.clone());
-                        procs.push((trigger.source.clone(), du_proc));
-                    }
-                }
-            }
-
-            // Les états que les dommages de poussée de CE lancer consomment :
-            // la Flibuste du Steamer, la Noa du Forgelance. Après les effets,
-            // comme les marques, pour la même raison d'ordre.
-            if pousse {
-                for (ti, trigger) in self.state_triggers.iter().enumerate() {
-                    if trigger.kind != TriggerKind::Poussee
-                        || next.res[trigger.state] == 0
-                        || !condition_met(&trigger.requires, &next.res)
-                    {
-                        continue;
-                    }
-                    if trigger.once_per_turn && next.state_proc & (1 << ti) != 0 {
-                        continue;
-                    }
-                    let du_proc = trigger.damage(&next.res, odd);
-                    cast_damage += du_proc;
-                    next.state_proc |= 1 << ti;
-                    next.res[trigger.state] =
-                        next.res[trigger.state].saturating_sub(trigger.spends);
-                    if recording {
-                        notes.push(trigger.label.clone());
-                        procs.push((trigger.source.clone(), du_proc));
-                    }
-                }
-            }
+            let Lancer {
+                next,
+                degats: cast_damage,
+                notes,
+                procs,
+            } = self.appliquer(&Tables, i, &node, cost, odd, recording);
 
             if recording {
                 seq.push(Cast {
@@ -3006,6 +2722,394 @@ impl Engine {
             if recording {
                 seq.pop();
             }
+        }
+    }
+
+    /// Ce qu'un tour arrêté à ce nœud laisse au suivant.
+    #[inline(always)]
+    fn issue(&self, node: &Node) -> Outcome {
+        Outcome {
+            res: node.res,
+            carry: node.carry,
+            applied: node.applied & self.duration_mask,
+            fired: node.fired & self.cooldown_mask,
+            pending: node.pending,
+            arming: node.arming,
+            remises: node.remises & self.cooldown_mask,
+        }
+    }
+
+    /// Le nœud où mène le lancer du sort `i`, qui peut partir et coûte `cost` :
+    /// ses effets dans l'ordre, puis les états qui lui répondent.
+    #[inline(always)]
+    fn appliquer<M: Montants>(
+        &self,
+        montants: &M,
+        i: usize,
+        node: &Node,
+        cost: u8,
+        odd: bool,
+        recording: bool,
+    ) -> Lancer {
+        let spell = &self.spells[i];
+        let mut next = *node;
+        next.ap -= i16::from(cost);
+        next.used[i] += 1;
+        next.fired |= 1 << i;
+        let mut cast_damage = Damage::ZERO;
+        // Les dommages de poussée, quand le joueur déclare que ses poussées
+        // butent : lus sur l'état d'AVANT le lancer, comme le masque du jeu.
+        let mut pousse = false;
+        let poussees = montants.poussees(spell);
+        if !poussees.is_empty() {
+            let bonus = self.dommages_poussee_en_plus(&node.res, spell.crit_rate);
+            for (critere, degats, cases, percute) in poussees {
+                if critere.as_ref().is_none_or(|c| c.tient(&node.res)) {
+                    cast_damage += if bonus == 0 {
+                        *degats
+                    } else {
+                        Damage::from_int(i64::from(dofus_damage::degats_de_poussee(
+                            self.build.profile.level,
+                            self.build.profile.push_damage + bonus,
+                            0,
+                            *cases,
+                            *percute,
+                        )))
+                    };
+                    pousse = true;
+                }
+            }
+        }
+        let mut notes = Vec::new();
+        // Dire ce que le lancer EXIGEAIT rend lisible l'ordre choisi : sans
+        // ça, un sort placé en deuxième position a l'air d'y être par hasard.
+        if recording {
+            if let Some(exigence) = spell.requires {
+                notes.push(format!("exige {}", self.resources[exigence.res].label));
+            }
+        }
+        // Ce que ce lancer déclenche chez d'AUTRES sorts. Compté dans
+        // `cast_damage` parce que c'est bien ce tour-là qu'il tombe, mais
+        // listé à part pour que la répartition par sort le rende à qui de
+        // droit.
+        let mut procs: Vec<(String, Damage)> = Vec::new();
+
+        for eff in &spell.effects {
+            match eff {
+                Eff::Damage => {
+                    cast_damage += montants.lignes(self, spell, &next.res, odd);
+                }
+                Eff::Gain {
+                    resource,
+                    amount,
+                    ap_bonus,
+                    budget,
+                    at_cap,
+                    requires,
+                    jusqu_a,
+                    si_critique,
+                } => {
+                    if montants.ferme(self, *resource) {
+                        continue;
+                    }
+                    // Un gain de coup critique ne part que d'un lancer qui
+                    // critique : au seuil de la règle, comme les
+                    // valeurs critiques des effets.
+                    if *si_critique
+                        && spell.crit_rate.permille() < dofus_ruleset::CRITICAL_EFFECT_THRESHOLD * 10
+                    {
+                        continue;
+                    }
+                    // La condition porte sur le GAIN, pas sur le lancer :
+                    // Poussière frappe toujours mais ne téléporte que ce qui
+                    // est déjà Téléfrag, donc n'en génère que s'il y en a un.
+                    if !condition_met(requires, &next.res) {
+                        if recording {
+                            notes.push("sans génération".to_string());
+                        }
+                        continue;
+                    }
+                    let at_max = next.res[*resource] >= self.resources[*resource].max;
+                    let budget_left = match budget {
+                        Some(b) => next.budget_used[*b] < self.budget_limits[*b],
+                        None => true,
+                    };
+                    // Un compteur plafonne a un gain par tour : le bit
+                    // porte sur la RESSOURCE, pas sur le sort, quatre
+                    // sorts pouvant se partager la meme permission.
+                    let deja_monte = self.resources[*resource].gain_once_per_turn
+                        && next.gain_proc & (1 << resource) != 0;
+                    if (at_max && *at_cap == AtCap::Skip) || !budget_left || deja_monte {
+                        if recording && (budget.is_some() || deja_monte) {
+                            notes.push("sans génération".to_string());
+                        }
+                        continue;
+                    }
+                    let avant = next.res[*resource];
+                    let monte = if *jusqu_a {
+                        next.res[*resource].max(*amount)
+                    } else {
+                        next.res[*resource].saturating_add(*amount)
+                    };
+                    next.res[*resource] = monte.min(self.resources[*resource].max);
+                    next.applied |= 1 << resource;
+                    // Ce que le total a pris, et seulement cela, entre dans la
+                    // chaine qui le fait vieillir.
+                    if let Some(h) = self.resources[*resource].vieillit_dans {
+                        let pris = next.res[*resource].saturating_sub(avant);
+                        next.res[h] = next.res[h].saturating_add(pris).min(self.resources[h].max);
+                    }
+                    // Ce qui OUVRE les sorts suivants mérite d'être dit.
+                    if recording
+                        && self.gating_mask & (1 << resource) != 0
+                        && next.res[*resource] > avant
+                    {
+                        notes.push(format!("pose {}", self.resources[*resource].label));
+                    }
+                    if self.resources[*resource].gain_once_per_turn {
+                        next.gain_proc |= 1 << resource;
+                    }
+                    if let Some(b) = budget {
+                        next.budget_used[*b] += 1;
+                    }
+                    if let Some((bonus, once_per_spell)) = ap_bonus {
+                        let claimed = next.ap_bonus_claimed & (1 << i) != 0;
+                        if !once_per_spell || !claimed {
+                            next.ap += i16::from(*bonus);
+                            next.ap_bonus_claimed |= 1 << i;
+                            if recording {
+                                notes.push(format!("+{bonus} PA"));
+                            }
+                        }
+                    }
+                }
+                Eff::Consume {
+                    resource,
+                    amount,
+                    requires,
+                } => {
+                    if !condition_met(requires, &next.res) {
+                        continue;
+                    }
+                    let avant = next.res[*resource];
+                    next.res[*resource] = next.res[*resource].saturating_sub(*amount);
+                    // Ce qui FERME les sorts suivants aussi.
+                    if recording
+                        && self.gating_mask & (1 << resource) != 0
+                        && next.res[*resource] < avant
+                    {
+                        notes.push(format!("retire {}", self.resources[*resource].label));
+                    }
+
+                    // A consumption can bring a pending payload forward.
+                    for (si, schedule) in self.schedules.iter().enumerate() {
+                        if next.pending[si] == 0 {
+                            continue;
+                        }
+                        for (source, reduce, immediate) in &schedule.acceleration {
+                            if source != resource {
+                                continue;
+                            }
+                            next.pending[si] = next.pending[si].saturating_sub(*reduce).max(1);
+                            if next.pending[si] == 1 && *immediate {
+                                cast_damage += montants.charge(self, si, odd);
+                                next.pending[si] = 0;
+                                if recording {
+                                    notes.push("charge déclenchée".to_string());
+                                }
+                            }
+                        }
+                    }
+
+                    // A state can answer the loss.
+                    for (ti, trigger) in self.state_triggers.iter().enumerate() {
+                        if trigger.kind != TriggerKind::Consumed(*resource)
+                            || next.res[trigger.state] == 0
+                            || !condition_met(&trigger.requires, &next.res)
+                        {
+                            continue;
+                        }
+                        if trigger.once_per_turn && next.state_proc & (1 << ti) != 0 {
+                            continue;
+                        }
+                        let du_proc = montants.detente(self, trigger, &next.res, odd);
+                        cast_damage += du_proc;
+                        next.state_proc |= 1 << ti;
+                        if recording {
+                            notes.push(trigger.label.clone());
+                            procs.push((trigger.source.clone(), du_proc));
+                        }
+                    }
+                }
+                Eff::StealAp { amount, requires } => {
+                    // Le vol de PA n'aboutit pas : voir AP_THEFT_LANDS. On
+                    // garde la trace du lancer, sans le PA.
+                    if AP_THEFT_LANDS && condition_met(requires, &next.res) {
+                        next.ap += i16::from(*amount);
+                        if recording {
+                            notes.push(format!("vole {amount} PA"));
+                        }
+                    }
+                }
+                Eff::CarryAp {
+                    amount,
+                    cap,
+                    requires,
+                } => {
+                    if condition_met(requires, &next.res) {
+                        next.carry = (next.carry + amount).min(*cap);
+                        if recording {
+                            notes.push(format!("reporte {amount} PA"));
+                        }
+                    }
+                }
+                Eff::Reset { resource, requires } => {
+                    if condition_met(requires, &next.res) {
+                        next.res[*resource] = self.resources[*resource].default;
+                    }
+                }
+                // Un seul cran : le chargement du fichier le vérifie. Rendu à
+                // un, l'état repart pour toute sa durée, comme un gain.
+                Eff::Toggle { resource } => {
+                    next.res[*resource] = u8::from(next.res[*resource] == 0);
+                    if next.res[*resource] == 1 {
+                        next.applied |= 1 << resource;
+                    }
+                }
+                // Plus rien ne part après lui : ses PA restants sont perdus.
+                Eff::FinDuTour => {
+                    next.ap = 0;
+                    if recording {
+                        notes.push("termine le tour".to_string());
+                    }
+                }
+                // Les sorts remis repartent dans le tour ; leurs lancers
+                // d'avant la remise ne comptent plus pour la relance, ceux
+                // d'après la reposent. Les lancers par tour, eux, restent
+                // comptés.
+                Eff::RemiseDesRelances { masque, requires, .. } => {
+                    if condition_met(requires, &next.res) && *masque != 0 {
+                        next.remises |= masque;
+                        next.fired &= !masque;
+                        if recording {
+                            notes.push("relances remises".to_string());
+                        }
+                    }
+                }
+                // Aucun état ni aucune charge n'écoute ces compteurs, le
+                // chargement du fichier le vérifie : un simple retrait.
+                Eff::ConsumeAcross {
+                    resources, amount, ..
+                } => {
+                    let mut reste = *amount;
+                    for &r in resources {
+                        let pris = next.res[r].min(reste);
+                        next.res[r] -= pris;
+                        reste -= pris;
+                    }
+                }
+                Eff::Schedule { index, requires } => {
+                    // La condition se lit sur l'état AU MOMENT DU LANCER.
+                    // Non remplie, rien n'est armé : le sort se réduit à sa
+                    // ligne immédiate, ce qui est exactement ce qui se passe
+                    // en jeu quand la cible ne porte pas l'état attendu.
+                    // Une charge dont la condition se lit en fin de tour
+                    // s'arme toujours ICI : c'est `advance` qui tranchera,
+                    // sur l'etat final, si elle tient.
+                    if self.schedules[*index].requires_at_turn_end.is_some() {
+                        if !montants.arme(self, *index) {
+                            continue;
+                        }
+                        next.arming |= 1 << index;
+                        if recording {
+                            notes.push("glyphe posée en fin de tour".to_string());
+                        }
+                        continue;
+                    }
+                    let armable = requires.is_none_or(|e| e.tient(&next.res));
+                    if armable && !montants.arme(self, *index) {
+                        continue;
+                    }
+                    if armable {
+                        next.pending[*index] = self.schedules[*index].delay + 1;
+                        if recording {
+                            let d = self.schedules[*index].delay;
+                            notes.push(if d == 1 {
+                                "retardé d'un tour".to_string()
+                            } else {
+                                format!("retardé de {d} tours")
+                            });
+                        }
+                    } else if recording {
+                        notes.push("sans effet différé".to_string());
+                    }
+                }
+            }
+        }
+
+        // Les marques qui répondent au sort lui-même, une fois tous ses
+        // effets résolus. L'Enutrof pose Éboulement, puis chaque sort qui
+        // tente un retrait de Portée fait répondre la marque et lui coûte
+        // une charge ; à zéro la marque disparaît. Après les effets, et non
+        // avant : un sort qui poserait la marque et porterait l'étiquette ne
+        // doit pas se déclencher sur lui-même au tour de sa pose.
+        if spell.tags != 0 {
+            for (ti, trigger) in self.state_triggers.iter().enumerate() {
+                let TriggerKind::Tagged(bit) = trigger.kind else {
+                    continue;
+                };
+                if spell.tags & bit == 0
+                    || next.res[trigger.state] == 0
+                    || !condition_met(&trigger.requires, &next.res)
+                {
+                    continue;
+                }
+                if trigger.once_per_turn && next.state_proc & (1 << ti) != 0 {
+                    continue;
+                }
+                let du_proc = montants.detente(self, trigger, &next.res, odd);
+                cast_damage += du_proc;
+                next.state_proc |= 1 << ti;
+                next.res[trigger.state] =
+                    next.res[trigger.state].saturating_sub(trigger.spends);
+                if recording {
+                    notes.push(trigger.label.clone());
+                    procs.push((trigger.source.clone(), du_proc));
+                }
+            }
+        }
+
+        // Les états que les dommages de poussée de CE lancer consomment :
+        // la Flibuste du Steamer, la Noa du Forgelance. Après les effets,
+        // comme les marques, pour la même raison d'ordre.
+        if pousse {
+            for (ti, trigger) in self.state_triggers.iter().enumerate() {
+                if trigger.kind != TriggerKind::Poussee
+                    || next.res[trigger.state] == 0
+                    || !condition_met(&trigger.requires, &next.res)
+                {
+                    continue;
+                }
+                if trigger.once_per_turn && next.state_proc & (1 << ti) != 0 {
+                    continue;
+                }
+                let du_proc = montants.detente(self, trigger, &next.res, odd);
+                cast_damage += du_proc;
+                next.state_proc |= 1 << ti;
+                next.res[trigger.state] =
+                    next.res[trigger.state].saturating_sub(trigger.spends);
+                if recording {
+                    notes.push(trigger.label.clone());
+                    procs.push((trigger.source.clone(), du_proc));
+                }
+            }
+        }
+
+        Lancer {
+            next,
+            degats: cast_damage,
+            notes,
+            procs,
         }
     }
 
@@ -4094,19 +4198,22 @@ fn compile_spell(
         }
     };
     let cast_cap = plafond(def.casts_per_turn, def.casts_per_target);
+    // Ce qu'un état ajoute se relit sur les deux plafonds, au nombre de cibles du
+    // sort : un lancer de plus par tour ne donne pas un second lancer sur la même
+    // cible.
     let extra_casts = def.extra_casts.as_ref().map(|e| {
         let r = res_index[&e.resource];
-        if e.per_target == 0 {
-            return (r, e.per_stack, e.cap);
-        }
-        // Des lancers par cible avec ceux du tour : ce qu'un point ajoute se lit
-        // sur les deux plafonds, au nombre de cibles du sort.
+        let en_plus = if e.per_target == 0 { e.cap } else { e.per_stack };
         let gagnes = plafond(
-            def.casts_per_turn.saturating_add(e.per_stack),
+            def.casts_per_turn.saturating_add(en_plus),
             def.casts_per_target.map(|t| t.saturating_add(e.per_target)),
         )
         .saturating_sub(cast_cap);
-        (r, gagnes, gagnes)
+        if e.per_target == 0 {
+            (r, e.per_stack, gagnes)
+        } else {
+            (r, gagnes, gagnes)
+        }
     });
 
     Ok(Spell {
@@ -4723,31 +4830,34 @@ fn extreme_element(profile: &DamageProfile, haut: bool) -> Element {
     retenu
 }
 
-/// Les distances à l'impact des ennemis que cette zone atteint, triées du plus
-/// proche au plus lointain. `None` quand il n'y a pas de placement, ou quand la
-/// grille ne sait pas dessiner cette forme : l'appelant retombe alors sur le
-/// régime déclaré.
-fn eloignements(area: &AreaDef, cibles: &Cibles) -> Option<Vec<u16>> {
-    let Cibles::Placees {
-        lanceur,
-        visee,
-        ennemis,
-        ..
-    } = cibles
-    else {
-        return None;
-    };
+/// Les ennemis que cette zone atteint, du plus proche de l'impact au plus
+/// lointain, chacun avec son rang dans `ennemis` et le taux auquel il la prend.
+/// `None` quand la grille ne sait pas dessiner cette forme.
+fn touches_de_la_zone(area: &AreaDef, lanceur: Case, visee: Case, ennemis: &[Case]) -> Option<Vec<(usize, u32)>> {
     let t = dofus_grid::tir::tir(
         area.shape,
         u16::from(area.size.unwrap_or(0)),
         u16::from(area.size2),
-        *lanceur,
-        *visee,
+        lanceur,
+        visee,
         ennemis,
         dofus_grid::tir::Contraintes::libre(0, u16::MAX),
     )
     .ok()?;
-    Some(t.touches.iter().map(|x| x.eloignement).collect())
+    let plafond = usize::from(area.max_targets.unwrap_or(u16::MAX).max(1));
+    Some(
+        t.touches
+            .iter()
+            .take(plafond)
+            .map(|x| (x.indice, taux_a(area, u32::from(x.eloignement))))
+            .collect(),
+    )
+}
+
+/// Le taux d'une ligne à `eloignement` cases de l'impact.
+fn taux_a(area: &AreaDef, eloignement: u32) -> u32 {
+    let crans = eloignement.min(u32::from(area.falloff_steps));
+    100u32.saturating_sub(crans * u32::from(area.falloff_percent))
 }
 
 /// Le taux auquel chaque cible touchée prend cette ligne, la première d'abord.
@@ -4761,22 +4871,14 @@ fn taux_par_cible(area: Option<&dofus_ruleset::AreaDef>, cibles: &Cibles) -> Vec
     // Le régime PLACÉ : la zone se dessine, on regarde qui tombe dedans, et on
     // lit chaque distance au lieu de la déduire.
     //
-    // ⚠️ IL NE S'IMPOSE PAS QUAND LA FORME NE SE DESSINE PAS. `eloignements`
+    // ⚠️ IL NE S'IMPOSE PAS QUAND LA FORME NE SE DESSINE PAS. `touches_de_la_zone`
     // rend `None` dans ce cas, et le régime déclaré reprend la main. Un
     // placement qui rendrait alors une zone vide effacerait des dégâts réels
     // sans le dire ; `Cibles::placement_ignore` nomme ces lignes.
-    if let Some(distances) = eloignements(a, cibles) {
-        let combien = (distances.len() as u32).min(plafond) as usize;
-        if a.falloff_percent == 0 || a.falloff_steps == 0 {
-            return vec![100; combien];
+    if let Cibles::Placees { lanceur, visee, ennemis, .. } = cibles {
+        if let Some(touches) = touches_de_la_zone(a, *lanceur, *visee, ennemis) {
+            return touches.into_iter().map(|(_, taux)| taux).collect();
         }
-        return distances[..combien]
-            .iter()
-            .map(|d| {
-                let crans = u32::from(*d).min(u32::from(a.falloff_steps));
-                100u32.saturating_sub(crans * u32::from(a.falloff_percent))
-            })
-            .collect();
     }
     let Cibles::Declarees {
         combien: cibles,
@@ -4801,10 +4903,7 @@ fn taux_par_cible(area: Option<&dofus_ruleset::AreaDef>, cibles: &Cibles) -> Vec
     // toujours plus au total, simplement moins que le précédent : un test
     // vérifie que la courbe ne décroît pas.
     (0..combien)
-        .map(|i| {
-            let crans = (i as u32 * u32::from(etalement)).min(u32::from(a.falloff_steps));
-            100u32.saturating_sub(crans * u32::from(a.falloff_percent))
-        })
+        .map(|i| taux_a(a, i as u32 * u32::from(etalement)))
         .collect()
 }
 
