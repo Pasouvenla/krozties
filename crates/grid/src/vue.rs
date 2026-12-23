@@ -15,6 +15,16 @@ use crate::Case;
 /// Les cases que le trait de `de` à `vers` traverse, dans l'ordre, sans les
 /// deux extrémités.
 pub fn traversees(de: Case, vers: Case) -> Vec<Case> {
+    let mut cases = Vec::new();
+    en_vue(de, vers, |c| {
+        cases.push(c);
+        false
+    });
+    cases
+}
+
+/// `de` voit-il `vers`, quand `bloque` dit quelles cases coupent la vue ?
+pub fn en_vue(de: Case, vers: Case, mut bloque: impl FnMut(Case) -> bool) -> bool {
     let (dx, dy) = (i32::from(vers.x) - i32::from(de.x), i32::from(vers.y) - i32::from(de.y));
     let (sx, sy) = (dx.signum() as i16, dy.signum() as i16);
     let (nx, ny) = (dx.abs(), dy.abs());
@@ -23,7 +33,6 @@ pub fn traversees(de: Case, vers: Case) -> Vec<Case> {
     // comparer (2i + 1)·ny et (2j + 1)·nx, en entiers : à égalité, c'est un coin.
     let (mut i, mut j) = (0, 0);
     let mut case = de;
-    let mut cases = Vec::new();
     while i < nx || j < ny {
         let ecart = (2 * i + 1) * ny - (2 * j + 1) * nx;
         let par_x = j == ny || (i < nx && ecart <= 0);
@@ -36,16 +45,11 @@ pub fn traversees(de: Case, vers: Case) -> Vec<Case> {
             case = Case::new(case.x, case.y + sy);
             j += 1;
         }
-        if i < nx || j < ny {
-            cases.push(case);
+        if (i < nx || j < ny) && bloque(case) {
+            return false;
         }
     }
-    cases
-}
-
-/// `de` voit-il `vers`, quand `bloque` dit quelles cases coupent la vue ?
-pub fn en_vue(de: Case, vers: Case, bloque: impl Fn(Case) -> bool) -> bool {
-    !traversees(de, vers).into_iter().any(bloque)
+    true
 }
 
 #[cfg(test)]

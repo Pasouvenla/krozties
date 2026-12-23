@@ -72,7 +72,7 @@ pub enum MoveKind {
 }
 
 /// Ce qu'une étape change au lanceur, et pour combien de temps.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct AdjustDef {
     pub what: Adjust,
     /// En tours, celui où il commence compris ; sans fin sous zéro.
@@ -89,7 +89,7 @@ pub struct AdjustDef {
     pub stolen: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Adjust {
     Mp(i32),
@@ -99,7 +99,7 @@ pub enum Adjust {
 }
 
 /// Ce qui change dans la façon de viser un sort.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AimDef {
     /// En plus, ou en moins, de la portée du sort.

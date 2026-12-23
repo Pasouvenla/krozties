@@ -18,6 +18,10 @@ use crate::deplacement::{Contexte, Deplacement, Qui, Reglage, Scene, Suites, POR
 use crate::grille::{poussee_au_contact, refus_de_visee, visee_du_sort, zone_du_sort};
 use crate::solve::{preparer, to_engine_build, Request};
 
+mod suite;
+
+pub use suite::{suite_json, DemandeDeSuite};
+
 /// Un combat ne dure pas plus longtemps.
 const DERNIER_TOUR: u8 = 99;
 
@@ -92,7 +96,7 @@ fn motif(r: &Refus) -> Value {
 }
 
 /// Ce qu'un sort a changé aux PM, à la Portée ou à la visée du lanceur.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 struct EnCours {
     /// Le sort lancé, et celui qui porte l'effet.
     sort: String,
@@ -202,6 +206,12 @@ impl<'r> Partie<'r> {
         }
     }
 
+    /// Porte-t-il cet état du jeu ?
+    fn tient(&self, qui: Qui, etat: u32) -> bool {
+        let suivi = |qui: Qui, etat: u32| self.etat(qui, etat);
+        self.scene.tient(qui, etat, &Contexte { plateau: &self.plateau, etat: &suivi, aura: None })
+    }
+
     /// Joue des étapes sur une copie de la scène.
     fn deplacer(&self, etapes: &[MoveDef], visee: Case) -> (Scene, Suites) {
         let etat = |qui: Qui, etat: u32| self.etat(qui, etat);
@@ -245,9 +255,8 @@ impl<'r> Partie<'r> {
 
     /// Les PM du tour, ceux qu'il a déjà dépensés compris.
     fn pm_du_tour(&self) -> u8 {
-        let par_les_etats = self.combat.du_lanceur().into_iter().filter_map(|p| self.regles.resource(&p.id)?.grants_mp);
         let par_les_sorts = self.en_cours().map(|q| if let Adjust::Mp(n) = q { *n } else { 0 });
-        let total = i32::from(self.pm) + par_les_etats.map(i32::from).sum::<i32>() + par_les_sorts.sum::<i32>();
+        let total = i32::from(self.pm) + self.combat.pm_des_etats() + par_les_sorts.sum::<i32>();
         u8::try_from(total.max(0)).unwrap_or(u8::MAX)
     }
 
@@ -257,9 +266,7 @@ impl<'r> Partie<'r> {
 
     /// Comment ce sort se vise en ce moment : sa portée, et ses règles de lancement.
     fn visee(&self, def: &SpellDef) -> (Option<Contraintes>, CastRules) {
-        let etat = |qui: Qui, etat: u32| self.etat(qui, etat);
-        let ctx = Contexte { plateau: &self.plateau, etat: &etat, aura: None };
-        let par_les_etats = def.aim_while.iter().filter(|a| self.scene.tient(Qui::Lanceur, a.state, &ctx) == a.held);
+        let par_les_etats = def.aim_while.iter().filter(|a| self.tient(Qui::Lanceur, a.state) == a.held);
         let concerne = |sorts: &[u32]| sorts.iter().any(|&s| s == 0 || Some(s) == def.dofusdb_id);
         let par_les_sorts = self.en_cours().filter_map(|q| match q {
             Adjust::Aim { spells, aim } if concerne(spells) => Some(*aim),
@@ -292,6 +299,12 @@ impl<'r> Partie<'r> {
             }
         }
         chemins
+    }
+
+    fn marcher(&mut self, chemin: &[Case]) {
+        self.scene.marcher(chemin);
+        self.pas += u8::try_from(chemin.len()).unwrap_or(u8::MAX);
+        self.suivre_la_scene();
     }
 
     // -- lancer ----------------------------------------------------------------
@@ -342,8 +355,7 @@ impl<'r> Partie<'r> {
         };
         let sort = def.id.clone();
         let (apres, suites) = self.deplacer(&def.moves, visee);
-        let frappe_en_jetant = !def.lines.is_empty() && def.moves.iter().any(|m| m.kind == MoveKind::Throw);
-        let jette = self.scene.porte().filter(|_| frappe_en_jetant);
+        let jette = self.jete(def);
         if let Some(e) = jette {
             self.combat.porter(None);
             self.combat.placer(e, visee);
@@ -358,6 +370,11 @@ impl<'r> Partie<'r> {
         // Les coups du sort, puis ce qu'ils entraînent.
         bilan.coups.sort_by_key(|c| c.origine != Origine::Lancer);
         Ok((bilan.cout, Fait { coups: bilan.coups, deplacements: suites.deplacements, au_hasard: suites.au_hasard }))
+    }
+
+    /// L'ennemi porté, si ce sort le jette en frappant.
+    fn jete(&self, def: &SpellDef) -> Option<usize> {
+        self.scene.porte().filter(|_| frappe_en_jetant(def))
     }
 
     // -- le tour ---------------------------------------------------------------
@@ -436,9 +453,7 @@ impl<'r> Partie<'r> {
                     return Err(json!({ "motif": "hors_de_marche", "reste": self.pm_restants() }));
                 };
                 let de = self.scene.lanceur();
-                self.scene.marcher(&chemin);
-                self.pas += u8::try_from(chemin.len()).unwrap_or(u8::MAX);
-                self.suivre_la_scene();
+                self.marcher(&chemin);
                 let cout = chemin.len();
                 let pas = Deplacement { qui: Qui::Lanceur, de, cases: chemin, saut: false };
                 let mut j = fait_json(&Fait { deplacements: vec![pas], ..Default::default() });
@@ -619,6 +634,10 @@ impl<'r> Partie<'r> {
     }
 }
 
+fn frappe_en_jetant(def: &SpellDef) -> bool {
+    !def.lines.is_empty() && def.moves.iter().any(|m| m.kind == MoveKind::Throw)
+}
+
 /// Les ennemis que des poussées blessent.
 fn butees(suites: &Suites) -> Vec<Butee> {
     suites
@@ -779,43 +798,83 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
     sort.filter(|_| agit).map(du_sort)
 }
 
+/// Ce que la requête fixe avant le premier geste.
+struct Table {
+    regles: Ruleset,
+    build: Build,
+    scenario: Scenario,
+    resolved: dofus_build::Resolved,
+    plateau: Plateau,
+    places: dofus_engine::Placement,
+    bottes: bool,
+    crocobur: bool,
+}
+
+impl Table {
+    fn dresser(requete: &Request) -> Result<Table, String> {
+        let mut requete = requete.telle_que_jouee()?.into_owned();
+        let pose = requete.placement.take().ok_or("un combat demande un placement")?;
+        let plateau = Plateau::de(pose.carte, pose.damier)?;
+        let places = pose.en_placement();
+        let mut cases = vec![places.lanceur];
+        cases.extend(&places.ennemis);
+        if let Some(c) = cases.iter().enumerate().find(|(i, c)| !plateau.est_sol(**c) || cases[..*i].contains(c)) {
+            return Err(format!("aucune pièce ne tient en ({}, {})", c.1.x, c.1.y));
+        }
+        requete.geste_par_geste = true;
+        requete.position = None;
+        requete.poussees_bloquees = true;
+        requete.pm_depenses = None;
+        requete.targets = Some(u8::try_from(places.ennemis.len()).unwrap_or(u8::MAX).max(1));
+        let (personnage, resolved, mut regles, mut scenario, _) = preparer(&requete)?;
+        scenario.prune_spells = false;
+        // La Rotation ne fait que porter avec Karcham et Chamrak ; ici, ils jettent aussi.
+        for s in regles.spells.iter_mut().filter(|s| s.moves.iter().any(|m| m.kind == MoveKind::Carry)) {
+            s.requires = None;
+        }
+        let mut build = to_engine_build(&requete, &resolved);
+        build.name = format!("classe {}", personnage.class);
+        let garde = |nom: &str| !requete.bonus_ecartes.iter().any(|b| b == nom);
+        let porte = |objet: u32, nom: &str| personnage.items.contains(&objet) && garde(nom);
+        Ok(Table {
+            bottes: porte(20364, "Bottes du Cul Botté"),
+            crocobur: porte(20353, "Crocobur"),
+            regles,
+            build,
+            scenario,
+            resolved,
+            plateau,
+            places,
+        })
+    }
+
+    /// Le combat, son premier tour ouvert.
+    fn ouvrir(&self) -> Result<(Partie<'_>, Fait), String> {
+        let en_texte = |v: Value| v.to_string();
+        let mut partie = Partie::nouvelle(
+            &self.regles,
+            self.build.clone(),
+            self.scenario.clone(),
+            self.plateau,
+            self.places.lanceur,
+            &self.places.ennemis,
+        )
+        .map_err(en_texte)?;
+        partie.bonus_portee = self.resolved.totals.get("range").copied().unwrap_or(0);
+        partie.bottes = self.bottes;
+        partie.crocobur = self.crocobur;
+        let ouverture = partie.ouvrir().map_err(|r| en_texte(motif(&r)))?;
+        Ok((partie, ouverture))
+    }
+}
+
 /// Le combat après ces gestes.
 pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
-    let mut requete = demande.requete.telle_que_jouee()?.into_owned();
-    let pose = requete.placement.take().ok_or("un combat demande un placement")?;
-    let plateau = Plateau::de(pose.carte, pose.damier)?;
-    let places = pose.en_placement();
-    let mut cases = vec![places.lanceur];
-    cases.extend(&places.ennemis);
-    if let Some(c) = cases.iter().enumerate().find(|(i, c)| !plateau.est_sol(**c) || cases[..*i].contains(c)) {
-        return Err(format!("aucune pièce ne tient en ({}, {})", c.1.x, c.1.y));
-    }
-    requete.geste_par_geste = true;
-    requete.position = None;
-    requete.poussees_bloquees = true;
-    requete.pm_depenses = None;
-    requete.targets = Some(u8::try_from(places.ennemis.len()).unwrap_or(u8::MAX).max(1));
-    let requete = &requete;
-    let (build, resolved, mut ruleset, mut scenario, _) = preparer(requete)?;
-    scenario.prune_spells = false;
-    // La Rotation ne fait que porter avec Karcham et Chamrak ; ici, ils jettent aussi.
-    for s in ruleset.spells.iter_mut().filter(|s| s.moves.iter().any(|m| m.kind == MoveKind::Carry)) {
-        s.requires = None;
-    }
-    let mut engine_build = to_engine_build(requete, &resolved);
-    engine_build.name = format!("classe {}", build.class);
+    let table = Table::dresser(&demande.requete)?;
+    let Table { regles: ruleset, build: engine_build, resolved, places, .. } = &table;
     let deck: Vec<&SpellDef> =
         engine_build.deck.iter().filter_map(|id| ruleset.spells.iter().find(|s| &s.id == id)).collect();
-
-    let en_texte = |v: Value| v.to_string();
-    let porte = |objet: u32, nom: &str| build.items.contains(&objet) && !requete.bonus_ecartes.iter().any(|b| b == nom);
-    let mut partie = Partie::nouvelle(&ruleset, engine_build.clone(), scenario, plateau, places.lanceur, &places.ennemis)
-        .map_err(en_texte)?;
-    partie.bonus_portee = resolved.totals.get("range").copied().unwrap_or(0);
-    partie.bottes = porte(20364, "Bottes du Cul Botté");
-    partie.crocobur = porte(20353, "Crocobur");
-
-    let ouverture = partie.ouvrir().map_err(|r| en_texte(motif(&r)))?;
+    let (mut partie, ouverture) = table.ouvrir()?;
     let mut faits = Vec::new();
     let mut refus = Value::Null;
     for geste in &demande.gestes {
@@ -834,11 +893,11 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
     let mut sources: BTreeMap<String, Value> = BTreeMap::new();
     let icone_objet = |id: &str| {
         if id == crate::armes::ID {
-            crate::armes::icone(&resolved)
+            crate::armes::icone(resolved)
         } else if let Some((_, objet)) = crate::effets_d_objets::source(id) {
             crate::sorts_d_objets::icone_de_l_objet(objet)
         } else {
-            crate::sorts_d_objets::icone(&resolved, id)
+            crate::sorts_d_objets::icone(resolved, id)
         }
     };
     let coups = |f: &Value| f["coups"].as_array().cloned().unwrap_or_default();
@@ -866,7 +925,7 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
         let mut vus: Vec<(&ResourceDef, Porte, Etiquette)> = Vec::new();
         for p in portes {
             let Some(r) = ruleset.resource(&p.id) else { continue };
-            let Some(e) = etiquette(r, p.valeur, &ruleset, &deck) else { continue };
+            let Some(e) = etiquette(r, p.valeur, ruleset, &deck) else { continue };
             let meme = |vu: &Etiquette| vu.nom == e.nom || vu.sort.is_some_and(|s| e.sort.is_some_and(|t| s.id == t.id));
             match vus.iter_mut().find(|(_, _, vu)| meme(vu)) {
                 Some((vu, porte, _)) if vu.shifts_into.as_deref() == Some(&r.id) => porte.valeur += p.valeur,
@@ -944,15 +1003,21 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
 mod tests {
     use super::*;
 
-    const BOTTES: u32 = 20364;
-    const CROCOBUR: u32 = 20353;
-    const SYLVESTRE: u32 = 29136;
+    pub(super) const BOTTES: u32 = 20364;
+    pub(super) const CROCOBUR: u32 = 20353;
+    pub(super) const SYLVESTRE: u32 = 29136;
     const CAUCHEMAR: u32 = 26066;
     const THANATENA: u32 = 32117;
-    const MENALT: u32 = 32116;
+    pub(super) const MENALT: u32 = 32116;
 
     /// Un personnage de niveau 200, ses pièces sur le damier vide, de -7 à 7.
-    fn demande(classe: u32, objets: &[u32], deck: &[&str], lanceur: (i16, i16), ennemis: &[(i16, i16)]) -> Value {
+    pub(super) fn demande(
+        classe: u32,
+        objets: &[u32],
+        deck: &[&str],
+        lanceur: (i16, i16),
+        ennemis: &[(i16, i16)],
+    ) -> Value {
         let mut portes = vec![0u32; 17];
         portes[11..11 + objets.len()].copy_from_slice(objets);
         json!({
@@ -971,7 +1036,7 @@ mod tests {
     }
 
     /// Joue des gestes dont aucun n'est refusé.
-    fn sans_refus(demande: Value, gestes: &[Value]) -> Value {
+    pub(super) fn sans_refus(demande: Value, gestes: &[Value]) -> Value {
         let r = joue(demande, gestes);
         assert_eq!(r["refus"], Value::Null, "après {} gestes", r["gestes"].as_array().unwrap().len());
         r
@@ -985,7 +1050,7 @@ mod tests {
         json!({ "geste": "marcher", "case": [x, y] })
     }
 
-    fn fin() -> Value {
+    pub(super) fn fin() -> Value {
         json!({ "geste": "fin_de_tour" })
     }
 
@@ -1438,6 +1503,18 @@ mod tests {
         assert!(deux > un, "{deux} / {un}");
         assert_eq!(coup((2, 1), &[marcher(1, 1)]), deux, "rejoint en marchant");
         assert_eq!(coup((0, 1), &[marcher(1, -1)]), un, "quitté en marchant");
+    }
+
+    /// Une invocation frappe au tour suivant, chez l'ennemi le plus proche de sa case.
+    #[test]
+    fn une_invocation_frappe_au_plus_proche() {
+        for (case, ennemi) in [((2, 0), 0), ((0, 2), 1)] {
+            let d = demande(10, &[], &["la_gonflable_transmutee"], (0, 0), &[(4, 0), (0, 4)]);
+            let r = sans_refus(d, &[lancer("la_gonflable_transmutee", case.0, case.1), fin()]);
+            let debut = &r["gestes"][1]["debut"];
+            assert_eq!(coups(debut, ennemi), [("la_gonflable_transmutee", "differe", 50)], "posée en {case:?}");
+            assert_eq!(coups(debut, 1 - ennemi), []);
+        }
     }
 
     /// Les Bottes du Cul Botté repoussent au début et à la fin du tour ce qui est au

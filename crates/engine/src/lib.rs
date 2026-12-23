@@ -3835,8 +3835,8 @@ impl Porteur {
 }
 
 /// Quels compteurs disent quels états du jeu, sur le lanceur ou sur la cible.
-fn porteurs_d_etats(ruleset: &Ruleset, scope: Scope) -> HashMap<u32, Vec<Porteur>> {
-    let mut etats: HashMap<u32, Vec<Porteur>> = HashMap::new();
+fn porteurs_d_etats(ruleset: &Ruleset, scope: Scope) -> Map<u32, Vec<Porteur>> {
+    let mut etats: Map<u32, Vec<Porteur>> = Map::default();
     for (i, r) in ruleset.resources.iter().enumerate().filter(|(_, r)| r.scope == scope) {
         for (liste, si_present) in [(&r.game_states, true), (&r.game_states_when_zero, false)] {
             for e in liste {
@@ -3888,7 +3888,7 @@ fn porteurs_d_etats(ruleset: &Ruleset, scope: Scope) -> HashMap<u32, Vec<Porteur
 }
 
 impl CritereCompile {
-    fn de(c: &dofus_ruleset::Critere, etats: &HashMap<u32, Vec<Porteur>>) -> Self {
+    fn de(c: &dofus_ruleset::Critere, etats: &Map<u32, Vec<Porteur>>) -> Self {
         match c {
             dofus_ruleset::Critere::Etat { etat, present } => CritereCompile::Etat {
                 porteurs: etats.get(etat).cloned().unwrap_or_default(),
@@ -4865,19 +4865,18 @@ fn extreme_element(profile: &DamageProfile, haut: bool) -> Element {
 /// lointain, chacun avec son rang dans `ennemis` et le taux auquel il la prend.
 /// `None` quand la grille ne sait pas dessiner cette forme.
 fn touches_de_la_zone(area: &AreaDef, lanceur: Case, visee: Case, ennemis: &[Case]) -> Option<Vec<(usize, u32)>> {
-    let t = dofus_grid::tir::tir(
+    let touches = dofus_grid::tir::touches(
         area.shape,
         u16::from(area.size.unwrap_or(0)),
         u16::from(area.size2),
         lanceur,
         visee,
         ennemis,
-        dofus_grid::tir::Contraintes::libre(0, u16::MAX),
     )
     .ok()?;
     let plafond = usize::from(area.max_targets.unwrap_or(u16::MAX).max(1));
     Some(
-        t.touches
+        touches
             .iter()
             .take(plafond)
             .map(|x| (x.indice, taux_a(area, u32::from(x.crans))))

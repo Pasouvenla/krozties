@@ -6,10 +6,11 @@
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 
-use dofus_engine::Case;
+use dofus_engine::{Case, StateHash};
 use dofus_grid::deplacement::{direction, file, trajet, Arret, Pas};
-use dofus_grid::tir::{tir, Contraintes};
+use dofus_grid::tir::{tir, Contraintes, ZonePosee};
 use dofus_ruleset::{AdjustDef, AreaDef, CastAt, MaskDef, MoveDef, MoveKind};
 
 use crate::cartes::Plateau;
@@ -23,7 +24,7 @@ pub enum Qui {
 
 /// Où se tient une pièce, où elle était avant son dernier déplacement, et où elle a
 /// commencé le tour.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct Piece {
     ici: Case,
     avant: Case,
@@ -50,7 +51,15 @@ pub struct Scene {
     /// L'ennemi que porte le lanceur : il partage sa case.
     porte: Option<usize>,
     /// Les tours qui restent à chaque état, sans fin sous zéro.
-    etats: HashMap<(Qui, u32), i32>,
+    etats: HashMap<(Qui, u32), i32, StateHash>,
+}
+
+impl Hash for Scene {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        let mut etats: Vec<_> = self.etats.iter().collect();
+        etats.sort_unstable();
+        (self.lanceur, &self.ennemis, self.porte, etats).hash(h);
+    }
 }
 
 /// Ce que les déplacements lisent hors des places.
@@ -110,7 +119,7 @@ impl Butee {
 }
 
 /// Ce qu'un lancer change aux PM, à la Portée ou à la visée du lanceur.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Reglage {
     Pose(AdjustDef),
     /// Retire tout ce que ce sort a posé.
@@ -134,7 +143,7 @@ struct Lancer<'a> {
     /// Ceux qui viennent d'échanger leurs places.
     echanges: Vec<Qui>,
     /// Les états que ce lancer vient de poser ou de retirer : ses sous-sorts les lisent.
-    etats: HashMap<(Qui, u32), bool>,
+    etats: HashMap<(Qui, u32), bool, StateHash>,
 }
 
 impl Lancer<'_> {
@@ -149,7 +158,7 @@ impl Scene {
             lanceur: Piece::posee(lanceur),
             ennemis: ennemis.iter().map(|&c| Some(Piece::posee(c))).collect(),
             porte: None,
-            etats: HashMap::new(),
+            etats: HashMap::default(),
         }
     }
 
@@ -253,7 +262,7 @@ impl Scene {
 
     /// Joue les étapes d'un sort lancé sur `visee`.
     pub fn jouer(&mut self, etapes: &[MoveDef], visee: Case, ctx: &Contexte) -> Suites {
-        let mut lancer = Lancer { ctx, suites: Suites::default(), echanges: Vec::new(), etats: HashMap::new() };
+        let mut lancer = Lancer { ctx, suites: Suites::default(), echanges: Vec::new(), etats: HashMap::default() };
         self.etapes(etapes, visee, &mut lancer);
         self.etats.retain(|_, tours| *tours != 0);
         lancer.suites
@@ -310,22 +319,14 @@ impl Scene {
     }
 
     fn dans_la_zone(&self, m: &MaskDef, zone: Option<&AreaDef>, visee: Case) -> Vec<(u16, Qui)> {
-        let (qui, cases): (Vec<Qui>, Vec<Case>) = self.debout().unzip();
         let mut pris: Vec<(u16, Qui)> = match zone {
-            Some(z) if matches!(z.shape, 'a' | 'A') => {
-                self.debout().map(|(q, c)| (visee.distance(c), q)).collect()
+            Some(z) => {
+                let partout = matches!(z.shape, 'a' | 'A');
+                let (taille, taille2) = (u16::from(z.size.unwrap_or(0)), u16::from(z.size2));
+                let posee = ZonePosee::poser(z.shape, taille, taille2, self.lanceur.ici, visee).ok();
+                let dedans = |c: Case| partout || posee.is_some_and(|p| p.couvre(c));
+                self.debout().filter(|&(_, c)| dedans(c)).map(|(q, c)| (visee.distance(c), q)).collect()
             }
-            Some(z) => tir(
-                z.shape,
-                u16::from(z.size.unwrap_or(0)),
-                u16::from(z.size2),
-                self.lanceur.ici,
-                visee,
-                &cases,
-                Contraintes::libre(0, u16::MAX),
-            )
-            .map(|t| t.touches.iter().map(|x| (x.eloignement, qui[x.indice])).collect())
-            .unwrap_or_default(),
             None => self.occupant(visee).map(|q| (0, q)).into_iter().collect(),
         };
         if !m.caster_in_zone {
