@@ -314,6 +314,7 @@ resources:
   # lancement. Seul un combat les suit : les sorts qui les posent n'ont aucun effet
   # dans la rotation, qui ne les lance pas.
   - id: bellaura_etendue
+    name: { fr: "Extension du Territoire", en: "Territory Expansion" }
     scope: caster
     fight_only: true
     max: 1
@@ -325,6 +326,7 @@ resources:
       L'Extension du Territoire couvre tout le terrain ce tour : les sorts qui changent la taille de la Bellaura ne partent plus.
 
   - id: bellaura_donnee
+    name: { fr: "Bellaura détachée", en: "Detached Bellaura" }
     scope: caster
     fight_only: true
     max: 1
@@ -336,6 +338,7 @@ resources:
       Concorde ou Discorde a donné la Bellaura à un ennemi ce tour : ni l'une, ni l'autre, ni Ovation, ni le Poing du Dragon ne partent plus.
 
   - id: bellaura_desactivee
+    name: { fr: "Ouroboros", en: "Ouroboros" }
     scope: caster
     fight_only: true
     max: 1
