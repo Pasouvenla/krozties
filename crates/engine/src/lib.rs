@@ -30,8 +30,8 @@ use dofus_damage::{
 pub use dofus_grid::Case;
 use table::Table;
 use dofus_ruleset::{
-    AreaDef, Aim, AtCap, BaseBonus, Condition, DamageModifier, Effect, LineDef, Maybe, Monotone,
-    OnExpire, Refresh, RequiresAt, Ruleset, SpellDef, StateTrigger as StateTriggerDef,
+    AreaDef, Aim, AtCap, BaseBonus, Condition, Critere, DamageModifier, Effect, LineDef, Maybe,
+    Monotone, OnExpire, Refresh, RequiresAt, Ruleset, Scope, SpellDef, StateTrigger as StateTriggerDef,
 };
 
 /// A small multiply-xor hasher for solver states.
@@ -128,14 +128,15 @@ pub struct Placement {
     pub poussees: HashMap<String, Vec<PousseeSurLaCarte>>,
 }
 
-/// Une poussée d'un sort qui bute, pour un ennemi : laquelle des poussées du
-/// sort (son rang dans `pushes`), les cases que l'obstacle lui retire, et si
-/// l'ennemi les subit en étant percuté, à moitié, plutôt qu'en étant poussé.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Une poussée d'un sort qui bute, pour un ennemi : les états qu'elle demande au
+/// lanceur, les cases que l'obstacle retire, et la place de l'ennemi : 0 s'il est
+/// poussé, puis 1, 2, 3 dans la file percutée, chacun prenant la moitié du
+/// précédent.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PousseeSurLaCarte {
-    pub poussee: usize,
+    pub lanceur: Option<Critere>,
     pub cases: i32,
-    pub percute: bool,
+    pub rang: u8,
 }
 
 /// Où se tiennent les ennemis, pour la seule chose qui en dépende : combien de
@@ -963,8 +964,8 @@ struct Lancer {
 }
 
 /// Une poussée qui bute : sa condition, ses dommages sans les états portés, les
-/// cases que l'obstacle retire, et si l'ennemi la subit en étant percuté.
-type Poussee = (Option<CritereCompile>, Damage, i32, bool);
+/// cases que l'obstacle retire, et la place de l'ennemi dans la file percutée.
+type Poussee = (Option<CritereCompile>, Damage, i32, u8);
 
 /// D'où un lancer tire ses montants : des tables de la recherche, qui comptent
 /// toutes les cibles, ou de ce qu'un seul ennemi en prend.
@@ -973,8 +974,14 @@ trait Montants {
     fn detente(&self, moteur: &Engine, detente: &StateTrigger, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage;
     fn charge(&self, moteur: &Engine, charge: usize, impair: bool) -> Damage;
     fn poussees<'a>(&'a self, sort: &'a Spell) -> &'a [Poussee];
+    /// Une poussée de ce lancer vient de buter.
+    fn poussee(&self, _sort: &Spell, _degats: Damage) {}
     /// Un compteur que ce lancer ne fait pas monter.
     fn ferme(&self, _moteur: &Engine, _compteur: usize) -> bool {
+        false
+    }
+    /// Un gain de ce lancer, le `_effet`-ième de ses effets, qui n'a pas lieu.
+    fn sans_gain(&self, _effet: usize) -> bool {
         false
     }
     /// Une charge que ce lancer arme sur ce nœud.
@@ -1214,6 +1221,7 @@ impl Engine {
                 percent,
                 critical_percent,
                 finaux,
+                in_aura: _,
             } => Modifier::FinalMultiplier(
                 percent.known().copied().unwrap_or(100),
                 *critical_percent,
@@ -1400,62 +1408,7 @@ impl Engine {
                 build.deck.len(),
             )));
         }
-        // Quels compteurs disent quels états du jeu sur le lanceur.
-        let mut etats_du_lanceur: HashMap<u32, Vec<Porteur>> = HashMap::new();
-        for (i, r) in ruleset.resources.iter().enumerate() {
-            for e in &r.game_states {
-                etats_du_lanceur
-                    .entry(*e)
-                    .or_default()
-                    .push(Porteur::Compteur(i, true));
-            }
-            for e in &r.game_states_when_zero {
-                etats_du_lanceur
-                    .entry(*e)
-                    .or_default()
-                    .push(Porteur::Compteur(i, false));
-            }
-        }
-        // Ceux que porte un groupe de paliers : présents dès que l'un tient.
-        for t in &ruleset.tier_states {
-            let paliers: Vec<Vec<(Vec<usize>, u8)>> = ruleset
-                .spells
-                .iter()
-                .flat_map(SpellDef::alternatives)
-                .flat_map(|s| s.lines)
-                .filter_map(|l| l.active_at)
-                .filter(|a| a.group.as_deref() == Some(t.group.as_str()))
-                .map(|a| {
-                    a.conditions()
-                        .iter()
-                        .map(|c| {
-                            (
-                                c.resources().iter().map(|r| res_index[*r]).collect(),
-                                c.exactly,
-                            )
-                        })
-                        .collect()
-                })
-                .collect();
-            // Une carte tirée au hasard parmi ce que les paliers lisent peut en
-            // faire tenir un : l'état passe pour posé tant qu'elle attend, et
-            // la table de dégâts en compte la moyenne.
-            let lus: Vec<usize> = paliers
-                .iter()
-                .flat_map(|p| p.iter().flat_map(|(rs, _)| rs.iter().copied()))
-                .collect();
-            let tirages: Vec<usize> = resources
-                .iter()
-                .enumerate()
-                .filter(|(_, r)| r.tirage_parmi.iter().any(|c| lus.contains(c)))
-                .map(|(i, _)| i)
-                .collect();
-            for e in &t.game_states {
-                let porteurs = etats_du_lanceur.entry(*e).or_default();
-                porteurs.push(Porteur::Paliers(paliers.clone()));
-                porteurs.extend(tirages.iter().map(|&r| Porteur::Compteur(r, true)));
-            }
-        }
+        let etats_du_lanceur = porteurs_d_etats(ruleset, Scope::Caster);
         for def in defs {
             let debut = spells.len();
             for alt in def.alternatives() {
@@ -1480,18 +1433,18 @@ impl Engine {
                 // par ennemi. Sans carte, toute la poussée comptée bloquée, sur la
                 // cible visée seule : ce que le joueur déclare. Sans Résistance
                 // Poussée, dans les deux cas.
-                let poussee = |p: &dofus_ruleset::PushDef, cases: i32, percute: bool| {
+                let poussee = |lanceur: Option<&Critere>, cases: i32, rang: u8| {
                     (
-                        p.caster.as_ref().map(|c| CritereCompile::de(c, &etats_du_lanceur)),
+                        lanceur.map(|c| CritereCompile::de(c, &etats_du_lanceur)),
                         Damage::from_int(i64::from(dofus_damage::degats_de_poussee(
                             build.profile.level,
                             build.profile.push_damage,
                             0,
                             cases,
-                            percute,
+                            rang,
                         ))),
                         cases,
-                        percute,
+                        rang,
                     )
                 };
                 if let Some(placement) = &scenario.placement {
@@ -1500,10 +1453,14 @@ impl Engine {
                         .get(&alt.id)
                         .into_iter()
                         .flatten()
-                        .filter_map(|b| alt.pushes.get(b.poussee).map(|p| poussee(p, b.cases, b.percute)))
+                        .map(|b| poussee(b.lanceur.as_ref(), b.cases, b.rang))
                         .collect();
                 } else if scenario.poussees_bloquees {
-                    sort.poussees = alt.pushes.iter().map(|p| poussee(p, i32::from(p.cells), false)).collect();
+                    sort.poussees = alt
+                        .pushes
+                        .iter()
+                        .map(|p| poussee(p.caster.as_ref(), i32::from(p.cells), 0))
+                        .collect();
                 }
                 // Un état qui interdit de lancer ferme tout sort dont la
                 // condition ne l'exige pas : le Pandawa qui porte ne fait que
@@ -2355,7 +2312,7 @@ impl Engine {
                             self.build.profile.push_damage + bonus,
                             0,
                             *cases,
-                            false,
+                            0,
                         ))),
                     )
                 })
@@ -2763,9 +2720,9 @@ impl Engine {
         let poussees = montants.poussees(spell);
         if !poussees.is_empty() {
             let bonus = self.dommages_poussee_en_plus(&node.res, spell.crit_rate);
-            for (critere, degats, cases, percute) in poussees {
+            for (critere, degats, cases, rang) in poussees {
                 if critere.as_ref().is_none_or(|c| c.tient(&node.res)) {
-                    cast_damage += if bonus == 0 {
+                    let pris = if bonus == 0 {
                         *degats
                     } else {
                         Damage::from_int(i64::from(dofus_damage::degats_de_poussee(
@@ -2773,9 +2730,11 @@ impl Engine {
                             self.build.profile.push_damage + bonus,
                             0,
                             *cases,
-                            *percute,
+                            *rang,
                         )))
                     };
+                    montants.poussee(spell, pris);
+                    cast_damage += pris;
                     pousse = true;
                 }
             }
@@ -2794,7 +2753,7 @@ impl Engine {
         // droit.
         let mut procs: Vec<(String, Damage)> = Vec::new();
 
-        for eff in &spell.effects {
+        for (k, eff) in spell.effects.iter().enumerate() {
             match eff {
                 Eff::Damage => {
                     cast_damage += montants.lignes(self, spell, &next.res, odd);
@@ -2809,7 +2768,7 @@ impl Engine {
                     jusqu_a,
                     si_critique,
                 } => {
-                    if montants.ferme(self, *resource) {
+                    if montants.ferme(self, *resource) || montants.sans_gain(k) {
                         continue;
                     }
                     // Un gain de coup critique ne part que d'un lancer qui
@@ -3844,6 +3803,59 @@ impl Porteur {
             ),
         }
     }
+}
+
+/// Quels compteurs disent quels états du jeu, sur le lanceur ou sur la cible.
+fn porteurs_d_etats(ruleset: &Ruleset, scope: Scope) -> HashMap<u32, Vec<Porteur>> {
+    let mut etats: HashMap<u32, Vec<Porteur>> = HashMap::new();
+    for (i, r) in ruleset.resources.iter().enumerate().filter(|(_, r)| r.scope == scope) {
+        for (liste, si_present) in [(&r.game_states, true), (&r.game_states_when_zero, false)] {
+            for e in liste {
+                etats.entry(*e).or_default().push(Porteur::Compteur(i, si_present));
+            }
+        }
+    }
+    if scope == Scope::Target {
+        return etats;
+    }
+    // Ceux que porte un groupe de paliers : présents dès que l'un tient.
+    let rang = |id: &str| ruleset.resources.iter().position(|r| r.id == id);
+    for t in &ruleset.tier_states {
+        let paliers: Vec<Vec<(Vec<usize>, u8)>> = ruleset
+            .spells
+            .iter()
+            .flat_map(SpellDef::alternatives)
+            .flat_map(|s| s.lines)
+            .filter_map(|l| l.active_at)
+            .filter(|a| a.group.as_deref() == Some(t.group.as_str()))
+            .map(|a| {
+                a.conditions()
+                    .iter()
+                    .map(|c| (c.resources().iter().filter_map(|r| rang(r)).collect(), c.exactly))
+                    .collect()
+            })
+            .collect();
+        // Une carte tirée au hasard parmi ce que les paliers lisent peut en
+        // faire tenir un : l'état passe pour posé tant qu'elle attend, et
+        // la table de dégâts en compte la moyenne.
+        let lus: Vec<usize> = paliers
+            .iter()
+            .flat_map(|p| p.iter().flat_map(|(rs, _)| rs.iter().copied()))
+            .collect();
+        let tirages: Vec<usize> = ruleset
+            .resources
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.random_among.iter().filter_map(|c| rang(c)).any(|c| lus.contains(&c)))
+            .map(|(i, _)| i)
+            .collect();
+        for e in &t.game_states {
+            let porteurs = etats.entry(*e).or_default();
+            porteurs.push(Porteur::Paliers(paliers.clone()));
+            porteurs.extend(tirages.iter().map(|&r| Porteur::Compteur(r, true)));
+        }
+    }
+    etats
 }
 
 impl CritereCompile {
@@ -5274,6 +5286,13 @@ fn compile_line(
     let mut while_resource = Vec::new();
     // Ce qui ne depend d'aucune ressource et se replie dans la fourchette.
     let mut fixe = 0i32;
+    let par_cible = if line.every_target {
+        vec![100; usize::from(cibles.nombre())]
+    } else {
+        taux_par_cible(line.area.as_ref(), cibles)
+    };
+    // Les ennemis dans la zone au-dela du premier.
+    let en_plus = |cap: u8| i32::from(cap).min(i32::try_from(par_cible.len()).unwrap_or(i32::MAX).saturating_sub(1).max(0));
     for b in &line.base_bonus {
         match b {
             BaseBonus::Steps {
@@ -5314,10 +5333,7 @@ fn compile_line(
                 amount,
                 cap,
                 critical_amount,
-            } => {
-                let crans = i32::from(cibles.nombre().saturating_sub(1)).min(i32::from(*cap));
-                fixe += magnitude(*amount, *critical_amount, crit_rate) * crans;
-            }
+            } => fixe += magnitude(*amount, *critical_amount, crit_rate) * en_plus(*cap),
             // Le produit se calcule ici, comme pour `PerExtraTarget`, mais il
             // ne se replie PAS dans la fourchette : il rejoint les termes lus a
             // chaque noeud de la recherche, pour ne compter que les tours ou la
@@ -5327,13 +5343,10 @@ fn compile_line(
                 amount,
                 cap,
                 critical_amount,
-            } => {
-                let crans = i32::from(cibles.nombre().saturating_sub(1)).min(i32::from(*cap));
-                while_resource.push((
-                    res_index[resource],
-                    magnitude(*amount, *critical_amount, crit_rate) * crans,
-                ));
-            }
+            } => while_resource.push((
+                res_index[resource],
+                magnitude(*amount, *critical_amount, crit_rate) * en_plus(*cap),
+            )),
             BaseBonus::WhileResource {
                 resource,
                 amount,
@@ -5379,11 +5392,7 @@ fn compile_line(
             .iter()
             .map(|r| res_index[r])
             .collect(),
-        par_cible: if line.every_target {
-            vec![100; usize::from(cibles.nombre())]
-        } else {
-            taux_par_cible(line.area.as_ref(), cibles)
-        },
+        par_cible,
         active_at: line
             .active_at
             .as_ref()
@@ -5482,6 +5491,7 @@ fn compile_effect(
             on_critical,
             // Multiplié dans `compile_spell`, qui seul connaît les cibles.
             per_target_cap: _,
+            in_aura: _,
         } => Eff::Gain {
             resource: res_index[resource],
             // Remplacé par la taille de la zone dans `compile_spell`, qui seul

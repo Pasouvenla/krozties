@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 
-use dofus_ruleset::{snapshot::Snapshot, Critere, Ruleset, SpellDef};
+use dofus_ruleset::{snapshot::Snapshot, Critere, Ruleset, Scope, SpellDef};
 
 const CLASSES: [(&str, u32); 19] = [
     ("feca", 1),
@@ -55,6 +55,7 @@ fn regles(classe: &str, breed: u32) -> Ruleset {
 fn representes(rs: &Ruleset) -> BTreeSet<u32> {
     rs.resources
         .iter()
+        .filter(|r| r.scope == Scope::Caster)
         .flat_map(|r| r.game_states.iter().chain(&r.game_states_when_zero))
         .chain(rs.tier_states.iter().flat_map(|t| &t.game_states))
         .copied()

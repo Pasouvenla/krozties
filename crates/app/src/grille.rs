@@ -5,12 +5,14 @@
 //! divergeraient à la première correction de forme. L'aperçu ne cherche aucune
 //! rotation : il répond à « si je lance ce sort d'ici vers là, qui prend quoi ».
 
-use crate::cartes::Plateau;
-use crate::solve::{load_ruleset, resolve_build, to_engine_build, Request};
-use dofus_engine::{Case, Engine, Mode, Reach, Scenario};
-use dofus_grid::tir::{visee_permise, Contraintes, Refus};
-use dofus_ruleset::SpellDef;
+use std::collections::{BTreeSet, HashMap};
 
+use crate::cartes::Plateau;
+use crate::deplacement::{Butee, Contexte, Qui, Scene};
+use crate::solve::{load_ruleset, resolve_build, to_engine_build, Request};
+use dofus_engine::{Case, Engine, Mode, PousseeSurLaCarte, Reach, Scenario};
+use dofus_grid::tir::{visee_permise, Contraintes, Refus};
+use dofus_ruleset::{AreaDef, Critere, MaskDef, MoveDef, MoveKind, Ruleset, Scope, SpellDef};
 
 /// La portée et l'axe d'un sort, ce que le jeu montre en bleu quand on le prend
 /// en main ; `None` si la donnée n'en porte pas. Le bonus de Portée du build ne
@@ -104,6 +106,7 @@ pub fn meilleures_visees(
     let pose = placement.en_placement();
     let plateau = Plateau::de(placement.carte, placement.damier)?;
     let sol = plateau.sol();
+    let suivis = etats_du_lanceur(ruleset);
     let mut visees = Vec::new();
     let sorts = ruleset.spells.iter().filter(|s| deck.contains(&s.id)).flat_map(SpellDef::alternatives);
     for def in sorts {
@@ -144,19 +147,14 @@ pub fn meilleures_visees(
                 continue;
             }
             let valeur: u32 = tirer(v).map_or(0, |(_, touches)| touches.iter().map(|(_, taux)| taux).sum());
-            if valeur == 0 {
+            if valeur == 0 || meilleure.is_some_and(|((m, _), _)| valeur < m) {
                 continue;
             }
-            // Les poussées qui butent, en demi-cases : l'ennemi poussé compte ses
-            // cases restantes, celui qu'il percute la moitié.
-            let butent: i32 = if def.pushes.is_empty() {
-                0
-            } else {
-                butees(&def, &plateau, pose.lanceur, v, &pose.ennemis)
-                    .iter()
-                    .map(|b| if matches!(b.contre, Obstacle::Ennemi(_)) { 3 * b.cases } else { 2 * b.cases })
-                    .sum()
-            };
+            let butent = poussees(&def, &suivis, &plateau, pose.lanceur, v, &pose.ennemis)
+                .iter()
+                .map(|(_, butees)| poids(butees))
+                .max()
+                .unwrap_or(0);
             if meilleure.is_none_or(|(m, _)| (valeur, butent) > m) {
                 meilleure = Some(((valeur, butent), v));
             }
@@ -188,8 +186,8 @@ pub fn visees_au_mieux(
     ruleset: &dofus_ruleset::Ruleset,
     deck: &[String],
     bonus_portee: i32,
-) -> Result<std::collections::HashMap<String, Case>, String> {
-    let mut visees: std::collections::HashMap<String, Case> = ruleset
+) -> Result<HashMap<String, Case>, String> {
+    let mut visees: HashMap<String, Case> = ruleset
         .spells
         .iter()
         .filter(|s| deck.contains(&s.id))
@@ -202,144 +200,108 @@ pub fn visees_au_mieux(
     Ok(visees)
 }
 
-/// Contre quoi une poussée bute : le décor (un mur, un trou, le bord de la
-/// carte), le lanceur, ou un autre ennemi, par son rang.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Obstacle {
-    Decor,
-    Lanceur,
-    Ennemi(usize),
+/// Les états du jeu que les règles suivent sur le lanceur.
+fn etats_du_lanceur(ruleset: &Ruleset) -> BTreeSet<u32> {
+    ruleset
+        .resources
+        .iter()
+        .filter(|r| r.scope == Scope::Caster)
+        .flat_map(|r| r.game_states.iter().chain(&r.game_states_when_zero))
+        .chain(ruleset.tier_states.iter().flat_map(|t| &t.game_states))
+        .copied()
+        .collect()
 }
 
-/// Une poussée qui bute : laquelle des poussées du sort (son rang dans
-/// `pushes`), l'ennemi poussé, contre quoi, et les cases que l'obstacle lui
-/// retire.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Butee {
-    pub poussee: usize,
-    pub ennemi: usize,
-    pub contre: Obstacle,
-    pub cases: i32,
+/// Toutes les étapes d'un sort, sous-sorts compris.
+fn a_plat(etapes: &[MoveDef]) -> Vec<&MoveDef> {
+    etapes
+        .iter()
+        .flat_map(|e| match &e.kind {
+            MoveKind::Cast { moves, .. } => std::iter::once(e).chain(a_plat(moves)).collect(),
+            _ => vec![e],
+        })
+        .collect()
 }
 
-/// La direction d'une poussée, de son origine vers la cible : la plus proche des
-/// huit du jeu, les quatre axes et les quatre diagonales. L'axe l'emporte quand
-/// l'écart le long de lui dépasse l'autre de plus de 1 + √2 fois, un angle de
-/// moins de 22,5 degrés. `None` sur la case même.
-fn direction_de_poussee(origine: Case, cible: Case) -> Option<(i16, i16)> {
-    let (dx, dy) = (i32::from(cible.x - origine.x), i32::from(cible.y - origine.y));
-    if dx == 0 && dy == 0 {
-        return None;
-    }
-    let pas = |d: i32| i16::try_from(d.signum()).unwrap_or(0);
-    let (ax, ay) = (dx.abs(), dy.abs());
-    Some(if ax * 1000 > ay * 2414 {
-        (pas(dx), 0)
-    } else if ay * 1000 > ax * 2414 {
-        (0, pas(dy))
-    } else {
-        (pas(dx), pas(dy))
-    })
+/// Un obstacle peut-il faire payer un déplacement de ce sort ?
+pub fn pousse(def: &SpellDef) -> bool {
+    a_plat(&def.moves)
+        .iter()
+        .any(|e| matches!(e.kind, MoveKind::Push { hurts: true, .. } | MoveKind::CasterBack { .. }))
 }
 
-/// Pousse les ennemis `pousses`, dans cet ordre, de `cases` depuis `origine`
-/// (depuis le lanceur, celui qui se tient sur l'origine) ; rend ceux qui butent,
-/// avec ce qu'ils percutent et les cases qui restaient. Un ennemi poussé s'arrête
-/// où il bute, et les suivants butent sur lui là.
-fn pousser(
+/// Les poussées qui butent quand un sort part sur `visee`, pour chaque combinaison
+/// des états du lanceur que ses étapes lisent et que les règles suivent ; une seule,
+/// sans état, quand ils n'y changent rien. Entre deux lancers, chacun revient à sa
+/// case : personne ne bouge.
+fn poussees(
+    def: &SpellDef,
+    suivis: &BTreeSet<u32>,
     plateau: &Plateau,
     lanceur: Case,
-    origine: Case,
+    visee: Case,
     ennemis: &[Case],
-    pousses: &[usize],
-    cases: u8,
-) -> Vec<(usize, Obstacle, i32)> {
-    let mut ici = ennemis.to_vec();
-    let mut butent = Vec::new();
-    for &i in pousses {
-        let depuis = if ici[i] == origine { lanceur } else { origine };
-        let Some((dx, dy)) = direction_de_poussee(depuis, ici[i]) else {
-            continue;
-        };
-        let mut reste = i32::from(cases);
-        while reste > 0 {
-            let suivante = Case::new(ici[i].x + dx, ici[i].y + dy);
-            let contre = if !plateau.est_sol(suivante) {
-                Some(Obstacle::Decor)
-            } else if suivante == lanceur {
-                Some(Obstacle::Lanceur)
-            } else {
-                ici.iter().position(|&c| c == suivante).map(Obstacle::Ennemi)
-            };
-            if let Some(contre) = contre {
-                butent.push((i, contre, reste));
-                break;
-            }
-            ici[i] = suivante;
-            reste -= 1;
-        }
+) -> Vec<(Vec<(u32, bool)>, Vec<Butee>)> {
+    if !pousse(def) {
+        return Vec::new();
     }
-    butent
+    let lus: BTreeSet<u32> = a_plat(&def.moves)
+        .iter()
+        .flat_map(|e| e.mask.caster_states.iter().map(|&(etat, _)| etat))
+        .filter(|e| suivis.contains(e))
+        .collect();
+    let mut toutes: Vec<(Vec<(u32, bool)>, Vec<Butee>)> = (0..1u32 << lus.len())
+        .map(|bits| {
+            let etats: Vec<(u32, bool)> = lus.iter().enumerate().map(|(i, &e)| (e, bits & (1 << i) != 0)).collect();
+            let etat = |qui: Qui, etat: u32| {
+                etats.iter().find(|&&(e, _)| qui == Qui::Lanceur && e == etat).map(|&(_, porte)| porte)
+            };
+            let ctx = Contexte { plateau, etat: &etat, aura: None };
+            let butees = Scene::nouvelle(lanceur, ennemis).jouer(&def.moves, visee, &ctx).butees;
+            (etats, butees)
+        })
+        .collect();
+    if toutes.iter().all(|(_, b)| *b == toutes[0].1) {
+        toutes.truncate(1);
+        toutes[0].0.clear();
+    }
+    toutes
 }
 
-/// Les poussées d'un sort lancé sur `visee` qui butent. Chaque poussée prend les
-/// ennemis de sa zone autour de la case visée (la cible seule, sans zone) et les
-/// éloigne de la case visée. D'un même lancer, le plus éloigné de la case visée
-/// part le premier. Entre deux lancers, chacun revient à sa case : personne ne
-/// bouge.
-pub fn butees(def: &SpellDef, plateau: &Plateau, lanceur: Case, visee: Case, ennemis: &[Case]) -> Vec<Butee> {
-    let mut out = Vec::new();
-    for (k, p) in def.pushes.iter().enumerate() {
-        let mut pris: Vec<(usize, u16)> = match &p.zone {
-            Some(z) => match dofus_grid::tir::tir(
-                z.shape,
-                u16::from(z.size.unwrap_or(0)),
-                u16::from(z.size2),
-                lanceur,
-                visee,
-                ennemis,
-                Contraintes::libre(0, u16::MAX),
-            ) {
-                Ok(t) => t.touches.iter().map(|x| (x.indice, x.eloignement)).collect(),
-                Err(_) => continue,
-            },
-            None => ennemis.iter().position(|&e| e == visee).map(|i| (i, 0)).into_iter().collect(),
-        };
-        pris.sort_by_key(|&(i, eloignement)| (std::cmp::Reverse(eloignement), i));
-        let pousses: Vec<usize> = pris.into_iter().map(|(i, _)| i).collect();
-        out.extend(
-            pousser(plateau, lanceur, visee, ennemis, &pousses, p.cells)
-                .into_iter()
-                .map(|(ennemi, contre, cases)| Butee { poussee: k, ennemi, contre, cases }),
-        );
-    }
-    out
+/// Ce que des poussées qui butent valent les unes face aux autres : les cases que
+/// l'obstacle retire à chaque ennemi, de moitié en moitié le long de la file.
+fn poids(butees: &[Butee]) -> i32 {
+    butees.iter().flat_map(|b| b.blesses().map(|(_, rang)| (b.cases << 8) >> rang.min(8))).sum()
 }
 
 /// Pour le moteur, les poussées qui butent, sort par sort, depuis la case que
-/// chacun vise : l'ennemi poussé subit les cases restantes, et celui qu'il
-/// percute les mêmes, à moitié.
+/// chacun vise.
 pub fn poussees_sur_la_carte(
     placement: &crate::solve::PlacementInput,
-    ruleset: &dofus_ruleset::Ruleset,
+    ruleset: &Ruleset,
     deck: &[String],
-    visees: &std::collections::HashMap<String, Case>,
-) -> Result<std::collections::HashMap<String, Vec<dofus_engine::PousseeSurLaCarte>>, String> {
+    visees: &HashMap<String, Case>,
+) -> Result<HashMap<String, Vec<PousseeSurLaCarte>>, String> {
     let pose = placement.en_placement();
     let plateau = Plateau::de(placement.carte, placement.damier)?;
-    let mut out = std::collections::HashMap::new();
+    let suivis = etats_du_lanceur(ruleset);
+    let mut out = HashMap::new();
     for def in ruleset.spells.iter().filter(|s| deck.contains(&s.id)).flat_map(SpellDef::alternatives) {
         let Some(&visee) = visees.get(&def.id) else {
             continue;
         };
-        let mut liste = Vec::new();
-        for b in butees(&def, &plateau, pose.lanceur, visee, &pose.ennemis) {
-            let poussee = |percute| dofus_engine::PousseeSurLaCarte { poussee: b.poussee, cases: b.cases, percute };
-            liste.push(poussee(false));
-            if matches!(b.contre, Obstacle::Ennemi(_)) {
-                liste.push(poussee(true));
-            }
-        }
+        let liste: Vec<PousseeSurLaCarte> = poussees(&def, &suivis, &plateau, pose.lanceur, visee, &pose.ennemis)
+            .iter()
+            .flat_map(|(etats, butees)| {
+                let criteres: Vec<Critere> =
+                    etats.iter().map(|&(etat, present)| Critere::Etat { etat, present }).collect();
+                let lanceur = (!criteres.is_empty()).then_some(Critere::Et(criteres));
+                butees.iter().flat_map(move |b| {
+                    let lanceur = lanceur.clone();
+                    b.blesses().map(move |(_, rang)| PousseeSurLaCarte { lanceur: lanceur.clone(), cases: b.cases, rang })
+                })
+            })
+            .collect();
         if !liste.is_empty() {
             out.insert(def.id.clone(), liste);
         }
@@ -352,13 +314,27 @@ pub fn poussees_sur_la_carte(
 pub fn bute_au_contact(placement: &crate::solve::PlacementInput, cases: u8) -> Result<bool, String> {
     let pose = placement.en_placement();
     let plateau = Plateau::de(placement.carte, placement.damier)?;
-    let contact: Vec<usize> = (0..pose.ennemis.len()).filter(|&i| pose.ennemis[i].distance(pose.lanceur) == 1).collect();
-    Ok(!pousser(&plateau, pose.lanceur, pose.lanceur, &pose.ennemis, &contact, cases).is_empty())
+    let etape = MoveDef {
+        kind: MoveKind::Push { cells: cases, along: false, hurts: true },
+        mask: MaskDef { enemies: true, ..MaskDef::default() },
+        zone: Some(AreaDef {
+            shape: 'C',
+            size: Some(1),
+            size2: 0,
+            max_targets: None,
+            falloff_percent: 0,
+            falloff_steps: 0,
+        }),
+        chance: None,
+    };
+    let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura: None };
+    let suites = Scene::nouvelle(pose.lanceur, &pose.ennemis).jouer(&[etape], pose.lanceur, &ctx);
+    Ok(!suites.butees.is_empty())
 }
 
 /// Le placement tel que la Rotation le montre : pour chaque sort qui touche
 /// quelqu'un, sa case visée, sa zone et les ennemis touchés ; puis les ennemis
-/// qu'aucune zone n'atteint.
+/// qu'aucune zone n'atteint et qu'aucune poussée ne percute.
 pub fn placement_json(
     placement: &crate::solve::PlacementInput,
     ruleset: &dofus_ruleset::Ruleset,
@@ -366,10 +342,16 @@ pub fn placement_json(
     bonus_portee: i32,
 ) -> Result<serde_json::Value, String> {
     let visees = meilleures_visees(placement, ruleset, deck, bonus_portee)?;
-    let atteints: std::collections::BTreeSet<usize> = visees.iter().flat_map(|(_, v)| v.touches.iter().copied()).collect();
+    let mut atteints: BTreeSet<usize> = visees.iter().flat_map(|(_, v)| v.touches.iter().copied()).collect();
     let pose = placement.en_placement();
     let plateau = Plateau::de(placement.carte, placement.damier)?;
-    let defs: std::collections::HashMap<String, SpellDef> = ruleset
+    let suivis = etats_du_lanceur(ruleset);
+    // Le rang d'un ennemi ; rien pour le lanceur.
+    let rang = |qui: Qui| match qui {
+        Qui::Ennemi(e) => Some(e),
+        Qui::Lanceur => None,
+    };
+    let defs: HashMap<String, SpellDef> = ruleset
         .spells
         .iter()
         .filter(|s| deck.contains(&s.id))
@@ -379,21 +361,23 @@ pub fn placement_json(
     let sorts: serde_json::Map<String, serde_json::Value> = visees
         .iter()
         .map(|(id, v)| {
-            // Une ligne par ennemi et obstacle : deux poussées du même sort qui
-            // ne diffèrent que par l'état du lanceur ne se répètent pas.
-            let mut vus = std::collections::BTreeSet::new();
+            // Une ligne par poussé et par file : deux poussées du même sort qui ne
+            // diffèrent que par l'état du lanceur ne se répètent pas.
+            let mut vus = BTreeSet::new();
             let butees: Vec<serde_json::Value> = defs
                 .get(id)
-                .map(|d| butees(d, &plateau, pose.lanceur, v.case, &pose.ennemis))
+                .map(|d| poussees(d, &suivis, &plateau, pose.lanceur, v.case, &pose.ennemis))
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|b| vus.insert((b.ennemi, b.contre)))
-                .map(|b| match b.contre {
-                    Obstacle::Decor => serde_json::json!({ "ennemi": b.ennemi, "contre": "decor", "cases": b.cases }),
-                    Obstacle::Lanceur => serde_json::json!({ "ennemi": b.ennemi, "contre": "vous", "cases": b.cases }),
-                    Obstacle::Ennemi(j) => {
-                        serde_json::json!({ "ennemi": b.ennemi, "contre": "ennemi", "percute": j, "cases": b.cases })
-                    }
+                .flat_map(|(_, butees)| butees)
+                .filter(|b| vus.insert((b.qui, b.file.clone())))
+                .map(|b| {
+                    atteints.extend(b.blesses().map(|(e, _)| e));
+                    serde_json::json!({
+                        "pousse": rang(b.qui),
+                        "percute": b.file.iter().map(|&q| rang(q)).collect::<Vec<_>>(),
+                        "cases": b.cases,
+                    })
                 })
                 .collect();
             (
@@ -988,20 +972,6 @@ mod tests {
         assert!(total((-3, 0)) > 0.0);
     }
 
-    /// Les huit directions d'une poussée : les axes, les diagonales, et l'angle
-    /// arrondi entre les deux.
-    #[test]
-    fn la_poussee_suit_la_plus_proche_des_huit_directions() {
-        let o = Case::new(0, 0);
-        assert_eq!(direction_de_poussee(o, Case::new(3, 0)), Some((1, 0)));
-        assert_eq!(direction_de_poussee(o, Case::new(0, -2)), Some((0, -1)));
-        assert_eq!(direction_de_poussee(o, Case::new(-2, 2)), Some((-1, 1)));
-        // 26,6 degrés : plus près de la diagonale ; 18,4 : de l'axe.
-        assert_eq!(direction_de_poussee(o, Case::new(2, 1)), Some((1, 1)));
-        assert_eq!(direction_de_poussee(o, Case::new(3, 1)), Some((1, 0)));
-        assert_eq!(direction_de_poussee(o, o), None);
-    }
-
     /// Un tour de Flèche de Recul (une case, deux de poussée, portée 1 à 8)
     /// depuis (0, 0), sur le damier de quinze cases, qui va de -7 à 7.
     fn recul(ennemis: Vec<(i16, i16)>) -> serde_json::Value {
@@ -1030,11 +1000,11 @@ mod tests {
 
     /// Au milieu du damier, rien n'arrête la Flèche de Recul. À une case du
     /// bord, l'ennemi bute et la case qui reste fait ses dommages de poussée ;
-    /// contre un autre ennemi, il bute de toute sa poussée, et le percuté en
-    /// prend la moitié.
+    /// contre d'autres ennemis, il bute de toute sa poussée, le premier percuté en
+    /// prend la moitié, et celui qui le suit le quart.
     #[test]
-    fn une_poussee_bute_sur_le_bord_ou_sur_un_ennemi() {
-        let poussee = |cases, percute| f64::from(dofus_damage::degats_de_poussee(200, 0, 0, cases, percute));
+    fn une_poussee_bute_sur_le_bord_ou_sur_une_file() {
+        let poussee = |cases, rang| f64::from(dofus_damage::degats_de_poussee(200, 0, 0, cases, rang));
         let libre = recul(vec![(3, 0)]);
         let sec = par_lancer(&libre);
         assert!(!sec.is_empty() && sec[0] > 0.0, "{libre}");
@@ -1043,30 +1013,32 @@ mod tests {
         let bord = recul(vec![(6, 0)]);
         assert_eq!(
             bord["placement"]["sorts"]["fleche_de_recul"]["butees"],
-            serde_json::json!([{ "ennemi": 0, "contre": "decor", "cases": 1 }])
+            serde_json::json!([{ "pousse": 0, "percute": [], "cases": 1 }])
         );
-        assert_eq!(par_lancer(&bord), sec.iter().map(|d| d + poussee(1, false)).collect::<Vec<_>>());
+        assert_eq!(par_lancer(&bord), sec.iter().map(|d| d + poussee(1, 0)).collect::<Vec<_>>());
 
-        let deux = recul(vec![(3, 0), (4, 0)]);
+        // Le quatrième est au-delà des deux cases de la poussée.
+        let file = recul(vec![(3, 0), (4, 0), (5, 0), (6, 0)]);
         assert_eq!(
-            deux["placement"]["sorts"]["fleche_de_recul"]["butees"],
-            serde_json::json!([{ "ennemi": 0, "contre": "ennemi", "percute": 1, "cases": 2 }])
+            file["placement"]["sorts"]["fleche_de_recul"]["butees"],
+            serde_json::json!([{ "pousse": 0, "percute": [1, 2], "cases": 2 }])
         );
+        assert_eq!(file["placement"]["hors_de_portee"], serde_json::json!([3]));
         assert_eq!(
-            par_lancer(&deux),
-            sec.iter().map(|d| d + poussee(2, false) + poussee(2, true)).collect::<Vec<_>>()
+            par_lancer(&file),
+            sec.iter().map(|d| d + poussee(2, 0) + poussee(2, 1) + poussee(2, 2)).collect::<Vec<_>>()
         );
     }
 
     /// Deux ennemis que la Flèche de Recul touche autant : elle vise celui
     /// qu'elle écrase contre le bord, et non le premier du plateau, que ses deux
-    /// cases de poussée en diagonale n'amènent contre rien.
+    /// cases de poussée n'amènent contre rien.
     #[test]
     fn a_touches_egales_la_poussee_qui_bute_decide_de_la_visee() {
         let rotation = recul(vec![(3, 2), (6, 0)]);
         let recul = &rotation["placement"]["sorts"]["fleche_de_recul"];
         assert_eq!(recul["visee"], serde_json::json!([6, 0]), "{recul}");
-        assert_eq!(recul["butees"], serde_json::json!([{ "ennemi": 1, "contre": "decor", "cases": 1 }]));
+        assert_eq!(recul["butees"], serde_json::json!([{ "pousse": 1, "percute": [], "cases": 1 }]));
     }
 
     /// La Violence du Iop repousse de quatre cases tout ce qui se tient à deux
@@ -1078,16 +1050,36 @@ mod tests {
         let ruleset = crate::solve::load_ruleset(8).unwrap();
         let violence = ruleset.spells.iter().find(|s| s.id == "violence").unwrap();
         let plateau = Plateau::de(None, None).unwrap();
-        let milieu = Case::new(0, 0);
-        assert_eq!(butees(violence, &plateau, milieu, milieu, &[Case::new(1, 0), Case::new(2, 0)]), vec![]);
-        let pres_du_bord = Case::new(5, 0);
+        let butees = |ici: Case, ennemis: &[Case]| {
+            let mut toutes = poussees(violence, &etats_du_lanceur(&ruleset), &plateau, ici, ici, ennemis);
+            assert_eq!(toutes.len(), 1, "aucun état n'y change rien");
+            toutes.remove(0).1
+        };
+        assert_eq!(butees(Case::new(0, 0), &[Case::new(1, 0), Case::new(2, 0)]), vec![]);
         assert_eq!(
-            butees(violence, &plateau, pres_du_bord, pres_du_bord, &[Case::new(6, 0), Case::new(7, 0)]),
+            butees(Case::new(5, 0), &[Case::new(6, 0), Case::new(7, 0)]),
             vec![
-                Butee { poussee: 0, ennemi: 1, contre: Obstacle::Decor, cases: 4 },
-                Butee { poussee: 0, ennemi: 0, contre: Obstacle::Ennemi(1), cases: 4 },
+                Butee { qui: Qui::Ennemi(1), cases: 4, file: vec![] },
+                Butee { qui: Qui::Ennemi(0), cases: 4, file: vec![Qui::Ennemi(1)] },
             ]
         );
+    }
+
+    /// Le Pandawa sobre pousse plus loin : contre le bord, chaque état donne ses
+    /// propres cases, et le moteur ne compte que celles de l'état du moment.
+    #[test]
+    fn une_poussee_se_lit_dans_l_etat_du_lanceur() {
+        let ruleset = crate::solve::load_ruleset(12).unwrap();
+        let suivis = etats_du_lanceur(&ruleset);
+        let plateau = Plateau::de(None, None).unwrap();
+        let vague = ruleset.spells.iter().find(|s| s.name.fr == "Vague à Lame").unwrap();
+        let (moi, lui) = (Case::new(5, 0), Case::new(7, 0));
+        let toutes = poussees(vague, &suivis, &plateau, moi, lui, &[lui]);
+        assert_eq!(toutes.len(), 2, "sobre ou non : {toutes:?}");
+        let cases = |sobre: bool| -> i32 {
+            toutes.iter().filter(|(e, _)| e.contains(&(3531, sobre))).flat_map(|(_, b)| b).map(|b| b.cases).sum()
+        };
+        assert!(cases(true) > cases(false), "{toutes:?}");
     }
 
     /// Le tableau `[x, y]` du JSON, en case.

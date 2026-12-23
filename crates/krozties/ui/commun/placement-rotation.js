@@ -122,11 +122,16 @@ export async function brancher(racine, etat, { appeler, change, maxEnnemis }) {
     const titre = survol
       ? `Tour ${tour + 1}, survol de ${echapper((lancers[survol.lancer] || {}).name || '')}`
       : `Tour ${tour + 1}`;
+    // Un rang d'ennemi, ou rien pour le joueur.
+    const bute = ({ pousse, percute }) => {
+      const contre = percute.map((r) => (r === null ? 'vous' : r + 1)).join(', ') || 'un obstacle';
+      const verbe = percute.some((r) => r !== null) ? ['percute', 'percutez'] : ['bute sur', 'butez sur'];
+      return pousse === null ? `vous ${verbe[1]} ${contre}` : `${pousse + 1} ${verbe[0]} ${contre}`;
+    };
     const ligne = (c, k) => {
       const s = sorts[c.id];
       const touche = [s && s.touches.length ? `touche ${s.touches.map((i) => i + 1).join(', ')}` : 'ne touche personne',
-        ...((s && s.butees) || []).map((b) => (b.contre === 'ennemi' ? `${b.ennemi + 1} percute ${b.percute + 1}`
-          : b.contre === 'vous' ? `${b.ennemi + 1} bute sur vous` : `${b.ennemi + 1} bute sur un obstacle`)),
+        ...((s && s.butees) || []).map(bute),
       ].join(' · ');
       const icone = c.icone_objet ? `objets/${c.icone_objet}.webp` : c.dofusdb_id ? `icons/${c.dofusdb_id}.png` : null;
       return `<div class="lancer-place${survol && survol.lancer === k ? ' survole' : ''}">${

@@ -59,6 +59,7 @@ resources:
 
   - id: proie
     scope: target
+    game_states: [516]
     max: 1
     default: 0
     monotone: increasing

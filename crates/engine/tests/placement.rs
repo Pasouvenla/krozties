@@ -16,6 +16,7 @@
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
 use dofus_engine::*;
+use dofus_grid::tir::{tir, Contraintes};
 use dofus_ruleset::{snapshot::Snapshot, Ruleset};
 
 fn regles(classe: &str, breed: u32) -> Ruleset {
@@ -233,4 +234,25 @@ fn la_fourche_se_place_sur_la_grille() {
         "l'ennemi sur la dent en diagonale doit être touché, celui d'à côté non : \
          {deux_dans_la_fourche:.1} contre {un_a_cote:.1}"
     );
+}
+
+/// Un bonus par ennemi touché compte ceux que la zone prend, pas tous ceux du combat.
+#[test]
+fn le_bonus_par_ennemi_touche_ne_compte_que_la_zone() {
+    for (classe, breed, nom) in [("iop", 8, "Tumulte"), ("cra", 9, "Flèche Massacrante"), ("pandawa", 12, "Distillation")] {
+        let rs = regles(classe, breed);
+        let sort = rs.spells.iter().find(|s| s.name.fr == nom).unwrap_or_else(|| panic!("pas de sort {nom}"));
+        // Trois tours : le bonus de la Distillation tient à ses poisons.
+        let place = |ennemis: Vec<Case>| {
+            total(&rs, &sort.id, Scenario { horizon: 3, ..scenario(3, 0, Some(pose(ennemis))) })
+        };
+        let (lui, loin) = (Case::new(0, 0), Case::new(30, 0));
+        let zone = sort.lines[0].area.as_ref().expect("une zone");
+        let (taille, taille2) = (u16::from(zone.size.unwrap_or(0)), u16::from(zone.size2));
+        let dessin = tir(zone.shape, taille, taille2, Case::new(-6, 0), lui, &[], Contraintes::libre(0, 99)).unwrap();
+        let autre = *dessin.cases.iter().find(|&&c| c != lui).expect("une seconde case");
+        let (seul, deux) = (place(vec![lui]), place(vec![lui, autre]));
+        assert!(deux > 2.0 * seul, "{nom} : le second donne son bonus, {deux:.1} contre {seul:.1}");
+        assert_eq!(place(vec![lui, autre, loin]), deux, "{nom} : hors de la zone, il ne donne rien");
+    }
 }

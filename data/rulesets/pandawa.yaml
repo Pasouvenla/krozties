@@ -83,6 +83,7 @@ resources:
             # 10 % habituels. Carré de taille 1, neuf cases : l'effet 1160 de la donnée,
             # qui pose le poison.
             area: { shape: G, size: 1, max_targets: 9 }
+            par_porteur: true
             critical: [17, 20]
             normal: [13, 16]
             # « Les dommages du sort et du poison sont augmentés » : le texte

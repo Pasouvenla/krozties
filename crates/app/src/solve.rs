@@ -2212,17 +2212,20 @@ fn preparer(
             .spells
             .iter()
             .filter(|s| request.deck.contains(&s.id))
-            .flat_map(dofus_ruleset::SpellDef::alternatives)
-            .any(|s| !s.pushes.is_empty());
+            .any(crate::grille::pousse);
         if poussent {
             notes.push(
-                "Poussées : chaque ennemi s'éloigne de la case visée (celui qui s'y tient, de vous), dans la plus \
-                 proche des huit directions ; d'un même lancer, le plus éloigné part le premier"
+                "Poussées : un ennemi s'éloigne de la case visée (celui qui s'y tient, de vous), en diagonale à écarts \
+                 égaux, sinon le long du plus grand ; d'un même lancer, le plus éloigné part le premier"
                     .to_string(),
             );
             notes.push(
-                "Poussées : un mur, un trou ou le bord de la carte arrêtent l'ennemi comme une entité ; l'ennemi \
-                 percuté prend la moitié des dommages"
+                "Poussées en diagonale : deux cases de poussée par pas, et un seul angle occupé arrête l'ennemi"
+                    .to_string(),
+            );
+            notes.push(
+                "Poussées : un mur, un trou ou le bord de la carte arrêtent l'ennemi comme une entité ; le premier \
+                 ennemi percuté prend la moitié des dommages, celui collé derrière lui le quart, et ainsi de suite"
                     .to_string(),
             );
         }
@@ -2695,6 +2698,7 @@ pub fn classes_json() -> Result<String, String> {
                                         percent,
                                         critical_percent,
                                         finaux,
+                                        in_aura: _,
                                     } => (
                                         // Deux statistiques s'écrivent ainsi :
                                         // les % finaux du lanceur, et les

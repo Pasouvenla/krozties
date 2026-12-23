@@ -73,6 +73,26 @@ REGLES = (
 # range dans `subspells`.
 SOUS_SORTS = (1160, 2160, 2960, 792, 2794, 2795, 1017, 1018, 1019)
 
+# Les effets qui deplacent quelqu'un, `diceNum` cases pour ceux qui comptent des
+# cases.
+DEPLACEMENTS = (4, 5, 6, 8, 50, 51, 783, 1021, 1022, 1023, 1041, 1042, 1043,
+                1099, 1100, 1101, 1103, 1104, 1105, 1106)
+
+# Les effets qui lancent un sous-sort au moment meme : un deplacement s'y cherche
+# aussi.
+RELAIS = SOUS_SORTS + (793, 2017, 2792, 2793, 3026)
+
+# Ce qui, dans un masque, reserve l'effet a une invocation, a un monstre precis ou
+# a celui qui l'a declenche.
+RESERVE = re.compile(r"(?:[PpjJhOU]|[FB]\d+)$")
+
+# Les effets qui posent un etat, et qui le retirent : `value` le nomme.
+ETATS = (950, 951)
+
+# Ce qui, dans un masque, exige un etat du lanceur (`*`) ou de la cible, ou son
+# absence (`e`).
+ETAT_LU = re.compile(r"\*?[Ee](\d+)$")
+
 # 3792 et 3793 jouent un script du sort lui-meme (`boundScriptUsageData`, dont
 # `value` est l'identifiant) : une animation, aucun effet de jeu.
 ANIMATIONS = (3792, 3793)
@@ -229,6 +249,67 @@ def autres_effets(effets: list[dict], portee: int | None) -> list[dict]:
             effet["client_only"] = True
         out.append(effet)
     return out
+
+
+def deplacements(jeu, effets: list[dict], portee: int | None, etats: set[int], vus: tuple = ()) -> list[dict]:
+    """Les deplacements qu'un sort impose sur le coup a son lanceur ou a un ennemi,
+    dans l'ordre ou il les applique, ceux de ses sous-sorts ranges sous l'effet qui
+    les lance, et les poses des `etats` que des deplacements lisent. Un effet differe,
+    qu'un evenement declenche ou reserve a une invocation n'y est pas."""
+    out = []
+    for e in effets:
+        masque = e.get("targetMask") or ""
+        if (infobulle(e) or e.get("delay") or (e.get("triggers") or "I") != "I"
+                or any(RESERVE.match(j) for j in masque.split(","))):
+            continue
+        effet = {"id": e["actionId"], "target": masque}
+        if z := zone(e, portee):
+            effet["zone"] = {k: z[k] for k in ("shape", "size", "size2")}
+        if e.get("random"):
+            effet["random"] = e["random"]
+        if e["actionId"] in DEPLACEMENTS:
+            effet |= {"dice_num": e.get("diceNum"), "dice_side": e.get("diceSide")}
+        elif e["actionId"] in ETATS and e.get("value") in etats:
+            effet |= {"value": e["value"], "duration": e.get("duration")}
+        elif e["actionId"] in RELAIS:
+            cle = (e.get("diceNum"), e.get("diceSide") or 1)
+            sous_sort = jeu.par_grade.get(cle)
+            if sous_sort is None or cle in vus:
+                continue
+            effet["moves"] = deplacements(jeu, tableau(sous_sort.get("effects")), portee, etats, (*vus, cle))
+            if not effet["moves"]:
+                continue
+        else:
+            continue
+        out.append(effet)
+    return out
+
+
+def etats_lus(effets: list[dict]) -> set[int]:
+    """Les etats que lisent les masques de ces deplacements, sous-sorts compris."""
+    lus = {int(m[1]) for e in effets for j in e["target"].split(",") if (m := ETAT_LU.match(j))}
+    return lus.union(*(etats_lus(e.get("moves", [])) for e in effets))
+
+
+def etats_des_compteurs() -> set[int]:
+    """Les etats du jeu qu'un compteur des regles represente."""
+    listes = [x for f in (ROOT / "data" / "rulesets").glob("*.yaml")
+              for x in re.findall(r"^    game_states(?:_when_zero)?: \[([^\]]*)\]", f.read_text(encoding="utf-8"), re.M)]
+    return {int(e) for x in listes for e in x.split(",")}
+
+
+def deplacements_des_sorts(jeu, niveaux: dict[int, list[dict]], suivis: set[int]) -> dict[int, list[dict]]:
+    """Les deplacements des sorts d'une classe, a leur plus haut grade, avec les
+    poses de tous les etats que l'un d'eux lit, sauf les etats `suivis` par un
+    compteur."""
+    hauts = {i: max(n, key=lambda x: x.get("grade") or 0) for i, n in niveaux.items() if n}
+    etats: set[int] = set()
+    while True:
+        out = {i: deplacements(jeu, tableau(n.get("effects")), n.get("range"), etats) for i, n in hauts.items()}
+        lus = etats.union(*(etats_lus(x) for x in out.values())) - suivis
+        if lus == etats:
+            return out
+        etats = lus
 
 
 def effets_reels(effets: list[dict]) -> list[dict]:
@@ -443,7 +524,18 @@ def refaire(fiche: dict, jeu: Jeu, textes: dict | None = None, version: str | No
         entree["icon_id"] = brut.get("iconId")
         entree["levels"] = [niveau(jeu, n, detaille) for n in jeu.niveaux_du_sort(brut)]
         out["spells"].append(entree)
+    ranger_les_deplacements(jeu, out["spells"], sorts)
     return out
+
+
+def ranger_les_deplacements(jeu: Jeu, entrees: list[dict], sorts: dict[int, dict]) -> None:
+    """Ecrit sous `moves` ce que chaque sort deplace ; rien quand il ne deplace
+    personne."""
+    trouves = deplacements_des_sorts(jeu, {i: jeu.niveaux_du_sort(s) for i, s in sorts.items()}, etats_des_compteurs())
+    for entree in entrees:
+        entree.pop("moves", None)
+        if trouves.get(entree["id"]):
+            entree["moves"] = trouves[entree["id"]]
 
 
 def fiche_neuve(jeu: Jeu, dossier: pathlib.Path, classe: int, version: str, date: str) -> dict:
@@ -472,6 +564,7 @@ def fiche_neuve(jeu: Jeu, dossier: pathlib.Path, classe: int, version: str, date
             for s in sorts
         ],
     }
+    ranger_les_deplacements(jeu, fiche["spells"], {s["id"]: s for s in sorts})
     return fiche
 
 

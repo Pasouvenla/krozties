@@ -23,7 +23,12 @@
             "La moyenne sur la durée se calcule aussi pour un deck complet du Crâ, de l'Ecaflip, du Huppermage, de l'Osamodas ou de l'Ouginak : elle manquait.",
             "Les sorts en anneau ou à zone percée frappent à plein leurs cases les plus proches : Rouage (Xélor), Mot Rituel (Eniripsa), Ronda (Zobal), Tornade de Plumes (Osamodas), Flèche Détonante (Crâ) et une vingtaine d'autres perdaient des dégâts dès la première case.",
             "Une zone en ligne compte toutes ses cases, celle visée comprise : il en manquait une à dix-sept sorts, dont Zénith et Couperet (Iop), Flèches Enflammées (Crâ), Feulement (Ecaflip) et Souffle Alcoolisé (Pandawa). Ces zones suivent aussi un tir en diagonale.",
-            "La zone d'Espingole (Roublard) est perpendiculaire au tir."
+            "La zone d'Espingole (Roublard) est perpendiculaire au tir.",
+            "Quand vos ennemis sont placés sur une carte, le bonus par ennemi touché de Tumulte (Iop), Flèche Massacrante (Crâ), Muspel (Forgelance) et Distillation (Pandawa) ne compte que ceux qui sont dans la zone du sort.",
+            "Avec un placement, une poussée ne part en diagonale que si l'ennemi est exactement dans la diagonale, et avance alors d'une case pour deux. Sinon elle suit le plus grand des deux écarts.",
+            "Un sort qui attire puis pousse, qui recule ou qui échange les places joue tous ses déplacements dans l'ordre : l'ennemi bute là où il se trouve vraiment.",
+            "Une poussée qui bute sur des ennemis alignés les blesse tous, dans la Rotation comme dans KrozTrap : la moitié des dommages pour le premier percuté, le quart pour celui collé derrière lui, et ainsi de suite.",
+            "« Inclure les dommages de poussée » ne compte plus une poussée qui attend un autre événement : celles de Mot Turbulent (Eniripsa), Rémission (Roublard), Grimace (Zobal), Manifestation (Huppermage), Parade (Forgelance) et Aubade (Bellaphone). Aéropique (Osamodas) et Répulsion Runique (Huppermage) n'en comptent plus qu'une. Celle de Charge Héroïque (Forgelance) dépend de la distance : elle se calcule avec un placement."
           ]
         }
       ]

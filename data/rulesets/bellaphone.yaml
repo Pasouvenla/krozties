@@ -25,6 +25,7 @@ resources:
       # Bellaura : un multiplicateur, donc tout à la fin du calcul.
       - kind: final_multiplier
         percent: 107
+        in_aura: true
     note: |
       Les ennemis dans la Bellaura Ébène subissent 7 % de dommages en plus. Toutes vos cibles y sont comptées.
 
@@ -309,6 +310,16 @@ resources:
     note: |
       Combien de vos Piliers de la Terre touchent encore chaque ennemi au début de votre tour suivant : chacun lui inflige en Terre la vie qui lui reste.
 
+# La Bellaura : un cercle de taille 2 autour du lanceur, 1 ou 3 pour le tour après
+# les sorts qui la changent. Concorde et Discorde la donnent à leur cible.
+aura:
+  size: 2
+  sizes:
+    - { resource: bellaura_taille_min, size: 1 }
+    - { resource: bellaura_taille_max, size: 3 }
+  everywhere_after: [extension_du_territoire]
+  given_by: [concorde, discorde]
+
 # Dans l'ordre des sorts du jeu (33262 à 33267). L'identifiant est la valeur
 # de l'aura, effet 403.
 lineages:
@@ -373,6 +384,7 @@ spells:
         resource: reminiscence_pa
         at_cap: skip
         ap_bonus: { amount: 1 }
+        in_aura: true
   - id: barkhane
     dofusdb_id: 33314
     name: { fr: "Barkhane", en: "Barchan" }
@@ -443,16 +455,19 @@ spells:
       - "Une ligne par taille de Bellaura, lue dans le sous-sort 33319 : 29-32 à la taille 1, 23-26 à la taille 2, 18-21 à la taille 3, sur tous les ennemis dans la Bellaura."
     lines:
       - element: fire
+        in_aura: true
         active_at: { resource: bellaura_taille_min, exactly: 1 }
         area: { shape: C, size: 1, max_targets: 5, falloff_percent: 0, falloff_steps: 0 }
         normal: [29, 32]
         critical: [35, 38]
       - element: fire
+        in_aura: true
         active_at: { all_of: [{ sum_of: [bellaura_taille_min, bellaura_taille_max], exactly: 0 }] }
         area: { shape: C, size: 2, max_targets: 13, falloff_percent: 0, falloff_steps: 0 }
         normal: [23, 26]
         critical: [28, 31]
       - element: fire
+        in_aura: true
         active_at: { resource: bellaura_taille_max, exactly: 1 }
         area: { shape: C, size: 3, max_targets: 25, falloff_percent: 0, falloff_steps: 0 }
         normal: [18, 21]
@@ -473,6 +488,7 @@ spells:
       Augmente la taille de la Bellaura pour le tour en cours.
     lines:
       - element: water
+        in_aura: true
     effects:
       - effect: damage
       # La Bellaura grandit d'un cran pour le tour (effet 432) : à la taille 1 elle
@@ -501,6 +517,7 @@ spells:
       - effect: damage
       - effect: gain
         resource: feu_sacre_puissance
+        in_aura: true
   - id: zephyr
     dofusdb_id: 33198
     name: { fr: "Zéphyr", en: "Zephyr" }
@@ -534,6 +551,7 @@ spells:
       - "Le sous-sort, lancé depuis le porteur de la Bellaura, frappe tous les ennemis dans la Bellaura quelle que soit sa taille : une seule ligne, comptée sur toutes vos cibles."
     lines:
       - element: earth
+        in_aura: true
     effects:
       - effect: damage
       # La Bellaura rapetisse d'un cran pour le tour (effet 433) : à la taille 3
@@ -716,6 +734,7 @@ spells:
       - "Le sous-sort, lancé depuis le porteur de la Bellaura, frappe tous les ennemis dans la Bellaura quelle que soit sa taille : une seule ligne, comptée sur toutes vos cibles."
     lines:
       - element: earth
+        in_aura: true
     effects:
       - effect: damage
       # La Bellaura grandit d'un cran pour le tour (effet 432) : à la taille 1 elle
@@ -871,6 +890,7 @@ spells:
       - effect: gain
         resource: ovation_pourpre
         per_target_cap: 4
+        in_aura: true
         requires: { kind: caster_has, resource: bellaura_pourpre }
       # Les PA se jouent dès le tour du lancer (`ap_bonus`), puis au suivant. Les
       # Piliers de la Terre, réservés à Ocre, donnent à eux seuls les quatre cumuls.
@@ -878,6 +898,7 @@ spells:
         resource: ovation_ocre
         ap_bonus: { amount: 1 }
         per_target_cap: 4
+        in_aura: true
         requires: { kind: all, all: [{ kind: caster_has, resource: bellaura_ocre }, { kind: none_of, none_of: [piliers] }] }
       - effect: gain
         resource: ovation_ocre
@@ -887,6 +908,7 @@ spells:
       - effect: gain
         resource: ovation_turquoise
         per_target_cap: 4
+        in_aura: true
         requires: { kind: caster_has, resource: bellaura_turquoise }
   - id: choeur_cristallin
     dofusdb_id: 33225
@@ -970,6 +992,7 @@ spells:
       - effect: gain
         resource: brasier_puissance
         per_target_cap: 9
+        in_aura: true
       - effect: gain
         resource: brasier_puissance
         amount: 4
@@ -1052,6 +1075,7 @@ spells:
       Les dommages de zone ne sont pas dégressifs et les effets affectent également les entités portées.
     lines:
       - element: water
+        in_aura: true
     effects:
       - effect: damage
   - id: marteau_brasillant
@@ -1185,6 +1209,7 @@ spells:
     lines:
       - best_element: true
         every_target: true
+        in_aura: true
         normal: [41, 45]
         critical: [49, 54]
     effects:
@@ -1214,6 +1239,7 @@ spells:
     lines:
       - best_element: true
         every_target: true
+        in_aura: true
         normal: [43, 47]
         critical: [52, 56]
     effects:
@@ -1242,6 +1268,7 @@ spells:
     lines:
       - best_element: true
         every_target: true
+        in_aura: true
         normal: [44, 48]
         critical: [53, 58]
     effects:
@@ -1267,6 +1294,7 @@ spells:
     lines:
       - best_element: true
         every_target: true
+        in_aura: true
         normal: [42, 46]
         critical: [50, 55]
     effects:
@@ -1316,6 +1344,7 @@ spells:
     lines:
       - best_element: true
         every_target: true
+        in_aura: true
         normal: [46, 50]
         critical: [55, 60]
     effects:

@@ -105,22 +105,23 @@ pub fn vie_de_base(niveau: i32) -> i32 {
 
 /// Les dommages qu'une entité prend quand sa poussée bute :
 /// `(niveau / 2 + 32 + Dommages Poussée - Résistance Poussée) × cases / 4`, où
-/// `cases` est ce que la poussée n'a pas pu faire ; une entité percutée prend la
-/// même chose divisée par 8. Ni caractéristique, ni Puissance, ni pourcentage,
-/// ni critique ; les divisions arrondissent vers le bas, et le résultat ne
-/// descend pas sous zéro.
+/// `cases` est ce que la poussée n'a pas pu faire. `rang` est sa place : 0 pour
+/// celle qu'on pousse, puis 1, 2, 3 pour la file qu'elle percute, chacune prenant la
+/// moitié de la précédente. Ni caractéristique, ni Puissance, ni pourcentage, ni
+/// critique ; les divisions arrondissent vers le bas, et le résultat ne descend pas
+/// sous zéro.
 pub fn degats_de_poussee(
     niveau: i32,
     do_poussee: i32,
     re_poussee: i32,
     cases: i32,
-    percutee: bool,
+    rang: u8,
 ) -> i32 {
     if cases <= 0 {
         return 0;
     }
     let base = niveau / 2 + 32 + do_poussee - re_poussee;
-    (base * cases / if percutee { 8 } else { 4 }).max(0)
+    (base * cases / (4 << rang.min(24))).max(0)
 }
 
 /// Des dégâts bruts, ceux en pourcentage de vie du lanceur : ni caractéristique,

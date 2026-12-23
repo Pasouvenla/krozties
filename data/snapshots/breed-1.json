@@ -5170,6 +5170,19 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 4,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "dice_num": 6,
+          "dice_side": 0
+        }
       ]
     },
     {
@@ -7146,6 +7159,19 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 6,
+          "target": "a,A",
+          "zone": {
+            "shape": "V",
+            "size": 2,
+            "size2": 0
+          },
+          "dice_num": 2,
+          "dice_side": 0
         }
       ]
     },
@@ -11022,6 +11048,19 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 6,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "dice_num": 3,
+          "dice_side": 0
+        }
       ]
     },
     {
@@ -11259,6 +11298,19 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 6,
+          "target": "a,A",
+          "zone": {
+            "shape": "C",
+            "size": 3,
+            "size2": 1
+          },
+          "dice_num": 2,
+          "dice_side": 0
         }
       ]
     },
@@ -11622,6 +11674,19 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 5,
+          "target": "a,A",
+          "zone": {
+            "shape": "T",
+            "size": 1,
+            "size2": 0
+          },
+          "dice_num": 1,
+          "dice_side": 1
+        }
       ]
     },
     {
@@ -11860,6 +11925,19 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 5,
+          "target": "g,A",
+          "zone": {
+            "shape": "Q",
+            "size": 1,
+            "size2": 0
+          },
+          "dice_num": 1,
+          "dice_side": 0
+        }
       ]
     },
     {
@@ -12097,6 +12175,19 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 8,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "dice_num": 0,
+          "dice_side": 0
         }
       ]
     },
@@ -14638,6 +14729,30 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "a",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 4,
+              "target": "a,A",
+              "zone": {
+                "shape": "l",
+                "size": 0,
+                "size2": 63
+              },
+              "dice_num": 63,
+              "dice_side": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -15408,6 +15523,19 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 5,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "dice_num": 4,
+          "dice_side": 0
         }
       ]
     },
@@ -17139,6 +17267,19 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 6,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "dice_num": 2,
+          "dice_side": 0
+        }
       ]
     },
     {
@@ -17370,6 +17511,96 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 950,
+          "target": "a,A",
+          "zone": {
+            "shape": "T",
+            "size": 2,
+            "size2": 0
+          },
+          "value": 1461,
+          "duration": -1
+        },
+        {
+          "id": 2960,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 1460,
+              "duration": 1
+            }
+          ]
+        },
+        {
+          "id": 2960,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 6,
+              "target": "a,A,e1460,E1461",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "dice_num": 1,
+              "dice_side": 0
+            },
+            {
+              "id": 6,
+              "target": "a,A,e1460,E1461",
+              "zone": {
+                "shape": "Q",
+                "size": 2,
+                "size2": 2
+              },
+              "dice_num": 2,
+              "dice_side": 0
+            },
+            {
+              "id": 951,
+              "target": "a,A,E1460",
+              "zone": {
+                "shape": "A",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 1460,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "a,A,E1461",
+              "zone": {
+                "shape": "A",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 1461,
+              "duration": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -17494,6 +17725,19 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 1041,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "dice_num": 2,
+          "dice_side": 0
         }
       ]
     }

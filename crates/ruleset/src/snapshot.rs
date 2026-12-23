@@ -44,6 +44,31 @@ pub struct Spell {
     #[serde(default)]
     pub icon_id: Option<i32>,
     pub levels: Vec<Level>,
+    /// Ce que le sort déplace sur le coup, sous-sorts compris, à son plus haut grade.
+    #[serde(default)]
+    pub moves: Vec<RawMove>,
+}
+
+/// Une étape de [`Spell::moves`] telle que la donnée la porte. Voir
+/// [`crate::MoveDef`].
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct RawMove {
+    pub id: u32,
+    pub target: String,
+    #[serde(default)]
+    pub zone: Option<Zone>,
+    #[serde(default)]
+    pub random: Option<u8>,
+    #[serde(default)]
+    pub dice_num: Option<i32>,
+    #[serde(default)]
+    pub dice_side: Option<i32>,
+    #[serde(default)]
+    pub value: Option<i32>,
+    #[serde(default)]
+    pub duration: Option<i32>,
+    #[serde(default)]
+    pub moves: Vec<RawMove>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -468,14 +493,27 @@ impl Ruleset {
                     }
                 }
             }
-            // Les poussées sur l'ennemi : effet 5, distance dans `dice_num`.
+            if spell.moves.is_empty() {
+                match crate::deplacements::lire_tous(&source.moves) {
+                    Ok(etapes) => spell.moves = etapes,
+                    Err(e) => report.unmatched.push(format!("{}: déplacement illisible, {e}", spell.id)),
+                }
+            }
+            // Les poussées sur l'ennemi : effet 5, distance dans `dice_num`. Celle d'une
+            // infobulle compte si une étape du sort la fait et qu'elle n'est pas déjà là.
             if spell.pushes.is_empty() {
-                spell.pushes = level
+                let (dites, faites): (Vec<_>, Vec<_>) = level
                     .other_effects
                     .iter()
                     .filter(|e| e.id == 5)
-                    .filter_map(poussee_sur_l_ennemi)
-                    .collect();
+                    .filter_map(|e| Some((e.client_only, poussee_sur_l_ennemi(e)?)))
+                    .partition(|(infobulle, _)| *infobulle);
+                spell.pushes = faites.into_iter().map(|(_, p)| p).collect();
+                for (_, p) in dites {
+                    if crate::deplacements::la_poussee_se_fait(&spell.moves, &p) && !spell.pushes.contains(&p) {
+                        spell.pushes.push(p);
+                    }
+                }
             }
             if let (None, Some([Some(min), Some(max)])) = (spell.range, level.range) {
                 spell.range = Some((min, max));
