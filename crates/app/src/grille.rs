@@ -50,10 +50,44 @@ pub(crate) fn visee_du_sort(def: &SpellDef, bonus_portee: i32, effets: &[AimDef]
     (contraintes, regles)
 }
 
+/// Pourquoi une case ne se vise pas.
+pub(crate) enum Interdit {
+    HorsSol,
+    Portee(Refus),
+    HorsVue,
+    CaseVide,
+    CaseOccupee,
+}
+
+/// Ce qui interdit de viser cette case. Pour un sort qui exige la ligne de vue, les
+/// murs de la carte la coupent, et les ennemis posés aussi. Hors du plateau, un mur
+/// ou un trou ne se vise pas.
+pub(crate) fn interdit(
+    regles: CastRules,
+    contraintes: Option<Contraintes>,
+    plateau: &Plateau,
+    lanceur: Case,
+    visee: Case,
+    ennemis: &[Case],
+) -> Option<Interdit> {
+    if !plateau.est_sol(visee) {
+        return Some(Interdit::HorsSol);
+    }
+    if let Some(Err(refus)) = contraintes.map(|c| visee_permise(lanceur, visee, c)) {
+        return Some(Interdit::Portee(refus));
+    }
+    if regles.needs_line_of_sight && !plateau.en_vue(lanceur, visee, ennemis) {
+        return Some(Interdit::HorsVue);
+    }
+    let occupee = visee == lanceur || ennemis.contains(&visee);
+    if regles.needs_taken_cell && !occupee {
+        return Some(Interdit::CaseVide);
+    }
+    (regles.needs_free_cell && occupee).then_some(Interdit::CaseOccupee)
+}
+
 /// Pourquoi le sort ne part pas sur la case visée, ou `null` ; la page en
-/// compose la phrase. Pour un sort qui exige la ligne de vue, les murs de la
-/// carte la coupent, et les ennemis posés aussi. Hors du plateau, un mur ou un
-/// trou ne se vise pas.
+/// compose la phrase.
 pub(crate) fn refus_de_visee(
     regles: CastRules,
     contraintes: Option<Contraintes>,
@@ -62,32 +96,21 @@ pub(crate) fn refus_de_visee(
     visee: Case,
     ennemis: &[Case],
 ) -> serde_json::Value {
-    if !plateau.est_sol(visee) {
-        return serde_json::json!({ "motif": "hors_sol" });
-    }
-    if let Some(c) = contraintes {
-        match visee_permise(lanceur, visee, c) {
-            Ok(()) => {}
-            Err(Refus::TropPres { distance, minimum }) => {
-                return serde_json::json!({ "motif": "trop_pres", "distance": distance, "limite": minimum });
-            }
-            Err(Refus::TropLoin { distance, maximum }) => {
-                return serde_json::json!({ "motif": "trop_loin", "distance": distance, "limite": maximum });
-            }
-            Err(_) => return serde_json::json!({ "motif": "hors_axe" }),
+    use serde_json::json;
+    match interdit(regles, contraintes, plateau, lanceur, visee, ennemis) {
+        None => serde_json::Value::Null,
+        Some(Interdit::HorsSol) => json!({ "motif": "hors_sol" }),
+        Some(Interdit::Portee(Refus::TropPres { distance, minimum })) => {
+            json!({ "motif": "trop_pres", "distance": distance, "limite": minimum })
         }
+        Some(Interdit::Portee(Refus::TropLoin { distance, maximum })) => {
+            json!({ "motif": "trop_loin", "distance": distance, "limite": maximum })
+        }
+        Some(Interdit::Portee(_)) => json!({ "motif": "hors_axe" }),
+        Some(Interdit::HorsVue) => json!({ "motif": "hors_vue" }),
+        Some(Interdit::CaseVide) => json!({ "motif": "case_vide" }),
+        Some(Interdit::CaseOccupee) => json!({ "motif": "case_occupee" }),
     }
-    if regles.needs_line_of_sight && !plateau.en_vue(lanceur, visee, ennemis) {
-        return serde_json::json!({ "motif": "hors_vue" });
-    }
-    let occupee = visee == lanceur || ennemis.contains(&visee);
-    if regles.needs_taken_cell && !occupee {
-        return serde_json::json!({ "motif": "case_vide" });
-    }
-    if regles.needs_free_cell && occupee {
-        return serde_json::json!({ "motif": "case_occupee" });
-    }
-    serde_json::Value::Null
 }
 
 /// Ce qu'un sort fait depuis le placement : la case qu'il vise, les cases de
@@ -152,7 +175,7 @@ pub fn meilleures_visees(
         };
         let mut meilleure: Option<((u32, i32), Case)> = None;
         for &v in &sol {
-            if !refus_de_visee(regles, contraintes, &plateau, pose.lanceur, v, &pose.ennemis).is_null() {
+            if interdit(regles, contraintes, &plateau, pose.lanceur, v, &pose.ennemis).is_some() {
                 continue;
             }
             let valeur: u32 = tirer(v).map_or(0, |(_, touches)| touches.iter().map(|(_, taux)| taux).sum());
@@ -238,7 +261,7 @@ fn etats_du_lanceur(ruleset: &Ruleset) -> BTreeSet<u32> {
 }
 
 /// Toutes les étapes d'un sort, sous-sorts compris.
-fn a_plat(etapes: &[MoveDef]) -> Vec<&MoveDef> {
+pub(crate) fn a_plat(etapes: &[MoveDef]) -> Vec<&MoveDef> {
     etapes
         .iter()
         .flat_map(|e| match &e.kind {

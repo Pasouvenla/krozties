@@ -2,7 +2,7 @@
 //! L'éloignement de chaque cible se mesure sur la grille. Ni ligne de vue (c'est
 //! `vue`, pour l'appelant qui a une carte), ni dégâts (c'est le moteur).
 
-use crate::{cases_de_zone, crans_de_perte, Case};
+use crate::{cases_de_zone, couvre, crans_de_perte, Case};
 
 /// Les contraintes de lancement d'un sort. `en_ligne` veut dire « que sur un
 /// axe » ; les deux booléens à vrai autorisent l'un ou l'autre, les deux à faux
@@ -143,34 +143,72 @@ pub fn tir(
     contraintes: Contraintes,
 ) -> Result<Tir, Refus> {
     visee_permise(lanceur, visee, contraintes)?;
-    let direction = orientation(forme, lanceur, visee).ok_or(Refus::DirectionIndeterminee)?;
-    let cases = if forme == 'l' {
-        // La ligne depuis le lanceur, seule forme dont la longueur vient du tir : de la
-        // case qui suit le lanceur jusqu'à la visée incluse, soit `distance` cases.
-        let (dx, dy) = direction;
-        let longueur = i16::try_from(lanceur.distance(visee)).unwrap_or(0);
-        (1..=longueur)
-            .map(|i| Case::new(lanceur.x + dx * i, lanceur.y + dy * i))
-            .collect()
-    } else {
-        cases_de_zone(forme, taille, taille2, visee, direction)
-            .ok_or(Refus::FormeNonDessinee(forme))?
-    };
+    let zone = ZonePosee::poser(forme, taille, taille2, lanceur, visee)?;
+    Ok(Tir {
+        impact: visee,
+        cases: cases_de_zone(zone.forme, zone.taille, zone.taille2, zone.depart, zone.direction).unwrap_or_default(),
+        touches: touches(forme, taille, taille2, lanceur, visee, cibles)?,
+    })
+}
+
+/// Une zone sur la grille : la case d'où elle part, et le sens du tir.
+#[derive(Clone, Copy, Debug)]
+pub struct ZonePosee {
+    forme: char,
+    taille: u16,
+    taille2: u16,
+    depart: Case,
+    direction: (i16, i16),
+}
+
+impl ZonePosee {
+    pub fn poser(
+        forme: char,
+        taille: u16,
+        taille2: u16,
+        lanceur: Case,
+        visee: Case,
+    ) -> Result<ZonePosee, Refus> {
+        let direction = orientation(forme, lanceur, visee).ok_or(Refus::DirectionIndeterminee)?;
+        let zone = if forme == 'l' {
+            // La ligne depuis le lanceur, seule dont la longueur vient du tir : de la case
+            // qui le suit jusqu'à la visée incluse.
+            let suivante = Case::new(lanceur.x + direction.0, lanceur.y + direction.1);
+            let taille = lanceur.distance(visee).saturating_sub(1);
+            ZonePosee { forme: 'L', taille, taille2, depart: suivante, direction }
+        } else {
+            ZonePosee { forme, taille, taille2, depart: visee, direction }
+        };
+        couvre(zone.forme, zone.taille, taille2, zone.depart, direction, visee).ok_or(Refus::FormeNonDessinee(forme))?;
+        Ok(zone)
+    }
+
+    pub fn couvre(&self, case: Case) -> bool {
+        couvre(self.forme, self.taille, self.taille2, self.depart, self.direction, case) == Some(true)
+    }
+}
+
+/// Les cibles que la zone atteint, comme [`Tir::touches`], sans dessiner ses cases.
+pub fn touches(
+    forme: char,
+    taille: u16,
+    taille2: u16,
+    lanceur: Case,
+    visee: Case,
+    cibles: &[Case],
+) -> Result<Vec<Touche>, Refus> {
+    let zone = ZonePosee::poser(forme, taille, taille2, lanceur, visee)?;
     let mut touches: Vec<Touche> = cibles
         .iter()
         .enumerate()
-        .filter(|(_, c)| cases.contains(c))
+        .filter(|(_, c)| zone.couvre(**c))
         .map(|(indice, &case)| Touche {
             indice,
             case,
             eloignement: visee.distance(case),
-            crans: crans_de_perte(forme, taille, taille2, visee, direction, case),
+            crans: crans_de_perte(forme, taille, taille2, visee, zone.direction, case),
         })
         .collect();
     touches.sort_by_key(|t| (t.eloignement, t.indice));
-    Ok(Tir {
-        impact: visee,
-        cases,
-        touches,
-    })
+    Ok(touches)
 }

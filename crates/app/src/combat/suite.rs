@@ -1,0 +1,1635 @@
+//! La meilleure suite du tour : ce que les PA et les PM qui restent peuvent encore
+//! infliger, depuis la place de chacun.
+//!
+//! La recherche joue sur le combat lui-même et revient en arrière. À chaque lancer ou
+//! marche de plus, plusieurs fils se partagent les débuts à poursuivre, et il en reste
+//! les plus prometteurs de chaque nombre de PA ; elle recommence en en gardant davantage
+//! tant qu'elle y gagne et que le temps le permet. Ce que trouve une passe ne dépend pas
+//! du nombre de fils.
+
+use std::cmp::Reverse;
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::hash::{BuildHasher, Hash, Hasher};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::thread::Scope as Portee;
+use std::time::{Duration, Instant};
+
+use dofus_damage::Damage;
+use dofus_engine::combat::Moment;
+use dofus_engine::StateHash;
+use dofus_ruleset::{Aim, AreaDef, Scope};
+
+use super::*;
+use crate::grille::{a_plat, interdit};
+
+/// Combien de débuts rester par nombre de PA, d'une passe à la suivante.
+const LARGEURS: [usize; 3] = [48, 192, 768];
+
+/// Combien d'entre eux, d'abord, avec chacun à la même place : des débuts qui ne
+/// diffèrent que par l'ordre de leurs sorts ne prennent pas toute la largeur.
+const PAR_PLACE: usize = 3;
+
+/// Et combien de même promesse, comme ceux qui ne diffèrent que par la case du lanceur.
+const JUMEAUX: usize = 2;
+
+/// Entre combien de fils la recherche se partage, au plus.
+const FILS: usize = 8;
+
+/// Aucune passe ne commence si elle doit finir plus tard.
+const PATIENCE: Duration = Duration::from_millis(2000);
+
+/// Une suite n'a pas plus de lancers et de marches.
+const GESTES: usize = 30;
+
+/// Au-delà de cet éloignement, une zone se cherche sur tout le plateau.
+const ZONE_VASTE: i16 = 12;
+
+#[derive(Debug, Deserialize)]
+pub struct DemandeDeSuite {
+    /// Le combat, comme pour [`combat_json`].
+    pub requete: Request,
+    #[serde(default)]
+    pub gestes: Vec<Geste>,
+    /// Le seul ennemi dont les dégâts comptent.
+    #[serde(default)]
+    pub ennemi: Option<usize>,
+    /// Sans marcher.
+    #[serde(default)]
+    pub sur_place: bool,
+}
+
+/// Le combat arrêté, pour y revenir.
+#[derive(Clone)]
+struct Pause {
+    moment: Moment,
+    scene: Scene,
+    effets: Vec<EnCours>,
+    pas: u8,
+    pas_d_avant: u8,
+}
+
+impl Partie<'_> {
+    fn pause(&self) -> Pause {
+        Pause {
+            moment: self.combat.moment(),
+            scene: self.scene.clone(),
+            effets: self.effets.clone(),
+            pas: self.pas,
+            pas_d_avant: self.pas_d_avant,
+        }
+    }
+
+    fn reprendre(&mut self, p: &Pause) {
+        self.combat.revenir(&p.moment);
+        self.scene.clone_from(&p.scene);
+        self.effets.clone_from(&p.effets);
+        self.pas = p.pas;
+        self.pas_d_avant = p.pas_d_avant;
+    }
+
+    /// Deux instants à la même empreinte se jouent pareil.
+    fn empreinte(&self) -> u64 {
+        let mut h = StateHash.build_hasher();
+        self.combat.empreinte(&mut h);
+        (&self.scene, &self.effets, self.pas, self.pas_d_avant).hash(&mut h);
+        h.finish()
+    }
+}
+
+fn empreinte(quoi: &impl Hash) -> u64 {
+    StateHash.hash_one(quoi)
+}
+
+/// Un geste d'une suite.
+#[derive(Clone, Copy, Debug)]
+enum Pas {
+    Marche { vers: Case, pas: usize },
+    Lancer { sort: usize, case: Case, cout: u8, degats: Damage },
+}
+
+/// Un geste, et celui d'avant.
+struct Lien {
+    avant: Option<Arc<Lien>>,
+    pas: Pas,
+}
+
+/// Un début de suite.
+#[derive(Clone)]
+struct Debut {
+    pause: Box<Pause>,
+    dernier: Option<Arc<Lien>>,
+    pa: i16,
+    /// La clef de sa [`Place`].
+    place: u64,
+    /// Ce que ses lancers infligent.
+    faits: Damage,
+    /// Le même, avec ce qui tombe d'ici au tour suivant.
+    total: Damage,
+    offres: Arc<[Offre]>,
+    /// Le total, avec ce que ses PA peuvent encore infliger dans cet état.
+    promesse: Damage,
+}
+
+/// Ce qu'un sort inflige au mieux dans l'état du moment, combien de fois il peut partir,
+/// et ce qu'il coûte.
+type Offre = (Damage, u8, u8);
+
+impl Debut {
+    /// À dégâts égaux, le moins de PA et de pas.
+    fn valeur(&self) -> impl Ord {
+        (self.total, self.pa, Reverse(self.pause.pas))
+    }
+}
+
+/// Ce que la recherche lit d'une façon de lancer un sort.
+struct Fiche {
+    nom: String,
+    sur_soi: bool,
+    /// Une autre façon du sort se lance sur soi : la case du lanceur lui revient.
+    soi_reserve: bool,
+    /// Jusqu'où, de la case visée, quelqu'un peut être atteint.
+    rayon: i16,
+    /// Il jette ce que porte le lanceur, et le frappe.
+    jette: bool,
+    /// Lancé dans le vide, il laisse quelque chose au lanceur.
+    sert_a_vide: bool,
+    /// Ses étapes changent les places ou des états.
+    bouge: bool,
+    /// Ses étapes se jouent sur chaque case pour savoir ce qu'il fait : une poussée qui
+    /// bute blesse, un réglage peut ne valoir que près du lanceur.
+    a_jouer: bool,
+    /// Elles déplacent le lanceur.
+    emmene: bool,
+    /// Elles posent sur la case visée celui qu'il porte.
+    pose: bool,
+}
+
+/// Une case d'où un sort part, et ce qu'il y atteint.
+#[derive(Clone)]
+struct Visable {
+    case: Case,
+    /// Qui ses lignes et ses poussées atteignent.
+    atteinte: u64,
+    vise: Option<usize>,
+    pilote: Option<usize>,
+    /// Les ennemis atteints, un bit chacun.
+    touches: u64,
+    butees: Vec<Butee>,
+}
+
+/// Ce que chaque sort permet quand chacun se tient là, lu à la demande.
+struct Place {
+    cle: u64,
+    /// Les cases d'où il part, une par résultat ; toutes, quand il déplace quelqu'un.
+    visables: Vec<OnceLock<Vec<Visable>>>,
+    /// Ses frappes différentes : l'empreinte de chacune, et le rang de sa case.
+    frappes: Vec<OnceLock<Vec<(u64, usize)>>>,
+}
+
+/// Les places déjà vues, communes à tous les fils.
+type Places = Mutex<HashMap<u64, Arc<Place>, StateHash>>;
+
+/// Le meilleur chemin connu vers un état du combat.
+struct Vu {
+    faits: Damage,
+    /// Le lancer de la suite, le début poursuivi et l'essai : à dégâts égaux, le plus
+    /// petit gagne, quel que soit le fil qui finit le premier.
+    rang: (usize, usize, usize),
+    dernier: Option<Arc<Lien>>,
+}
+
+type Vus = Mutex<HashMap<u64, Vu, StateHash>>;
+
+/// Des débuts, et la clef de l'état où chacun laisse le combat.
+type Trouves = Vec<(u64, Debut)>;
+
+/// Vrai si ce chemin inflige plus que tout autre vers cet état.
+fn noter(vus: &Vus, cle: u64, vu: Vu) -> bool {
+    match vus.lock().expect("aucun fil ne panique ici").entry(cle) {
+        Entry::Vacant(place) => {
+            place.insert(vu);
+            true
+        }
+        Entry::Occupied(mut connu) => {
+            let mieux = vu.faits > connu.get().faits;
+            if mieux || (vu.faits == connu.get().faits && vu.rang < connu.get().rang) {
+                connu.insert(vu);
+            }
+            mieux
+        }
+    }
+}
+
+/// Ce que les fils prennent un à un.
+enum Travail {
+    /// Marcher depuis le début, ou rester sur place si le chemin est vide.
+    Marche(Vec<Case>),
+    /// Essayer chaque lancer après ce début.
+    Lancers(Debut),
+}
+
+struct Niveau {
+    rang: usize,
+    travaux: Vec<Travail>,
+    suivant: AtomicUsize,
+    vus: Arc<Vus>,
+}
+
+struct Recherche<'a, 'r> {
+    partie: Partie<'r>,
+    places: &'a Places,
+    /// Celles que ce fil a déjà vues, à lire sans attendre les autres.
+    vues: HashMap<u64, Arc<Place>, StateHash>,
+    ennemi: Option<usize>,
+    sur_place: bool,
+    sol: Vec<Case>,
+    fiches: Vec<Fiche>,
+    /// Les états qui changent la visée d'un sort ou ses étapes.
+    etats_lus: Vec<u32>,
+    /// Des étapes ramènent quelqu'un d'où il vient.
+    ramene: bool,
+    /// Les cases à essayer d'un sort qui déplace quelqu'un.
+    trajets: HashMap<u64, Rc<Vec<Visable>>, StateHash>,
+    /// Par où marcher entre deux lancers.
+    marches: HashMap<u64, Rc<Vec<Vec<Case>>>, StateHash>,
+    estimations: HashMap<u64, Damage, StateHash>,
+}
+
+/// Le plus loin qu'une zone va de son centre, en cases de côté.
+fn etendue(aire: Option<&AreaDef>) -> i16 {
+    let Some(a) = aire else { return 0 };
+    let taille = i16::from(a.size.unwrap_or(0).max(a.size2));
+    match a.shape {
+        // Toute la carte, et la ligne qui part du lanceur.
+        'a' | 'A' | 'l' => i16::MAX,
+        'P' => 0,
+        'F' => taille + 1,
+        _ => taille,
+    }
+}
+
+fn etendue_des_etapes(etapes: &[MoveDef]) -> i16 {
+    let d_une = |e: &MoveDef| match &e.kind {
+        // Ce qui se tient devant le lanceur, si loin qu'il vise.
+        MoveKind::PushToImpact => i16::MAX,
+        MoveKind::Cast { moves, .. } => etendue(e.zone.as_ref()).saturating_add(etendue_des_etapes(moves)),
+        _ => etendue(e.zone.as_ref()),
+    };
+    etapes.iter().map(d_une).max().unwrap_or(0)
+}
+
+/// Cette étape peut-elle déplacer le lanceur ?
+fn emmene_le_lanceur(e: &MoveDef) -> bool {
+    match e.kind {
+        MoveKind::CasterBack { .. }
+        | MoveKind::CasterForward { .. }
+        | MoveKind::Teleport
+        | MoveKind::Swap
+        | MoveKind::CasterAcrossImpact => true,
+        MoveKind::Push { .. }
+        | MoveKind::Pull { .. }
+        | MoveKind::TargetAcrossImpact
+        | MoveKind::PreviousCell
+        | MoveKind::TurnStartCell => e.mask.caster || e.mask.caster_in_zone,
+        _ => false,
+    }
+}
+
+fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32]) -> Fiche {
+    let mut lignes: Vec<&LineDef> = def.lines.iter().collect();
+    for e in &def.effects {
+        if let Effect::Schedule { payload, .. } = e {
+            lignes.extend(payload);
+        }
+    }
+    let d_une_ligne = |l: &&LineDef| {
+        if l.invocation.is_some() || l.every_target || l.in_aura || !l.repeats_per.is_empty() {
+            i16::MAX
+        } else {
+            etendue(l.area.as_ref()).max(l.rebound_within.map_or(0, i16::from))
+        }
+    };
+    let au_lanceur = |id: &str| regles.resource(id).is_some_and(|r| r.scope == Scope::Caster);
+    // Un état que rien ne lit ne change rien.
+    let compte = |e: &&MoveDef| match e.kind {
+        MoveKind::SetState { state, .. } | MoveKind::ClearState { state } => etats_lus.contains(&state),
+        MoveKind::Cast { .. } => false,
+        _ => true,
+    };
+    let etapes: Vec<&MoveDef> = a_plat(&def.moves).into_iter().filter(compte).collect();
+    let regle = |e: &MoveDef| matches!(e.kind, MoveKind::Adjust(_) | MoveKind::Dispel { .. });
+    let marque_le_lanceur = |e: &MoveDef| {
+        (e.mask.caster || e.mask.caster_in_zone)
+            && matches!(e.kind, MoveKind::SetState { .. } | MoveKind::ClearState { .. })
+    };
+    Fiche {
+        nom: def.name.fr.clone(),
+        sur_soi: def.on_self,
+        soi_reserve: !def.on_self && sorts.iter().any(|s| s.id == def.id && s.on_self),
+        rayon: lignes.iter().map(d_une_ligne).max().unwrap_or(0).max(etendue_des_etapes(&def.moves)),
+        jette: frappe_en_jetant(def),
+        sert_a_vide: etapes.iter().any(|e| regle(e) || marque_le_lanceur(e))
+            || def.effects.iter().any(|e| match e {
+                Effect::Damage | Effect::EndTurn => false,
+                Effect::Gain { resource, .. }
+                | Effect::Consume { resource, .. }
+                | Effect::Reset { resource, .. }
+                | Effect::Toggle { resource } => au_lanceur(resource),
+                _ => true,
+            }),
+        bouge: !etapes.iter().all(|e| regle(e)),
+        a_jouer: etapes
+            .iter()
+            .any(|e| regle(e) || matches!(e.kind, MoveKind::Push { hurts: true, .. } | MoveKind::CasterBack { .. })),
+        emmene: etapes.iter().any(|e| emmene_le_lanceur(e)),
+        pose: etapes.iter().any(|e| matches!(e.kind, MoveKind::Throw)),
+    }
+}
+
+/// Les sorts que ces PA paient, un bit chacun.
+fn payables(couts: &[u8], pa: u8) -> u64 {
+    couts.iter().enumerate().filter(|(_, c)| **c <= pa).fold(0, |m, (i, _)| m | 1 << i)
+}
+
+/// Tout ce que des sorts peuvent frapper d'une place, en ordre.
+type Eventail = Vec<u64>;
+
+/// Les éventails qu'aucun autre ne comprend, par leur rang ; de deux pareils, le premier.
+fn les_plus_larges(eventails: &[Eventail]) -> Vec<usize> {
+    let compris = |a: &[u64], b: &[u64]| {
+        let mut b = b.iter();
+        a.iter().all(|x| b.by_ref().find(|y| *y >= x) == Some(x))
+    };
+    let mut rangs: Vec<usize> = (0..eventails.len()).collect();
+    rangs.sort_by_key(|&k| (Reverse(eventails[k].len()), k));
+    let mut gardes: Vec<usize> = Vec::new();
+    for k in rangs {
+        if !gardes.iter().any(|&g| compris(&eventails[k], &eventails[g])) {
+            gardes.push(k);
+        }
+    }
+    gardes.sort_unstable();
+    gardes
+}
+
+impl<'a, 'r> Recherche<'a, 'r> {
+    fn nouvelle(mut partie: Partie<'r>, places: &'a Places, demande: &DemandeDeSuite) -> Recherche<'a, 'r> {
+        partie.combat.sans_fourchettes();
+        let sorts = partie.combat.sorts();
+        let etapes: Vec<&MoveDef> = sorts.iter().flat_map(|s| a_plat(&s.moves)).collect();
+        let des_masques = etapes.iter().flat_map(|e| e.mask.caster_states.iter().chain(&e.mask.target_states));
+        let mut etats_lus: Vec<u32> =
+            sorts.iter().flat_map(|s| &s.aim_while).map(|a| a.state).chain(des_masques.map(|&(e, _)| e)).collect();
+        etats_lus.sort_unstable();
+        etats_lus.dedup();
+        let fiches = sorts.iter().map(|s| fiche(s, sorts, partie.regles, &etats_lus)).collect();
+        let ramene = etapes.iter().any(|e| matches!(e.kind, MoveKind::PreviousCell | MoveKind::TurnStartCell));
+        Recherche {
+            sol: partie.plateau.sol(),
+            partie,
+            places,
+            vues: HashMap::default(),
+            ennemi: demande.ennemi,
+            sur_place: demande.sur_place,
+            fiches,
+            etats_lus,
+            ramene,
+            trajets: HashMap::default(),
+            marches: HashMap::default(),
+            estimations: HashMap::default(),
+        }
+    }
+
+    fn somme(&self, coups: &[Coup]) -> Damage {
+        coups.iter().filter(|c| self.ennemi.is_none_or(|e| e == c.ennemi)).map(|c| c.degats).sum()
+    }
+
+    // -- les cases -------------------------------------------------------------
+
+    /// La place de chacun en ce moment, et la façon dont les sorts s'y visent.
+    fn place(&mut self) -> Arc<Place> {
+        let p = &self.partie;
+        let mut h = StateHash.build_hasher();
+        (p.scene.lanceur(), p.scene.porte(), p.combat.aura(), p.combat.centre_de_l_aura()).hash(&mut h);
+        for (e, porte) in p.combat.denombres().enumerate() {
+            (p.scene.ennemi(e), porte).hash(&mut h);
+        }
+        for q in p.en_cours().filter(|q| matches!(q, Adjust::Range(_) | Adjust::Aim { .. })) {
+            q.hash(&mut h);
+        }
+        let tous = (0..p.combat.ennemis().len()).map(Qui::Ennemi).chain([Qui::Lanceur]);
+        for (qui, &etat) in tous.flat_map(|q| self.etats_lus.iter().map(move |e| (q, e))) {
+            p.tient(qui, etat).hash(&mut h);
+        }
+        if self.ramene {
+            p.scene.hash(&mut h);
+        }
+        let cle = h.finish();
+        let sorts = self.fiches.len();
+        let commune = || {
+            let vierge = || {
+                Arc::new(Place { cle, visables: vec![OnceLock::new(); sorts], frappes: vec![OnceLock::new(); sorts] })
+            };
+            let mut places = self.places.lock().expect("aucun fil ne panique ici");
+            Arc::clone(places.entry(cle).or_insert_with(vierge))
+        };
+        Arc::clone(self.vues.entry(cle).or_insert_with(commune))
+    }
+
+    fn visables<'p>(&mut self, i: usize, ici: &'p Place) -> &'p [Visable] {
+        ici.visables[i].get_or_init(|| self.viser(i))
+    }
+
+    /// Une case où ce sort peut partir, `jete` étant celui qu'il jette.
+    fn visable(&mut self, i: usize, case: Case, jete: Option<usize>) -> Visable {
+        let p = &mut self.partie;
+        let suites = match self.fiches[i].a_jouer {
+            true => p.deplacer(&p.combat.sorts()[i].moves, case).1,
+            false => Suites::default(),
+        };
+        let butees = butees(&suites);
+        if let Some(e) = jete {
+            p.combat.porter(None);
+            p.combat.placer(e, case);
+        }
+        let a = p.combat.atteinte(i, case);
+        let ennemis = a.lignes.iter().flatten().map(|&(e, _)| e).chain(a.vise).chain(butees.iter().map(|b| b.ennemi));
+        let touches = ennemis.fold(0, |m, e| m | 1 << (e % 64));
+        let atteinte = empreinte(&(&a, &butees, &suites.reglages));
+        Visable { case, atteinte, vise: a.vise, pilote: a.pilote, touches, butees }
+    }
+
+    fn viser(&mut self, i: usize) -> Vec<Visable> {
+        let (proches, vides) = self.cases(i);
+        let jete = self.partie.jete(&self.partie.combat.sorts()[i]);
+        let retour = jete.map(|_| self.partie.pause());
+        let mut vues: Vec<Visable> = proches.into_iter().map(|c| self.visable(i, c, jete)).collect();
+        let (bouge, sert_a_vide) = (self.fiches[i].bouge, self.fiches[i].sert_a_vide);
+        if sert_a_vide {
+            let vide = vides.into_iter().map(|c| self.visable(i, c, jete)).find(|v| v.touches == 0);
+            vues.extend(vide.filter(|v| vues.iter().all(|x| x.case != v.case)));
+        } else {
+            vues.retain(|v| v.touches != 0 || bouge);
+        }
+        if !bouge {
+            let mut atteintes = HashSet::with_hasher(StateHash);
+            vues.retain(|v| atteintes.insert(v.atteinte));
+        }
+        if let Some(r) = retour {
+            self.partie.reprendre(&r);
+        }
+        vues
+    }
+
+    /// Les cases où ce sort peut partir : celles d'où il peut atteindre quelqu'un, la
+    /// case d'un ennemi d'abord, puis la plus proche de l'un d'eux ; et toutes, de la plus
+    /// proche du lanceur à la plus lointaine, s'il peut servir dans le vide.
+    fn cases(&self, i: usize) -> (Vec<Case>, Vec<Case>) {
+        let p = &self.partie;
+        let f = &self.fiches[i];
+        let def = &p.combat.sorts()[i];
+        let (contraintes, regles) = p.visee(def);
+        let (lanceur, corps) = (p.scene.lanceur(), p.corps());
+        let part = |c: Case| {
+            (c != lanceur || !f.soi_reserve)
+                && interdit(regles, contraintes, &p.plateau, lanceur, c, &corps).is_none()
+                && match def.aim {
+                    Some(Aim::EmptyCell) => !corps.contains(&c),
+                    Some(Aim::Enemy) => corps.contains(&c),
+                    _ => true,
+                }
+        };
+        if f.sur_soi {
+            return (Some(lanceur).filter(|&c| part(c)).into_iter().collect(), Vec::new());
+        }
+        let ecart = |c: Case| corps.iter().map(|e| e.distance(c)).min().unwrap_or(0);
+        let a_portee = |c: Case| {
+            f.emmene
+                || (f.pose && p.scene.porte().is_some())
+                || f.rayon > ZONE_VASTE
+                || corps.iter().any(|e| (e.x - c.x).abs() <= f.rayon && (e.y - c.y).abs() <= f.rayon)
+        };
+        let mut proches: Vec<Case> = self.sol.iter().copied().filter(|&c| a_portee(c) && part(c)).collect();
+        proches.sort_by_cached_key(|&c| (ecart(c), c));
+        let mut toutes = Vec::new();
+        if f.sert_a_vide {
+            toutes.extend(self.sol.iter().copied().filter(|&c| part(c)));
+            toutes.sort_by_key(|&c| (lanceur.distance(c), c));
+        }
+        (proches, toutes)
+    }
+
+    fn frappes<'p>(&mut self, i: usize, ici: &'p Place) -> &'p [(u64, usize)] {
+        ici.frappes[i].get_or_init(|| {
+            let vues = self.visables(i, ici).iter().enumerate().filter(|(_, v)| v.touches != 0);
+            let mut lues: Vec<(u64, usize)> =
+                vues.map(|(k, v)| (empreinte(&(i, v.atteinte, self.contacts(v.touches))), k)).collect();
+            lues.sort_unstable();
+            lues.dedup_by_key(|(e, _)| *e);
+            lues
+        })
+    }
+
+    /// Lesquels de ces ennemis sont au contact du lanceur, et lesquels dans son aura.
+    fn contacts(&self, touches: u64) -> Vec<(bool, bool)> {
+        let p = &self.partie;
+        let lanceur = p.scene.lanceur();
+        (0..p.combat.ennemis().len())
+            .filter(|e| touches & 1 << (e % 64) != 0)
+            .map(|e| (p.scene.ennemi(e).is_some_and(|c| c.distance(lanceur) <= 1), p.combat.dans_l_aura(e)))
+            .collect()
+    }
+
+    /// Tout ce que ces sorts, un bit chacun, et les objets portés peuvent frapper d'ici :
+    /// deux places au même éventail se valent.
+    fn eventail(&mut self, sorts: u64) -> Eventail {
+        let ici = self.place();
+        let choisis = (0..self.fiches.len()).filter(|i| sorts & 1 << i != 0);
+        let mut tout: Vec<u64> = choisis.flat_map(|i| self.frappes(i, &ici)).map(|&(e, _)| e).collect();
+        if self.partie.crocobur {
+            tout.extend(self.partie.au_contact().iter().map(empreinte));
+        }
+        if self.partie.bottes {
+            let (_, suites) = self.partie.deplacer(&[poussee_au_contact(2)], self.partie.scene.lanceur());
+            tout.extend(butees(&suites).iter().map(empreinte));
+        }
+        tout.sort_unstable();
+        tout
+    }
+
+    /// Pour chaque ennemi, le rang de la case la plus proche de lui à pied : de là, un
+    /// autre déplacement peut le mettre à portée.
+    fn approches(&self, cases: &[Case]) -> Vec<usize> {
+        let p = &self.partie;
+        let passe = |c: Case| c == p.scene.lanceur() || p.scene.libre(&p.plateau, c);
+        let rangs: HashMap<Case, usize, StateHash> =
+            cases.iter().rev().zip((0..cases.len()).rev()).map(|(&c, k)| (c, k)).collect();
+        let la_plus_proche = |ennemi: Case| {
+            let mut vues = HashSet::with_hasher(StateHash);
+            let mut file = VecDeque::from([ennemi]);
+            while let Some(ici) = file.pop_front() {
+                if let Some(&k) = rangs.get(&ici) {
+                    return Some(k);
+                }
+                let autour = [(1, 0), (0, 1), (-1, 0), (0, -1)].map(|(x, y)| Case::new(ici.x + x, ici.y + y));
+                file.extend(autour.into_iter().filter(|&c| passe(c) && vues.insert(c)));
+            }
+            None
+        };
+        p.corps().into_iter().filter_map(la_plus_proche).collect()
+    }
+
+    /// Un de ces sorts, un bit chacun, emmène-t-il le lanceur ?
+    fn emmenent(&self, sorts: u64) -> bool {
+        self.fiches.iter().enumerate().any(|(i, f)| f.emmene && sorts & 1 << i != 0)
+    }
+
+    /// Les cases à essayer d'un sort qui déplace quelqu'un, `ensuite` étant les sorts
+    /// que les PA permettront encore.
+    fn trajets(&mut self, i: usize, ici: &Place, scene: u64, ensuite: u64) -> Rc<Vec<Visable>> {
+        let emmene = self.fiches[i].emmene;
+        // Celui dont l'arrivée se choisit : ce qu'on atteint de là la départage.
+        let porte = self.partie.scene.porte().filter(|_| self.fiches[i].pose);
+        let choisi = if emmene { Some(Qui::Lanceur) } else { porte.map(Qui::Ennemi) };
+        let suivi = emmene && (self.partie.pm_restants() > 0 || self.emmenent(ensuite));
+        let cle = empreinte(&(i, ici.cle, scene, choisi.map(|_| ensuite), suivi));
+        if let Some(t) = self.trajets.get(&cle) {
+            return Rc::clone(t);
+        }
+        let retour = self.partie.pause();
+        // Les cases de même résultat, et l'éventail à l'arrivée de chacune.
+        let mut groupes: Vec<(u64, Vec<&Visable>, Vec<Eventail>)> = Vec::new();
+        let (mut toutes, mut arrivees) = (Vec::new(), Vec::new());
+        for v in self.visables(i, ici) {
+            let (mut apres, _) = self.partie.deplacer(&self.partie.combat.sorts()[i].moves, v.case);
+            let sans_effet = v.touches == 0 && empreinte(&apres) == scene;
+            if sans_effet && !self.fiches[i].sert_a_vide {
+                continue;
+            }
+            let mut eventail = Eventail::new();
+            if let Some(qui) = choisi {
+                toutes.push(v);
+                arrivees.push(apres.lanceur());
+                self.partie.scene = apres.clone();
+                self.partie.suivre_la_scene();
+                eventail = self.eventail(ensuite);
+                self.partie.reprendre(&retour);
+                apres.placer(qui, Case::new(0, 0));
+            }
+            let resultat = empreinte(&(v.atteinte, &apres));
+            match groupes.iter_mut().find(|(r, ..)| *r == resultat) {
+                Some((_, cases, eventails)) => {
+                    cases.push(v);
+                    eventails.push(eventail);
+                }
+                None => groupes.push((resultat, vec![v], vec![eventail])),
+            }
+        }
+        let retenues = groupes.iter().flat_map(|(_, cases, e)| les_plus_larges(e).into_iter().map(|k| cases[k]));
+        let mut trajets: Vec<Visable> = retenues.cloned().collect();
+        if suivi {
+            for k in self.approches(&arrivees) {
+                if trajets.iter().all(|t| t.case != toutes[k].case) {
+                    trajets.push(toutes[k].clone());
+                }
+            }
+        }
+        let trajets = Rc::new(trajets);
+        self.trajets.insert(cle, Rc::clone(&trajets));
+        trajets
+    }
+
+    /// Les chemins vers les cases d'où les sorts encore à portée de PA atteignent plus que
+    /// d'ici.
+    fn marches(&mut self) -> Rc<Vec<Vec<Case>>> {
+        let pa = u8::try_from(self.partie.combat.pa()).unwrap_or(0);
+        let ensuite = payables(&self.partie.combat.couts(), pa);
+        let cle = empreinte(&(self.place().cle, self.partie.pm_restants(), ensuite));
+        if let Some(m) = self.marches.get(&cle) {
+            return Rc::clone(m);
+        }
+        let retour = self.partie.pause();
+        let mut chemins: Vec<Vec<Case>> = self.partie.marche().into_values().collect();
+        chemins.sort_by_key(Vec::len);
+        chemins.insert(0, Vec::new());
+        let mut eventails = Vec::new();
+        for chemin in &chemins {
+            self.partie.marcher(chemin);
+            eventails.push(self.eventail(ensuite));
+            self.partie.reprendre(&retour);
+        }
+        let mut utiles = les_plus_larges(&eventails);
+        if self.partie.combat.lit_les_pm() {
+            // Au même éventail, un pas de plus peut frapper plus fort.
+            eventails.reverse();
+            utiles.extend(les_plus_larges(&eventails).into_iter().map(|k| chemins.len() - 1 - k));
+        }
+        utiles.sort_unstable();
+        utiles.dedup();
+        let marches = Rc::new(utiles.into_iter().filter(|&k| k > 0).map(|k| chemins[k].clone()).collect::<Vec<_>>());
+        self.marches.insert(cle, Rc::clone(&marches));
+        marches
+    }
+
+    /// Les lancers qui se distinguent depuis cette place, dans les PA et les limites du
+    /// moment.
+    fn possibles(&mut self) -> Vec<(usize, Case)> {
+        let ici = self.place();
+        let pa = u8::try_from(self.partie.combat.pa()).unwrap_or(0);
+        let couts = self.partie.combat.couts();
+        let scene = empreinte(&self.partie.scene);
+        let part = |r: &Self, i: usize, v: &Visable| {
+            r.partie.combat.restants(i, v.vise, v.pilote).is_some_and(|(_, cout)| cout <= pa)
+        };
+        let mut out = Vec::new();
+        for (i, &cout) in couts.iter().enumerate() {
+            let vues = self.visables(i, &ici).iter().filter(|v| part(self, i, v));
+            if !self.fiches[i].bouge {
+                out.extend(vues.map(|v| (i, v.case)));
+            } else if vues.count() > 0 {
+                let trajets = self.trajets(i, &ici, scene, payables(&couts, pa.saturating_sub(cout)));
+                out.extend(trajets.iter().filter(|v| part(self, i, v)).map(|v| (i, v.case)));
+            }
+        }
+        out
+    }
+
+    // -- la recherche ----------------------------------------------------------
+
+    /// Ce que ce fil prend de ce niveau : chaque début trouvé, et la clef de son état.
+    fn travailler(&mut self, ici: &Pause, niveau: &Niveau) -> Trouves {
+        let mut out = Vec::new();
+        loop {
+            let k = niveau.suivant.fetch_add(1, Ordering::Relaxed);
+            match niveau.travaux.get(k) {
+                None => return out,
+                Some(Travail::Marche(chemin)) => {
+                    self.partie.reprendre(ici);
+                    self.partie.marcher(chemin);
+                    let pas = |&vers| Arc::new(Lien { avant: None, pas: Pas::Marche { vers, pas: chemin.len() } });
+                    let vu = Vu { faits: Damage::ZERO, rang: (niveau.rang, k, 0), dernier: chemin.last().map(pas) };
+                    out.extend(self.debut(vu, None, &niveau.vus));
+                }
+                Some(Travail::Lancers(d)) => {
+                    self.partie.reprendre(&d.pause);
+                    let lancers = self.possibles();
+                    // Deux marches de suite n'en font qu'une.
+                    let marches = match d.dernier.as_deref() {
+                        Some(Lien { pas: Pas::Lancer { .. }, .. }) if !self.sur_place => self.marches(),
+                        _ => Rc::default(),
+                    };
+                    for (j, chemin) in marches.iter().enumerate() {
+                        self.partie.marcher(chemin);
+                        let pas = |&vers| {
+                            Arc::new(Lien { avant: d.dernier.clone(), pas: Pas::Marche { vers, pas: chemin.len() } })
+                        };
+                        let rang = (niveau.rang, k, lancers.len() + j);
+                        let vu = Vu { faits: d.faits, rang, dernier: chemin.last().map(pas) };
+                        out.extend(self.debut(vu, Some(d), &niveau.vus));
+                        self.partie.reprendre(&d.pause);
+                    }
+                    for (j, lancer) in lancers.into_iter().enumerate() {
+                        out.extend(self.poursuivre(d, lancer, (niveau.rang, k, j), &niveau.vus));
+                        self.partie.reprendre(&d.pause);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Le combat du moment, comme début de suite ; `None` si un autre chemin a déjà mené
+    /// là en infligeant autant. Ne revient pas en arrière.
+    fn debut(&mut self, vu: Vu, avant: Option<&Debut>, vus: &Vus) -> Option<(u64, Debut)> {
+        let mut cle = self.partie.empreinte();
+        if let Some(d) = avant.filter(|_| self.partie.scene.porte().is_some()) {
+            // Ses offres viennent de ce début : voir `offres`.
+            cle = empreinte(&(cle, &d.offres));
+        }
+        let (faits, dernier) = (vu.faits, vu.dernier.clone());
+        if !noter(vus, cle, vu) {
+            return None;
+        }
+        let pause = Box::new(self.partie.pause());
+        let pa = self.partie.combat.pa();
+        let ici = self.place();
+        let offres = self.offres(&ici, avant);
+        // Ce qui tombe à la fin du tour, puis à l'ouverture du suivant, si plus rien ne
+        // se lance.
+        let (fin, ouverture) = self.partie.finir().unwrap_or_default();
+        let total = faits + self.somme(&fin.coups) + self.somme(&ouverture.coups);
+        let promesse = total + encore(pa, &offres);
+        Some((cle, Debut { pause, dernier, pa, place: ici.cle, faits, total, offres, promesse }))
+    }
+
+    /// Ce lancer à la suite de ce début, s'il part.
+    fn poursuivre(
+        &mut self,
+        d: &Debut,
+        (sort, case): (usize, Case),
+        rang: (usize, usize, usize),
+        vus: &Vus,
+    ) -> Option<(u64, Debut)> {
+        let (cout, fait) = self.partie.lancer(&self.fiches[sort].nom, case).ok()?;
+        let degats = self.somme(&fait.coups);
+        let lien = Lien { avant: d.dernier.clone(), pas: Pas::Lancer { sort, case, cout, degats } };
+        self.debut(Vu { faits: d.faits + degats, rang, dernier: Some(Arc::new(lien)) }, Some(d), vus)
+    }
+
+    /// Ce que chaque sort offre dans l'état du moment. Qui porte ne peut que jeter : les
+    /// autres sorts gardent ce qu'ils offraient avant.
+    fn offres(&mut self, ici: &Place, avant: Option<&Debut>) -> Arc<[Offre]> {
+        let pa = u8::try_from(self.partie.combat.pa()).unwrap_or(0);
+        let porte = self.partie.scene.porte().is_some();
+        let sorts = 0..self.fiches.len();
+        let offre = |i: usize| {
+            let mut mieux = (Damage::ZERO, 0, 0);
+            if porte && !self.fiches[i].jette {
+                return avant.map_or(mieux, |d| d.offres[i]);
+            }
+            let cases = self.visables(i, ici);
+            for v in self.frappes(i, ici).iter().map(|&(_, k)| &cases[k]) {
+                let Some((fois, cout)) = self.partie.combat.restants(i, v.vise, v.pilote) else { continue };
+                if cout <= pa {
+                    let d = self.estimer(i, v, ici);
+                    if d > mieux.0 {
+                        mieux = (d, fois, cout);
+                    }
+                }
+            }
+            mieux
+        };
+        sorts.map(offre).collect()
+    }
+
+    fn estimer(&mut self, i: usize, v: &Visable, ici: &Place) -> Damage {
+        let mut h = StateHash.build_hasher();
+        (i, v.atteinte, ici.cle).hash(&mut h);
+        self.partie.combat.lus(i, (0..64).filter(|e| v.touches & 1 << e != 0), &mut h);
+        let cle = h.finish();
+        if let Some(&d) = self.estimations.get(&cle) {
+            return d;
+        }
+        let jete = self.partie.jete(&self.partie.combat.sorts()[i]);
+        let retour = jete.map(|_| self.partie.pause());
+        if let Some(e) = jete {
+            self.partie.combat.porter(None);
+            self.partie.combat.placer(e, v.case);
+        }
+        let coups = self.partie.combat.estimer(i, v.case, &v.butees).unwrap_or_default();
+        if let Some(r) = retour {
+            self.partie.reprendre(&r);
+        }
+        let d = self.somme(&coups);
+        self.estimations.insert(cle, d);
+        d
+    }
+}
+
+/// Les fils de la recherche, chacun avec sa propre partie.
+struct Equipe {
+    fils: Vec<(Sender<Arc<Niveau>>, Receiver<Trouves>)>,
+}
+
+impl Equipe {
+    fn ouvrir<'s>(
+        portee: &'s Portee<'s, '_>,
+        fils: usize,
+        table: &'s Table,
+        places: &'s Places,
+        demande: &'s DemandeDeSuite,
+        ici: &'s Pause,
+    ) -> Equipe {
+        let un_fil = |_| {
+            let (envoi, a_faire) = channel::<Arc<Niveau>>();
+            let (rendu, rendus) = channel();
+            portee.spawn(move || {
+                let (partie, _) = table.ouvrir().expect("la même partie s'est déjà ouverte");
+                let mut recherche = Recherche::nouvelle(partie, places, demande);
+                for niveau in a_faire {
+                    if rendu.send(recherche.travailler(ici, &niveau)).is_err() {
+                        break;
+                    }
+                }
+            });
+            (envoi, rendus)
+        };
+        Equipe { fils: (0..fils).map(un_fil).collect() }
+    }
+
+    /// Les débuts où mènent ces travaux, dans leur ordre.
+    fn faire(&self, rang: usize, travaux: Vec<Travail>, vus: &Arc<Vus>) -> Vec<Debut> {
+        let niveau = Arc::new(Niveau { rang, travaux, suivant: AtomicUsize::new(0), vus: Arc::clone(vus) });
+        for (envoi, _) in &self.fils {
+            envoi.send(Arc::clone(&niveau)).expect("le fil attend");
+        }
+        let trouves: Vec<_> = self.fils.iter().flat_map(|(_, r)| r.recv().expect("le fil répond")).collect();
+        let vus = vus.lock().expect("aucun fil ne panique ici");
+        let mut trouves: Vec<_> = trouves
+            .into_iter()
+            .map(|(cle, d)| (&vus[&cle], d))
+            .filter(|(vu, d)| vu.faits == d.faits)
+            .map(|(vu, mut d)| {
+                d.dernier.clone_from(&vu.dernier);
+                (vu.rang, d)
+            })
+            .collect();
+        trouves.sort_unstable_by_key(|(rang, _)| *rang);
+        trouves.into_iter().map(|(_, d)| d).collect()
+    }
+
+    /// Une passe, depuis ces débuts : à chaque geste de plus, les `largeur` meilleurs de
+    /// chaque nombre de PA restants. Rend le meilleur, et vrai si aucun n'a été écarté.
+    fn passe(&self, debuts: &[Debut], largeur: usize) -> (Debut, bool) {
+        let vus = Arc::default();
+        let mut meilleur = le_meilleur(debuts).clone();
+        let (mut niveau, mut entiere) = retenir(debuts.to_vec(), largeur);
+        for rang in 1..GESTES {
+            let suivants = self.faire(rang, niveau.into_iter().map(Travail::Lancers).collect(), &vus);
+            if suivants.is_empty() {
+                break;
+            }
+            let mieux = le_meilleur(&suivants);
+            if mieux.valeur() > meilleur.valeur() {
+                meilleur = mieux.clone();
+            }
+            let (gardes, tous) = retenir(suivants, largeur);
+            niveau = gardes;
+            entiere &= tous;
+        }
+        (meilleur, entiere)
+    }
+}
+
+/// Les `largeur` débuts les plus prometteurs de chaque nombre de PA restants, et vrai
+/// si aucun n'est écarté.
+fn retenir(debuts: Vec<Debut>, largeur: usize) -> (Vec<Debut>, bool) {
+    let mut par_pa: BTreeMap<i16, Vec<Debut>> = BTreeMap::new();
+    for d in debuts {
+        par_pa.entry(d.pa).or_default().push(d);
+    }
+    let (mut out, mut tous) = (Vec::new(), true);
+    for (_, mut debuts) in par_pa.into_iter().rev() {
+        debuts.sort_by_key(|d| Reverse(d.promesse));
+        if debuts.len() > largeur {
+            tous = false;
+            let mut a_cette_place: HashMap<u64, usize, StateHash> = HashMap::default();
+            let mut jumeaux: HashMap<Damage, usize, StateHash> = HashMap::default();
+            let (gardes, autres): (Vec<_>, Vec<_>) = debuts.into_iter().partition(|d| {
+                let j = jumeaux.entry(d.promesse).or_default();
+                *j += 1;
+                let n = a_cette_place.entry(d.place).or_default();
+                *n += usize::from(*j <= JUMEAUX);
+                *j <= JUMEAUX && *n <= PAR_PLACE
+            });
+            debuts = gardes.into_iter().chain(autres).take(largeur).collect();
+        }
+        out.extend(debuts);
+    }
+    (out, tous)
+}
+
+/// Ce que ces PA infligeraient si aucun lancer ne changeait plus rien.
+fn encore(pa: i16, offres: &[Offre]) -> Damage {
+    let pa = usize::try_from(pa).unwrap_or(0);
+    let mut sac = vec![Damage::ZERO; pa + 1];
+    for &(degats, fois, cout) in offres.iter().filter(|o| o.0 != Damage::ZERO) {
+        let cout = usize::from(cout);
+        for _ in 0..fois {
+            for p in (cout..=pa).rev() {
+                sac[p] = sac[p].max(sac[p - cout] + degats);
+            }
+        }
+    }
+    sac[pa]
+}
+
+/// De deux pareils, le premier.
+fn le_meilleur(debuts: &[Debut]) -> &Debut {
+    debuts.iter().rev().max_by_key(|d| d.valeur()).expect("un début au moins")
+}
+
+/// Ce que le lanceur a de mieux à jouer après ces gestes.
+pub fn suite_json(demande: &DemandeDeSuite) -> Result<String, String> {
+    let fils = std::thread::available_parallelism().map_or(1, |n| n.get().min(FILS));
+    Ok(suite(demande, &LARGEURS, PATIENCE, fils)?.to_string())
+}
+
+fn suite(demande: &DemandeDeSuite, largeurs: &[usize], patience: Duration, fils: usize) -> Result<Value, String> {
+    let ouverture = Instant::now();
+    let table = Table::dresser(&demande.requete)?;
+    let (mut partie, _) = table.ouvrir()?;
+    for g in &demande.gestes {
+        partie.jouer(g).map_err(|r| r.to_string())?;
+    }
+    let ici = partie.pause();
+    let mut marches: Vec<Vec<Case>> = vec![Vec::new()];
+    if !demande.sur_place {
+        marches.extend(partie.marche().into_values());
+    }
+    let places = Places::default();
+    let (rien, meilleur) = std::thread::scope(|portee| {
+        let equipe = Equipe::ouvrir(portee, fils, &table, &places, demande, &ici);
+        let vus = Arc::default();
+        let departs = equipe.faire(0, marches.into_iter().map(Travail::Marche).collect(), &vus);
+        let rien = departs[0].clone();
+        let mut debuts = equipe.faire(1, departs.iter().cloned().map(Travail::Lancers).collect(), &vus);
+        debuts.splice(0..0, departs);
+        let mut meilleur = le_meilleur(&debuts).clone();
+        for (k, &largeur) in largeurs.iter().enumerate() {
+            let debut = Instant::now();
+            let (trouve, entiere) = equipe.passe(&debuts, largeur);
+            let mieux = trouve.valeur() > meilleur.valeur();
+            if mieux {
+                meilleur = trouve;
+            }
+            // La passe suivante prend environ quatre fois le temps de celle-ci.
+            if entiere || (k > 0 && !mieux) || ouverture.elapsed() + 4 * debut.elapsed() > patience {
+                break;
+            }
+        }
+        (rien, meilleur)
+    });
+    partie.reprendre(&meilleur.pause);
+    let mut gestes = Vec::new();
+    let mut lien = meilleur.dernier.as_deref();
+    while let Some(Lien { avant, pas }) = lien {
+        gestes.push(match *pas {
+            Pas::Marche { vers, pas } => json!({ "geste": "marcher", "case": paire(vers), "cout": pas }),
+            Pas::Lancer { sort, case, cout, degats } => {
+                let def = &partie.combat.sorts()[sort];
+                json!({
+                    "geste": "lancer",
+                    "sort": def.id,
+                    "nom": def.name.fr,
+                    "facon": def.name.fr,
+                    "case": paire(case),
+                    "cout": cout,
+                    "degats": degats.as_f64(),
+                })
+            }
+        });
+        lien = avant.as_deref();
+    }
+    gestes.reverse();
+    // Ce qui serait tombé sans rien jouer n'est pas à cette suite.
+    let ensuite = meilleur.total.as_f64() - meilleur.faits.as_f64() - rien.total.as_f64();
+    Ok(json!({
+        "gestes": gestes,
+        "degats": meilleur.faits.as_f64(),
+        "ensuite": ensuite,
+        "pa": meilleur.pa,
+        "pm": partie.pm_restants(),
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use dofus_grid::tir::ZonePosee;
+    use dofus_ruleset::{CastAt, MaskDef};
+
+    use super::super::tests::{demande, fin, sans_refus, BOTTES, CROCOBUR, MENALT, SYLVESTRE};
+    use super::*;
+
+    fn lue(demande: &Value) -> DemandeDeSuite {
+        serde_json::from_value(demande.clone()).unwrap()
+    }
+
+    /// Une seule passe : ce qu'elle trouve ne dépend pas du temps qu'elle prend.
+    fn suite_de(demande: &Value, largeur: usize) -> Value {
+        suite(&lue(demande), &[largeur], Duration::ZERO, 1).unwrap()
+    }
+
+    fn somme(fait: &Value) -> f64 {
+        fait["coups"].as_array().unwrap().iter().map(|c| c["degats"].as_f64().unwrap()).sum()
+    }
+
+    /// Ce qui tombe de la fin d'un tour au début du suivant.
+    fn tombe(fin: &Value) -> f64 {
+        somme(fin) + somme(&fin["debut"])
+    }
+
+    fn pareils(a: f64, b: f64) -> bool {
+        (a - b).abs() < 0.01
+    }
+
+    /// Chaque classe à part, sur des barres de `taille` sorts pris tous les `pas`.
+    fn par_classe(taille: usize, pas: usize, essai: impl Fn(u32, &[&str]) + Sync) {
+        let essai = &essai;
+        std::thread::scope(|s| {
+            for (classe, _, _) in crate::solve::CLASSES {
+                s.spawn(move || {
+                    let regles = crate::solve::load_ruleset(*classe).unwrap();
+                    let sorts: Vec<&str> = regles.spells.iter().map(|s| s.id.as_str()).collect();
+                    sorts.chunks(pas).for_each(|deck| essai(*classe, &deck[..taille.min(deck.len())]));
+                });
+            }
+        });
+    }
+
+    /// Rejouée geste par geste, une suite coûte et inflige ce qu'elle annonce, et laisse
+    /// tomber ensuite ce qu'elle annonce aussi.
+    #[test]
+    fn une_suite_se_joue_telle_qu_elle_s_annonce() {
+        par_classe(12, 24, |classe, deck| {
+            let d = demande(classe, &[CROCOBUR], deck, (0, 0), &[(1, 0), (3, 1), (-2, 3)]);
+            let s = suite_de(&d, 2);
+            let gestes = s["gestes"].as_array().unwrap();
+            let r = sans_refus(d.clone(), gestes);
+            assert_eq!((&s["pa"], &s["pm"]), (&r["pa"]["reste"], &r["pm"]["reste"]), "{classe}");
+            let r = sans_refus(d.clone(), &[gestes, &[fin()][..]].concat());
+            let faits = r["gestes"].as_array().unwrap();
+            let mut total = 0.0;
+            for (g, f) in gestes.iter().zip(faits) {
+                assert_eq!(g["cout"], f["cout"], "{classe} : {g}");
+                assert!(pareils(g["degats"].as_f64().unwrap_or(0.0), somme(f)), "{classe} : {g}");
+                total += somme(f);
+            }
+            assert!(total > 0.0 || deck.len() < 24, "{classe}");
+            assert!(pareils(s["degats"].as_f64().unwrap(), total), "{classe} : {s}");
+            let sans_rien = sans_refus(d, &[fin()]);
+            let en_plus = tombe(&faits[gestes.len()]) - tombe(&sans_rien["gestes"][0]);
+            assert!(pareils(s["ensuite"].as_f64().unwrap(), en_plus), "{classe} : {} et {en_plus}", s["ensuite"]);
+        });
+    }
+
+    /// Fait voir des tours pris au hasard, marches comprises, avant chaque geste et quand
+    /// plus rien ne part.
+    fn au_hasard(demande: &Value, tours: usize, voir: impl Fn(&mut Recherche)) {
+        let d = lue(demande);
+        sur_cette_table(&Table::dresser(&d.requete).unwrap(), &d, tours, voir);
+    }
+
+    fn sur_cette_table(table: &Table, d: &DemandeDeSuite, tours: usize, voir: impl Fn(&mut Recherche)) {
+        let places = Places::default();
+        let mut r = Recherche::nouvelle(table.ouvrir().unwrap().0, &places, d);
+        let depart = r.partie.pause();
+        let mut graine = 1usize;
+        let mut tirer = |parmi: usize| {
+            graine = graine.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (graine >> 33).checked_rem(parmi)
+        };
+        for _ in 0..tours {
+            r.partie.reprendre(&depart);
+            loop {
+                voir(&mut r);
+                let chemins: Vec<Vec<Case>> = r.partie.marche().into_values().collect();
+                if let Some(k) = tirer(3).filter(|&x| x == 0).and_then(|_| tirer(chemins.len())) {
+                    r.partie.marcher(&chemins[k]);
+                    continue;
+                }
+                let possibles = r.possibles();
+                let Some(k) = tirer(possibles.len()) else { break };
+                let (sort, case) = possibles[k];
+                r.partie.lancer(&r.fiches[sort].nom, case).unwrap();
+            }
+        }
+    }
+
+    /// Ce que la recherche retient d'un état et relit dans un autre, elle l'y
+    /// retrouverait en le recalculant.
+    #[test]
+    fn ce_qui_se_relit_se_recalcule_pareil() {
+        let lire = |r: &mut Recherche| {
+            let ici = r.place();
+            (r.possibles(), r.marches().to_vec(), r.offres(&ici, None))
+        };
+        let relire = |r: &mut Recherche| {
+            let relu = lire(r);
+            let communes = std::mem::take(&mut *r.places.lock().unwrap());
+            let siennes = std::mem::take(&mut r.vues);
+            let (trajets, marches) = (std::mem::take(&mut r.trajets), std::mem::take(&mut r.marches));
+            let estimations = std::mem::take(&mut r.estimations);
+            assert_eq!(relu, lire(r));
+            *r.places.lock().unwrap() = communes;
+            (r.vues, r.trajets, r.marches, r.estimations) = (siennes, trajets, marches, estimations);
+        };
+        par_classe(24, 24, |classe, deck| {
+            let objets = if classe % 3 == 0 { [MENALT, SYLVESTRE] } else { [BOTTES, CROCOBUR] };
+            au_hasard(&demande(classe, &objets, deck, (0, 0), &[(3, 0), (-2, 2), (4, 4)]), 3, relire);
+        });
+        // Un coup qui frappe chaque ennemi portant un état.
+        let peints = ["peinture_de_guerre", "pinceau_tribal"];
+        au_hasard(&demande(7, &[], &peints, (0, 0), &[(3, 0), (-2, 2), (4, 4)]), 10, relire);
+        // Un sort qui repousse après avoir ramené son lanceur d'où il vient.
+        let d = lue(&demande(8, &[], &["intimidation"], (0, 0), &[(3, 0), (4, 0), (1, 2)]));
+        let mut table = Table::dresser(&d.requete).unwrap();
+        for s in table.regles.spells.iter_mut().filter(|s| s.id == "intimidation") {
+            let mask = MaskDef { caster: true, ..MaskDef::default() };
+            s.moves.insert(0, MoveDef { kind: MoveKind::PreviousCell, mask, zone: None, chance: None });
+        }
+        sur_cette_table(&table, &d, 30, relire);
+    }
+
+    /// Un bond choisit aussi d'où marcher ensuite, s'il reste des PM.
+    #[test]
+    fn un_bond_se_choisit_avec_les_pm_qui_restent() {
+        let mut d = demande(8, &[], &["bond"], (0, 0), &[(7, 7), (-7, -7)]);
+        d["requete"]["ajout"] = Value::Null;
+        let d = lue(&d);
+        let table = Table::dresser(&d.requete).unwrap();
+        let places = Places::default();
+        let mut r = Recherche::nouvelle(table.ouvrir().unwrap().0, &places, &d);
+        let depart = r.partie.pause();
+        let [direct, detour] = [&[(1, 0)][..], &[(0, 1), (0, 0), (1, 0)]].map(|chemin| {
+            r.partie.reprendre(&depart);
+            r.partie.marcher(&chemin.iter().map(|&(x, y)| Case::new(x, y)).collect::<Vec<_>>());
+            r.possibles().len()
+        });
+        assert!(direct > detour, "{direct} et {detour}");
+    }
+
+    /// Un début annonce ce que donne sa suite, rejouée depuis le départ.
+    #[test]
+    fn un_debut_vaut_ce_que_donne_sa_suite() {
+        par_classe(8, 24, |classe, deck| {
+            let d = lue(&demande(classe, &[], deck, (0, 0), &[(1, 0), (3, 1)]));
+            let table = Table::dresser(&d.requete).unwrap();
+            let places = Places::default();
+            let mut r = Recherche::nouvelle(table.ouvrir().unwrap().0, &places, &d);
+            let depart = r.partie.pause();
+            let rejouer = |r: &mut Recherche, debut: &Debut| {
+                let mut pas = Vec::new();
+                let mut lien = debut.dernier.as_deref();
+                while let Some(l) = lien {
+                    pas.push(l.pas);
+                    lien = l.avant.as_deref();
+                }
+                r.partie.reprendre(&depart);
+                let (mut faits, mut offres) = (Damage::ZERO, Vec::new());
+                for k in (0..=pas.len()).rev() {
+                    let ici = r.place();
+                    // Qui porte garde ce qu'offraient les sorts qui ne jettent pas.
+                    let porte = r.partie.scene.porte().is_some();
+                    let neuves = r.offres(&ici, None);
+                    let garde = |i: usize| porte && !r.fiches[i].jette;
+                    offres = (0..neuves.len()).map(|i| if garde(i) { offres[i] } else { neuves[i] }).collect();
+                    match k.checked_sub(1).map(|k| pas[k]) {
+                        Some(Pas::Marche { vers, .. }) => {
+                            let chemin = r.partie.marche()[&vers].clone();
+                            r.partie.marcher(&chemin);
+                        }
+                        Some(Pas::Lancer { sort, case, .. }) => {
+                            let (_, fait) = r.partie.lancer(&r.fiches[sort].nom, case).unwrap();
+                            faits += r.somme(&fait.coups);
+                        }
+                        None => {}
+                    }
+                }
+                (faits, r.partie.combat.pa(), offres)
+            };
+            std::thread::scope(|portee| {
+                let equipe = Equipe::ouvrir(portee, 1, &table, &places, &d, &depart);
+                let vus = Arc::default();
+                let mut niveau = equipe.faire(0, vec![Travail::Marche(Vec::new())], &vus);
+                for rang in 1..5 {
+                    let retenus = retenir(niveau, 3).0;
+                    niveau = equipe.faire(rang, retenus.into_iter().map(Travail::Lancers).collect(), &vus);
+                    for debut in &niveau {
+                        let annonce = (debut.faits, debut.pa, debut.offres.to_vec());
+                        assert_eq!(rejouer(&mut r, debut), annonce, "{classe}");
+                        assert_eq!(debut.promesse, debut.total + encore(debut.pa, &debut.offres), "{classe}");
+                    }
+                }
+            });
+        });
+    }
+
+    /// Qui porte garde les offres d'avant : le même état, atteint avec d'autres offres,
+    /// reste un autre début. Sans rien porter, c'est le même.
+    #[test]
+    fn un_porteur_se_distingue_par_ses_offres() {
+        let d = lue(&demande(12, &[], &["karcham", "paume_explosive"], (0, 0), &[(1, 0)]));
+        let table = Table::dresser(&d.requete).unwrap();
+        let places = Places::default();
+        let mut r = Recherche::nouvelle(table.ouvrir().unwrap().0, &places, &d);
+        let vu = || Vu { faits: Damage::ZERO, rang: (0, 0, 0), dernier: None };
+        let (_, avant) = r.debut(vu(), None, &Vus::default()).unwrap();
+        let sans_offre = Debut { offres: avant.offres.iter().map(|_| (Damage::ZERO, 0, 0)).collect(), ..avant.clone() };
+        for porte in [false, true] {
+            r.partie.reprendre(&avant.pause);
+            if porte {
+                r.partie.lancer("Karcham", Case::new(1, 0)).unwrap();
+            }
+            let ici = r.partie.pause();
+            let vus = Vus::default();
+            assert!(r.debut(vu(), Some(&avant), &vus).is_some());
+            r.partie.reprendre(&ici);
+            assert_eq!(r.debut(vu(), Some(&sans_offre), &vus).is_some(), porte);
+        }
+    }
+
+    /// À dégâts égaux, un début qui a coûté moins de PA, ou moins de pas, vaut mieux.
+    #[test]
+    fn a_degats_egaux_le_moins_cher_vaut_mieux() {
+        let d = lue(&demande(8, &[], &["pression"], (0, 0), &[(1, 0)]));
+        let table = Table::dresser(&d.requete).unwrap();
+        let places = Places::default();
+        let mut r = Recherche::nouvelle(table.ouvrir().unwrap().0, &places, &d);
+        let vu = Vu { faits: Damage::ZERO, rang: (0, 0, 0), dernier: None };
+        let (_, debut) = r.debut(vu, None, &Vus::default()).unwrap();
+        let mut plus_cher = debut.clone();
+        plus_cher.pa -= 1;
+        let mut plus_loin = debut.clone();
+        plus_loin.pause.pas += 1;
+        assert!(debut.valeur() > plus_loin.valeur() && plus_loin.valeur() > plus_cher.valeur());
+    }
+
+    /// Les PA qui restent se partagent au mieux entre les sorts, chacun dans sa limite.
+    #[test]
+    fn une_promesse_tient_dans_les_pa_et_les_limites() {
+        let [dix, neuf] = [10, 9].map(Damage::from_int);
+        assert_eq!(encore(6, &[(dix, 2, 2)]), Damage::from_int(20));
+        assert_eq!(encore(5, &[(dix, 1, 3), (neuf, 2, 2)]), Damage::from_int(19));
+        assert_eq!(encore(1, &[(dix, 1, 3), (neuf, 2, 2)]), Damage::ZERO);
+    }
+
+    /// Une offre vaut ce que le sort inflige au mieux en un lancer, avec ses poussées, les
+    /// états qui lui répondent et les frappes qu'il fait partir.
+    #[test]
+    fn une_offre_vaut_le_meilleur_lancer() {
+        par_classe(24, 24, |classe, deck| {
+            let d = demande(classe, &[], deck, (6, 0), &[(7, 0), (4, 1), (5, 2)]);
+            au_hasard(&d, 6, |r| {
+                let ici = r.place();
+                let offres: Vec<Damage> = r.offres(&ici, None).iter().map(|o| o.0).collect();
+                let retour = r.partie.pause();
+                let mut mieux = vec![Damage::ZERO; offres.len()];
+                for (sort, case) in r.possibles() {
+                    let (_, fait) = r.partie.lancer(&r.fiches[sort].nom, case).unwrap();
+                    mieux[sort] = mieux[sort].max(r.somme(&fait.coups));
+                    r.partie.reprendre(&retour);
+                }
+                for ((offre, mieux), f) in offres.iter().zip(&mieux).zip(&r.fiches) {
+                    assert_eq!(offre, mieux, "{classe}, {}", f.nom);
+                }
+            });
+        });
+    }
+
+    /// Ce que trouve la recherche ne dépend pas du nombre de fils.
+    #[test]
+    fn autant_de_fils_qu_on_veut() {
+        par_classe(8, 100, |classe, deck| {
+            let d = lue(&demande(classe, &[], deck, (0, 0), &[(4, -1), (3, 3), (-3, 2), (6, 1)]));
+            let avec = |fils| suite(&d, &[4], Duration::ZERO, fils).unwrap();
+            assert_eq!(avec(1), avec(4), "{classe}");
+        });
+    }
+
+    /// Une suite part de ce que les gestes ont laissé.
+    #[test]
+    fn une_suite_reprend_ou_les_gestes_s_arretent() {
+        let mut d = demande(8, &[], &["pression", "conquete"], (0, 0), &[(1, 0)]);
+        let entiere = suite_de(&d, 100);
+        let gestes = entiere["gestes"].as_array().unwrap().clone();
+        assert!(gestes.len() > 1, "{gestes:?}");
+        d["gestes"] = json!(gestes[..1]);
+        let reste = suite_de(&d, 100);
+        assert_eq!(reste["gestes"], json!(gestes[1..]));
+        assert_eq!((&reste["pa"], &reste["pm"]), (&entiere["pa"], &entiere["pm"]));
+        assert!(pareils(total(&reste) + gestes[0]["degats"].as_f64().unwrap(), total(&entiere)));
+        // Tout est joué : plus rien ne vaut la peine, avant le tour suivant.
+        d["gestes"] = json!(gestes);
+        let finie = suite_de(&d, 100);
+        assert_eq!((&finie["gestes"], total(&finie)), (&json!([]), 0.0));
+        d["gestes"].as_array_mut().unwrap().push(fin());
+        assert!(total(&suite_de(&d, 100)) > 0.0);
+        // Un geste refusé n'a pas de suite.
+        d["gestes"] = json!([{ "geste": "marcher", "case": [1, 0] }]);
+        assert!(suite_json(&lue(&d)).unwrap_err().contains("hors_de_marche"));
+    }
+
+    /// À dégâts égaux, ni lancer ni pas de trop.
+    #[test]
+    fn rien_de_trop() {
+        let s = suite_de(&demande(8, &[], &["pression", "bond"], (0, 0), &[(1, 0)]), 100);
+        let gestes = s["gestes"].as_array().unwrap();
+        assert!(!gestes.is_empty() && gestes.iter().all(|g| g["sort"] == "pression"), "{gestes:?}");
+        let hors_de_portee = demande(8, &[], &["pression"], (-7, -7), &[(7, 7)]);
+        assert_eq!(suite_de(&hors_de_portee, 100)["gestes"], json!([]));
+    }
+
+    /// Une passe suit s'il en reste le temps et si la précédente y a gagné, et le meilleur
+    /// de toutes reste.
+    #[test]
+    fn les_passes_se_suivent_tant_qu_on_y_gagne() {
+        let regles = crate::solve::load_ruleset(16).unwrap();
+        let deck: Vec<&str> = regles.spells.iter().map(|s| s.id.as_str()).take(12).collect();
+        let d = lue(&demande(16, &[], &deck, (0, 0), &[(4, -1), (3, 3)]));
+        let avec = |largeurs: &[usize], patience| suite(&d, largeurs, Duration::from_secs(patience), 1).unwrap();
+        let (etroite, large) = (avec(&[1], 0), avec(&[16], 0));
+        assert!(total(&etroite) < total(&large));
+        assert_eq!(avec(&[1, 16], 0), etroite);
+        assert_eq!(avec(&[1, 16], 600), large);
+        assert_eq!(avec(&[16, 1], 600), large);
+        assert_eq!(avec(&[1, 1, 16], 600), etroite);
+    }
+
+    fn permis(partie: &Partie, def: &SpellDef, case: Case) -> bool {
+        partie.facons(&def.id, case).iter().any(|f| f.name.fr == def.name.fr)
+            && partie.refus(def, case, &partie.corps()).is_none()
+    }
+
+    /// Ce qu'un sort fait sur une case, l'une des cases essayées le fait aussi : les coups,
+    /// les places des autres et les réglages.
+    #[test]
+    fn les_lancers_essayes_valent_tous_les_autres() {
+        let essai = |classe: u32, deck: &[&str], ennemis: &[(i16, i16)], tours: usize| {
+            let d = demande(classe, &[], deck, (0, 0), ennemis);
+            au_hasard(&d, tours, |r| {
+                let retour = r.partie.pause();
+                let essayes = r.possibles();
+                for &(i, c) in &essayes {
+                    let def = &r.partie.combat.sorts()[i];
+                    assert!(permis(&r.partie, def, c), "{classe}, {} en {c:?}", def.name.fr);
+                }
+                let effet = |r: &mut Recherche, i: usize, case: Option<Case>| {
+                    let fait = case.map(|c| r.partie.lancer(&r.fiches[i].nom, c).unwrap().1);
+                    let mut coups = [Damage::ZERO; 3];
+                    fait.iter().flat_map(|f| &f.coups).for_each(|c| coups[c.ennemi] += c.degats);
+                    // L'arrivée de celui qui va où l'on vise se choisit.
+                    let porte = retour.scene.porte().filter(|_| r.fiches[i].pose).map(Qui::Ennemi);
+                    if let Some(qui) = porte.or(r.fiches[i].emmene.then_some(Qui::Lanceur)) {
+                        r.partie.scene.placer(qui, Case::new(0, 0));
+                        r.partie.suivre_la_scene();
+                    }
+                    let effet = (i, coups, r.place().cle, empreinte(&r.partie.effets));
+                    r.partie.reprendre(&retour);
+                    effet
+                };
+                let faits: HashSet<_> = essayes.iter().map(|&(i, c)| effet(r, i, Some(c))).collect();
+                for i in 0..r.fiches.len() {
+                    let def = r.partie.combat.sorts()[i].clone();
+                    let rien = effet(r, i, None);
+                    // Sans effet là, il suffit de l'avoir lancé quelque part s'il en a un
+                    // dans le vide.
+                    let ailleurs = !r.fiches[i].sert_a_vide || essayes.iter().any(|e| e.0 == i);
+                    let permises: Vec<Case> = r.sol.iter().copied().filter(|&c| permis(&r.partie, &def, c)).collect();
+                    for case in permises {
+                        let fait = effet(r, i, Some(case));
+                        let connu = faits.contains(&fait) || (fait == rien && ailleurs);
+                        assert!(connu, "{classe}, {} en {case:?}", def.name.fr);
+                    }
+                }
+            });
+        };
+        par_classe(24, 24, |classe, deck| {
+            essai(classe, deck, &[(1, 0), (4, 1), (2, 3)], 4);
+            essai(classe, deck, &[(1, 0), (-6, 7), (7, -7)], 3);
+        });
+    }
+
+    /// Aucune zone d'un sort ne couvre une case plus loin que son étendue.
+    #[test]
+    fn une_zone_ne_depasse_pas_son_etendue() {
+        let mut zones: Vec<AreaDef> = Vec::new();
+        for (classe, _, _) in crate::solve::CLASSES {
+            for s in crate::solve::load_ruleset(*classe).unwrap().spells.iter().flat_map(SpellDef::alternatives) {
+                let etapes = a_plat(&s.moves).into_iter().filter_map(|e| e.zone);
+                zones.extend(s.lines.iter().filter_map(|l| l.area).chain(etapes));
+            }
+        }
+        // La ligne qui part du lanceur est aussi longue que le tir, quelle que soit sa taille.
+        let sans_taille2 = |z: &AreaDef| AreaDef { size2: 0, ..*z };
+        zones.extend(zones.iter().filter(|z| z.shape == 'l').map(sans_taille2).collect::<Vec<_>>());
+        let cle = |z: &AreaDef| (z.shape, z.size, z.size2);
+        zones.sort_by_key(cle);
+        zones.dedup_by_key(|z| cle(z));
+        let autour = |r: i16| (-r..=r).flat_map(move |x| (-r..=r).map(move |y| Case::new(x, y)));
+        for z in &zones {
+            let (taille, taille2) = (u16::from(z.size.unwrap_or(0)), u16::from(z.size2));
+            for visee in autour(3) {
+                let Ok(posee) = ZonePosee::poser(z.shape, taille, taille2, Case::new(0, 0), visee) else { continue };
+                for c in autour(12).filter(|c| posee.couvre(*c)) {
+                    let loin = (c.x - visee.x).abs().max((c.y - visee.y).abs());
+                    assert!(loin <= etendue(Some(z)), "{:?} vers {visee:?} : {c:?}", cle(z));
+                }
+            }
+        }
+        assert!(zones.len() > 40, "{}", zones.len());
+    }
+
+    /// Une ligne qui atteint quelqu'un où qu'il soit s'essaie sur toutes les cases.
+    #[test]
+    fn ce_qui_atteint_partout_s_essaie_partout() {
+        let regles = crate::solve::load_ruleset(8).unwrap();
+        let sort = regles.spells.iter().find(|s| s.id == "pression").unwrap();
+        let rayon = |change: fn(&mut SpellDef)| {
+            let mut s = sort.clone();
+            change(&mut s);
+            fiche(&s, &[], &regles, &[]).rayon
+        };
+        assert_eq!(rayon(|_| ()), 0);
+        let partout: [fn(&mut SpellDef); 4] = [
+            |s| s.lines[0].every_target = true,
+            |s| s.lines[0].in_aura = true,
+            |s| s.lines[0].repeats_per = vec!["feu".into()],
+            |s| s.lines[0].invocation = Some(1),
+        ];
+        assert!(partout.into_iter().all(|change| rayon(change) == i16::MAX));
+        // Un rebond, et le sous-sort parti de ceux qu'une zone atteint.
+        assert_eq!(rayon(|s| s.lines[0].rebound_within = Some(2)), 2);
+        let dans_un_sous_sort = |s: &mut SpellDef| {
+            let au_contact = poussee_au_contact(1);
+            let kind = MoveKind::Cast { at: CastAt::Target, moves: vec![au_contact.clone()] };
+            s.moves = vec![MoveDef { kind, ..au_contact }];
+        };
+        assert_eq!(rayon(dans_un_sous_sort), 2);
+    }
+
+    /// Le mieux que donnent tous les lancers permis, sur toutes les cases, et toutes les
+    /// marches d'avant chacun.
+    fn exhaustif(demande: &Value) -> f64 {
+        let d = lue(demande);
+        let table = Table::dresser(&d.requete).unwrap();
+        let (mut p, _) = table.ouvrir().unwrap();
+        p.combat.sans_fourchettes();
+        let mut reste = vec![(p.pause(), Damage::ZERO, !d.sur_place)];
+        let somme = |coups: &[Coup]| -> Damage {
+            coups.iter().filter(|c| d.ennemi.is_none_or(|e| e == c.ennemi)).map(|c| c.degats).sum()
+        };
+        let tombe = |p: &mut Partie| {
+            let (fin, ouverture) = p.finir().unwrap();
+            somme(&fin.coups) + somme(&ouverture.coups)
+        };
+        let rien = tombe(&mut p);
+        let sorts = p.combat.sorts().to_vec();
+        let mut vus: HashMap<u64, Damage> = HashMap::new();
+        let mut mieux = rien;
+        while let Some((pause, faits, marche)) = reste.pop() {
+            p.reprendre(&pause);
+            let chemins = p.marche().into_values().filter(|_| marche);
+            for chemin in chemins {
+                p.reprendre(&pause);
+                p.marcher(&chemin);
+                if vus.get(&p.empreinte()).is_none_or(|&v| v < faits) {
+                    vus.insert(p.empreinte(), faits);
+                    reste.push((p.pause(), faits, false));
+                }
+            }
+            for (def, case) in sorts.iter().flat_map(|s| table.plateau.sol().into_iter().map(move |c| (s, c))) {
+                p.reprendre(&pause);
+                if !permis(&p, def, case) {
+                    continue;
+                }
+                let faits = faits + somme(&p.lancer(&def.name.fr, case).unwrap().1.coups);
+                if vus.get(&p.empreinte()).is_none_or(|&v| v < faits) {
+                    vus.insert(p.empreinte(), faits);
+                    reste.push((p.pause(), faits, !d.sur_place));
+                }
+            }
+            p.reprendre(&pause);
+            mieux = mieux.max(faits + tombe(&mut p));
+        }
+        mieux.as_f64() - rien.as_f64()
+    }
+
+    fn total(suite: &Value) -> f64 {
+        suite["degats"].as_f64().unwrap() + suite["ensuite"].as_f64().unwrap()
+    }
+
+    fn au_mieux(demande: &Value) {
+        let (s, mieux) = (suite_de(demande, 100_000), exhaustif(demande));
+        let deck = &demande["requete"]["deck"];
+        assert!(pareils(total(&s), mieux), "{deck} : {} pour {mieux}\n{}", total(&s), s["gestes"]);
+    }
+
+    /// Sur une petite barre, la suite vaut le mieux de tout ce qui peut se jouer.
+    #[test]
+    fn une_petite_barre_se_joue_au_mieux() {
+        par_classe(2, 8, |classe, deck| {
+            let mut d = demande(classe, &[], deck, (0, 0), &[(2, 0), (3, 1)]);
+            d["sur_place"] = json!(true);
+            au_mieux(&d);
+        });
+    }
+
+    /// Une marche se choisit parmi toutes, avec l'ennemi qu'on demande.
+    #[test]
+    fn une_marche_se_choisit_au_mieux() {
+        par_classe(1, 7, |classe, deck| {
+            let mut d = demande(classe, &[], deck, (0, 0), &[(4, 0), (5, 2)]);
+            d["requete"]["ajout"] = Value::Null;
+            d["ennemi"] = if deck[0].len() % 2 == 0 { json!(1) } else { Value::Null };
+            au_mieux(&d);
+        });
+    }
+
+    /// Les barres dont le mieux passe par une case où rien ne tombe encore.
+    #[test]
+    fn les_cases_sans_coup_se_choisissent_bien() {
+        let loin = [(3, 0), (6, 3)];
+        let contact = [(1, 0), (2, 2)];
+        let file = [(2, 0), (3, 0), (4, 0)];
+        // Sur place, avec 12 PA.
+        for (classe, deck, lanceur, ennemis) in [
+            (3, &["clef_du_tresor", "remblai"][..], (-3, -2), &loin[..]),
+            (2, &["serres_du_vautour"], (-3, -2), &loin),
+            (6, &["bond_du_felin", "jass"], (0, 0), &file),
+            (21, &["pyrolyse", "discorde"], (0, 0), &file),
+            (12, &["paume_explosive", "karcham"], (0, 0), &contact),
+            (12, &["propulsion", "karcham"], (0, 0), &contact),
+            (4, &["arnaque", "peur"], (0, 0), &contact),
+        ] {
+            let mut d = demande(classe, &[], deck, lanceur, ennemis);
+            d["sur_place"] = json!(true);
+            au_mieux(&d);
+        }
+        // En marchant, avec 7 PA.
+        for (classe, deck, lanceur, ennemis) in [
+            (8, &["agitation", "ferveur"][..], (-3, -2), &loin[..]),
+            (2, &["tourbillon", "martinet"], (-3, -2), &[(5, 2), (6, 3)]),
+            (4, &["fourberie", "perquisition"], (0, 0), &file),
+            (20, &["octave", "pluie_d_airain"], (0, 0), &file),
+        ] {
+            let mut d = demande(classe, &[], deck, lanceur, ennemis);
+            d["requete"]["ajout"] = Value::Null;
+            au_mieux(&d);
+        }
+    }
+
+    /// Ce qui suit les pas du lanceur, et ce que les objets portés font à ce qui est au
+    /// contact.
+    #[test]
+    fn les_pas_et_les_objets_comptent() {
+        for (classe, objets, deck) in [
+            (8, &[][..], &["zenith"][..]),
+            (3, &[], &["tourbiere"]),
+            (9, &[MENALT], &["fleche_de_recul"]),
+            (8, &[SYLVESTRE], &["pression"]),
+            (8, &[BOTTES], &["bond", "pression"]),
+            (8, &[CROCOBUR], &["bond"]),
+        ] {
+            let mut d = demande(classe, objets, deck, (0, 0), &[(3, 1), (4, 1), (0, 4)]);
+            d["requete"]["ajout"] = Value::Null;
+            au_mieux(&d);
+        }
+        // Où poser l'ennemi porté pour que l'objet le frappe encore, sans marcher.
+        for deck in [["paume_explosive", "karcham"], ["souffle_alcoolise", "chamrak"]] {
+            let mut d = demande(12, &[CROCOBUR], &deck, (0, 0), &[(1, 0), (2, 2)]);
+            d["sur_place"] = json!(true);
+            au_mieux(&d);
+        }
+        // Un ennemi, puis venir frapper plus fort l'autre : au contact, ou dans l'aura.
+        let mut au_contact = demande(9, &[], &["fleche_boomerang"], (0, 0), &[(0, -1), (0, 4)]);
+        au_contact["requete"]["ajout"] = json!({ "stat": "melee", "montant": 50 });
+        let mut dans_l_aura = demande(21, &[], &["zephyr"], (0, 0), &[(0, -2), (0, 5)]);
+        dans_l_aura["requete"]["lignee"] = json!(11);
+        for d in [au_contact, dans_l_aura] {
+            au_mieux(&d);
+            let s = suite_de(&d, 100);
+            let marche = s["gestes"].as_array().unwrap().iter().position(|g| g["geste"] == "marcher");
+            assert!(marche.is_some_and(|k| k > 0), "{}", s["gestes"]);
+        }
+        // Tirer de loin, puis venir au contact.
+        for objet in [BOTTES, CROCOBUR] {
+            let d = demande(9, &[objet], &["fleche_punitive"], (0, 0), &[(4, 0), (5, 0)]);
+            au_mieux(&d);
+            assert_eq!(suite_de(&d, 100)["gestes"].as_array().unwrap().last().unwrap()["geste"], "marcher");
+        }
+    }
+}

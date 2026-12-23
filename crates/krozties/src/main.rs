@@ -109,6 +109,14 @@ async fn combat_joue(demande: combat::DemandeDeCombat) -> Sortie {
         .map_err(|e| format!("le calcul n'a pas pu aller au bout : {e}"))?
 }
 
+/// Ce que le lanceur a de mieux à jouer dans ce combat, hors du fil de l'interface.
+#[tauri::command]
+async fn suite_du_combat(demande: combat::DemandeDeSuite) -> Sortie {
+    tauri::async_runtime::spawn_blocking(move || combat::suite_json(&demande))
+        .await
+        .map_err(|e| format!("le calcul n'a pas pu aller au bout : {e}"))?
+}
+
 #[tauri::command]
 fn cartes_de_boss() -> Sortie {
     Ok(cartes::cartes_json())
@@ -412,6 +420,7 @@ fn main() {
             conseil_par_tour,
             reprise_du_combat,
             combat_joue,
+            suite_du_combat,
             cartes_de_boss,
             beta_en_cours,
             regler_la_donnee,

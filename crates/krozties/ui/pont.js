@@ -22,6 +22,7 @@ const ROUTES = {
   conseil: { commande: 'conseil_par_tour', chemin: '/api/conseil', argument: 'demande' },
   reprise: { commande: 'reprise_du_combat', chemin: '/api/reprise', argument: 'demande' },
   combat: { commande: 'combat_joue', chemin: '/api/combat', argument: 'demande' },
+  suite: { commande: 'suite_du_combat', chemin: '/api/suite', argument: 'demande' },
   cartes: { commande: 'cartes_de_boss', chemin: '/api/cartes', methode: 'GET' },
   beta: { commande: 'beta_en_cours', chemin: '/api/beta', methode: 'GET' },
   /// Toute l'application passe à la donnée de la bêta (`{ beta: true }`), ou en

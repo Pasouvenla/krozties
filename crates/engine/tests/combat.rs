@@ -1,11 +1,16 @@
 //! Le combat joué geste par geste contre la rotation : mêmes sorts, même
 //! ennemi, mêmes dégâts, tour par tour.
 
+use std::collections::hash_map::{Entry, HashMap};
+use std::hash::{BuildHasher, Hasher};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
-use dofus_engine::combat::{Butee, Combat, Coup, Ennemi, Origine, Refus};
+use dofus_engine::combat::{Atteinte, Butee, Combat, Coup, Ennemi, Origine, Refus};
 use dofus_engine::*;
 use dofus_grid::tir::{tir, Contraintes};
-use dofus_ruleset::{snapshot::Snapshot, Aim, Ruleset, SpellDef};
+use dofus_ruleset::{snapshot::Snapshot, Aim, Effect, Ruleset, SpellDef, StateTrigger};
+use serde_json::json;
 
 const CLASSES: &[(&str, u32)] = &[
     ("feca", 1),
@@ -166,7 +171,7 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
     for (classe, breed) in CLASSES {
         let rs = regles(classe, *breed);
         let ou = place(&rs);
-        let regle = |placement| Scenario { reach: ou.portee, ..scenario(3, placement) };
+        let regle = |placement| Scenario { reach: ou.portee, pm_depenses: 1, ..scenario(3, placement) };
         let ids: Vec<String> = rs.spells.iter().map(|s| s.id.clone()).collect();
         for paquet in ids.chunks(9) {
             let deck = paquet.to_vec();
@@ -191,6 +196,7 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
                 Combat::new(&rs, build(deck), regle(None), ou.lanceur, vec![ennemi(Case::new(0, 0))]).unwrap();
             for tour in &solution.turns {
                 let ouverture = combat.debut_de_tour().unwrap();
+                combat.compter_les_pm(3, 1);
                 let recu: i64 = ouverture.iter().map(|c| c.degats.0).sum();
                 if recu != tour.opening_damage.0 {
                     ecarts.push(format!(
@@ -324,6 +330,232 @@ fn sur(coups: &[Coup], ennemi: usize) -> (i64, i64) {
 
 fn porte(c: &Combat, compteur: &str) -> u8 {
     c.du_lanceur().iter().find(|p| p.id == compteur).map_or(0, |p| p.valeur)
+}
+
+/// Un tirage, toujours le même.
+struct Hasard(u64);
+
+impl Hasard {
+    fn tirer(&mut self, parmi: usize) -> usize {
+        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 33) as usize % parmi
+    }
+}
+
+/// Les sorts de chaque classe par paquets, contre trois ennemis : des gestes au hasard, et
+/// un témoin après chacun. Il voit le combat, un autre au même tour où rien ne s'est
+/// lancé, et où viser chaque sort. Le tout avec, puis sans les états qui répondent aux
+/// coups.
+fn au_hasard<T>(gestes: usize, temoin: impl Fn() -> T + Sync)
+where
+    T: FnMut(&str, &mut Combat, &mut Combat, &[Vec<Case>]),
+{
+    let temoin = &temoin;
+    std::thread::scope(|s| {
+        for ((classe, breed), repond) in CLASSES.iter().flat_map(|c| [(c, true), (c, false)]) {
+            s.spawn(move || {
+                let mut rs = regles(classe, *breed);
+                if !repond {
+                    for r in &mut rs.resources {
+                        r.while_present.retain(|w| matches!(w.trigger, StateTrigger::TurnStart));
+                    }
+                }
+                let ou = place(&rs);
+                let ids: Vec<&str> = rs.spells.iter().map(|s| s.id.as_str()).collect();
+                let mut hasard = Hasard(u64::from(*breed));
+                for deck in ids.chunks(9) {
+                    let ouvrir = || {
+                        let riche = Build { base_ap: 20, ..build(vec![]) };
+                        combat(&rs, deck, riche, scenario(3, None), ou.lanceur, &ou.ennemis)
+                    };
+                    let (mut c, mut neuf, mut voir) = (ouvrir(), ouvrir(), temoin());
+                    let mut ouvertures = vec![neuf.moment()];
+                    let sorts: Vec<SpellDef> = c.sorts().to_vec();
+                    let cases: Vec<Vec<Case>> = sorts
+                        .iter()
+                        .map(|s| {
+                            let mieux = visee(s, ou.lanceur);
+                            if s.on_self { vec![mieux] } else { vec![mieux, ou.ennemis[1], ou.ennemis[2]] }
+                        })
+                        .collect();
+                    for _ in 0..gestes {
+                        let i = hasard.tirer(sorts.len() + 1);
+                        if i == sorts.len() {
+                            tour_suivant(&mut c);
+                            neuf.revenir(&ouvertures[ouvertures.len() - 1]);
+                            tour_suivant(&mut neuf);
+                            ouvertures.push(neuf.moment());
+                        } else {
+                            let case = cases[i][hasard.tirer(cases[i].len())];
+                            let _ = c.lancer(&sorts[i].name.fr, case, &[]);
+                        }
+                        let (du_tour, depenses) = (hasard.tirer(6) as u8, hasard.tirer(4) as u8);
+                        c.compter_les_pm(du_tour, depenses);
+                        neuf.revenir(&ouvertures[ouvertures.len() - 1]);
+                        neuf.compter_les_pm(du_tour, depenses);
+                        voir(classe, &mut c, &mut neuf, &cases);
+                    }
+                }
+            });
+        }
+    });
+}
+
+/// Chaque sort sur chacune de ses cases.
+fn partout(cases: &[Vec<Case>]) -> impl Iterator<Item = (usize, Case)> + '_ {
+    cases.iter().enumerate().flat_map(|(i, c)| c.iter().map(move |c| (i, *c)))
+}
+
+/// Où un sort de la liste frapperait, et ce qu'il y lirait.
+fn lu(c: &Combat, i: usize, case: Case) -> (Atteinte, u64) {
+    let atteinte = c.atteinte(i, case);
+    let mut h = StateHash.build_hasher();
+    c.lus(i, atteinte.lignes.iter().flatten().map(|(e, _)| *e).chain(atteinte.vise), &mut h);
+    (atteinte, h.finish())
+}
+
+/// Un état ou un geste qui change les dégâts d'un sort se voit dans ce qu'il lit.
+#[test]
+fn les_degats_ne_suivent_que_ce_qui_se_lit() {
+    let (relus, compares) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let coups = |c: &Combat, i: usize, case: Case| {
+        c.estimer(i, case, &[Butee { ennemi: 0, cases: 1, rang: 0 }]).unwrap()
+    };
+    let pareils = |classe: &str, a: &Combat, b: &Combat, cases: &[Vec<Case>]| {
+        for (i, case) in partout(cases) {
+            if lu(a, i, case) == lu(b, i, case) {
+                assert_eq!(coups(a, i, case), coups(b, i, case), "{classe}, {}", a.sorts()[i].name.fr);
+                compares.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    };
+    au_hasard(40, || {
+        let mut connus = HashMap::new();
+        let (relus, pareils) = (&relus, &pareils);
+        move |classe, c, neuf, cases| {
+            for (i, case) in partout(cases) {
+                let ici = coups(c, i, case);
+                match connus.entry((i, case, lu(c, i, case).1, c.aura())) {
+                    Entry::Vacant(neuf) => drop(neuf.insert(ici)),
+                    Entry::Occupied(deja) => {
+                        assert_eq!(*deja.get(), ici, "{classe}, {}", c.sorts()[i].name.fr);
+                        relus.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            }
+            // Mêmes compteurs que là où rien ne s'est lancé, puis tous sauf un.
+            let retour = c.moment();
+            let portes: Vec<_> = c.du_lanceur().into_iter().chain(c.de_l_ennemi(0)).collect();
+            for p in &portes {
+                c.donner(&p.id, p.valeur);
+                neuf.donner(&p.id, p.valeur);
+            }
+            pareils(classe, c, neuf, cases);
+            for p in &portes {
+                for autre in [0, 1, u8::MAX] {
+                    neuf.donner(&p.id, autre);
+                    pareils(classe, c, neuf, cases);
+                }
+                neuf.donner(&p.id, p.valeur);
+            }
+            c.revenir(&retour);
+        }
+    });
+    let (relus, compares) = (relus.into_inner(), compares.into_inner());
+    assert!(relus > 10_000 && compares > 200_000, "{relus} relus, {compares} comparés");
+}
+
+/// Ce qu'un sort annonce avant de partir, combien de fois et à quel prix, est ce que le
+/// lancer dira.
+#[test]
+fn ce_qui_reste_a_lancer_est_ce_qui_part() {
+    au_hasard(60, || |classe: &str, c: &mut Combat, _: &mut Combat, cases: &[Vec<Case>]| {
+        let sorts = c.sorts();
+        let couts: Vec<u8> = sorts.iter().map(|s| c.cout(&s.name.fr).unwrap()).collect();
+        assert_eq!(c.couts(), couts, "{classe}");
+        for (i, case) in partout(cases) {
+            let nom = &sorts[i].name.fr;
+            let a = c.atteinte(i, case);
+            let (reste, permis) = (c.restants(i, a.vise, a.pilote), c.permis(nom, case));
+            let tient = match (reste, &permis) {
+                (Some((fois, prevu)), Ok(cout) | Err(Refus::Pa { cout, .. })) => fois > 0 && prevu == *cout,
+                (_, Err(Refus::CaseOccupee | Refus::SansCible)) => true,
+                (None, Err(r)) => !matches!(r, Refus::Pa { .. } | Refus::Regles(_)),
+                _ => false,
+            };
+            assert!(tient, "{classe}, {nom} : {reste:?} contre {permis:?}");
+        }
+    });
+}
+
+/// Un sort qui frappe part autant de fois qu'annoncé, et pas plus que ses limites, sauf
+/// quand ses propres lancers changent ce qu'il demande. Les PA ne comptent pas.
+#[test]
+fn un_sort_part_autant_de_fois_qu_annonce() {
+    let mut vus = 0;
+    for (classe, breed) in CLASSES {
+        let rs = regles(classe, *breed);
+        let ou = place(&rs);
+        let differe = |s: &SpellDef| s.effects.iter().any(|e| matches!(e, Effect::Schedule { .. }));
+        for s in rs.spells.iter().filter(|s| !s.lines.is_empty() || differe(s)) {
+            let riche = Build { base_ap: 200, ..build(vec![]) };
+            let mut c = combat(&rs, &[&s.id], riche, scenario(1, None), ou.lanceur, &ou.ennemis);
+            let depart = c.moment();
+            for (i, mode) in c.sorts().to_vec().iter().enumerate() {
+                c.revenir(&depart);
+                let case = visee(mode, ou.lanceur);
+                let a = c.atteinte(i, case);
+                let annonce = c.restants(i, a.vise, a.pilote).map_or(0, |(fois, _)| fois);
+                let mut faits = 0;
+                let fin = loop {
+                    match c.lancer(&mode.name.fr, case, &[]) {
+                        Ok(_) => faits += 1,
+                        Err(r) => break r,
+                    }
+                };
+                // Sur une case vide, aucune cible ne compte ses lancers.
+                let par_cible = mode.casts_per_target.filter(|_| a.vise.is_some() || mode.on_self);
+                let limite = par_cible.unwrap_or(u8::MAX).min(mode.casts_per_turn);
+                let plus = mode.extra_casts.is_some();
+                assert!(faits <= limite || plus, "{classe}, {} : {faits} lancers sur {limite}", mode.name.fr);
+                if !matches!(fin, Refus::Condition | Refus::CaseOccupee) {
+                    assert_eq!(annonce, faits, "{classe}, {} : {fin:?}", mode.name.fr);
+                    vus += 1;
+                }
+            }
+        }
+    }
+    assert!(vus > 400, "{vus} sorts seulement");
+}
+
+/// Depuis une même place, deux cases à la même atteinte se valent, frappes différées
+/// comprises.
+#[test]
+fn deux_cases_a_la_meme_atteinte_se_valent() {
+    let mut vus = 0;
+    for (classe, breed) in CLASSES {
+        let rs = regles(classe, *breed);
+        let ou = place(&rs);
+        let differe = |s: &&SpellDef| s.effects.iter().any(|e| matches!(e, Effect::Schedule { .. }));
+        for s in rs.spells.iter().filter(differe) {
+            let mut c = combat(&rs, &[&s.id], build(vec![]), scenario(4, None), ou.lanceur, &ou.ennemis);
+            let depart = c.moment();
+            let mut connues: Vec<(Atteinte, Vec<Coup>)> = Vec::new();
+            for case in (-5..=5).flat_map(|x| (-5..=5).map(move |y| Case::new(x, y))) {
+                c.revenir(&depart);
+                let atteinte = c.atteinte(0, case);
+                let Ok(bilan) = c.lancer(&s.id, case, &[]) else { continue };
+                let ensuite = (0..3).flat_map(|_| tour_suivant(&mut c));
+                let coups: Vec<Coup> = bilan.coups.into_iter().chain(ensuite).collect();
+                match connues.iter().find(|(a, _)| *a == atteinte) {
+                    Some((_, deja)) => assert_eq!(*deja, coups, "{classe}, {}, {case:?}", s.id),
+                    None => connues.push((atteinte, coups)),
+                }
+            }
+            vus += usize::from(connues.len() > 1);
+        }
+    }
+    assert!(vus > 5, "{vus} frappes différées");
 }
 
 /// Le bonus de la Distillation compte les poisons qui ont frappé depuis le lancer
@@ -591,7 +823,7 @@ fn une_poussee_sans_sort_consomme_ce_qu_une_poussee_consomme() {
 fn un_compteur_donne_compte_dans_les_degats() {
     let mut rs = regles("iop", 8);
     rs.resources.push(
-        serde_json::from_value(serde_json::json!({
+        serde_json::from_value(json!({
             "id": "pas", "scope": "caster", "max": 12, "default": 0,
             "modifies_damage": [{ "kind": "characteristic", "amount": 8 }],
         }))
@@ -616,22 +848,81 @@ fn un_compteur_donne_compte_dans_les_degats() {
     assert_eq!(coup(48, 0, 1), coup(0, 6, 1), "gardé au tour suivant");
 }
 
-/// Une ligne « selon les PM restants » suit ceux du tour, et un moment les rend.
+/// Une ligne « selon les PM restants » ou « pour chaque PM utilisé » suit ceux du tour,
+/// sans qu'aucun état les lise, et un moment les rend.
 #[test]
 fn les_pm_du_tour_comptent_dans_les_degats() {
-    let rs = regles("iop", 8);
     let cible = Case::new(1, 0);
-    let mut c = combat(&rs, &["zenith"], build(vec![]), scenario(1, None), Case::new(0, 0), &[cible]);
-    let depart = c.moment();
-    let mut zenith = |du_tour: u8, depenses: u8| {
-        c.revenir(&depart);
-        c.compter_les_pm(du_tour, depenses);
-        let ici = c.moment();
-        c.compter_les_pm(1, 0);
-        c.revenir(&ici);
-        sur(&c.lancer("zenith", cible, &[]).unwrap().coups, 0)
+    let joue = |classe: &str, breed: u32, sort: &str, pm: &[(u8, u8)]| -> Vec<(i64, i64)> {
+        let mut rs = regles(classe, breed);
+        for r in &mut rs.resources {
+            r.modifies_damage.clear();
+        }
+        let mut c = combat(&rs, &[sort], build(vec![]), scenario(1, None), Case::new(0, 0), &[cible]);
+        let depart = c.moment();
+        let mut coup = |&(du_tour, depenses): &(u8, u8)| {
+            c.revenir(&depart);
+            c.compter_les_pm(du_tour, depenses);
+            let ici = c.moment();
+            c.compter_les_pm(1, 0);
+            c.revenir(&ici);
+            sur(&c.lancer(sort, cible, &[]).unwrap().coups, 0)
+        };
+        pm.iter().map(&mut coup).collect()
     };
-    let (tous, la_moitie, un_tiers, aucun) = (zenith(3, 0), zenith(4, 2), zenith(3, 2), zenith(3, 3));
-    assert_eq!((zenith(6, 0), zenith(6, 3), zenith(6, 4)), (tous, la_moitie, un_tiers));
-    assert!(aucun < un_tiers && un_tiers < la_moitie && la_moitie < tous);
+    let zenith = joue("iop", 8, "zenith", &[(3, 3), (3, 2), (4, 2), (3, 0), (6, 4), (6, 3), (6, 0)]);
+    assert!(zenith[..4].windows(2).all(|p| p[0] < p[1]), "{zenith:?}");
+    assert_eq!(zenith[1..4], zenith[4..], "la part des PM restants, pas leur nombre");
+    let tourbiere = joue("enutrof", 3, "tourbiere", &[(3, 0), (3, 1), (3, 3)]);
+    assert!(tourbiere.windows(2).all(|p| p[0] < p[1]), "{tourbiere:?}");
+}
+
+/// Un gain fait avant de frapper compte dans les dégâts : ce qu'il demande se lit, et ce
+/// que le tour en a déjà donné.
+#[test]
+fn ce_que_demande_un_gain_se_lit() {
+    let sort = "pression";
+    let cible = Case::new(1, 0);
+    let deux = json!({ "kind": "all", "all": [
+        { "kind": "caster_has", "resource": "premier" },
+        { "kind": "caster_has", "resource": "second" },
+    ] });
+    let aucun = json!({ "kind": "none_of", "none_of": ["interdit", "autre"] });
+    for (requires, par_tour, retires) in [
+        (deux, true, [("premier", 0), ("second", 0), ("elan", 0)]),
+        (aucun, false, [("interdit", 1), ("autre", 1), ("elan", 0)]),
+    ] {
+        let mut rs = regles("iop", 8);
+        for id in ["premier", "second", "interdit", "autre", "elan"] {
+            let mut r = json!({ "id": id, "scope": "caster", "max": 1, "default": 0 });
+            if id == "elan" {
+                r["modifies_damage"] = json!([{ "kind": "characteristic", "amount": 100 }]);
+                r["gain_once_per_turn"] = par_tour.into();
+            }
+            rs.resources.push(serde_json::from_value(r).unwrap());
+        }
+        let mut gain = json!({ "effect": "gain", "resource": "elan", "requires": requires });
+        if !par_tour {
+            gain["budget"] = "elans".into();
+        }
+        let def = rs.spells.iter_mut().find(|s| s.id == sort).unwrap();
+        def.effects.insert(0, serde_json::from_value(gain).unwrap());
+        let regle = Scenario { budgets: vec![("elans".into(), 1)], ..scenario(1, None) };
+        let mut c = combat(&rs, &[sort], build(vec![]), regle, Case::new(0, 0), &[cible]);
+        c.donner("premier", 1);
+        c.donner("second", 1);
+        let lire = |c: &Combat| (lu(c, 0, cible).1, c.estimer(0, cible, &[]).unwrap());
+        let depart = c.moment();
+        let avec = lire(&c);
+        for (compteur, valeur) in retires {
+            c.revenir(&depart);
+            if compteur == "elan" {
+                c.lancer(sort, cible, &[]).unwrap();
+            }
+            c.donner(compteur, valeur);
+            let sans = lire(&c);
+            assert!(sur(&sans.1, 0) < sur(&avec.1, 0), "{compteur}");
+            assert_ne!(sans.0, avec.0, "{compteur}");
+        }
+    }
 }

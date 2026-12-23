@@ -10,6 +10,7 @@
 //! se tient et ce qu'une poussée rencontre.
 
 use std::cell::RefCell;
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use dofus_ruleset::{RequiresAt, Scope};
@@ -55,7 +56,7 @@ pub struct Coup {
 /// Une poussée d'un lancer qui bute, pour un ennemi qui en prend les dommages : les
 /// cases que l'obstacle retire, et sa place, 0 s'il est poussé, puis 1, 2, 3 dans la
 /// file percutée.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Butee {
     pub ennemi: usize,
     pub cases: i32,
@@ -73,6 +74,19 @@ pub struct Bilan {
     /// Les ennemis atteints, du plus proche de l'impact au plus lointain.
     pub touches: Vec<usize>,
     pub coups: Vec<Coup>,
+}
+
+/// Qui un lancer atteindrait. Depuis une même place, deux cases au même résultat se
+/// valent, à ce que le sort déplace près.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Atteinte {
+    /// L'ennemi sur la case visée.
+    pub vise: Option<usize>,
+    /// Le plus proche de l'impact, sur qui se lit la part du lanceur.
+    pub pilote: Option<usize>,
+    /// Ligne par ligne, puis frappe différée par frappe différée : les ennemis, et le
+    /// taux auquel elle les prend.
+    pub lignes: Vec<Vec<(usize, u32)>>,
 }
 
 /// Pourquoi un geste ne se fait pas.
@@ -151,7 +165,7 @@ struct Charge {
 }
 
 /// Une frappe différée posée au sol.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Hash)]
 struct AuSol {
     charge: usize,
     lanceur: Case,
@@ -161,7 +175,7 @@ struct AuSol {
 }
 
 /// Ce qu'un ennemi porte, avec la part du lanceur, la même chez tous.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Hash)]
 struct Suivi {
     /// L'état au début du tour, ce qu'il apporte fait.
     etat: State,
@@ -172,7 +186,7 @@ struct Suivi {
 
 /// Un bonus au lanceur par ennemi touché : il garde le nombre d'ennemis du lancer
 /// qui l'a donné.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Hash)]
 struct ParEnnemiTouche {
     compteur: usize,
     plafond: u8,
@@ -181,7 +195,7 @@ struct ParEnnemiTouche {
 
 /// Un bonus par ennemi au-delà du premier que compte un état : ce ne sont pas les
 /// ennemis du lancer, mais ceux que cet état a frappés depuis le précédent.
-#[derive(Clone)]
+#[derive(Clone, Hash)]
 struct ParFrappe {
     /// Le compteur du lanceur qui ouvre le bonus.
     compteur: usize,
@@ -206,11 +220,17 @@ pub struct Combat<'r> {
     /// Les compteurs qui comptent des ennemis : un par ennemi qui le porte.
     denombre: u32,
     /// Quels compteurs disent quels états du jeu, sur le lanceur et sur un ennemi.
-    etats_du_lanceur: HashMap<u32, Vec<Porteur>>,
-    etats_d_un_ennemi: HashMap<u32, Vec<Porteur>>,
+    etats_du_lanceur: Map<u32, Vec<Porteur>>,
+    etats_d_un_ennemi: Map<u32, Vec<Porteur>>,
     par_ennemi: Vec<ParEnnemiTouche>,
     par_frappe: Vec<ParFrappe>,
-    moteurs: RefCell<HashMap<CleDeMoteur, Rc<Engine>>>,
+    /// Les compteurs dont dépendent les dégâts de chaque sort.
+    lus: Vec<Vec<usize>>,
+    /// Des dégâts suivent-ils les PM du tour ?
+    lit_les_pm: bool,
+    /// Un lancer peut-il faire frapper un état, ou une charge en attente ?
+    repond: bool,
+    moteurs: RefCell<Map<CleDeMoteur, Rc<Engine>>>,
     /// Le tour en cours, ou celui qui va s'ouvrir, à partir de zéro.
     tour: u8,
     ouvert: bool,
@@ -227,6 +247,8 @@ pub struct Combat<'r> {
     aura_partout: bool,
     /// L'ennemi qui porte l'aura jusqu'au tour suivant.
     aura_sur: Option<usize>,
+    /// Les fourchettes ne se calculent pas : voir [`Combat::sans_fourchettes`].
+    attendu_seul: bool,
 }
 
 /// Tout ce qu'un geste change, pour y revenir : voir [`Combat::moment`].
@@ -349,6 +371,7 @@ impl<'r> Combat<'r> {
             })
             .collect();
         let mut combat = Combat {
+            lit_les_pm: lisent_les_pm(regles, &sorts),
             regles,
             build,
             scenario,
@@ -360,7 +383,9 @@ impl<'r> Combat<'r> {
             etats_d_un_ennemi: porteurs_d_etats(regles, Scope::Target),
             par_ennemi,
             par_frappe,
-            moteurs: RefCell::new(HashMap::new()),
+            lus: Vec::new(),
+            repond: false,
+            moteurs: RefCell::default(),
             tour: 0,
             ouvert: false,
             lanceur,
@@ -372,11 +397,15 @@ impl<'r> Combat<'r> {
             au_sol: Vec::new(),
             aura_partout: false,
             aura_sur: None,
+            attendu_seul: false,
         };
         let moteur = combat.moteur(1, Reach::Ranged)?;
         debug_assert_eq!(moteur.spells.len(), combat.sorts.len());
         debug_assert!(moteur.spells.iter().zip(&combat.sorts).all(|(s, def)| s.effects.len() == def.effects.len()));
         debug_assert_eq!(moteur.schedules.len(), combat.charges.len());
+        combat.lus = moteur.spells.iter().map(|s| compteurs_lus(s, regles)).collect();
+        combat.repond = moteur.state_triggers.iter().any(|t| t.kind != TriggerKind::TurnStart)
+            || moteur.schedules.iter().any(|s| !s.acceleration.is_empty());
         let etat = moteur.initial_state();
         combat.suivis = vec![
             Suivi {
@@ -393,18 +422,19 @@ impl<'r> Combat<'r> {
     /// par ennemi touché en dépend, comme la mêlée et les PM déjà dépensés.
     fn moteur(&self, touches: usize, portee: Reach) -> Result<Rc<Engine>, EngineError> {
         let touches = u8::try_from(touches).unwrap_or(u8::MAX).max(1);
-        let cle = (touches, portee == Reach::Melee, self.pm_du_tour, self.pm_depenses);
+        let (pm_du_tour, pm_depenses) = if self.lit_les_pm { (self.pm_du_tour, self.pm_depenses) } else { (0, 0) };
+        let cle = (touches, portee == Reach::Melee, pm_du_tour, pm_depenses);
         if let Some(m) = self.moteurs.borrow().get(&cle) {
             return Ok(Rc::clone(m));
         }
         let mut moteur = Engine::new(
             self.regles,
-            Build { base_mp: self.pm_du_tour, ..self.build.clone() },
+            Build { base_mp: pm_du_tour, ..self.build.clone() },
             Scenario {
                 targets: touches,
                 etalement: 0,
                 placement: None,
-                pm_depenses: self.pm_depenses,
+                pm_depenses,
                 reach: portee,
                 dominance: false,
                 prune_spells: false,
@@ -483,6 +513,23 @@ impl<'r> Combat<'r> {
         self.aura_sur = *aura_sur;
     }
 
+    /// Tout ce que garde [`Combat::moment`] : deux instants d'un même combat à la même
+    /// empreinte se jouent pareil.
+    pub fn empreinte(&self, h: &mut impl Hasher) {
+        (&self.par_ennemi, &self.par_frappe, self.tour, self.ouvert).hash(h);
+        (self.lanceur, self.emmene, self.pm_du_tour, self.pm_depenses).hash(h);
+        for e in &self.ennemis {
+            (e.case, e.present).hash(h);
+        }
+        (&self.suivis, &self.au_sol, self.aura_partout, self.aura_sur).hash(h);
+    }
+
+    /// Ne compte plus que l'espérance de chaque coup, sans ses jets extrêmes : ce qu'il
+    /// faut à une recherche.
+    pub fn sans_fourchettes(&mut self) {
+        self.attendu_seul = true;
+    }
+
     fn impair(&self) -> bool {
         if self.tour % 2 == 0 {
             self.scenario.starting_turn_is_odd
@@ -520,6 +567,11 @@ impl<'r> Combat<'r> {
     pub fn compter_les_pm(&mut self, du_tour: u8, depenses: u8) {
         self.pm_du_tour = du_tour;
         self.pm_depenses = depenses;
+    }
+
+    /// Des dégâts suivent-ils ces PM ?
+    pub fn lit_les_pm(&self) -> bool {
+        self.lit_les_pm
     }
 
     pub fn lanceur(&self) -> Case {
@@ -666,6 +718,13 @@ impl<'r> Combat<'r> {
             .ok_or(Refus::SortInconnu)
     }
 
+    /// Ce que coûte chaque sort en ce moment, qu'il puisse partir ou non.
+    pub fn couts(&self) -> Vec<u8> {
+        let Ok(moteur) = self.moteur(1, Reach::Ranged) else { return Vec::new() };
+        let res = &self.suivis[self.personne()].noeud.res;
+        moteur.spells.iter().map(|s| moteur.cost_of(s, res)).collect()
+    }
+
     /// Ce que coûte ce sort en ce moment, qu'il puisse partir ou non.
     pub fn cout(&self, sort: &str) -> Result<u8, Refus> {
         let i = self.indice(sort)?;
@@ -682,20 +741,81 @@ impl<'r> Combat<'r> {
         self.cout_permis(&moteur, i, &lancer)
     }
 
+    /// Qui ce sort, par son rang, atteindrait sur cette case, qu'il puisse partir ou non.
+    /// Ne dépend que des places, de l'aura et de [`Combat::denombres`].
+    pub fn atteinte(&self, i: usize, visee: Case) -> Atteinte {
+        let def = &self.sorts[i];
+        let Visee { mut lignes, vise, pilote, .. } = self.viser(i, visee);
+        for e in &def.effects {
+            if let Effect::Schedule { payload, .. } = e {
+                lignes.extend(self.atteintes(payload, self.lanceur, visee, def.on_self, None));
+            }
+        }
+        Atteinte { vise, pilote: Some(pilote).filter(|&e| e != self.personne()), lignes }
+    }
+
+    /// Ce que porte chaque ennemi parmi les états qu'une ligne dénombre : elle frappe
+    /// chacun de ceux qui en portent un.
+    pub fn denombres(&self) -> impl Iterator<Item = u32> + '_ {
+        let suivis = &self.suivis[..self.ennemis.len()];
+        suivis.iter().map(|s| {
+            let porte = |r: &usize| self.denombre & self.a_la_cible & (1 << r) != 0 && s.noeud.res[*r] > 0;
+            (0..self.regles.resources.len()).filter(porte).fold(0, |m, r| m | 1 << r)
+        })
+    }
+
+    /// Combien de fois ce sort, par son rang, peut encore partir ce tour en visant cet
+    /// ennemi, ou aucun, et ce qu'il coûte ; `None` si ses états ou ses limites le
+    /// retiennent. Ni la place ni les PA ne comptent.
+    pub fn restants(&self, i: usize, vise: Option<usize>, pilote: Option<usize>) -> Option<(u8, u8)> {
+        let compte_pour = if self.sorts[i].on_self { Some(self.personne()) } else { vise };
+        let pilote = pilote.unwrap_or(self.personne());
+        // Une condition peut ne valoir qu'à distance.
+        let moteur = self.moteur(1, self.portee_de(pilote)).ok()?;
+        let reste = self.lancers_restants(&moteur, i, compte_pour, pilote).ok()?;
+        Some((reste, moteur.cost_of(&moteur.spells[i], &self.suivis[pilote].noeud.res)))
+    }
+
+    /// Les coups de ce sort, par son rang, s'il partait maintenant sur cette case, qu'il
+    /// puisse partir ou non.
+    pub fn estimer(&self, i: usize, visee: Case, butees: &[Butee]) -> Result<Vec<Coup>, Refus> {
+        let mut lancer = self.viser(i, visee);
+        lancer.pousser(butees);
+        let moteur = self.moteur(self.ennemis_comptes(i, &lancer), self.portee_de(lancer.pilote))?;
+        Ok(self.essayer(&moteur, i, &lancer, visee, butees, 0)?.coups)
+    }
+
+    /// Ce dont dépend l'estimation de ce sort sur ces ennemis, les places mises à part.
+    pub fn lus(&self, i: usize, touches: impl Iterator<Item = usize>, h: &mut impl Hasher) {
+        (self.tour, &self.par_ennemi, &self.par_frappe).hash(h);
+        if self.lit_les_pm {
+            (self.pm_du_tour, self.pm_depenses).hash(h);
+        }
+        if self.repond {
+            for n in self.suivis.iter().map(|s| &s.noeud) {
+                (n.res, n.gain_proc, n.budget_used, n.state_proc, n.pending).hash(h);
+            }
+            return;
+        }
+        // La part du lanceur est la même chez chacun.
+        for e in touches {
+            let n = &self.suivis[e].noeud;
+            (n.gain_proc, n.budget_used).hash(h);
+            for &r in &self.lus[i] {
+                h.write_u8(n.res[r]);
+            }
+        }
+    }
+
     /// Lance un sort du deck, nommé avec son mode ou par son identifiant, sur une
     /// case. `butees` : les poussées de ce lancer qu'un obstacle arrête.
     pub fn lancer(&mut self, sort: &str, visee: Case, butees: &[Butee]) -> Result<Bilan, Refus> {
         let i = self.indice(sort)?;
         let mut lancer = self.viser(i, visee);
-        for b in butees {
-            if !lancer.touches.contains(&b.ennemi) {
-                lancer.touches.push(b.ennemi);
-            }
-        }
+        lancer.pousser(butees);
         let combien = self.ennemis_comptes(i, &lancer);
         let moteur = self.moteur(combien, self.portee_de(lancer.pilote))?;
         let cout = self.cout_permis(&moteur, i, &lancer)?;
-        let impair = self.impair();
         for p in &mut self.par_ennemi {
             let donne = |e: &Eff| matches!(e, Eff::Gain { resource, .. } if *resource == p.compteur);
             if moteur.spells[i].effects.iter().any(donne) {
@@ -703,21 +823,7 @@ impl<'r> Combat<'r> {
             }
         }
 
-        let mut coups = Vec::new();
-        let mut apres: Vec<(usize, Node)> = Vec::new();
-        let mut posees = Vec::new();
-        let atteints = if lancer.touches.is_empty() { vec![self.personne()] } else { lancer.touches.clone() };
-        for &e in &atteints {
-            let montants = self.montants(e, Some((i, &lancer)), butees, Some(visee));
-            let fait = moteur.appliquer(&montants, i, &self.suivis[e].noeud, cout, impair, false);
-            if e == lancer.pilote {
-                posees = montants.au_sol.take();
-            }
-            let relevees = montants.releve.into_inner();
-            coups.extend(self.coups_releves(relevees, e, impair)?);
-            apres.push((e, fait.next));
-        }
-
+        let Essai { coups, apres, posees } = self.essayer(&moteur, i, &lancer, visee, butees, cout)?;
         let du_lanceur = apres
             .iter()
             .find(|(e, _)| *e == lancer.pilote)
@@ -765,6 +871,31 @@ impl<'r> Combat<'r> {
             touches: lancer.touches,
             coups,
         })
+    }
+
+    fn essayer(
+        &self,
+        moteur: &Engine,
+        i: usize,
+        lancer: &Visee,
+        visee: Case,
+        butees: &[Butee],
+        cout: u8,
+    ) -> Result<Essai, Refus> {
+        let impair = self.impair();
+        let mut essai = Essai::default();
+        let atteints = if lancer.touches.is_empty() { vec![self.personne()] } else { lancer.touches.clone() };
+        for &e in &atteints {
+            let montants = self.montants(e, Some((i, lancer)), butees, Some(visee));
+            let fait = moteur.appliquer(&montants, i, &self.suivis[e].noeud, cout, impair, false);
+            if e == lancer.pilote {
+                essai.posees = montants.au_sol.take();
+            }
+            let relevees = montants.releve.into_inner();
+            essai.coups.extend(self.coups_releves(relevees, e, impair)?);
+            essai.apres.push((e, fait.next));
+        }
+        Ok(essai)
     }
 
     /// Met un compteur du lanceur à cette valeur, comme un gain de ce tour : ce qu'il
@@ -930,7 +1061,8 @@ impl<'r> Combat<'r> {
 
     /// Les ennemis que chaque ligne atteint depuis `lanceur` vers `visee`, chacun
     /// avec son rang et le taux auquel il la prend. `porteur` : celui dont un état
-    /// frappe, atteint même porté par le lanceur.
+    /// frappe, atteint même porté par le lanceur. Une invocation frappe l'ennemi le plus
+    /// proche de sa case.
     fn atteintes(
         &self,
         lignes: &[LineDef],
@@ -943,16 +1075,19 @@ impl<'r> Combat<'r> {
             .filter(|&e| self.atteignable(e) || (porteur == Some(e) && self.ennemis[e].present))
             .collect();
         let cases: Vec<Case> = presents.iter().map(|&e| self.ennemis[e].case).collect();
-        let sur_la_case = || -> Vec<(usize, u32)> {
-            if sur_soi {
-                Vec::new()
-            } else {
-                porteur.or_else(|| self.ennemi_sur(visee)).map(|e| (e, 100)).into_iter().collect()
-            }
-        };
+        let proche = presents.iter().map(|&e| self.ennemis[e].case).min_by_key(|c| visee.distance(*c));
         let mut out: Vec<Vec<(usize, u32)>> = lignes
             .iter()
             .map(|l| {
+                let invocation = l.invocation.is_some();
+                let visee = proche.filter(|_| invocation).unwrap_or(visee);
+                let sur_la_case = || -> Vec<(usize, u32)> {
+                    if sur_soi && !invocation {
+                        Vec::new()
+                    } else {
+                        porteur.or_else(|| self.ennemi_sur(visee)).map(|e| (e, 100)).into_iter().collect()
+                    }
+                };
                 if l.rebound_within.is_some() {
                     Vec::new()
                 } else if l.par_porteur {
@@ -1011,14 +1146,32 @@ impl<'r> Combat<'r> {
         if !self.ouvert {
             return Err(Refus::HorsDuTour);
         }
-        let def = &self.sorts[i];
-        let sort = &moteur.spells[i];
-        match def.aim {
+        match self.sorts[i].aim {
             Some(Aim::EmptyCell) if lancer.vise.is_some() => return Err(Refus::CaseOccupee),
             Some(Aim::Enemy) if lancer.vise.is_none() => return Err(Refus::SansCible),
             _ => {}
         }
-        let pilote = &self.suivis[lancer.pilote];
+        self.lancers_restants(moteur, i, lancer.compte_pour, lancer.pilote)?;
+        let noeud = &self.suivis[lancer.pilote].noeud;
+        let cout = moteur.cost_of(&moteur.spells[i], &noeud.res);
+        if i16::from(cout) > noeud.ap {
+            return Err(Refus::Pa { cout, reste: noeud.ap });
+        }
+        Ok(cout)
+    }
+
+    /// Combien de fois ce sort peut encore partir ce tour, ou ce qui le retient, ses PA
+    /// mis à part.
+    fn lancers_restants(
+        &self,
+        moteur: &Engine,
+        i: usize,
+        compte_pour: Option<usize>,
+        pilote: usize,
+    ) -> Result<u8, Refus> {
+        let def = &self.sorts[i];
+        let sort = &moteur.spells[i];
+        let pilote = &self.suivis[pilote];
         let noeud = &pilote.noeud;
         let du_groupe = |lances: &[u8; MAX_SPELLS]| {
             (0..self.sorts.len())
@@ -1033,13 +1186,15 @@ impl<'r> Combat<'r> {
         let par_tour = def
             .casts_per_turn
             .saturating_add(extra.map_or(0, |x| gagnes(x.per_stack, x.cap)));
-        if du_groupe(&noeud.used) >= par_tour {
+        let mut reste = par_tour.saturating_sub(du_groupe(&noeud.used));
+        if reste == 0 {
             return Err(Refus::ParTour(par_tour));
         }
-        if let (Some(par_cible), Some(cible)) = (def.casts_per_target, lancer.compte_pour) {
+        if let (Some(par_cible), Some(cible)) = (def.casts_per_target, compte_pour) {
             // La limite par cible se compte mode par mode.
             let par_cible = par_cible.saturating_add(extra.map_or(0, |x| gagnes(x.per_target, x.per_target)));
-            if self.suivis[cible].lances[i] >= par_cible {
+            reste = reste.min(par_cible.saturating_sub(self.suivis[cible].lances[i]));
+            if reste == 0 {
                 return Err(Refus::ParCible(par_cible));
             }
         }
@@ -1055,11 +1210,7 @@ impl<'r> Combat<'r> {
         if !moteur.conditions_tiennent(sort, &noeud.res) {
             return Err(Refus::Condition);
         }
-        let cout = moteur.cost_of(sort, &noeud.res);
-        if i16::from(cout) > noeud.ap {
-            return Err(Refus::Pa { cout, reste: noeud.ap });
-        }
-        Ok(cout)
+        Ok(reste)
     }
 
     // -- la part de chacun -----------------------------------------------------
@@ -1230,6 +1381,9 @@ impl<'r> Combat<'r> {
                 continue;
             };
             montant.attendu += Damage(une.0 * i64::from(taux) / 100 * fois);
+            if self.attendu_seul {
+                continue;
+            }
             let mut seule = ligne.clone();
             if frappe.une_fois {
                 seule.repeats_per.clear();
@@ -1444,6 +1598,13 @@ impl<'r> Combat<'r> {
         self.portes(ennemi, self.a_la_cible)
     }
 
+    /// Les PM que lui donnent les états qu'il porte.
+    pub fn pm_des_etats(&self) -> i32 {
+        let res = &self.suivis[self.personne()].noeud.res;
+        let etats = self.regles.resources.iter().zip(res).filter(|(r, v)| **v > 0 && r.scope == Scope::Caster);
+        etats.filter_map(|(r, _)| r.grants_mp).map(i32::from).sum()
+    }
+
     /// Le lanceur porte-t-il cet état du jeu ? `None` quand aucun compteur ne le suit.
     pub fn le_lanceur_porte(&self, etat: u32) -> Option<bool> {
         self.porte(self.personne(), self.etats_du_lanceur.get(&etat))
@@ -1460,6 +1621,45 @@ impl<'r> Combat<'r> {
     }
 }
 
+/// Un bonus des règles ou une ligne de ces sorts suit-il les PM du tour ?
+fn lisent_les_pm(regles: &Ruleset, sorts: &[SpellDef]) -> bool {
+    let bonus = |m: &DamageModifier| match m {
+        DamageModifier::Characteristic { per_mp_used, .. } => *per_mp_used,
+        DamageModifier::DomainPercent { less_per_mp_used, .. } => *less_per_mp_used != 0,
+        _ => false,
+    };
+    let ligne =
+        |l: &LineDef| l.scales_with_mp_left || l.base_bonus.iter().any(|b| matches!(b, BaseBonus::PerMpUsed { .. }));
+    let differee = |e: &Effect| matches!(e, Effect::Schedule { payload, .. } if payload.iter().any(ligne));
+    regles.resources.iter().any(|r| {
+        r.modifies_damage.iter().chain(r.paliers.iter().flatten()).any(bonus)
+            || r.while_present.iter().flat_map(|w| &w.lines).any(ligne)
+    }) || sorts.iter().any(|s| s.lines.iter().any(ligne) || s.effects.iter().any(differee))
+}
+
+/// Les compteurs dont dépendent les dégâts d'un sort : ce que ses lignes et ses poussées
+/// lisent, et ce que ses propres effets demandent avant de frapper.
+fn compteurs_lus(sort: &Spell, regles: &Ruleset) -> Vec<usize> {
+    let mut lus = sort.damage_deps.clone();
+    lus.extend(regles.resources.iter().enumerate().filter_map(|(r, def)| {
+        let mut bonus = def.modifies_damage.iter().chain(def.paliers.iter().flatten());
+        bonus.any(|m| matches!(m, DamageModifier::PushDamage { .. })).then_some(r)
+    }));
+    for e in &sort.effects {
+        if let Eff::Gain { requires: Some(x), .. }
+        | Eff::Consume { requires: Some(x), .. }
+        | Eff::Reset { requires: Some(x), .. } = e
+        {
+            lus.push(x.res);
+            lus.extend(x.et.iter().flatten().map(|(r, ..)| *r));
+            lus.extend((0..MAX_RESOURCES).filter(|r| x.aucun & (1 << r) != 0));
+        }
+    }
+    lus.sort_unstable();
+    lus.dedup();
+    lus
+}
+
 /// Qui un lancer atteint.
 struct Visee {
     /// Pour chaque ligne, les ennemis atteints et leur taux.
@@ -1472,6 +1672,27 @@ struct Visee {
     compte_pour: Option<usize>,
     /// Tous les ennemis atteints, du plus proche de l'impact au plus lointain.
     touches: Vec<usize>,
+}
+
+/// Ce que ferait un lancer.
+#[derive(Default)]
+struct Essai {
+    coups: Vec<Coup>,
+    /// Où il laisse chaque ennemi atteint, ou le lanceur seul.
+    apres: Vec<(usize, Node)>,
+    /// Les frappes différées qu'il pose au sol.
+    posees: Vec<usize>,
+}
+
+impl Visee {
+    /// Les ennemis que ses poussées blessent sont atteints aussi.
+    fn pousser(&mut self, butees: &[Butee]) {
+        for b in butees {
+            if !self.touches.contains(&b.ennemi) {
+                self.touches.push(b.ennemi);
+            }
+        }
+    }
 }
 
 /// Des lignes à chiffrer sur un ennemi.
@@ -1648,5 +1869,75 @@ impl Montants for SurUnEnnemi<'_, '_> {
 
     fn poussee_de_tour(&self, _: &Engine, _: usize, _: Damage) -> Damage {
         Damage::ZERO
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Mode, StateHash};
+    use std::hash::BuildHasher;
+
+    /// Tout ce qu'un geste change se voit à l'empreinte, et un moment le rend.
+    #[test]
+    fn un_moment_rend_tout_ce_que_l_empreinte_voit() {
+        let iop = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/rulesets/iop.yaml");
+        let regles = Ruleset::load(iop).unwrap();
+        let build = Build {
+            name: "banc".into(),
+            profile: Default::default(),
+            base_ap: 7,
+            base_mp: 3,
+            crit_bonus_percent: 0,
+            modifiers: vec![],
+            deck: vec![],
+        };
+        let scenario = Scenario {
+            poussees_bloquees: false,
+            horizon: 1,
+            etalement: 0,
+            placement: None,
+            pm_depenses: 0,
+            etats_declares: vec![],
+            targets: 1,
+            starting_turn_is_odd: true,
+            resistance: Resistance::NONE,
+            budgets: vec![],
+            dominance: true,
+            prune_spells: true,
+            mode: Mode::Expected,
+            reach: Reach::Ranged,
+        };
+        let ennemi = |x| Ennemi { case: Case::new(x, 0), resistance: Resistance::NONE, present: true };
+        let mut c = Combat::new(&regles, build, scenario, Case::new(0, 0), vec![ennemi(1), ennemi(2)]).unwrap();
+        let empreinte = |c: &Combat| {
+            let mut h = StateHash.build_hasher();
+            c.empreinte(&mut h);
+            h.finish()
+        };
+        let changer: [fn(&mut Combat); 15] = [
+            |c| c.par_ennemi.push(ParEnnemiTouche { compteur: 0, plafond: 1, touches: 1 }),
+            |c| c.par_frappe.push(ParFrappe { compteur: 0, etat: 1, frappes: 1, figees: vec![] }),
+            |c| c.tour += 1,
+            |c| c.ouvert = true,
+            |c| c.lanceur.x += 1,
+            |c| c.ennemis[1].case.y += 1,
+            |c| c.ennemis[1].present = false,
+            |c| c.emmene = Some(1),
+            |c| c.pm_du_tour += 1,
+            |c| c.pm_depenses += 1,
+            |c| c.suivis[1].noeud.ap += 1,
+            |c| c.suivis[1].lances[0] += 1,
+            |c| c.au_sol.push(AuSol { charge: 0, lanceur: c.lanceur, visee: c.lanceur, reste: 1 }),
+            |c| c.aura_partout = true,
+            |c| c.aura_sur = Some(1),
+        ];
+        let (depart, avant) = (c.moment(), empreinte(&c));
+        for (i, change) in changer.iter().enumerate() {
+            change(&mut c);
+            assert_ne!(empreinte(&c), avant, "changement {i}");
+            c.revenir(&depart);
+            assert_eq!(empreinte(&c), avant, "changement {i}");
+        }
     }
 }

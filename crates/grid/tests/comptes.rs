@@ -8,7 +8,9 @@ use dofus_grid::*;
 fn formule(forme: char, r: u16, p2: u16) -> Option<u16> {
     Some(match forme {
         'P' => 1,
+        'C' if p2 > 0 => 2 * r * (r + 1) - 2 * p2 * (p2 - 1),
         'C' => 1 + 2 * r * (r + 1),
+        'X' | '+' if p2 > 0 => 4 * (r + 1).saturating_sub(p2),
         'X' | '+' => 1 + 4 * r,
         'O' => (4 * r).max(1),
         '*' => 8 * r + 1,
@@ -63,6 +65,23 @@ fn chaque_forme_dessine_autant_de_cases_qu_elle_en_compte() {
             assert!(!cases.contains(&IMPACT), "{forme}{r}/{p2} n'a pas de centre");
         }
     }
+    // Un creux ôte ce qui est plus près que lui, centre compris.
+    for (forme, r, p2) in [
+        ('C', 1u16, 1u16),
+        ('C', 2, 1),
+        ('C', 3, 1),
+        ('C', 3, 3),
+        ('X', 1, 1),
+        ('X', 3, 1),
+        ('X', 3, 3),
+        ('+', 2, 2),
+        ('+', 3, 1),
+    ] {
+        let cases = cases_de_zone(forme, r, p2, IMPACT, VERS_LA_DROITE).unwrap();
+        vues += 1;
+        assert_eq!(cases.len(), usize::from(formule(forme, r, p2).unwrap()), "{forme}{r}/{p2}");
+        assert!(!cases.contains(&IMPACT), "{forme}{r}/{p2} n'a pas de centre");
+    }
     assert!(vues >= 50, "ce test n'a regardé que {vues} cas");
 }
 
@@ -89,19 +108,38 @@ fn les_formes_mesurees_en_jeu_tombent_juste() {
     }
 }
 
+const DIAGONALES: [(i16, i16); 4] = [(1, 1), (-1, 1), (-1, -1), (1, -1)];
+
 /// Une zone orientée tourne avec le tir sans changer de nombre de cases ; sinon,
 /// le dessin déborde dans certains sens.
 #[test]
-fn une_zone_orientee_garde_sa_taille_dans_les_quatre_sens() {
+fn une_zone_orientee_garde_sa_taille_dans_tous_les_sens() {
     for forme in ['V', 'U', 'T', '-', 'L', '/', 'F'] {
         for r in 1..=3u16 {
             let tailles: Vec<usize> = DIRECTIONS
                 .iter()
+                .chain(&DIAGONALES)
                 .map(|d| cases_de_zone(forme, r, 0, IMPACT, *d).unwrap().len())
                 .collect();
             assert!(
                 tailles.windows(2).all(|p| p[0] == p[1]),
                 "forme `{forme}` de taille {r} : {tailles:?} selon la direction"
+            );
+        }
+    }
+}
+
+/// Une zone orientée part de la case visée à l'opposé du lanceur ; seul le
+/// demi-cercle revient vers lui.
+#[test]
+fn une_zone_orientee_s_ouvre_du_bon_cote() {
+    for (ux, uy) in DIRECTIONS.into_iter().chain(DIAGONALES) {
+        for (forme, sens) in [('V', 1), ('L', 1), ('/', 1), ('F', 1), ('R', 1), ('U', -1)] {
+            let cases = cases_de_zone(forme, 2, 2, IMPACT, (ux, uy)).unwrap();
+            let avant = |c: &Case| sens * (c.x * ux + c.y * uy);
+            assert!(
+                cases.iter().all(|c| avant(c) >= 0) && cases.iter().any(|c| avant(c) > 0),
+                "forme `{forme}` vers ({ux}, {uy}) : {cases:?}"
             );
         }
     }
