@@ -75,6 +75,12 @@ pub struct RawMove {
     pub stack: Option<u8>,
     #[serde(default)]
     pub spells: Vec<u32>,
+    /// Le sous-sort que devient un piège posé.
+    #[serde(default)]
+    pub subspell: Option<u32>,
+    /// Ne part qu'à la fin du tour de la cible.
+    #[serde(default)]
+    pub turn_end: bool,
     #[serde(default)]
     pub moves: Vec<RawMove>,
 }

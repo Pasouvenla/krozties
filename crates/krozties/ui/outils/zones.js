@@ -268,6 +268,8 @@ export async function rendre(cible, etat, { appeler }) {
     } else if (d.quand === 'poussee') {
       p = cible ? 'quand la cible subit des dommages de poussée'
         : 'quand vous subissez des dommages de poussée';
+    } else if (d.quand === 'piege') {
+      p = cible ? 'quand la cible subit les dommages d\'un piège' : 'quand vous subissez les dommages d\'un piège';
     } else if (d.quand === 'perte') {
       const etat = d.etat ? `l'état ${echapper(d.etat)}` : 'son état';
       p = cible ? `quand la cible perd ${etat}` : `quand vous perdez ${etat}`;

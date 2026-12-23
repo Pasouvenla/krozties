@@ -15,7 +15,7 @@
           "titre": "Corrections",
           "lignes": [
             "Régulateur (Xélor) ne part plus deux fois sur le même ennemi : le Téléfrag lui donne un lancer de plus par tour, pas par cible. Il en faut un second à viser pour s'en servir.",
-            "KrozZone et KrozPortal proposent les sorts qui frappent dans votre meilleur élément : il en manquait 29, dans treize classes, dont Chœur Cristallin (Bellaphone), Comploteur (Sram) et Éclipse (Forgelance). Leur zone prend la couleur de l'élément du build.",
+            "KrozZone et KrozPortal proposent les sorts qui frappent dans votre meilleur élément : il en manquait 30, dans treize classes, dont Chœur Cristallin (Bellaphone), Comploteur (Sram) et Éclipse (Forgelance). Leur zone prend la couleur de l'élément du build.",
             "KrozZone chiffre les frappes qui tombent aux tours suivants, comme celles du Sablier (Xélor) ou de la Pluie de Flèches (Crâ), et dit quand elles tombent.",
             "La fiche d'un sort au meilleur élément, d'un piège ou d'une invocation donne son élément : elle affichait « Sans élément ».",
             "Transfusion et Châtiment (Sacrieur) et Mascarade (Zobal), qui frappent en pourcentage de vie, affichent leurs dégâts dans KrozZone et dans leur fiche. KrozZone disait que ces sorts ne frappaient pas.",
@@ -28,6 +28,7 @@
             "Avec un placement, une poussée ne part en diagonale que si l'ennemi est exactement dans la diagonale, et avance alors d'une case pour deux. Sinon elle suit le plus grand des deux écarts.",
             "Un sort qui attire puis pousse, qui recule ou qui échange les places joue tous ses déplacements dans l'ordre : l'ennemi bute là où il se trouve vraiment.",
             "Une poussée qui bute sur des ennemis alignés les blesse tous, dans la Rotation comme dans KrozTrap : la moitié des dommages pour le premier percuté, le quart pour celui collé derrière lui, et ainsi de suite.",
+            "KrozTrap ne compte plus deux fois les anneaux du Piège à Fragmentation : chaque ennemi autour du piège prenait 28 à 32 dommages de base en trop.",
             "« Inclure les dommages de poussée » ne compte plus une poussée qui attend un autre événement : celles de Mot Turbulent (Eniripsa), Rémission (Roublard), Grimace (Zobal), Manifestation (Huppermage), Parade (Forgelance) et Aubade (Bellaphone). Aéropique (Osamodas) et Répulsion Runique (Huppermage) n'en comptent plus qu'une. Celle de Charge Héroïque (Forgelance) dépend de la distance : elle se calcule avec un placement.",
             "Avec un placement, le Dofus Cauchemar ne s'arme que sur une poussée qui bute contre un obstacle.",
             "La décharge de Flèche Tyrannique (Crâ) part dès qu'une de vos poussées bute contre un obstacle.",

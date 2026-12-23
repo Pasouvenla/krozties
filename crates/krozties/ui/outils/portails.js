@@ -437,8 +437,7 @@ export async function rendre(cible, etat, { appeler }) {
       return;
     }
     if (z.touches.every((t) => !t.normal)) {
-      hote.innerHTML = '<p class="aide">Ce sort ne frappe pas au lancer : ses dégâts tombent'
-        + ' aux tours suivants.</p>';
+      hote.innerHTML = '<p class="aide">Ce sort ne frappe pas au lancer : ses dégâts tombent plus tard.</p>';
       return;
     }
     const sur = critiqueSur(z);

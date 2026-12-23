@@ -259,6 +259,7 @@ resources:
     default: 0
     monotone: increasing
     declared_by_player: true
+    gain_per_trap: 1
     player_label: "La cible déclenche votre piège Vendetta"
     note: |
       Cochez si la cible marche sur votre Vendetta : ses dégâts comptent alors

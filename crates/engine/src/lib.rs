@@ -767,6 +767,8 @@ enum TriggerKind {
     Tagged(u16),
     /// Un sort du lanceur vient d'infliger des dommages de poussée au porteur.
     Poussee,
+    /// Un piège du lanceur vient de blesser le porteur, ce que seul un combat voit.
+    Piege,
 }
 
 /// Damage a state deals on its own, with no spell being cast.
@@ -1630,13 +1632,19 @@ impl Engine {
             if def.while_present.is_empty() {
                 continue;
             }
-            // Le sort qui applique l'état : il donne son taux de critique à
-            // l'état, et c'est aussi à lui que les dégâts de l'état reviennent.
+            // Le sort qui applique l'état, ou dont le piège l'applique : il donne son
+            // taux de critique à l'état, et c'est aussi à lui que les dégâts de l'état
+            // reviennent.
+            let par_son_piege = |s: &&Spell| {
+                let pose = |e: &Effect| matches!(e, Effect::Gain { resource, .. } if *resource == def.id);
+                ruleset.spells.iter().any(|d| d.id == s.id && d.trap_effects.iter().any(pose))
+            };
             let applicant = spells.iter().find(|s| {
                 s.effects
                     .iter()
                     .any(|e| matches!(e, Eff::Gain { resource, .. } if *resource == i))
             });
+            let applicant = applicant.or_else(|| spells.iter().find(par_son_piege));
             let crit_rate = applicant.map_or(CritRate::NEVER, |s| s.crit_rate);
             let source = applicant.map_or_else(|| def.id.clone(), |s| s.id.clone());
             for (effect_index, effect) in def.while_present.iter().enumerate() {
@@ -1674,6 +1682,7 @@ impl Engine {
                     StateTriggerDef::PushDamage { .. } => {
                         (TriggerKind::Poussee, format!("{} (poussée)", def.id))
                     }
+                    StateTriggerDef::TrapDamage => (TriggerKind::Piege, format!("{} (piège)", def.id)),
                 };
                 let spends = match &effect.trigger {
                     StateTriggerDef::SpellTagged { spends, .. }
@@ -1859,6 +1868,7 @@ impl Engine {
                 r.default > 0
                     || r.gain_per_turn > 0
                     || r.gain_at_turn_end > 0
+                    || ruleset.resources[i].gain_per_trap.is_some()
                     || declares.iter().any(|(d, v)| *d == i && *v > 0)
                     || schedules.iter().any(|s| s.grants.is_some_and(|(g, _)| g == i))
                     // Une bascule pose son compteur à un aussi : le Berserk du
@@ -3055,7 +3065,7 @@ impl Engine {
 
         // Après les effets, comme les marques, pour la même raison d'ordre.
         if pousse {
-            cast_damage += self.repondre_a_la_poussee(montants, &mut next, odd, |trigger, du_proc| {
+            cast_damage += self.repondre(TriggerKind::Poussee, montants, &mut next, odd, |trigger, du_proc| {
                 if recording {
                     notes.push(trigger.label.clone());
                     procs.push((trigger.source.clone(), du_proc));
@@ -3071,11 +3081,13 @@ impl Engine {
         }
     }
 
-    /// Les états que des dommages de poussée consomment, la Flibuste du Steamer ou la
-    /// Noa du Forgelance. `dire` reçoit chaque détente qui part.
+    /// Les états qui répondent aux dommages que `cause` vient de faire au porteur : la
+    /// Flibuste du Steamer ou la Noa du Forgelance à une poussée, la Concentration de
+    /// Chakra du Sram à un piège. `dire` reçoit chaque détente qui part.
     #[inline(always)]
-    fn repondre_a_la_poussee<M: Montants>(
+    fn repondre<M: Montants>(
         &self,
+        cause: TriggerKind,
         montants: &M,
         next: &mut Node,
         odd: bool,
@@ -3083,7 +3095,7 @@ impl Engine {
     ) -> Damage {
         let mut degats = Damage::ZERO;
         for (ti, trigger) in self.state_triggers.iter().enumerate() {
-            if trigger.kind != TriggerKind::Poussee
+            if trigger.kind != cause
                 || next.res[trigger.state] == 0
                 || !condition_met(&trigger.requires, &next.res)
             {

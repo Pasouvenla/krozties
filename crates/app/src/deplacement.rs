@@ -3,17 +3,23 @@
 //! Un sort choisit les cibles de toutes ses étapes sur les places du moment du
 //! lancer, puis les applique une par une, dans l'ordre. Un sous-sort choisit les
 //! siennes quand il part.
+//!
+//! Un piège arrête ce qui entre dans sa zone, et part. Tous ceux qui couvrent la même
+//! case partent ensemble, dans l'ordre où ils ont été posés, et choisissent leurs
+//! cibles avant que le premier n'agisse. Ce qu'un déplacement déclenche passe avant
+//! tout ce qui restait à faire.
 
-use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
+use dofus_damage::Element;
 use dofus_engine::{Case, StateHash};
 use dofus_grid::deplacement::{direction, file, trajet, Arret, Pas};
 use dofus_grid::tir::{tir, Contraintes, ZonePosee};
 use dofus_ruleset::{AdjustDef, AreaDef, CastAt, MaskDef, MoveDef, MoveKind};
 
 use crate::cartes::Plateau;
+use crate::reseau::index_horaire;
 
 /// Une pièce du plateau.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -42,6 +48,14 @@ impl Piece {
     }
 }
 
+/// Un piège posé.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Piege {
+    /// Le sous-sort qu'il joue en partant.
+    pub source: u32,
+    pub centre: Case,
+}
+
 /// Les pièces d'un combat, et les états que leurs déplacements se passent.
 #[derive(Clone, Debug)]
 pub struct Scene {
@@ -50,6 +64,8 @@ pub struct Scene {
     ennemis: Vec<Option<Piece>>,
     /// L'ennemi que porte le lanceur : il partage sa case.
     porte: Option<usize>,
+    /// Dans l'ordre où ils ont été posés.
+    pieges: Vec<Piege>,
     /// Les tours qui restent à chaque état, sans fin sous zéro.
     etats: HashMap<(Qui, u32), i32, StateHash>,
 }
@@ -58,7 +74,7 @@ impl Hash for Scene {
     fn hash<H: Hasher>(&self, h: &mut H) {
         let mut etats: Vec<_> = self.etats.iter().collect();
         etats.sort_unstable();
-        (self.lanceur, &self.ennemis, self.porte, etats).hash(h);
+        (self.lanceur, &self.ennemis, self.porte, &self.pieges, etats).hash(h);
     }
 }
 
@@ -69,6 +85,8 @@ pub struct Contexte<'a> {
     pub etat: &'a dyn Fn(Qui, u32) -> Option<bool>,
     /// L'aura du lanceur, son centre et son rayon.
     pub aura: Option<(Case, u8)>,
+    /// Les étapes qui posent un piège : ce qui le fait partir, et ce qu'il fait.
+    pub pieges: &'a [MoveDef],
 }
 
 /// Le compteur du jeu qui porte la taille de la Bellaura.
@@ -94,7 +112,22 @@ pub(crate) fn entrave(etat: u32) -> bool {
     [ENRACINE, PESANTEUR, INDEPLACABLE, INEBRANLABLE].contains(&etat)
 }
 
-impl Contexte<'_> {
+impl<'a> Contexte<'a> {
+    fn pose(&self, piege: Piege) -> Option<(&'a MoveDef, &'a [MoveDef])> {
+        self.pieges.iter().find_map(|pose| match &pose.kind {
+            MoveKind::Trap { source, moves } if *source == piege.source => Some((pose, moves.as_slice())),
+            _ => None,
+        })
+    }
+
+    /// Entrer sur cette case fait-il partir ce piège ?
+    pub fn couvre(&self, piege: Piege, case: Case) -> bool {
+        let Some((pose, _)) = self.pose(piege) else { return false };
+        let Some(z) = &pose.zone else { return case == piege.centre };
+        let (taille, taille2) = (u16::from(z.size.unwrap_or(0)), u16::from(z.size2));
+        ZonePosee::poser(z.shape, taille, taille2, piege.centre, piege.centre).is_ok_and(|z| z.couvre(case))
+    }
+
     fn dans_l_aura(&self, case: Case) -> bool {
         self.aura.is_some_and(|(centre, rayon)| centre.distance(case) <= u16::from(rayon))
     }
@@ -118,7 +151,7 @@ pub struct Deplacement {
 
 /// Une poussée qu'un obstacle arrête : les cases qu'il retire, et la file percutée,
 /// vide contre le décor.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Butee {
     pub qui: Qui,
     pub cases: i32,
@@ -135,6 +168,28 @@ impl Butee {
     }
 }
 
+/// Le coup d'un piège, avec ce qu'il a gagné de dégâts de base.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CoupDePiege {
+    /// `None` : le meilleur du lanceur.
+    pub element: Option<Element>,
+    pub jets: (i32, i32),
+    /// Il attend la fin du tour.
+    pub poison: bool,
+}
+
+/// Ce que fait un piège, ses déplacements mis à part.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Eclat {
+    /// Il part : il n'est plus au sol.
+    Part,
+    /// Il frappe un ennemi. L'écart entre `case` et `lanceur`, leurs places à cet
+    /// instant, dit si le coup est de mêlée.
+    Frappe { ennemi: usize, coup: CoupDePiege, case: Case, lanceur: Case },
+    /// Sa poussée bute.
+    Bute(Butee),
+}
+
 /// Ce qu'un lancer change aux PM, à la Portée ou à la visée du lanceur.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Reglage {
@@ -147,7 +202,10 @@ pub enum Reglage {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Suites {
     pub deplacements: Vec<Deplacement>,
+    /// Les poussées du sort qui butent, celles de ses pièges à part.
     pub butees: Vec<Butee>,
+    /// Ce qu'ont fait les pièges partis, et combien de déplacements l'ont précédé.
+    pub pieges: Vec<(Piege, usize, Eclat)>,
     pub reglages: Vec<Reglage>,
     /// Une étape tirée au sort, que rien n'a jouée.
     pub au_hasard: bool,
@@ -161,9 +219,19 @@ struct Lancer<'a> {
     echanges: Vec<Qui>,
     /// Les états que ce lancer vient de poser ou de retirer : ses sous-sorts les lisent.
     etats: HashMap<(Qui, u32), bool, StateHash>,
+    /// Le piège qui joue, et les dégâts de base qu'il s'est ajoutés.
+    piege: Option<(Piege, i32)>,
 }
 
-impl Lancer<'_> {
+impl<'a> Lancer<'a> {
+    fn nouveau(ctx: &'a Contexte<'a>) -> Lancer<'a> {
+        Lancer { ctx, suites: Suites::default(), echanges: Vec::new(), etats: HashMap::default(), piege: None }
+    }
+
+    fn eclater(&mut self, piege: Piege, eclat: Eclat) {
+        self.suites.pieges.push((piege, self.suites.deplacements.len(), eclat));
+    }
+
     fn tient(&self, scene: &Scene, qui: Qui, etat: u32) -> bool {
         self.etats.get(&(qui, etat)).copied().unwrap_or_else(|| scene.tient(qui, etat, self.ctx))
     }
@@ -175,6 +243,7 @@ impl Scene {
             lanceur: Piece::posee(lanceur),
             ennemis: ennemis.iter().map(|&c| Some(Piece::posee(c))).collect(),
             porte: None,
+            pieges: Vec::new(),
             etats: HashMap::default(),
         }
     }
@@ -190,6 +259,21 @@ impl Scene {
 
     pub fn porte(&self) -> Option<usize> {
         self.porte
+    }
+
+    /// Les pièges posés, dans l'ordre.
+    pub fn pieges(&self) -> &[Piege] {
+        &self.pieges
+    }
+
+    /// Les mêmes, à mettre de côté ou à remettre.
+    pub(crate) fn pieges_mut(&mut self) -> &mut Vec<Piege> {
+        &mut self.pieges
+    }
+
+    /// Entrer sur cette case ferait-il partir un piège ?
+    pub fn piegee(&self, case: Case, ctx: &Contexte) -> bool {
+        self.pieges.iter().any(|&p| ctx.couvre(p, case))
     }
 
     /// Ceux qui occupent une case à eux : ni l'ennemi porté, ni les retirés.
@@ -231,11 +315,26 @@ impl Scene {
         }
     }
 
-    /// Fait marcher le lanceur : chaque case compte pour un déplacement.
-    pub fn marcher(&mut self, chemin: &[Case]) {
-        for &c in chemin {
+    /// Fait marcher le lanceur jusqu'au bout, ou jusqu'à un piège : chaque case compte
+    /// pour un déplacement.
+    pub fn marcher(&mut self, chemin: &[Case], ctx: &Contexte) -> Suites {
+        let mut l = Lancer::nouveau(ctx);
+        let de = self.lanceur.ici;
+        let pas = chemin.iter().position(|&c| self.piegee(c, ctx)).map_or(chemin.len(), |i| i + 1);
+        for &c in &chemin[..pas] {
             self.aller(Qui::Lanceur, c);
         }
+        if let Some(&arrivee) = chemin[..pas].last() {
+            let cases = chemin[..pas].to_vec();
+            l.suites.deplacements.push(Deplacement { qui: Qui::Lanceur, de, cases, saut: false });
+            self.declencher(&[arrivee], &mut l);
+        }
+        self.conclure(l)
+    }
+
+    fn conclure(&mut self, l: Lancer) -> Suites {
+        self.etats.retain(|_, tours| *tours != 0);
+        l.suites
     }
 
     /// Pose une pièce à la main, comme si elle avait toujours été là.
@@ -279,19 +378,25 @@ impl Scene {
 
     /// Joue les étapes d'un sort lancé sur `visee`.
     pub fn jouer(&mut self, etapes: &[MoveDef], visee: Case, ctx: &Contexte) -> Suites {
-        let mut lancer = Lancer { ctx, suites: Suites::default(), echanges: Vec::new(), etats: HashMap::default() };
+        let mut lancer = Lancer::nouveau(ctx);
         self.etapes(etapes, visee, &mut lancer);
-        self.etats.retain(|_, tours| *tours != 0);
-        lancer.suites
+        self.conclure(lancer)
     }
 
     fn etapes(&mut self, etapes: &[MoveDef], visee: Case, l: &mut Lancer) {
-        // Un masque qui lit ce que le sort vient d'échanger attend son étape.
-        let attend = |e: &MoveDef| e.mask.swapped;
-        let choisies: Vec<Vec<Qui>> =
-            etapes.iter().map(|e| if attend(e) { Vec::new() } else { self.cibles(e, visee, l) }).collect();
+        let choisies = self.choisir(etapes, visee, l);
+        self.appliquer(etapes, choisies, visee, l);
+    }
+
+    /// Les cibles de chaque étape. Un masque qui lit ce que le sort vient d'échanger
+    /// attend la sienne.
+    fn choisir(&self, etapes: &[MoveDef], visee: Case, l: &Lancer) -> Vec<Vec<(Qui, Case)>> {
+        etapes.iter().map(|e| if e.mask.swapped { Vec::new() } else { self.cibles(e, visee, l) }).collect()
+    }
+
+    fn appliquer(&mut self, etapes: &[MoveDef], choisies: Vec<Vec<(Qui, Case)>>, visee: Case, l: &mut Lancer) {
         for (e, choisies) in etapes.iter().zip(choisies) {
-            let cibles = if attend(e) { self.cibles(e, visee, l) } else { choisies };
+            let cibles = if e.mask.swapped { self.cibles(e, visee, l) } else { choisies };
             if cibles.is_empty() {
                 continue;
             }
@@ -299,15 +404,40 @@ impl Scene {
                 l.suites.au_hasard = true;
                 continue;
             }
-            for qui in cibles {
-                self.etape(e, qui, visee, l);
+            for (qui, choisi) in cibles {
+                self.etape(e, qui, choisi, visee, l);
             }
         }
     }
 
-    /// Ceux que l'étape touche, du plus proche de la case visée au plus éloigné, et
-    /// dans l'autre sens pour une poussée : le premier poussé libère la place.
-    fn cibles(&self, e: &MoveDef, visee: Case, l: &Lancer) -> Vec<Qui> {
+    /// Fait partir les pièges que ces cases, où l'on vient d'entrer, déclenchent.
+    fn declencher(&mut self, cases: &[Case], l: &mut Lancer) {
+        let ctx = l.ctx;
+        let mut partis: Vec<(Piege, &[MoveDef])> = Vec::new();
+        for &case in cases {
+            self.pieges.retain(|&p| {
+                let part = ctx.couvre(p, case);
+                if let Some((_, etapes)) = ctx.pose(p).filter(|_| part) {
+                    partis.push((p, etapes));
+                }
+                !part
+            });
+        }
+        let choisies: Vec<_> = partis.iter().map(|(p, etapes)| self.choisir(etapes, p.centre, l)).collect();
+        for &(p, _) in &partis {
+            l.eclater(p, Eclat::Part);
+        }
+        for ((p, etapes), choisies) in partis.into_iter().zip(choisies) {
+            let avant = (l.piege.replace((p, 0)), std::mem::take(&mut l.echanges));
+            self.appliquer(etapes, choisies, p.centre, l);
+            (l.piege, l.echanges) = avant;
+        }
+    }
+
+    /// Ceux que l'étape touche, et où ils se tiennent : du plus proche de la case visée
+    /// au plus éloigné, puis dans le sens horaire. Une poussée les prend à l'envers : le
+    /// premier poussé libère la place.
+    fn cibles(&self, e: &MoveDef, visee: Case, l: &Lancer) -> Vec<(Qui, Case)> {
         let m = &e.mask;
         if !m.caster_states.iter().all(|&(etat, la)| l.tient(self, Qui::Lanceur, etat) == la)
             || m.counter.is_some_and(|c| !(c.min..=c.max).contains(&l.ctx.compteur(c.counter)))
@@ -317,7 +447,7 @@ impl Scene {
         let lanceur = self.lanceur.ici;
         let mut pris: Vec<(u16, Qui)> = match e.kind {
             // Ce qui déplace le lanceur lui-même n'attend personne sur la case visée.
-            MoveKind::Teleport => vec![(0, Qui::Lanceur)],
+            MoveKind::Teleport | MoveKind::Trap { .. } => vec![(0, Qui::Lanceur)],
             MoveKind::Throw => self.porte.map(|e| (0, Qui::Ennemi(e))).into_iter().collect(),
             MoveKind::PushToImpact => direction(lanceur, visee)
                 .and_then(|(dx, dy)| self.occupant(Case::new(lanceur.x + dx, lanceur.y + dy)))
@@ -327,12 +457,18 @@ impl Scene {
             _ => self.dans_la_zone(m, e.zone.as_ref(), visee),
         };
         pris.retain(|&(_, q)| self.convient(m, q, l));
+        let mut places: Vec<(u16, i32, Qui, Case)> = pris
+            .into_iter()
+            .filter_map(|(d, q)| {
+                let c = self.piece(q)?.ici;
+                Some((d, index_horaire(c.x - visee.x, c.y - visee.y), q, c))
+            })
+            .collect();
+        places.sort_unstable();
         if matches!(e.kind, MoveKind::Push { .. }) {
-            pris.sort_by_key(|&(d, q)| (Reverse(d), q));
-        } else {
-            pris.sort_unstable();
+            places.reverse();
         }
-        pris.into_iter().map(|(_, q)| q).collect()
+        places.into_iter().map(|(_, _, q, c)| (q, c)).collect()
     }
 
     fn dans_la_zone(&self, m: &MaskDef, zone: Option<&AreaDef>, visee: Case) -> Vec<(u16, Qui)> {
@@ -392,15 +528,18 @@ impl Scene {
         par.iter().any(|&etat| l.tient(self, qui, etat))
     }
 
-    fn etape(&mut self, e: &MoveDef, qui: Qui, visee: Case, l: &mut Lancer) {
+    /// `choisi` : où se tenait `qui` quand l'étape l'a pris pour cible.
+    fn etape(&mut self, e: &MoveDef, qui: Qui, choisi: Case, visee: Case, l: &mut Lancer) {
         let Some(piece) = self.piece(qui) else { return };
         let (lanceur, ici) = (self.lanceur.ici, piece.ici);
         // Loin de la case visée ; sur elle, loin du lanceur ; et dans le sens du tir
-        // quand l'effet le demande.
-        let loin = |along: bool| match (along, ici == visee) {
+        // quand l'effet le demande. Un piège a pris sa direction en partant, et ne déplace
+        // pas qui était sur sa case.
+        let depuis = if l.piege.is_some() { choisi } else { ici };
+        let loin = |along: bool| match (along, depuis == visee) {
             (true, _) => direction(lanceur, visee),
-            (false, true) => direction(lanceur, ici),
-            (false, false) => direction(visee, ici),
+            (false, true) => direction(lanceur, depuis).filter(|_| l.piege.is_none()),
+            (false, false) => direction(visee, depuis),
         };
         let retour = |pas: Option<Pas>| pas.map(|(x, y)| (-x, -y));
         match &e.kind {
@@ -422,6 +561,7 @@ impl Scene {
                 let vers = self.arrivee_libre(e.zone.as_ref(), visee, l.ctx.plateau);
                 if let Some(vers) = vers.filter(|_| !self.retenu(Qui::Lanceur, &[INDEPLACABLE], l)) {
                     self.sauter(Qui::Lanceur, vers, l);
+                    self.declencher(&[vers], l);
                 }
             }
             MoveKind::Swap => self.changer(Qui::Lanceur, ici, l),
@@ -440,6 +580,7 @@ impl Scene {
                 if self.libre(l.ctx.plateau, visee) {
                     self.porte = None;
                     self.sauter(qui, visee, l);
+                    self.declencher(&[visee], l);
                 }
             }
             MoveKind::SetState { state, turns } => {
@@ -460,17 +601,30 @@ impl Scene {
                 };
                 self.etapes(moves, case, l);
             }
+            MoveKind::Trap { source, .. } => self.pieges.push(Piege { source: *source, centre: visee }),
+            MoveKind::Hit { element, low, high, turn_end } => {
+                if let (Qui::Ennemi(ennemi), Some((piege, en_plus))) = (qui, l.piege) {
+                    let jets = (low + en_plus, high + en_plus);
+                    let coup = CoupDePiege { element: *element, jets, poison: *turn_end };
+                    l.eclater(piege, Eclat::Frappe { ennemi, coup, case: ici, lanceur });
+                }
+            }
+            MoveKind::Boost { amount } => {
+                if let Some((_, en_plus)) = &mut l.piege {
+                    *en_plus += amount;
+                }
+            }
         }
     }
 
-    /// Fait glisser une pièce jusqu'au bout ou jusqu'à un obstacle. Celle qu'un état
-    /// retient ne bouge pas, et ne se blesse pas non plus.
+    /// Fait glisser une pièce jusqu'au bout, jusqu'à un obstacle ou jusqu'à un piège.
+    /// Celle qu'un état retient ne bouge pas, et ne se blesse pas non plus.
     fn glisser(&mut self, qui: Qui, pas: Option<Pas>, distance: i32, blesse: bool, l: &mut Lancer) {
         let (Some(pas), Some(Piece { ici, .. })) = (pas, self.piece(qui)) else { return };
         if self.retenu(qui, &[ENRACINE, INDEPLACABLE, INEBRANLABLE], l) {
             return;
         }
-        let t = trajet(ici, pas, distance, |c| self.libre(l.ctx.plateau, c), |_| false);
+        let t = trajet(ici, pas, distance, |c| self.libre(l.ctx.plateau, c), |c| self.piegee(c, l.ctx));
         let arrivee = t.arrivee(ici);
         if arrivee != ici {
             self.aller(qui, arrivee);
@@ -478,7 +632,14 @@ impl Scene {
         }
         if blesse && t.arret == Arret::Barre {
             let file = file(arrivee, pas, t.restantes, |c| self.occupant(c));
-            l.suites.butees.push(Butee { qui, cases: t.restantes, file });
+            let butee = Butee { qui, cases: t.restantes, file };
+            match l.piege {
+                Some((piege, _)) => l.eclater(piege, Eclat::Bute(butee)),
+                None => l.suites.butees.push(butee),
+            }
+        }
+        if arrivee != ici {
+            self.declencher(&[arrivee], l);
         }
     }
 
@@ -507,6 +668,12 @@ impl Scene {
         if let Some(autre) = autre {
             self.sauter(autre, ici, l);
             l.echanges.extend([qui, autre]);
+        }
+        // Le lanceur déclenche sa case en dernier.
+        match autre {
+            Some(Qui::Lanceur) => self.declencher(&[vers, ici], l),
+            Some(_) => self.declencher(&[ici, vers], l),
+            None => self.declencher(&[vers], l),
         }
     }
 
@@ -552,7 +719,13 @@ mod tests {
 
     fn dans_l_aura(scene: &mut Scene, classe: u32, nom: &str, visee: Case, aura: Option<(Case, u8)>) -> Suites {
         let plateau = Plateau::de(None, None).unwrap();
-        scene.jouer(&etapes(classe, nom), visee, &Contexte { plateau: &plateau, etat: &|_, _| None, aura })
+        let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura, pieges: &[] };
+        scene.jouer(&etapes(classe, nom), visee, &ctx)
+    }
+
+    fn marcher(scene: &mut Scene, pieges: &[MoveDef], chemin: &[Case]) -> Suites {
+        let plateau = Plateau::de(None, None).unwrap();
+        scene.marcher(chemin, &Contexte { plateau: &plateau, etat: &|_, _| None, aura: None, pieges })
     }
 
     /// Où sont le lanceur et les ennemis.
@@ -723,18 +896,18 @@ mod tests {
         assert_eq!(places(&s).1, vec![c(2, 0)], "la poussée entière est un seul déplacement");
 
         let plateau = Plateau::de(None, None).unwrap();
-        let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura: None };
+        let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura: None, pieges: &[] };
         let revenir = |kind| {
             let mask = MaskDef { caster: true, enemies: true, ..MaskDef::default() };
             [MoveDef { kind, mask, zone: None, chance: None }]
         };
-        s.marcher(&[c(0, 1), c(0, 2)]);
+        s.marcher(&[c(0, 1), c(0, 2)], &ctx);
         s.jouer(&revenir(MoveKind::PreviousCell), c(6, 6), &ctx);
         assert_eq!(s.lanceur(), c(0, 1));
 
         s.nouveau_tour();
         jouer(&mut s, 8, "Intimidation", c(2, 0));
-        s.marcher(&[c(1, 1), c(2, 1)]);
+        s.marcher(&[c(1, 1), c(2, 1)], &ctx);
         s.jouer(&revenir(MoveKind::TurnStartCell), c(5, 0), &ctx);
         assert_eq!(places(&s), (c(0, 1), vec![c(2, 0)]));
     }
@@ -746,7 +919,7 @@ mod tests {
         jouer(&mut s, 12, "Karcham", c(1, 0));
         assert_eq!((s.porte(), s.ennemi(0)), (Some(0), Some(c(0, 0))));
         assert_eq!(s.occupant(c(0, 0)), Some(Qui::Lanceur));
-        s.marcher(&[c(1, 0), c(2, 0)]);
+        marcher(&mut s, &[], &[c(1, 0), c(2, 0)]);
         assert_eq!(s.ennemi(0), Some(c(2, 0)));
         jouer(&mut s, 12, "Eau-de-vie", c(4, 0));
         assert_eq!(s.porte(), Some(0), "la case est prise");
@@ -826,7 +999,7 @@ mod tests {
                     }
                     let mut s = Scene::nouvelle(lanceur, &ennemis);
                     let aura = Some((lanceur, 1 + u8::try_from(tirer(3)).unwrap()));
-                    let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura };
+                    let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura, pieges: &[] };
                     for _ in 0..3 {
                         let suites = s.jouer(&sort.moves, pres[tirer(pres.len())], &ctx);
                         let debout: Vec<Case> = s.debout().map(|(_, c)| c).collect();
@@ -846,6 +1019,172 @@ mod tests {
             }
         }
         assert!(joues > 50_000, "{joues} lancers");
+    }
+
+    /// Une scène où ces pièges du Sram sont au sol, dans l'ordre, et de quoi les lire.
+    fn avec_pieges(lanceur: Case, ennemis: &[Case], pieges: &[(&str, Case)]) -> (Scene, Vec<MoveDef>) {
+        let mut s = Scene::nouvelle(lanceur, ennemis);
+        let poses: Vec<MoveDef> = pieges.iter().flat_map(|(nom, _)| etapes(4, nom)).collect();
+        for (pose, &(_, case)) in poses.iter().zip(pieges) {
+            let suites = jouer_sur(&mut s, &poses, std::slice::from_ref(pose), case);
+            assert_eq!(suites, Suites::default(), "poser ne fait rien partir");
+        }
+        (s, poses)
+    }
+
+    fn jouer_sur(scene: &mut Scene, pieges: &[MoveDef], etapes: &[MoveDef], visee: Case) -> Suites {
+        let plateau = Plateau::de(None, None).unwrap();
+        scene.jouer(etapes, visee, &Contexte { plateau: &plateau, etat: &|_, _| None, aura: None, pieges })
+    }
+
+    /// Les pièges partis, par leur case, dans l'ordre.
+    fn partis(suites: &Suites) -> Vec<Case> {
+        suites.pieges.iter().filter(|(_, _, e)| *e == Eclat::Part).map(|(p, _, _)| p.centre).collect()
+    }
+
+    /// Qui les pièges frappent, d'où, et avec quels dégâts de base.
+    fn frappes(suites: &Suites) -> Vec<(Case, usize, (i32, i32))> {
+        let une = |(p, _, e): &(Piege, usize, Eclat)| match e {
+            Eclat::Frappe { ennemi, coup, .. } => Some((p.centre, *ennemi, coup.jets)),
+            _ => None,
+        };
+        suites.pieges.iter().filter_map(une).collect()
+    }
+
+    /// Un piège reste au sol tant que personne n'entre dans sa zone : ni celui qui s'y
+    /// tenait quand il a été posé, ni celui qu'on y place à la main.
+    #[test]
+    fn un_piege_attend_qu_on_entre() {
+        let (mut s, poses) = avec_pieges(c(0, 0), &[c(3, 1), c(6, 6)], &[("Piège Sournois", c(3, 0))]);
+        s.placer(Qui::Ennemi(1), c(4, 0));
+        s.nouveau_tour();
+        assert_eq!(s.pieges(), [Piege { source: 12929, centre: c(3, 0) }]);
+        // Il passe d'une case de la zone à une autre : il part, et ne part qu'une fois.
+        let suites = jouer_sur(&mut s, &poses, &etapes(8, "Intimidation"), c(4, 0));
+        assert_eq!((partis(&suites), s.pieges()), (vec![], &[Piege { source: 12929, centre: c(3, 0) }][..]));
+        s.placer(Qui::Ennemi(1), c(4, 0));
+        let suites = jouer_sur(&mut s, &poses, &etapes(8, "Friction"), c(4, 0));
+        assert_eq!(partis(&suites), vec![c(3, 0)]);
+        assert_eq!(s.pieges(), []);
+        assert!(jouer_sur(&mut s, &poses, &etapes(8, "Friction"), c(3, 1)).pieges.is_empty());
+    }
+
+    /// Un piège arrête une poussée à la première case de sa zone, sans dommages de
+    /// poussée, et frappe de là.
+    #[test]
+    fn un_piege_arrete_une_poussee() {
+        let pieges = [("Piège de Dérive", c(4, 1)), ("Piège Fangeux", c(7, 0))];
+        let (mut s, poses) = avec_pieges(c(0, 0), &[c(2, 0), c(6, 0)], &pieges);
+        let intimidation = etapes(8, "Intimidation");
+        // La croix diagonale de la Dérive couvre (3, 0) et (5, 0), pas (4, 0). Elle frappe,
+        // puis repousse de deux cases en diagonale, où chaque pas en vaut deux.
+        let suites = jouer_sur(&mut s, &poses, &intimidation, c(2, 0));
+        assert_eq!(suites.deplacements[0].cases, vec![c(3, 0)]);
+        assert_eq!((partis(&suites), frappes(&suites)), (vec![c(4, 1)], vec![(c(4, 1), 0, (17, 19))]));
+        assert_eq!((s.ennemi(0), suites.butees), (Some(c(2, -1)), vec![]));
+        // L'autre entre sur le Fangeux, contre le bord : arrêté là, il ne percute rien.
+        let suites = jouer_sur(&mut s, &poses, &intimidation, c(6, 0));
+        assert_eq!((frappes(&suites), suites.butees), (vec![(c(7, 0), 1, (33, 37))], vec![]));
+    }
+
+    /// Tous ceux qui couvrent la même case partent ensemble, dans l'ordre où ils ont été
+    /// posés, et frappent ceux qui se tenaient dans leur zone à ce moment.
+    #[test]
+    fn les_pieges_partent_ensemble_dans_l_ordre_de_pose() {
+        let (sournois, repulsif) = (("Piège Sournois", c(4, 0)), ("Piège Répulsif", c(3, 0)));
+        for pieges in [[sournois, repulsif], [repulsif, sournois]] {
+            let (mut s, poses) = avec_pieges(c(0, 0), &[c(2, 0), c(4, 1)], &pieges);
+            let suites = jouer_sur(&mut s, &poses, &etapes(8, "Intimidation"), c(2, 0));
+            assert_eq!(partis(&suites), vec![pieges[0].1, pieges[1].1]);
+            // Le Sournois frappe les deux ennemis de sa croix, le Répulsif celui qui est sur
+            // sa case : personne n'échappe au second parce que le premier l'a déplacé.
+            let mut coups = frappes(&suites);
+            coups.sort_unstable();
+            assert_eq!(
+                coups,
+                vec![(c(3, 0), 0, (14, 17)), (c(4, 0), 0, (17, 19)), (c(4, 0), 1, (17, 19))],
+                "{pieges:?}"
+            );
+        }
+    }
+
+    /// Un piège pousse depuis son centre ; qui se tient dessus ne bouge pas. Ses poussées
+    /// butent à son compte.
+    #[test]
+    fn un_piege_pousse_depuis_son_centre() {
+        let (mut s, poses) = avec_pieges(c(0, 5), &[c(6, 0), c(4, 0)], &[("Piège Répulsif", c(3, 0))]);
+        s.placer(Qui::Lanceur, c(3, 0));
+        // L'échange amène l'ennemi sur le centre, et le lanceur derrière le voisin.
+        let suites = jouer_sur(&mut s, &poses, &etapes(11, "Transposition"), c(6, 0));
+        assert_eq!(places(&s), (c(6, 0), vec![c(3, 0), c(5, 0)]));
+        assert_eq!(frappes(&suites), vec![(c(3, 0), 0, (14, 17)), (c(3, 0), 1, (14, 17))]);
+        let butee = Butee { qui: Qui::Ennemi(1), cases: 1, file: vec![Qui::Lanceur] };
+        assert!(suites.butees.is_empty() && suites.pieges.iter().any(|(_, _, e)| *e == Eclat::Bute(butee.clone())));
+    }
+
+    /// Chacun part dans la direction prise quand le piège est parti, d'où qu'un autre
+    /// l'ait envoyé depuis : deux impulsions s'additionnent.
+    #[test]
+    fn la_direction_se_prend_au_depart_du_piege() {
+        let (sournois, repulsif) = (("Piège Sournois", c(4, 0)), ("Piège Répulsif", c(2, 0)));
+        for pieges in [[sournois, repulsif], [repulsif, sournois]] {
+            let (mut s, poses) = avec_pieges(c(3, -4), &[c(3, -3)], &pieges);
+            jouer_sur(&mut s, &poses, &etapes(8, "Intimidation"), c(3, -3));
+            assert_eq!(s.ennemi(0), Some(c(6, 0)), "{pieges:?}");
+        }
+    }
+
+    /// Une marche s'arrête à la première case piégée. Le piège déplace le lanceur, sans le
+    /// frapper.
+    #[test]
+    fn une_marche_s_arrete_au_piege() {
+        let (mut s, poses) = avec_pieges(c(0, 0), &[c(3, 0)], &[("Piège Répulsif", c(2, 0))]);
+        let suites = marcher(&mut s, &poses, &[c(1, 0), c(1, 1), c(1, 2)]);
+        let deplacements: Vec<_> = suites.deplacements.iter().map(|d| (d.qui, d.de, d.cases.clone())).collect();
+        assert_eq!(
+            deplacements,
+            vec![
+                (Qui::Lanceur, c(0, 0), vec![c(1, 0)]),
+                (Qui::Lanceur, c(1, 0), vec![c(0, 0), c(-1, 0)]),
+                (Qui::Ennemi(0), c(3, 0), vec![c(4, 0), c(5, 0)]),
+            ]
+        );
+        assert_eq!(frappes(&suites), vec![(c(2, 0), 0, (14, 17))]);
+        // Ce que fait le piège vient après l'entrée dans sa zone.
+        assert!(suites.pieges.iter().all(|(_, avant, _)| *avant > 0));
+    }
+
+    /// Une téléportation et un jet déclenchent la case d'arrivée ; porter, non.
+    #[test]
+    fn arriver_d_un_saut_declenche() {
+        let (mut s, poses) = avec_pieges(c(0, 0), &[c(4, 0)], &[("Piège Fangeux", c(3, 0))]);
+        let bond = jouer_sur(&mut s, &poses, &etapes(8, "Bond"), c(3, 0));
+        assert_eq!((partis(&bond), frappes(&bond)), (vec![c(3, 0)], vec![]));
+
+        let pieges = [("Piège Fangeux", c(0, 0)), ("Piège Fangeux", c(2, 0))];
+        let (mut s, poses) = avec_pieges(c(3, 3), &[c(1, 0)], &pieges);
+        s.placer(Qui::Lanceur, c(0, 0));
+        assert!(jouer_sur(&mut s, &poses, &etapes(12, "Karcham"), c(1, 0)).pieges.is_empty());
+        let jet = jouer_sur(&mut s, &poses, &etapes(12, "Chamrak"), c(2, 0));
+        assert_eq!(frappes(&jet), vec![(c(2, 0), 0, (33, 37))]);
+    }
+
+    /// Le Piège Funeste gagne 20 dégâts de base par ennemi à une ou deux cases de lui ; le
+    /// poison de l'Insidieux attend la fin du tour.
+    #[test]
+    fn un_piege_compte_ses_voisins_ou_empoisonne() {
+        for (voisins, base) in [(&[][..], 28), (&[c(3, 1)], 48), (&[c(3, 1), c(4, 1)], 68), (&[c(3, 3)], 28)] {
+            let (mut s, poses) = avec_pieges(c(0, 0), &[&[c(2, 0)], voisins].concat(), &[("Piège Funeste", c(3, 0))]);
+            let suites = jouer_sur(&mut s, &poses, &etapes(8, "Intimidation"), c(2, 0));
+            assert_eq!(frappes(&suites), vec![(c(3, 0), 0, (base, base + 4))], "{voisins:?}");
+        }
+        let (mut s, poses) = avec_pieges(c(0, 0), &[c(2, 0)], &[("Piège Insidieux", c(4, 1))]);
+        let suites = jouer_sur(&mut s, &poses, &etapes(8, "Intimidation"), c(2, 0));
+        let poisons = suites.pieges.iter().filter_map(|(_, _, e)| match e {
+            Eclat::Frappe { coup, .. } => Some(coup.poison),
+            _ => None,
+        });
+        assert_eq!(poisons.collect::<Vec<_>>(), vec![true, false]);
     }
 
     /// Un ennemi retiré ne barre plus rien, et un ennemi posé à la main n'a pas de

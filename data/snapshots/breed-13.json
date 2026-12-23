@@ -11638,6 +11638,118 @@
             }
           ]
         }
+      ],
+      "moves": [
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 1160,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 4069,
+                  "duration": 1
+                }
+              ]
+            },
+            {
+              "id": 1160,
+              "target": "a,f3112,f3113,f3114,f5161,f4146,f3523,f5163,f5162",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 4069,
+                  "duration": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 2794,
+              "target": "C,*e4069",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 400,
+                  "target": "a,A,*e4069",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "subspell": 25582,
+                  "moves": []
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,*E4069",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 4069,
+              "duration": 0
+            }
+          ]
+        },
+        {
+          "id": 951,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 4069,
+          "duration": 0
+        }
       ]
     },
     {
@@ -12407,6 +12519,31 @@
                 "falloff_percent": 10,
                 "falloff_steps": 4
               }
+            }
+          ]
+        }
+      ],
+      "moves": [
+        {
+          "id": 400,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "subspell": 13485,
+          "moves": [
+            {
+              "id": 6,
+              "target": "a,A",
+              "zone": {
+                "shape": "C",
+                "size": 3,
+                "size2": 0
+              },
+              "dice_num": 2,
+              "dice_side": 0
             }
           ]
         }

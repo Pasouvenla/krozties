@@ -14,9 +14,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::cartes::Plateau;
-use crate::deplacement::{Contexte, Deplacement, Qui, Reglage, Scene, Suites, PORTEUR};
-use crate::grille::{poussee_au_contact, refus_de_visee, visee_du_sort, zone_du_sort};
-use crate::solve::{preparer, to_engine_build, Request};
+use crate::deplacement::{self, Contexte, Deplacement, Eclat, Piege, Qui, Reglage, Scene, Suites, PORTEUR};
+use crate::grille::{a_plat, poussee_au_contact, refus_de_visee, visee_du_sort, zone_du_sort};
+use crate::solve::{poison_du_piege, preparer, to_engine_build, Request};
 
 mod suite;
 
@@ -61,11 +61,22 @@ pub enum Geste {
     Retirer { ennemi: usize },
 }
 
+/// Un piège parti : le sort qui l'a posé, sa case, et combien de déplacements du geste
+/// l'ont précédé.
+struct Parti {
+    sort: String,
+    case: Case,
+    apres: usize,
+}
+
 /// Ce qu'un geste a fait.
 #[derive(Default)]
 struct Fait {
     coups: Vec<Coup>,
+    /// Combien d'entre eux viennent du sort lancé ; ceux des pièges partis suivent.
+    du_sort: usize,
     deplacements: Vec<Deplacement>,
+    pieges: Vec<Parti>,
     /// Une étape tirée au sort n'a pas été jouée.
     au_hasard: bool,
 }
@@ -126,6 +137,9 @@ struct Partie<'r> {
     crocobur: bool,
     /// Le compteur qui dit que le lanceur porte quelqu'un.
     porteur: Option<&'r str>,
+    /// Les étapes du deck qui posent un piège, et le sort de chacune.
+    pieges: Vec<MoveDef>,
+    poseurs: Vec<&'r SpellDef>,
 }
 
 impl<'r> Partie<'r> {
@@ -142,6 +156,13 @@ impl<'r> Partie<'r> {
         let resistance = scenario.resistance;
         let vie = scenario.etats_declares.iter().find(|(id, _)| id == "vie_restante").map_or(100, |&(_, v)| v);
         let ennemis = cases.iter().map(|&case| Ennemi { case, resistance, present: true }).collect();
+        let pose = |e: &&MoveDef| matches!(e.kind, MoveKind::Trap { .. });
+        let (pieges, poseurs) = regles
+            .spells
+            .iter()
+            .filter(|s| build.deck.contains(&s.id))
+            .flat_map(|s| a_plat(&s.moves).into_iter().filter(pose).map(move |e| (e.clone(), s)))
+            .unzip();
         Ok(Partie {
             regles,
             plateau,
@@ -156,6 +177,8 @@ impl<'r> Partie<'r> {
             bottes: false,
             crocobur: false,
             porteur: regles.resources.iter().find(|r| r.game_states.contains(&PORTEUR)).map(|r| r.id.as_str()),
+            pieges,
+            poseurs,
         })
     }
 
@@ -209,16 +232,79 @@ impl<'r> Partie<'r> {
     /// Porte-t-il cet état du jeu ?
     fn tient(&self, qui: Qui, etat: u32) -> bool {
         let suivi = |qui: Qui, etat: u32| self.etat(qui, etat);
-        self.scene.tient(qui, etat, &Contexte { plateau: &self.plateau, etat: &suivi, aura: None })
+        self.scene.tient(qui, etat, &Contexte { plateau: &self.plateau, etat: &suivi, aura: None, pieges: &[] })
+    }
+
+    /// Joue sur une copie de la scène.
+    fn sur_une_copie(&self, jouer: impl FnOnce(&mut Scene, &Contexte) -> Suites) -> (Scene, Suites) {
+        let etat = |qui: Qui, etat: u32| self.etat(qui, etat);
+        let aura = self.combat.aura().map(|rayon| (self.combat.centre_de_l_aura(), rayon));
+        let mut apres = self.scene.clone();
+        let suites = jouer(&mut apres, &Contexte { plateau: &self.plateau, etat: &etat, aura, pieges: &self.pieges });
+        (apres, suites)
     }
 
     /// Joue des étapes sur une copie de la scène.
     fn deplacer(&self, etapes: &[MoveDef], visee: Case) -> (Scene, Suites) {
-        let etat = |qui: Qui, etat: u32| self.etat(qui, etat);
-        let aura = self.combat.aura().map(|rayon| (self.combat.centre_de_l_aura(), rayon));
-        let mut apres = self.scene.clone();
-        let suites = apres.jouer(etapes, visee, &Contexte { plateau: &self.plateau, etat: &etat, aura });
-        (apres, suites)
+        self.sur_une_copie(|scene, ctx| scene.jouer(etapes, visee, ctx))
+    }
+
+    /// Prend les places où un geste laisse chacun, puis joue les pièges qu'il a fait
+    /// partir, dans l'ordre.
+    fn suivre(&mut self, apres: Scene, suites: Suites, fait: &mut Fait) -> Result<(), Refus> {
+        self.scene = apres;
+        let deja = fait.deplacements.len();
+        fait.deplacements.extend(suites.deplacements);
+        fait.au_hasard |= suites.au_hasard;
+        let mut partis = 0;
+        for (piege, avant, eclat) in suites.pieges {
+            let Some(sort) = self.poseur(piege) else { continue };
+            match eclat {
+                Eclat::Part => {
+                    partis += 1;
+                    fait.pieges.push(Parti { sort: sort.id.clone(), case: piege.centre, apres: deja + avant });
+                }
+                Eclat::Frappe { ennemi, coup, case, lanceur } => {
+                    if !coup.poison {
+                        self.combat.placer_le_lanceur(lanceur);
+                        self.combat.placer(ennemi, case);
+                        fait.coups.extend(self.combat.pieger(&sort.id, coup.element, coup.jets, ennemi)?);
+                    }
+                    let poison = poison_du_piege(&sort.id);
+                    for e in &sort.trap_effects {
+                        if let Effect::Gain { resource, amount, .. } = e {
+                            if (*resource == poison) == coup.poison {
+                                self.combat.poser(ennemi, resource, *amount);
+                            }
+                        }
+                    }
+                }
+                Eclat::Bute(butee) => fait.coups.extend(self.percuter(&sort.id, &blesses(&butee).collect::<Vec<_>>())?),
+            }
+        }
+        self.combat.compter_les_pieges(partis);
+        self.suivre_la_scene();
+        Ok(())
+    }
+
+    /// Le sort qui a posé ce piège.
+    fn poseur(&self, piege: Piege) -> Option<&'r SpellDef> {
+        let est_lui = |e: &MoveDef| matches!(e.kind, MoveKind::Trap { source, .. } if source == piege.source);
+        self.pieges.iter().position(est_lui).map(|i| self.poseurs[i])
+    }
+
+    /// Les dommages de poussées qu'aucun lancer ne fait et que des obstacles arrêtent, et
+    /// ce que les Dofus portés en tirent.
+    fn percuter(&mut self, source: &str, butees: &[Butee]) -> Result<Vec<Coup>, Refus> {
+        let coups = self.combat.pousser(source, butees)?;
+        if !butees.is_empty() {
+            self.combat.donner("eternel_cauchemar", 1);
+            // Déclarée, l'entrave ne laisse à l'Œil que la poussée à attendre.
+            if self.regles.resource("bouclier_bontarien").is_none() {
+                self.combat.donner("oeil_du_cauchemar", 1);
+            }
+        }
+        Ok(coups)
     }
 
     // -- PM, Portée et visée ---------------------------------------------------
@@ -277,14 +363,21 @@ impl<'r> Partie<'r> {
         visee_du_sort(def, self.bonus_portee + portee, &effets)
     }
 
-    /// Où le lanceur peut marcher avec les PM qui lui restent, et par où.
+    /// De quoi lire les pièges au sol.
+    fn au_sol(&self) -> Contexte<'_> {
+        Contexte { plateau: &self.plateau, etat: &|_, _| None, aura: None, pieges: &self.pieges }
+    }
+
+    /// Où le lanceur peut marcher avec les PM qui lui restent, et par où. Un piège
+    /// l'arrête : on y entre, on ne le traverse pas.
     fn marche(&self) -> BTreeMap<Case, Vec<Case>> {
         let depart = self.scene.lanceur();
         let reste = usize::from(self.pm_restants());
         let mut chemins: BTreeMap<Case, Vec<Case>> = BTreeMap::new();
         let mut file = VecDeque::from([(depart, Vec::new())]);
+        let au_sol = self.au_sol();
         while let Some((ici, chemin)) = file.pop_front() {
-            if chemin.len() == reste {
+            if chemin.len() == reste || (ici != depart && self.scene.piegee(ici, &au_sol)) {
                 continue;
             }
             for (dx, dy) in [(1, 0), (0, 1), (-1, 0), (0, -1)] {
@@ -301,10 +394,12 @@ impl<'r> Partie<'r> {
         chemins
     }
 
-    fn marcher(&mut self, chemin: &[Case]) {
-        self.scene.marcher(chemin);
+    fn marcher(&mut self, chemin: &[Case]) -> Result<Fait, Refus> {
+        let (apres, suites) = self.sur_une_copie(|scene, ctx| scene.marcher(chemin, ctx));
         self.pas += u8::try_from(chemin.len()).unwrap_or(u8::MAX);
-        self.suivre_la_scene();
+        let mut fait = Fait::default();
+        self.suivre(apres, suites, &mut fait)?;
+        Ok(fait)
     }
 
     // -- lancer ----------------------------------------------------------------
@@ -323,6 +418,9 @@ impl<'r> Partie<'r> {
         let v = refus_de_visee(regles, contraintes, &self.plateau, self.scene.lanceur(), visee, corps);
         if !v.is_null() {
             return Some(v);
+        }
+        if regles.needs_free_trap_cell && self.scene.pieges().iter().any(|p| p.centre == visee) {
+            return Some(json!({ "motif": "case_piegee" }));
         }
         self.retient(def, visee).map(|r| motif(&r))
     }
@@ -364,22 +462,25 @@ impl<'r> Partie<'r> {
             return Err(motif(&Refus::SortInconnu));
         };
         let sort = def.id.clone();
-        let (apres, suites) = self.deplacer(&def.moves, visee);
+        let (apres, mut suites) = self.deplacer(&def.moves, visee);
         let jette = self.jete(def);
         if let Some(e) = jette {
             self.combat.porter(None);
             self.combat.placer(e, visee);
         }
-        let bilan = self.combat.lancer(nom, visee, &butees(&suites));
-        if bilan.is_ok() {
-            self.scene = apres;
-            self.regler(&sort, suites.reglages);
-        }
-        self.suivre_la_scene();
-        let mut bilan = bilan.map_err(|r| motif(&r))?;
+        let mut bilan = match self.combat.lancer(nom, visee, &butees(&suites)) {
+            Ok(b) => b,
+            Err(r) => {
+                self.suivre_la_scene();
+                return Err(motif(&r));
+            }
+        };
         // Les coups du sort, puis ce qu'ils entraînent.
         bilan.coups.sort_by_key(|c| c.origine != Origine::Lancer);
-        Ok((bilan.cout, Fait { coups: bilan.coups, deplacements: suites.deplacements, au_hasard: suites.au_hasard }))
+        self.regler(&sort, std::mem::take(&mut suites.reglages));
+        let mut fait = Fait { du_sort: bilan.coups.len(), coups: bilan.coups, ..Default::default() };
+        self.suivre(apres, suites, &mut fait).map_err(|r| motif(&r))?;
+        Ok((bilan.cout, fait))
     }
 
     /// L'ennemi porté, si ce sort le jette en frappant.
@@ -421,19 +522,8 @@ impl<'r> Partie<'r> {
             return Ok(());
         }
         let (apres, suites) = self.deplacer(&[poussee_au_contact(2)], self.scene.lanceur());
-        let butees = butees(&suites);
-        fait.coups.extend(self.combat.pousser("objet_cul_botte", &butees)?);
-        fait.deplacements.extend(suites.deplacements);
-        self.scene = apres;
-        self.suivre_la_scene();
-        if !butees.is_empty() {
-            self.combat.donner("eternel_cauchemar", 1);
-            // Déclarée, l'entrave ne laisse à l'Œil que la poussée à attendre.
-            if self.regles.resource("bouclier_bontarien").is_none() {
-                self.combat.donner("oeil_du_cauchemar", 1);
-            }
-        }
-        Ok(())
+        fait.coups.extend(self.percuter("objet_cul_botte", &butees(&suites))?);
+        self.suivre(apres, suites, fait)
     }
 
     /// Joue un geste, ou dit pourquoi il ne se fait pas.
@@ -462,14 +552,11 @@ impl<'r> Partie<'r> {
                 let Some(chemin) = self.marche().remove(&vers) else {
                     return Err(json!({ "motif": "hors_de_marche", "reste": self.pm_restants() }));
                 };
-                let de = self.scene.lanceur();
-                self.marcher(&chemin);
-                let cout = chemin.len();
-                let pas = Deplacement { qui: Qui::Lanceur, de, cases: chemin, saut: false };
-                let mut j = fait_json(&Fait { deplacements: vec![pas], ..Default::default() });
+                let fait = self.marcher(&chemin).map_err(|r| motif(&r))?;
+                let mut j = fait_json(&fait);
                 j["geste"] = json!("marcher");
                 j["tour"] = json!(tour);
-                j["cout"] = json!(cout);
+                j["cout"] = json!(chemin.len());
                 Ok(j)
             }
             Geste::FinDeTour => {
@@ -587,6 +674,23 @@ impl<'r> Partie<'r> {
             .collect()
     }
 
+    /// Les pièges au sol, dans l'ordre où ils ont été posés, et les cases où marcher les
+    /// fait partir.
+    fn pieges_json(&self) -> Vec<Value> {
+        let (au_sol, sol) = (self.au_sol(), self.plateau.sol());
+        let un = |&p: &Piege| {
+            let sort = self.poseur(p);
+            json!({
+                "sort": sort.map(|s| &s.id),
+                "nom": sort.map(|s| &s.name.fr),
+                "dofusdb_id": sort.and_then(|s| s.dofusdb_id),
+                "case": paire(p.centre),
+                "zone": sol.iter().filter(|&&c| au_sol.couvre(p, c)).map(|&c| paire(c)).collect::<Vec<_>>(),
+            })
+        };
+        self.scene.pieges().iter().map(un).collect()
+    }
+
     /// Les cases du sort pris en main, et ce qu'il ferait sur chacune.
     fn en_main(&mut self, sort: &str) -> Value {
         let (mut a_portee, mut masquees) = (Vec::new(), Vec::new());
@@ -644,6 +748,7 @@ impl<'r> Partie<'r> {
                         .map(|(e, (d, (a, b)))| json!({ "ennemi": e, "degats": d, "normal": [a, b] }))
                         .collect::<Vec<_>>(),
                     "deplacements": fait.deplacements.iter().map(deplacement_json).collect::<Vec<_>>(),
+                    "pieges": fait.pieges.iter().map(parti_json).collect::<Vec<_>>(),
                 })
             }
             Err(r) => json!({ "refus": r }),
@@ -660,13 +765,14 @@ fn frappe_en_jetant(def: &SpellDef) -> bool {
     !def.lines.is_empty() && def.moves.iter().any(|m| m.kind == MoveKind::Throw)
 }
 
-/// Les ennemis que des poussées blessent.
+/// Les ennemis qu'une poussée blesse.
+fn blesses(b: &deplacement::Butee) -> impl Iterator<Item = Butee> + '_ {
+    b.blesses().map(|(ennemi, rang)| Butee { ennemi, cases: b.cases, rang })
+}
+
+/// Ceux que blessent les poussées d'un sort.
 fn butees(suites: &Suites) -> Vec<Butee> {
-    suites
-        .butees
-        .iter()
-        .flat_map(|b| b.blesses().map(|(ennemi, rang)| Butee { ennemi, cases: b.cases, rang }))
-        .collect()
+    suites.butees.iter().flat_map(blesses).collect()
 }
 
 fn coup_json(c: &Coup) -> Value {
@@ -678,6 +784,7 @@ fn coup_json(c: &Coup) -> Value {
             Origine::Poussee => "poussee",
             Origine::Etat => "etat",
             Origine::Differe => "differe",
+            Origine::Piege => "piege",
         },
         "degats": c.degats.as_f64(),
         "normal": [c.normal.0, c.normal.1],
@@ -697,10 +804,15 @@ fn deplacement_json(d: &Deplacement) -> Value {
     })
 }
 
+fn parti_json(p: &Parti) -> Value {
+    json!({ "sort": p.sort, "case": paire(p.case), "apres": p.apres })
+}
+
 fn fait_json(f: &Fait) -> Value {
     json!({
         "coups": f.coups.iter().map(coup_json).collect::<Vec<_>>(),
         "deplacements": f.deplacements.iter().map(deplacement_json).collect::<Vec<_>>(),
+        "pieges": f.pieges.iter().map(parti_json).collect::<Vec<_>>(),
         "au_hasard": f.au_hasard,
     })
 }
@@ -787,7 +899,7 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
     }
 
     let donne = |s: &SpellDef| {
-        let effets = s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects));
+        let effets = s.effects.iter().chain(&s.trap_effects).chain(s.modes.iter().flat_map(|m| &m.effects));
         effets.into_iter().any(|e| matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } if *resource == r.id))
     };
     let lu = |s: &SpellDef| s.alternatives().iter().any(|a| lit(a, &r.id));
@@ -810,11 +922,13 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
         || !r.while_present.is_empty()
         || r.grants_ap.is_some_and(|n| n > 0)
         || deck.iter().any(|s| lu(s));
-    // Donné par plusieurs sorts et lu par un seul, il renforce celui-là.
-    let suite = regles.resources.iter().any(|x| x.shifts_into.as_deref() == Some(&r.id));
+    // Donné par plusieurs sorts, ou par les pièges partis, et lu par un seul, il renforce
+    // celui-là.
+    let donne_ailleurs =
+        r.gain_per_trap.is_some() || regles.resources.iter().any(|x| x.shifts_into.as_deref() == Some(&r.id));
     let renforce = seul(sorts.iter().filter(|s| lu(s)));
     let sort = sien.or_else(|| match renforce {
-        Some(s) => Some(s).filter(|s| deck.iter().any(|d| d.id == s.id) && (suite || sorts.iter().any(donne))),
+        Some(s) => Some(s).filter(|s| deck.iter().any(|d| d.id == s.id) && (donne_ailleurs || sorts.iter().any(donne))),
         None => du_deck,
     });
     sort.filter(|_| agit).map(du_sort)
@@ -1015,6 +1129,7 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
             "effets": partie.effets_json(),
         },
         "ennemis": ennemis,
+        "pieges": partie.pieges_json(),
         "sorts": sorts,
         "marche": marche,
         "en_main": en_main,
@@ -1762,5 +1877,190 @@ mod tests {
             classes.into_iter().map(|t| t.join().unwrap()).sum()
         });
         assert!(lances > 500, "{lances} sorts lancés");
+    }
+
+    const PIEGES: [&str; 13] = [
+        "piege_sournois",
+        "piege_d_immobilisation",
+        "piege_repulsif",
+        "piege_fangeux",
+        "piege_insidieux",
+        "piege_effroyable",
+        "piege_mortel",
+        "piege_scelerat",
+        "piege_a_fragmentation",
+        "piege_de_derive",
+        "piege_funeste",
+        "calamite",
+        "fosse_commune",
+    ];
+
+    /// Ce que valent les coups d'une origine reçus par un ennemi.
+    fn jets(fait: &Value, ennemi: usize, origine: &str) -> (i64, i64) {
+        let coups = fait["coups"].as_array().unwrap().iter();
+        let siens = coups.filter(|c| c["ennemi"] == ennemi && c["origine"] == origine);
+        siens.fold((0, 0), |(a, b), c| (a + c["normal"][0].as_i64().unwrap(), b + c["normal"][1].as_i64().unwrap()))
+    }
+
+    /// Peur amène l'ennemi sur chaque piège du Sram : il y prend ce que dit KrozTrap, sans
+    /// critique, et le piège quitte le sol.
+    #[test]
+    fn un_piege_frappe_comme_dans_kroztrap() {
+        for piege in PIEGES {
+            let d = demande(4, &[], &[piege, "peur"], (0, 0), &[(1, 0), (6, 6)]);
+            let r = sans_refus(d.clone(), &[lancer(piege, 3, 0), lancer("peur", 3, 0)]);
+            let (pose, peur) = (&r["gestes"][0], &r["gestes"][1]);
+            let rien = json!([]);
+            assert_eq!([&pose["coups"], &pose["pieges"], &r["pieges"]], [&rien; 3], "{piege}");
+            assert_eq!(peur["pieges"], json!([{ "sort": piege, "case": [3, 0], "apres": 1 }]));
+            let poses = json!([{ "sort": piege, "case": [3, 0] }]);
+            let mut reseau = json!({ "lanceur": [0, 0], "entree": [3, 0], "poses": poses });
+            for champ in ["class", "level", "items", "invested"] {
+                reseau[champ] = d["requete"][champ].clone();
+            }
+            // Deux pièges sans dégâts, que KrozTrap ne pose pas.
+            let Ok(texte) = crate::reseau::reseau_json(&serde_json::from_value(reseau).unwrap()) else {
+                assert_eq!(jets(peur, 0, "piege"), (0, 0), "{piege}");
+                continue;
+            };
+            let kroztrap: Value = serde_json::from_str(&texte).unwrap();
+            let etapes = kroztrap["chaine"]["etapes"].as_array().unwrap().iter().filter(|e| e["quoi"] == "degats");
+            let dits: Vec<(i64, i64)> =
+                etapes.map(|e| (e["degats"][0].as_i64().unwrap(), e["degats"][1].as_i64().unwrap())).collect();
+            assert_eq!(vec![jets(peur, 0, "piege")], dits, "{piege}");
+            // Une poussée du piège qui bute sur le lanceur est à son compte aussi.
+            for c in peur["coups"].as_array().unwrap() {
+                assert_eq!((&c["source"], &c["critique"]), (&json!(piege), &Value::Null));
+                assert!(c["origine"] == "piege" || (piege == "piege_repulsif" && c["origine"] == "poussee"), "{c}");
+            }
+        }
+    }
+
+    /// Chaque piège qui part renforce la Chausse-trappe de 8 dégâts de base, cinq fois au
+    /// plus, d'un tour à l'autre, jusqu'à ce qu'elle parte. Ce que le joueur déclare pour la
+    /// Rotation ne compte pas.
+    #[test]
+    fn les_pieges_partis_renforcent_la_chausse_trappe() {
+        let deck = ["piege_repulsif", "piege_fangeux", "chausse_trappe", "peur"];
+        let base = |r: &Value| coups(r["gestes"].as_array().unwrap().last().unwrap(), 0).last().unwrap().2;
+        let mut d = demande(4, &[], &deck, (0, 0), &[(1, 0)]);
+        d["requete"]["etats_declares"] = json!({ "pieges_declenches": 5 });
+        let nue = sans_refus(d.clone(), &[lancer("chausse_trappe", 1, 0)]);
+        assert_eq!(noms(&nue["lanceur"]), Vec::<String>::new());
+        // La Force compte sur les dégâts de base ajoutés : 28 de base sans piège.
+        let par_point = base(&nue) as f64 / 28.0;
+        let pieges = [lancer("piege_fangeux", 3, 0), lancer("peur", 3, 0)];
+        let un = sans_refus(d.clone(), &pieges);
+        let porte = &un["lanceur"]["etats"][0];
+        assert_eq!((&porte["nom"], &porte["valeur"]), (&json!("Chausse-trappe"), &json!(1)));
+        let ensuite = [&pieges[..], &[fin(), lancer("chausse_trappe", 3, 0), lancer("chausse_trappe", 3, 0)]].concat();
+        let r = sans_refus(d, &ensuite);
+        let (renforcee, epuisee) = (coups(&r["gestes"][3], 0)[0].2, coups(&r["gestes"][4], 0)[0].2);
+        assert!((renforcee as f64 - 36.0 * par_point).abs() < 2.0, "{renforcee}, {par_point} par point");
+        assert_eq!((epuisee, noms(&r["lanceur"])), (base(&nue), vec![]));
+    }
+
+    /// La Concentration de Chakra répond à chaque dégât de piège, un vol par coup, et pas à
+    /// un poison ni à un sort.
+    #[test]
+    fn le_chakra_repond_a_chaque_degat_de_piege() {
+        let deck = ["concentration_de_chakra", "piege_fangeux", "piege_insidieux", "piege_repulsif", "peur"];
+        let d = |premier: &str| {
+            let d = demande(4, &[], &deck, (0, 0), &[(1, 0)]);
+            let marque = [fin(), lancer("concentration_de_chakra", 1, 0), lancer(premier, 3, 0), lancer("peur", 3, 0)];
+            sans_refus(d, &[&marque[..], &[fin()]].concat())
+        };
+        let vols = |fait: &Value| coups(fait, 0).iter().filter(|c| c.0 == "concentration_de_chakra").count();
+        for piege in ["piege_fangeux", "piege_insidieux"] {
+            let r = d(piege);
+            let peur = &r["gestes"][3];
+            assert_eq!((coups(peur, 0).len(), vols(peur)), (2, 1), "{piege}");
+            // Le vol suit le coup qui le déclenche.
+            assert_eq!(coups(peur, 0)[1].0, "concentration_de_chakra");
+            assert_eq!(noms(&r["ennemis"][0]), Vec::<String>::new());
+        }
+        // Le poison de l'Insidieux tombe au début du tour suivant, au compte du piège.
+        let debut = &d("piege_insidieux")["gestes"][4]["debut"];
+        assert_eq!((coups(debut, 0).len(), vols(debut)), (1, 0));
+        assert_eq!(coups(debut, 0)[0].0, "piege_insidieux");
+    }
+
+    /// Vendetta du Crâ frappe, attire, puis augmente de 10 % les dommages subis ensuite.
+    #[test]
+    fn vendetta_augmente_les_dommages_apres_son_coup() {
+        let d = || demande(9, &[], &["vendetta", "fleche_de_recul", "fleche_glacee"], (0, 0), &[(2, 0)]);
+        let nu = sans_refus(d(), &[lancer("fleche_glacee", 2, 0)]);
+        let gestes = [lancer("vendetta", 4, 0), lancer("fleche_de_recul", 2, 0), lancer("fleche_glacee", 4, 0)];
+        let r = sans_refus(d(), &gestes);
+        let recul = &r["gestes"][1];
+        assert_eq!(recul["pieges"], json!([{ "sort": "vendetta", "case": [4, 0], "apres": 1 }]));
+        assert_eq!(coups(recul, 0).iter().map(|c| c.0).collect::<Vec<_>>(), ["fleche_de_recul", "vendetta"]);
+        let (sans, avec) = (coups(&nu["gestes"][0], 0)[0].2, coups(&r["gestes"][2], 0)[0].2);
+        assert!((avec as f64 - sans as f64 * 1.1).abs() <= 1.0, "{avec} contre {sans}");
+        assert_eq!(noms(&r["ennemis"][0]), ["Vendetta"]);
+    }
+
+    /// Un piège veut un centre libre, sans pièce ni autre centre, et reste au sol d'un tour
+    /// à l'autre.
+    #[test]
+    fn un_piege_garde_sa_case() {
+        let d = || demande(4, &[], &["piege_fangeux", "piege_repulsif", "calamite"], (0, 0), &[(3, 0)]);
+        let pose = [lancer("piege_fangeux", 2, 0), fin()];
+        let r = sans_refus(d(), &pose);
+        let au_sol = json!([{
+            "sort": "piege_fangeux", "nom": "Piège Fangeux", "dofusdb_id": 12916, "case": [2, 0], "zone": [[2, 0]],
+        }]);
+        assert_eq!(r["pieges"], au_sol);
+        for (sort, x, motif) in [("piege_repulsif", 2, "case_piegee"), ("piege_repulsif", 3, "case_occupee")] {
+            let r = joue(d(), &[&pose[..], &[lancer(sort, x, 0)]].concat());
+            assert_eq!((&r["refus"]["motif"], &r["pieges"]), (&json!(motif), &au_sol), "{sort} en {x}");
+        }
+        // Deux zones peuvent se recouvrir : seul le centre est pris.
+        let r = sans_refus(d(), &[&pose[..], &[lancer("calamite", 2, 1)]].concat());
+        assert_eq!(r["pieges"].as_array().unwrap().len(), 2);
+        // Le sort en main le dit case par case, et montre ce que le piège couvrirait.
+        let mut d = d();
+        d["en_main"] = json!("piege_repulsif");
+        let main = &joue(d, &pose)["en_main"];
+        assert_eq!((&main["refuses"]["2,0"]["motif"], &main["vises"]["2,0"]), (&json!("case_piegee"), &Value::Null));
+        assert_eq!(main["vises"]["2,1"]["zone"].as_array().unwrap().len(), 5);
+    }
+
+    /// Un lanceur qui marche sur un piège le fait partir et s'y arrête ; une pièce posée à la
+    /// main n'en déclenche aucun.
+    #[test]
+    fn une_case_piegee_arrete_la_marche() {
+        let d = || demande(4, &[], &["piege_fangeux", "piege_d_immobilisation"], (0, 0), &[(2, 1)]);
+        let pose = lancer("piege_fangeux", 1, 0);
+        let r = sans_refus(d(), &[pose.clone()]);
+        let chemin = |case: Value| {
+            let m = r["marche"].as_array().unwrap().iter().find(|m| m["case"] == case);
+            m.map(|m| m["chemin"].as_array().unwrap().len())
+        };
+        // On peut s'y rendre, pas le traverser.
+        assert_eq!((chemin(json!([1, 0])), chemin(json!([2, 0]))), (Some(1), None));
+        assert_eq!(chemin(json!([1, 1])), Some(2));
+
+        let r = sans_refus(d(), &[pose.clone(), marcher(1, 0)]);
+        assert_eq!((&r["pieges"], places(&r)[0], &r["pm"]["reste"]), (&json!([]), &json!([1, 0]), &json!(2)));
+        assert_eq!((coups(&r["gestes"][1], 0), &r["gestes"][1]["pieges"][0]["apres"]), (vec![], &json!(1)));
+
+        let place = |ennemi: Value| json!({ "geste": "placer", "ennemi": ennemi, "case": [1, 0] });
+        for qui in [json!(0), Value::Null] {
+            let r = sans_refus(d(), &[pose.clone(), place(qui.clone())]);
+            assert_eq!(r["pieges"].as_array().unwrap().len(), 1, "{qui}");
+        }
+    }
+
+    /// Les Bottes du Cul Botté poussent au début et à la fin du tour : le piège où elles
+    /// amènent un ennemi part à ce moment.
+    #[test]
+    fn les_bottes_poussent_dans_un_piege() {
+        let d = demande(4, &[BOTTES], &["piege_fangeux"], (0, 0), &[(1, 0)]);
+        let r = sans_refus(d, &[lancer("piege_fangeux", 4, 0), marcher(2, 0), fin()]);
+        let tour = &r["gestes"][2];
+        assert_eq!((&tour["pieges"][0]["sort"], places(&r)[1]), (&json!("piege_fangeux"), &json!([4, 0])));
+        assert_eq!(coups(tour, 0).iter().map(|c| (c.0, c.1)).collect::<Vec<_>>(), [("piege_fangeux", "piege")]);
+        assert_eq!(coups(&tour["debut"], 0), []);
     }
 }

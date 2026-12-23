@@ -163,6 +163,38 @@ def test_deplacements() -> None:
         "le seul etat qu'un deplacement lit, une fois dans la boucle"
 
 
+def test_pieges() -> None:
+    def avec(e, **champs):
+        e.update(champs)
+        return e
+
+    # 921 frappe, empoisonne en fin de tour, repousse, et gagne 20 de base par ennemi autour de lui.
+    piege = {"spellId": 921, "grade": 3, "effects": {"Array": [
+        avec(effet(98, 8, 9), triggers="TE"), avec(effet(98, 1, 2), triggers="PD"), avec(effet(5, 1, 0), triggers="TE"),
+        effet(1160, 921, 6, forme=ord("C"), p1=2, p2=1), avec(effet(293, 921, 0, cible="C"), m_flags=16, value=20),
+        effet(2822, 28, 32), effet(5, 2, 0, cible="a,A"), avec(effet(950, 0, 0), value=7, duration=1),
+        effet(792, 922, 1, cible="C")]}}
+    renfort = {"spellId": 921, "grade": 6, "effects": {"Array": [
+        avec(effet(293, 921, 0, cible="C"), value=20), avec(effet(293, 920, 0, cible="C"), value=8)]}}
+    rien = {"spellId": 923, "grade": 1, "effects": {"Array": [effet(1080, 4, 0)]}}
+    pose = {"spellId": 920, "grade": 1, "range": 8, "effects": {"Array": [
+        effet(99, 1, 2), effet(400, 921, 3, cible="a,A", forme=ord("X"), p1=1), effet(400, 923, 1),
+        avec(effet(400, 923, 1), delay=1), effet(401, 921, 3)]}}
+    trouves = m.deplacements_des_sorts(FauxJeu([piege, renfort, rien]), {920: [pose]})[920]
+    assert [(e["id"], e["target"], e["zone"]["shape"], e["subspell"]) for e in trouves] == \
+        [(400, "a,A", "X", 921), (400, "A", "P", 923)], "ni les degats du sort, ni un piege differe, ni un glyphe"
+    assert trouves[1]["moves"] == [], "un piege qui ne fait rien a personne reste un piege"
+    champs = ("dice_num", "dice_side", "turn_end", "value")
+    dedans = [(e["id"], *(e.get(c) for c in champs)) for e in trouves[0]["moves"]]
+    assert dedans == [(98, 8, 9, True, None), (1160, None, None, None, None), (2822, 28, 32, None, None),
+                      (5, 2, 0, None, None), (950, None, None, None, 7)], \
+        "ses degats, son poison de fin de tour, ce qu'il deplace, et l'etat qui retient"
+    autour = trouves[0]["moves"][1]
+    assert autour["zone"] == {"shape": "C", "size": 2, "size2": 1}
+    assert [(e["id"], e["value"]) for e in autour["moves"]] == [(293, 20)], \
+        "ses propres degats de base, pas ceux d'un autre"
+
+
 def test_reglages() -> None:
     def avec(e, **champs):
         e.update(champs)
@@ -225,6 +257,7 @@ if __name__ == "__main__":
     test_relecture_des_textes()
     test_effets_reels_et_sous_sorts()
     test_deplacements()
+    test_pieges()
     test_reglages()
     test_paire_rangee_ailleurs()
     print("import_jeu : tout passe")
