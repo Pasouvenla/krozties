@@ -3,6 +3,7 @@
 //! Portée et de la visée du lanceur. Lu dans la fiche de la classe, dans l'ordre où le
 //! sort l'applique.
 
+use dofus_damage::Element;
 use serde::{Deserialize, Serialize};
 
 use crate::snapshot::RawMove;
@@ -69,6 +70,14 @@ pub enum MoveKind {
     Dispel { spell: u32 },
     /// Lance un sous-sort : ses étapes, depuis le lanceur, sur une autre case.
     Cast { at: CastAt, moves: Vec<MoveDef> },
+    /// Pose un piège sur la case visée : il part quand quelqu'un entre dans la zone de
+    /// l'étape, et joue alors les siennes autour de sa case.
+    Trap { source: u32, moves: Vec<MoveDef> },
+    /// Le coup d'un piège ; sans élément, dans le meilleur du lanceur. `turn_end` : un
+    /// poison, qui attend la fin du tour.
+    Hit { element: Option<Element>, low: i32, high: i32, turn_end: bool },
+    /// Des dégâts de base en plus pour les coups suivants du même piège.
+    Boost { amount: i32 },
 }
 
 /// Ce qu'une étape change au lanceur, et pour combien de temps.
@@ -209,6 +218,22 @@ pub(crate) fn lire(e: &RawMove) -> Result<Option<MoveDef>, String> {
             }
             MoveKind::Cast { at, moves }
         }
+        400 => MoveKind::Trap {
+            source: e.subspell.ok_or_else(|| "un piège sans sous-sort".to_string())?,
+            moves: lire_tous(&e.moves)?,
+        },
+        96..=100 | 2822 => {
+            // Un piège déplace tout le monde, mais ne blesse que les ennemis.
+            (mask.caster, mask.caster_in_zone) = (false, false);
+            let low = e.dice_num.unwrap_or(0);
+            MoveKind::Hit {
+                element: element_du_coup(e.id),
+                low,
+                high: e.dice_side.filter(|&n| n > 0).unwrap_or(low),
+                turn_end: e.turn_end,
+            }
+        }
+        293 => MoveKind::Boost { amount: e.value.unwrap_or(0) },
         autre => {
             let what = reglage(e).ok_or_else(|| format!("effet {autre} inconnu"))?;
             let stolen = autre == 320;
@@ -240,6 +265,18 @@ pub(crate) fn lire(e: &RawMove) -> Result<Option<MoveDef>, String> {
         falloff_steps: z.falloff_steps,
     });
     Ok(Some(MoveDef { kind, mask, zone, chance: e.random }))
+}
+
+/// `None` : le meilleur du lanceur.
+fn element_du_coup(effet: u32) -> Option<Element> {
+    match effet {
+        96 => Some(Element::Water),
+        97 => Some(Element::Earth),
+        98 => Some(Element::Air),
+        99 => Some(Element::Fire),
+        100 => Some(Element::Neutral),
+        _ => None,
+    }
 }
 
 /// Réduit le masque au lanceur ; `false` s'il ne le touche pas.
@@ -388,6 +425,42 @@ mod tests {
         };
         assert_eq!((at, moves.len()), (CastAt::Impact, 1));
         assert!(lire(&brut(12, "A", vec![])).is_err());
+    }
+
+    /// Un piège garde tout ce qu'il fait, même rien, et ses coups ne visent que les
+    /// ennemis.
+    #[test]
+    fn un_piege_garde_ses_etapes_et_ne_blesse_que_les_ennemis() {
+        let brut = |id, target: &str, a, b| RawMove {
+            id,
+            target: target.into(),
+            dice_num: Some(a),
+            dice_side: Some(b),
+            value: Some(20),
+            ..RawMove::default()
+        };
+        let pose = |moves| RawMove { subspell: Some(921), moves, ..brut(400, "a,A", 921, 3) };
+        let coup = |element, low, high, turn_end| MoveKind::Hit { element, low, high, turn_end };
+        let poison = RawMove { turn_end: true, ..brut(98, "A", 8, 9) };
+        let (pousse, sur_un_allie) = (brut(5, "a,A", 2, 0), brut(97, "g", 1, 2));
+        let etapes = vec![pousse, poison, brut(2822, "a,A", 16, 0), sur_un_allie, brut(293, "C", 921, 0)];
+        let Some(MoveDef { kind: MoveKind::Trap { source, moves }, mask, .. }) = lire(&pose(etapes)).unwrap() else {
+            panic!("un piège")
+        };
+        assert_eq!((source, mask.enemies, mask.caster_in_zone), (921, true, true), "tout le monde le déclenche");
+        let lues: Vec<(MoveKind, bool, bool)> =
+            moves.into_iter().map(|m| (m.kind, m.mask.enemies, m.mask.caster_in_zone || m.mask.caster)).collect();
+        assert_eq!(
+            lues,
+            vec![
+                (MoveKind::Push { cells: 2, along: false, hurts: true }, true, true),
+                (coup(Some(Element::Air), 8, 9, true), true, false),
+                (coup(None, 16, 16, false), true, false),
+                (MoveKind::Boost { amount: 20 }, false, true),
+            ]
+        );
+        assert!(matches!(lire(&pose(vec![])), Ok(Some(MoveDef { kind: MoveKind::Trap { .. }, .. }))));
+        assert!(lire(&RawMove { subspell: None, ..pose(vec![]) }).is_err());
     }
 
     #[test]

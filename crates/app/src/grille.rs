@@ -304,7 +304,7 @@ fn poussees(
             let etat = |qui: Qui, etat: u32| {
                 etats.iter().find(|&&(e, _)| qui == Qui::Lanceur && e == etat).map(|&(_, porte)| porte)
             };
-            let ctx = Contexte { plateau, etat: &etat, aura: None };
+            let ctx = Contexte { plateau, etat: &etat, aura: None, pieges: &[] };
             let butees = Scene::nouvelle(lanceur, ennemis).jouer(&def.moves, visee, &ctx).butees;
             (etats, butees)
         })
@@ -362,7 +362,7 @@ pub fn poussees_sur_la_carte(
 pub fn bute_au_contact(placement: &crate::solve::PlacementInput, cases: u8) -> Result<bool, String> {
     let pose = placement.en_placement();
     let plateau = Plateau::de(placement.carte, placement.damier)?;
-    let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura: None };
+    let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura: None, pieges: &[] };
     let suites = Scene::nouvelle(pose.lanceur, &pose.ennemis).jouer(&[poussee_au_contact(cases)], pose.lanceur, &ctx);
     Ok(!suites.butees.is_empty())
 }
@@ -701,6 +701,7 @@ fn declencheur(
             "quand": "poussee",
             "porteur": porteur(etat.scope),
         }),
+        D::TrapDamage => serde_json::json!({ "quand": "piege", "porteur": porteur(etat.scope) }),
         D::ResourceConsumed { resource } => {
             let perdu = ruleset.resources.iter().find(|r| &r.id == resource);
             serde_json::json!({
@@ -1902,7 +1903,7 @@ mod tests {
                         let dit = match d["quand"].as_str() {
                             Some("sort") => !d["sorts"].as_array().unwrap().is_empty(),
                             Some("perte") => d["etat"].is_string(),
-                            Some("debut_de_tour" | "poussee") => true,
+                            Some("debut_de_tour" | "poussee" | "piege") => true,
                             _ => false,
                         };
                         assert!(dit, "{} : {d}", sort.id);

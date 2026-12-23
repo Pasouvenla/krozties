@@ -16823,6 +16823,64 @@
             }
           ]
         }
+      ],
+      "moves": [
+        {
+          "id": 400,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "subspell": 13309,
+          "moves": [
+            {
+              "id": 1106,
+              "target": "a,A",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 1
+              },
+              "dice_num": 0,
+              "dice_side": 0
+            },
+            {
+              "id": 1160,
+              "target": "a,A,T",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "a,e3621,e614",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 244,
+                  "duration": 2
+                },
+                {
+                  "id": 950,
+                  "target": "A",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 251,
+                  "duration": 2
+                }
+              ]
+            }
+          ]
+        }
       ]
     },
     {

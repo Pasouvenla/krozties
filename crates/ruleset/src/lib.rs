@@ -198,6 +198,10 @@ pub struct ResourceDef {
     /// pas : non déclaré, il vaut `u8::MAX`.
     #[serde(default)]
     pub gain_once_per_turn: bool,
+    /// Ce que le compteur gagne à chaque piège du lanceur qui part. Un combat les
+    /// compte ; dans la rotation, c'est le joueur qui le déclare.
+    #[serde(default)]
+    pub gain_per_trap: Option<u8>,
     /// Ce compteur est renseigné par le joueur, pas gagné en combat : une quantité
     /// que le solveur ne connaît pas mais qui s'énumère palier par palier (ennemis au
     /// contact, tourelles posées). Il démarre à la valeur déclarée et n'en bouge plus ;
@@ -583,6 +587,10 @@ pub enum StateTrigger {
         #[serde(default = "one_u8_plain")]
         spends: u8,
     },
+    /// Quand un piège du lanceur blesse le porteur, poison à part : la Concentration de
+    /// Chakra du Sram. Un combat le voit ; dans la rotation, ces lignes s'ajoutent à
+    /// celles des pièges que le joueur déclare.
+    TrapDamage,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

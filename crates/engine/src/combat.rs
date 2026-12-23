@@ -37,6 +37,8 @@ pub enum Origine {
     Etat,
     /// Une frappe différée.
     Differe,
+    /// Un piège qui part.
+    Piege,
 }
 
 /// Des dégâts sur un ennemi, au compte du sort à qui ils reviennent.
@@ -404,7 +406,9 @@ impl<'r> Combat<'r> {
         debug_assert!(moteur.spells.iter().zip(&combat.sorts).all(|(s, def)| s.effects.len() == def.effects.len()));
         debug_assert_eq!(moteur.schedules.len(), combat.charges.len());
         combat.lus = moteur.spells.iter().map(|s| compteurs_lus(s, regles)).collect();
-        combat.repond = moteur.state_triggers.iter().any(|t| t.kind != TriggerKind::TurnStart)
+        // Un piège part après le lancer, pas pendant.
+        let au_lancer = |t: &StateTrigger| !matches!(t.kind, TriggerKind::TurnStart | TriggerKind::Piege);
+        combat.repond = moteur.state_triggers.iter().any(au_lancer)
             || moteur.schedules.iter().any(|s| !s.acceleration.is_empty());
         let etat = moteur.initial_state();
         combat.suivis = vec![
@@ -941,7 +945,7 @@ impl<'r> Combat<'r> {
                 });
             }
             let montants = self.montants(e, None, butees, None);
-            moteur.repondre_a_la_poussee(&montants, &mut noeud, impair, |_, _| {});
+            moteur.repondre(TriggerKind::Poussee, &montants, &mut noeud, impair, |_, _| {});
             let relevees = montants.releve.into_inner();
             coups.extend(self.coups_releves(relevees, e, impair)?);
             self.suivis[e].noeud = noeud;
@@ -955,9 +959,66 @@ impl<'r> Combat<'r> {
         Ok(coups)
     }
 
-    /// Des lignes qu'aucun sort du deck ne porte, au compte de `source` : un piège qui
-    /// part, l'effet d'un objet. `critique` est leur taux de base, `None` sans critique ;
-    /// `atteints`, les ennemis frappés et leur taux.
+    /// Un piège du lanceur frappe cet ennemi, sans critique, puis les états de l'ennemi
+    /// y répondent. Sans élément, le piège frappe dans le meilleur du lanceur.
+    pub fn pieger(
+        &mut self,
+        source: &str,
+        element: Option<Element>,
+        jets: (i32, i32),
+        ennemi: usize,
+    ) -> Result<Vec<Coup>, Refus> {
+        if !self.ennemis[ennemi].present {
+            return Ok(Vec::new());
+        }
+        let impair = self.impair();
+        let moteur = self.moteur(1, self.portee_de(ennemi))?;
+        let mut noeud = self.suivis[ennemi].noeud;
+        let frappe = Frappe {
+            lignes: &[ligne_seche(element.unwrap_or_else(|| best_element(&self.build.profile)), jets)],
+            taux: &[Some((0, 100))],
+            critique: CritRate::NEVER,
+            critique_modifiable: false,
+            livraison: Delivery::Spell,
+            res: noeud.res,
+            une_fois: false,
+        };
+        let mut coups = vec![self.frapper(&moteur, &frappe, ennemi, impair).coup(ennemi, source, Origine::Piege)];
+        let montants = self.montants(ennemi, None, &[], None);
+        moteur.repondre(TriggerKind::Piege, &montants, &mut noeud, impair, |_, _| {});
+        let relevees = montants.releve.into_inner();
+        coups.extend(self.coups_releves(relevees, ennemi, impair)?);
+        self.suivis[ennemi].noeud = noeud;
+        Ok(coups)
+    }
+
+    /// Fait gagner un compteur à cet ennemi, comme d'un lancer de ce tour : ce qu'un
+    /// piège pose en partant.
+    pub fn poser(&mut self, ennemi: usize, compteur: &str, montant: u8) {
+        let Some(r) = self.regles.resources.iter().position(|r| r.id == compteur) else {
+            return;
+        };
+        let noeud = &mut self.suivis[ennemi].noeud;
+        noeud.res[r] = noeud.res[r].saturating_add(montant).min(self.regles.resources[r].max);
+        noeud.applied |= 1 << r;
+        self.compter_les_porteurs();
+    }
+
+    /// Des pièges du lanceur sont partis : les compteurs qui les comptent montent.
+    pub fn compter_les_pieges(&mut self, partis: u8) {
+        for (r, def) in self.regles.resources.iter().enumerate() {
+            let Some(par_piege) = def.gain_per_trap.filter(|_| partis > 0) else { continue };
+            for suivi in &mut self.suivis {
+                let monte = suivi.noeud.res[r].saturating_add(par_piege.saturating_mul(partis));
+                suivi.noeud.res[r] = monte.min(def.max);
+                suivi.noeud.applied |= 1 << r;
+            }
+        }
+    }
+
+    /// Des lignes qu'aucun sort du deck ne porte, au compte de `source` : l'effet d'un
+    /// objet. `critique` est leur taux de base, `None` sans critique ; `atteints`, les
+    /// ennemis frappés et leur taux.
     pub fn frapper_hors_sort(
         &self,
         source: &str,
@@ -1692,6 +1753,32 @@ impl Visee {
                 self.touches.push(b.ennemi);
             }
         }
+    }
+}
+
+/// Une ligne sans critique ni bonus d'un compteur, sur un seul ennemi.
+fn ligne_seche(element: Element, jets: (i32, i32)) -> Line {
+    Line {
+        element,
+        normal: Some(jets),
+        critical: Some(jets),
+        facteur: None,
+        dommages_fixes: 0,
+        puissance_propre: 0,
+        sans_critique: true,
+        invocation: None,
+        crit: None,
+        per_resource: Vec::new(),
+        per_resource_gated: Vec::new(),
+        steps: Vec::new(),
+        while_resource: Vec::new(),
+        repeats_per: Vec::new(),
+        par_cible: vec![100],
+        plafond_cibles: Vec::new(),
+        active_at: Vec::new(),
+        groupe: None,
+        brut: None,
+        tirage: None,
     }
 }
 

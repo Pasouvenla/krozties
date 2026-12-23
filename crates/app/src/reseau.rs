@@ -475,6 +475,7 @@ fn lignes_du_piege(
     let brutes: Vec<LignePiege> = niveau
         .placed_lines
         .iter()
+        .filter(|l| !l.client_only)
         .map(|l| {
             let e = element_de(&l.element);
             let ligne = SpellLine {
@@ -2535,7 +2536,7 @@ fn subit_la_poussee(camp: Camp) -> bool {
 /// sens horaire de l'écran depuis la case du haut à droite. À `r` cases, la
 /// case du haut à droite (0, -r) vaut 0, celle du bas à droite (r, 0) vaut r,
 /// celle du bas à gauche (0, r) 2r et celle du haut à gauche (-r, 0) 3r.
-fn index_horaire(dx: i16, dy: i16) -> i32 {
+pub(crate) fn index_horaire(dx: i16, dy: i16) -> i32 {
     let (x, y) = (i32::from(dx), i32::from(dy));
     let r = x.abs() + y.abs();
     if x >= 0 && y < 0 {
@@ -3491,16 +3492,15 @@ mod tests {
 
     /// Les anneaux du Piège à Fragmentation ne s'additionnent pas non plus : des
     /// lignes de zones `P`, `O1`, `O2` et `O3`, le centre puis trois anneaux, et une
-    /// case n'appartient qu'à l'un d'eux. Depuis la 3.8, une cinquième ligne
-    /// couvre le cercle de 3 sans son centre, que la case centrale ne prend donc
-    /// pas.
+    /// case n'appartient qu'à l'un d'eux. Une cinquième ligne les résume dans
+    /// l'infobulle : le jeu ne l'applique pas.
     #[test]
     fn les_anneaux_du_piege_a_fragmentation_ne_se_cumulent_pas() {
         let v = reseau(&requete(&[("piege_a_fragmentation", (5, 0))]));
         let pose = &v["poses"][0];
         let lignes = pose["lignes"].as_array().unwrap();
         let zones: Vec<&str> = lignes.iter().map(|l| l["zone"].as_str().unwrap_or("")).collect();
-        assert_eq!(lignes.len(), 5, "centre, cercle sans centre et trois anneaux : {zones:?}");
+        assert_eq!(lignes.len(), 4, "centre et trois anneaux : {zones:?}");
         let somme_des_quatre: i64 = lignes
             .iter()
             .map(|l| l["degats"][1].as_i64().unwrap())
@@ -3526,6 +3526,15 @@ mod tests {
             .as_i64()
             .unwrap();
         assert_eq!(d, au_centre);
+
+        // Ni l'infobulle ni un autre anneau ne s'ajoutent à ce que prend un voisin.
+        for loin in 1..=3i16 {
+            let mut r = requete(&[("piege_a_fragmentation", (5, 0))]);
+            (r.entree, r.ennemis) = (Some((5, 0)), vec![(5, loin)]);
+            let coups = etapes(&reseau(&r)["chaine"], "degats");
+            let anneau = lignes.iter().find(|l| l["zone"] == format!("O{loin}")).unwrap();
+            assert_eq!((coups.len(), &coups[1]["degats"]), (2, &anneau["degats"]), "à {loin}");
+        }
     }
 
     /// Un piège mono-cellule ne se déclenche que sur sa case, et ses effets
@@ -5327,6 +5336,189 @@ mod tests {
                 serde_json::Value::Null,
             ]
         );
+    }
+
+    /// Ce qui se passe pendant une chaîne, pour comparer deux façons de la jouer. Le piège
+    /// se dit par son rang, l'entité par son numéro.
+    #[derive(Debug, PartialEq)]
+    enum Fait {
+        Part(usize),
+        Coup { piege: usize, entite: usize, contact: bool },
+        Poison { piege: usize, entite: usize },
+        Va { entite: usize, de: Case, vers: Case },
+        Bute { piege: Option<usize>, entite: usize, cases: i32, percutee: bool },
+    }
+
+    /// Des réseaux au hasard se jouent dans KrozTrap et dans un combat : mêmes départs,
+    /// mêmes coups, mêmes déplacements, dans le même ordre.
+    #[test]
+    fn un_combat_joue_les_memes_chaines() {
+        use crate::deplacement::{Butee, Contexte, Eclat, Qui, Scene};
+        use dofus_ruleset::{MaskDef, MoveDef, MoveKind};
+
+        let snap = snapshot_for(4).unwrap();
+        let regles = load_ruleset(4).unwrap();
+        let build: BuildInput = serde_json::from_value(serde_json::json!({ "class": 4, "level": 200 })).unwrap();
+        let profil = resolve_build(&build).unwrap().profile;
+        let rien = FinalMultiplier::default();
+        // Le Piège Funeste gagne des dégâts selon ses voisins : KrozTrap ne le dit pas, les
+        // coups restent les mêmes.
+        let pieges: Vec<(u32, MoveDef)> = regles
+            .spells
+            .iter()
+            .filter_map(|s| match &s.moves[..] {
+                [e] if matches!(e.kind, MoveKind::Trap { .. }) => Some((s.dofusdb_id?, e.clone())),
+                _ => None,
+            })
+            .filter(|(id, _)| piege(&snap, *id).is_some())
+            .collect();
+        assert!(pieges.len() > 10, "{}", pieges.len());
+        let poses: Vec<MoveDef> = pieges.iter().map(|(_, e)| e.clone()).collect();
+        let plateau = Plateau::de(None, None).unwrap();
+        let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura: None, pieges: &poses };
+        let bord = (-8..=8).flat_map(|k| [(k, -8), (k, 8), (-8, k), (8, k)]);
+        let bord: Vec<Case> = bord.map(|(x, y)| Case::new(x, y)).collect();
+        let mut graine = 11u64;
+        let mut tirer = |n: i16| {
+            graine = graine.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            i16::try_from((graine >> 33) % u64::try_from(n).unwrap()).unwrap()
+        };
+        let (mut partis, mut enchaines) = (0, 0);
+        for _ in 0..20_000 {
+            // Serrés autour du lanceur, parfois contre un bord.
+            let au_bord = tirer(3) == 0;
+            let milieu = Case::new(if au_bord { 5 } else { 0 }, 0);
+            let mut prises: Vec<Case> = Vec::new();
+            let mut autour = |prises: &mut Vec<Case>| loop {
+                let case = Case::new(milieu.x + tirer(6) - 3, milieu.y + tirer(7) - 3);
+                if plateau.est_sol(case) && !prises.contains(&case) {
+                    prises.push(case);
+                    return case;
+                }
+            };
+            let pieces: Vec<Case> = (0..4).map(|_| autour(&mut prises)).collect();
+            let mut centres = Vec::new();
+            (0..5).for_each(|_| _ = autour(&mut centres));
+            let sortes = i16::try_from(pieges.len()).unwrap();
+            let choisis: Vec<(usize, Case)> =
+                centres.into_iter().map(|c| (usize::try_from(tirer(sortes)).unwrap(), c)).collect();
+            let (lanceur, cible) = (pieces[0], pieces[1]);
+            let cases = 1 + i32::from(tirer(4));
+            let (mouvement, kind) = match tirer(3) {
+                0 => (Mouvement::Pousse(cases), MoveKind::Push { cells: cases as u8, along: false, hurts: true }),
+                1 => (Mouvement::Attire(cases), MoveKind::Pull { cells: cases as u8, along: false }),
+                _ => (Mouvement::Echange, MoveKind::Swap),
+            };
+
+            // KrozTrap : le corps à corps se lit dans les dégâts rendus.
+            let au_sol: Vec<PiegePose> = choisis
+                .iter()
+                .enumerate()
+                .map(|(rang, &(k, centre))| {
+                    let pg = piege(&snap, pieges[k].0).unwrap();
+                    let mut p = piege_au_sol(&pg, pieges[k].0, rang, centre, &profil, rien, rien);
+                    for l in &mut p.effets {
+                        l.degats = Portees { distance: (1, 1), melee: (2, 2) };
+                    }
+                    p
+                })
+                .collect();
+            let autres: Vec<Entite> = pieces[2..].iter().map(|&case| Entite { camp: Camp::Ennemi, case }).collect();
+            let terrain = Terrain {
+                obstacles: &bord,
+                lanceur: Some(lanceur),
+                autres: &autres,
+                ordre: Ordre::Pose,
+                chakra: None,
+                poussee: Poussee::default(),
+            };
+            let arrivee = Arrivee::Sort { depart: cible, mouvement, coup: Portees::uniques((0, 0)) };
+            let trace = chaine_arrivee(&au_sol, arrivee, &terrain);
+            let mut attendus = Vec::new();
+            for e in &trace {
+                match *e {
+                    Etape::Declenche { piege, .. } => attendus.push(Fait::Part(piege)),
+                    Etape::Degats { piege, entite, degats } => {
+                        attendus.push(Fait::Coup { piege, entite, contact: degats.0 == 2 });
+                    }
+                    Etape::Poison { piege, entite, .. } => attendus.push(Fait::Poison { piege, entite }),
+                    Etape::Deplace { entite, de, vers, .. } if de != vers => {
+                        attendus.push(Fait::Va { entite, de, vers });
+                    }
+                    Etape::Amene { de, vers, .. } if de != vers => attendus.push(Fait::Va { entite: 0, de, vers }),
+                    Etape::Echange { cible: c, sram } => attendus.extend([
+                        Fait::Va { entite: 1, de: lanceur, vers: sram },
+                        Fait::Va { entite: 0, de: cible, vers: c },
+                    ]),
+                    Etape::Poussee { piege, entite, cases, percutee, .. } => {
+                        attendus.push(Fait::Bute { piege, entite, cases, percutee });
+                    }
+                    Etape::Coupee { .. } => panic!("chaîne coupée"),
+                    _ => {}
+                }
+            }
+
+            // Le combat : l'ennemi 0 est la cible, le lanceur le numéro 1, puis les autres.
+            let numero = |q: Qui| match q {
+                Qui::Ennemi(0) => 0,
+                Qui::Lanceur => 1,
+                Qui::Ennemi(e) => e + 1,
+            };
+            let mut scene = Scene::nouvelle(lanceur, &pieces[1..]);
+            for &(k, centre) in &choisis {
+                scene.jouer(std::slice::from_ref(&poses[k]), centre, &ctx);
+            }
+            let rang_de = |centre: Case| choisis.iter().position(|&(_, c)| c == centre).unwrap();
+            let mask = MaskDef { enemies: true, ..MaskDef::default() };
+            let suites = scene.jouer(&[MoveDef { kind, mask, zone: None, chance: None }], cible, &ctx);
+            let va = |k: usize| {
+                let d = &suites.deplacements[k];
+                Fait::Va { entite: numero(d.qui), de: d.de, vers: *d.cases.last().unwrap() }
+            };
+            let bute = |piege: Option<usize>, b: &Butee| {
+                let un = |(e, rang)| {
+                    Fait::Bute { piege, entite: numero(Qui::Ennemi(e)), cases: b.cases, percutee: rang > 0 }
+                };
+                b.blesses().map(un).collect::<Vec<_>>()
+            };
+            let mut faits: Vec<Fait> = Vec::new();
+            let mut deja = 0;
+            for (p, avant, eclat) in &suites.pieges {
+                faits.extend((deja..*avant).map(va));
+                deja = *avant;
+                let piege = rang_de(p.centre);
+                match eclat {
+                    Eclat::Part => faits.push(Fait::Part(piege)),
+                    Eclat::Frappe { ennemi, coup, case, lanceur } => {
+                        let entite = numero(Qui::Ennemi(*ennemi));
+                        faits.push(if coup.poison {
+                            Fait::Poison { piege, entite }
+                        } else {
+                            Fait::Coup { piege, entite, contact: case.distance(*lanceur) <= 1 }
+                        });
+                    }
+                    Eclat::Bute(b) => faits.extend(bute(Some(piege), b)),
+                }
+            }
+            faits.extend((deja..suites.deplacements.len()).map(va));
+
+            // Les poussées du sort lui-même, puis les poisons, se comparent à part : le
+            // combat ne dit pas quand ils passent.
+            let a_part = |faits: Vec<Fait>| {
+                let sort = |f: &Fait| matches!(f, Fait::Bute { piege: None, .. });
+                let poison = |f: &Fait| matches!(f, Fait::Poison { .. });
+                let (du_sort, reste): (Vec<_>, Vec<_>) = faits.into_iter().partition(sort);
+                let (poisons, reste): (Vec<_>, Vec<_>) = reste.into_iter().partition(poison);
+                (du_sort, poisons, reste)
+            };
+            faits.extend(suites.butees.iter().flat_map(|b| bute(None, b)));
+            let ou = format!("{pieces:?}, {mouvement:?}, {choisis:?}\n{trace:?}");
+            assert_eq!(a_part(faits), a_part(attendus), "{ou}");
+            let n = suites.pieges.iter().filter(|(_, _, e)| *e == Eclat::Part).count();
+            partis += usize::from(n > 0);
+            enchaines += usize::from(n > 2);
+        }
+        assert!(partis > 5_000 && enchaines > 200, "{partis} et {enchaines}");
     }
 }
 

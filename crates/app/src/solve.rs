@@ -1534,24 +1534,36 @@ fn avec_les_invocations(
 /// Vendetta du Crâ, la Barrière du Féca : un sort sans ligne ni effet dans les
 /// règles, qui pose des dégâts au sol.
 ///
-/// La Concentration de Chakra vole 12 en meilleur élément à chaque piège
-/// déclenché tant qu'elle tient ; un poison de piège tombe au début du tour
-/// suivant. Les chaînes de plusieurs pièges restent à KrozTrap.
+/// La Concentration de Chakra frappe à chaque piège déclenché tant qu'elle tient ; un
+/// poison de piège tombe au début du tour suivant. Les chaînes de plusieurs pièges
+/// restent à KrozTrap.
+///
+/// Un combat pose ses pièges sur le plateau et compte ceux qui partent : il n'attend
+/// d'ici que leurs poisons.
 fn avec_les_pieges(
     mut ruleset: Ruleset,
     request: &Request,
     build: &dofus_build::BuildInput,
 ) -> Result<(Ruleset, Vec<String>), String> {
     let mut notes = Vec::new();
-    let Some(plafond) = ruleset.resources.iter().find(|r| r.id == "pieges_declenches").map(|r| r.max) else {
+    let Some(compteur) = ruleset.resource("pieges_declenches") else {
         return Ok((ruleset, notes));
     };
-    let n = request.etats_declares.get("pieges_declenches").copied().unwrap_or(0).min(plafond);
-    if n == 0 {
+    let sur_le_plateau = request.geste_par_geste && compteur.gain_per_trap.is_some();
+    let n = request.etats_declares.get("pieges_declenches").copied().unwrap_or(0).min(compteur.max);
+    // La Rotation ne joue aucun piège : ce qui leur répond devient des lignes de ceux que le
+    // joueur déclare.
+    let mut repondent = Vec::new();
+    for r in ruleset.resources.iter_mut().filter(|_| !sur_le_plateau) {
+        let au_piege = |w: &dofus_ruleset::StateTrigger| matches!(w, dofus_ruleset::StateTrigger::TrapDamage);
+        let (partent, restent) = std::mem::take(&mut r.while_present).into_iter().partition(|w| au_piege(&w.trigger));
+        r.while_present = restent;
+        repondent.extend(Vec::into_iter(partent).flat_map(|w| w.lines).map(|l| (r.id.clone(), l)));
+    }
+    if n == 0 && !sur_le_plateau {
         return Ok((ruleset, notes));
     }
     let snapshot = snapshot_for(build.class)?;
-    let chakra = ruleset.resources.iter().any(|r| r.id == "concentration_de_chakra");
     let ligne = |element: dofus_damage::Element, (lo, hi): (i64, i64)| {
         serde_json::json!({
             "element": element, "normal": [lo, hi], "critical": [lo, hi], "sans_critique": true,
@@ -1586,6 +1598,29 @@ fn avec_les_pieges(
     let effet = |e: serde_json::Value| -> Result<dofus_ruleset::Effect, String> {
         serde_json::from_value(e).map_err(|e| e.to_string())
     };
+    for (i, _, poisons) in pieges.iter().filter(|(_, _, poisons)| !poisons.is_empty()) {
+        let poison = format!("poison_{}", ruleset.spells[*i].id);
+        ruleset.resources.push(
+            serde_json::from_value(serde_json::json!({
+                "id": poison, "scope": "target", "max": 1, "default": 0, "monotone": "increasing",
+                "duration": { "turns": 0, "refresh": "on_apply", "on_expire": "reset_to_default" },
+                "while_present": [{ "trigger": "turn_start", "lines": poisons }],
+            }))
+            .map_err(|e| e.to_string())?,
+        );
+        ruleset.spells[*i].trap_effects.push(effet(serde_json::json!({ "effect": "gain", "resource": poison }))?);
+    }
+    if sur_le_plateau {
+        return Ok((ruleset, notes));
+    }
+    let repondent = repondent
+        .into_iter()
+        .map(|(etat, l)| {
+            let tenu = serde_json::json!({ "resource": etat, "exactly": 1 });
+            let tenu = serde_json::from_value(tenu).map_err(|e| e.to_string())?;
+            Ok(dofus_ruleset::LineDef { active_at: Some(tenu), ..l })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     ruleset.resources.push(
         serde_json::from_value(serde_json::json!({
             "id": "pieges_du_tour", "scope": "caster", "max": n, "default": n, "gain_per_turn": n,
@@ -1595,32 +1630,14 @@ fn avec_les_pieges(
     );
     let reserve = serde_json::json!({ "kind": "at_least", "scope": "caster", "resource": "pieges_du_tour", "amount": 1 });
     let mut noms = Vec::new();
-    for (i, mut lignes, poisons) in pieges {
-        let id = ruleset.spells[i].id.clone();
-        if chakra {
-            lignes.push(lire(serde_json::json!({
-                "best_element": true, "normal": [12, 12], "critical": [12, 12], "sans_critique": true,
-                "active_at": { "resource": "concentration_de_chakra", "exactly": 1 },
-            }))?);
-        }
+    for (i, mut lignes, _) in pieges {
+        lignes.extend(repondent.iter().cloned());
         let mut effets = vec![
             effet(serde_json::json!({ "effect": "damage" }))?,
             effet(serde_json::json!({ "effect": "consume", "resource": "pieges_du_tour" }))?,
         ];
-        if !poisons.is_empty() {
-            let poison = format!("poison_{id}");
-            ruleset.resources.push(
-                serde_json::from_value(serde_json::json!({
-                    "id": poison, "scope": "target", "max": 1, "default": 0, "monotone": "increasing",
-                    "duration": { "turns": 0, "refresh": "on_apply", "on_expire": "reset_to_default" },
-                    "while_present": [{ "trigger": "turn_start", "lines": poisons }],
-                }))
-                .map_err(|e| e.to_string())?,
-            );
-            effets.push(effet(serde_json::json!({ "effect": "gain", "resource": poison }))?);
-        }
         let sort = &mut ruleset.spells[i];
-        // Ce que le piège pose en partant, Vendetta depuis la 3.7.
+        // Ce que le piège pose en partant : son poison, et la vulnérabilité de Vendetta.
         effets.extend(sort.trap_effects.iter().cloned());
         sort.lines = lignes;
         sort.effects = effets;
@@ -2199,6 +2216,10 @@ pub(crate) fn preparer(
         etats_declares: request
             .etats_declares
             .iter()
+            // Ce que le combat compte lui-même ne se déclare pas.
+            .filter(|(k, _)| {
+                !request.geste_par_geste || ruleset.resource(k).is_none_or(|r| r.gain_per_trap.is_none())
+            })
             .map(|(k, v)| (k.clone(), *v))
             .chain(compteur_de_lignee(request, &ruleset))
             .collect(),
@@ -2915,12 +2936,7 @@ pub fn classes_json() -> Result<String, String> {
                     .chain(gagnees)
                     .collect();
                 let mut degats: Vec<String> = toutes.iter().filter_map(|l| nom(l)).collect();
-                // La Concentration de Chakra vole dans le meilleur élément à
-                // chaque piège déclenché : la greffe des pièges le lit.
-                let mut meilleur = toutes.iter().any(|l| l.best_element)
-                    || s.effects.iter().any(|e| {
-                        matches!(e, dofus_ruleset::Effect::Gain { resource, .. } if resource == "concentration_de_chakra")
-                    });
+                let mut meilleur = toutes.iter().any(|l| l.best_element);
                 let piege = (s.lines.is_empty() && s.effects.is_empty())
                     .then(|| s.dofusdb_id.and_then(|d| crate::reseau::lignes_au_centre(&snapshot, d)))
                     .flatten();
@@ -6096,6 +6112,25 @@ mod tests {
         assert!(vol >= 12.0, "12 de base montés par le build, mesuré {vol}");
         let p = rejouer(&r, &tours(&[&["piege_insidieux"], &[]])).unwrap();
         assert!(p.turns[1].opening_damage.as_f64() > 0.0, "le poison du piège");
+    }
+
+    /// Un combat pose ses pièges sur le plateau : aucun ne frappe au lancer, même déclaré,
+    /// et lui seul garde l'état qui attend un piège.
+    #[test]
+    fn un_combat_pose_ses_pieges() {
+        for (classe, piege) in [(4, "piege_sournois"), (9, "vendetta")] {
+            for (combat, declares) in [(false, 0), (false, 1), (true, 0), (true, 1)] {
+                let deck = [piege, "concentration_de_chakra"];
+                let mut r = classe_nue(classe, &deck, serde_json::json!({ "pieges_declenches": declares }));
+                r.geste_par_geste = combat;
+                let regles = preparer(&r).unwrap().2;
+                let frappe = regles.spells.iter().any(|s| s.id == piege && !s.lines.is_empty());
+                assert_eq!(frappe, !combat && declares > 0, "{piege}, {declares}");
+                let attend =
+                    |w: &dofus_ruleset::StateEffect| matches!(w.trigger, dofus_ruleset::StateTrigger::TrapDamage);
+                assert_eq!(regles.resources.iter().flat_map(|r| &r.while_present).any(attend), combat && classe == 4);
+            }
+        }
     }
 
     /// Les limites de lancer des règles sont celles de la donnée, pour tous les

@@ -239,6 +239,7 @@ resources:
     default: 0
     monotone: increasing
     declared_by_player: true
+    gain_per_trap: 1
     player_label: "Pièges que la cible déclenche par tour"
     note: |
       Combien de vos pièges la cible déclenche à chaque tour : ils comptent
@@ -265,6 +266,10 @@ resources:
     monotone: increasing
     # Effet 950 du sort 12903, etat 643, duree 1 : le tour du lancer.
     duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    while_present:
+      - trigger: trap_damage
+        lines:
+          - { best_element: true, normal: [12, 12], critical: [12, 12], sans_critique: true }
     note: |
       L'etat de la Concentration de Chakra : chaque piege que la cible declenche
       tant qu'il tient lui vole 12 en meilleur element, comme dans KrozTrap.
