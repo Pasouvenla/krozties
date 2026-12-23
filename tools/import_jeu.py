@@ -104,6 +104,10 @@ RESERVE = re.compile(r"(?:[PpjJhOU]|[FBV]\d+)$")
 # Les effets qui posent un etat, et qui le retirent : `value` le nomme.
 ETATS = (950, 951)
 
+# Ceux qui retiennent celui qui les porte : Enracine, Pesanteur, Indeplacable et
+# Inebranlable. Ils comptent sans qu'aucun masque ne les lise.
+ENTRAVES = (6, 7, 97, 157)
+
 # Ce qui, dans un masque, exige un etat du lanceur (`*`) ou de la cible, ou son
 # absence (`e`).
 ETAT_LU = re.compile(r"\*?[Ee](\d+)$")
@@ -339,10 +343,10 @@ def poseurs_de_reglages(effets: list[dict]) -> set[int]:
 
 def deplacements_des_sorts(jeu, niveaux: dict[int, list[dict]]) -> dict[int, list[dict]]:
     """Les deplacements des sorts d'une classe, a leur plus haut grade, avec les
-    poses de tous les etats que l'un d'eux lit, et ce qu'ils changent des PM, de la
-    Portee et de la visee."""
+    poses des entraves et de tous les etats que l'un d'eux lit, et ce qu'ils changent
+    des PM, de la Portee et de la visee."""
     hauts = {i: max(n, key=lambda x: x.get("grade") or 0) for i, n in niveaux.items() if n}
-    etats: set[int] = set()
+    etats: set[int] = set(ENTRAVES)
     poseurs: set[int] = set()
     while True:
         out = {i: deplacements(jeu, n, n.get("range"), etats, poseurs) for i, n in hauts.items()}

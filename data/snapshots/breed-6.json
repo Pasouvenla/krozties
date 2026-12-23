@@ -9108,6 +9108,29 @@
               "random": 4.55,
               "moves": [
                 {
+                  "id": 950,
+                  "target": "a,A",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 157,
+                  "duration": 1
+                }
+              ]
+            },
+            {
+              "id": 1160,
+              "target": "a,A",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0
+              },
+              "random": 4.55,
+              "moves": [
+                {
                   "id": 116,
                   "target": "a,A",
                   "zone": {

@@ -24,6 +24,7 @@ use dofus_engine::StateHash;
 use dofus_ruleset::{Aim, AreaDef, Scope};
 
 use super::*;
+use crate::deplacement::entrave;
 use crate::grille::{a_plat, interdit};
 
 /// Combien de débuts rester par nombre de PA, d'une passe à la suivante.
@@ -384,6 +385,10 @@ impl<'a, 'r> Recherche<'a, 'r> {
         let des_masques = etapes.iter().flat_map(|e| e.mask.caster_states.iter().chain(&e.mask.target_states));
         let mut etats_lus: Vec<u32> =
             sorts.iter().flat_map(|s| &s.aim_while).map(|a| a.state).chain(des_masques.map(|&(e, _)| e)).collect();
+        etats_lus.extend(etapes.iter().filter_map(|e| match e.kind {
+            MoveKind::SetState { state, .. } if entrave(state) => Some(state),
+            _ => None,
+        }));
         etats_lus.sort_unstable();
         etats_lus.dedup();
         let fiches = sorts.iter().map(|s| fiche(s, sorts, partie.regles, &etats_lus)).collect();
@@ -675,6 +680,12 @@ impl<'a, 'r> Recherche<'a, 'r> {
         marches
     }
 
+    /// Combien de fois ce lancer peut encore partir, et ce qu'il coûte.
+    fn restants(&self, i: usize, v: &Visable) -> Option<(u8, u8)> {
+        let p = &self.partie;
+        p.combat.restants(i, v.vise, v.pilote).filter(|_| p.condition(&p.combat.sorts()[i]))
+    }
+
     /// Les lancers qui se distinguent depuis cette place, dans les PA et les limites du
     /// moment.
     fn possibles(&mut self) -> Vec<(usize, Case)> {
@@ -682,9 +693,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
         let pa = u8::try_from(self.partie.combat.pa()).unwrap_or(0);
         let couts = self.partie.combat.couts();
         let scene = empreinte(&self.partie.scene);
-        let part = |r: &Self, i: usize, v: &Visable| {
-            r.partie.combat.restants(i, v.vise, v.pilote).is_some_and(|(_, cout)| cout <= pa)
-        };
+        let part = |r: &Self, i: usize, v: &Visable| r.restants(i, v).is_some_and(|(_, cout)| cout <= pa);
         let mut out = Vec::new();
         for (i, &cout) in couts.iter().enumerate() {
             let vues = self.visables(i, &ici).iter().filter(|v| part(self, i, v));
@@ -792,7 +801,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
             }
             let cases = self.visables(i, ici);
             for v in self.frappes(i, ici).iter().map(|&(_, k)| &cases[k]) {
-                let Some((fois, cout)) = self.partie.combat.restants(i, v.vise, v.pilote) else { continue };
+                let Some((fois, cout)) = self.restants(i, v) else { continue };
                 if cout <= pa {
                     let d = self.estimer(i, v, ici);
                     if d > mieux.0 {
@@ -1034,6 +1043,10 @@ mod tests {
     use super::super::tests::{demande, fin, sans_refus, BOTTES, CROCOBUR, MENALT, SYLVESTRE};
     use super::*;
 
+    /// Des sorts du Sacrieur qui retiennent, et d'autres qui s'en trouvent empêchés.
+    const ENTRAVES: [&str; 6] =
+        ["pilori", "couronne_d_epines", "hostilite", "condensation", "transposition", "fulgurance"];
+
     fn lue(demande: &Value) -> DemandeDeSuite {
         serde_json::from_value(demande.clone()).unwrap()
     }
@@ -1151,6 +1164,8 @@ mod tests {
             let objets = if classe % 3 == 0 { [MENALT, SYLVESTRE] } else { [BOTTES, CROCOBUR] };
             au_hasard(&demande(classe, &objets, deck, (0, 0), &[(3, 0), (-2, 2), (4, 4)]), 3, relire);
         });
+        // Des états qui retiennent, chez l'un ou chez l'autre.
+        au_hasard(&demande(11, &[], &ENTRAVES, (0, 0), &[(3, 0), (-2, 2), (4, 4)]), 20, relire);
         // Un coup qui frappe chaque ennemi portant un état.
         let peints = ["peinture_de_guerre", "pinceau_tribal"];
         au_hasard(&demande(7, &[], &peints, (0, 0), &[(3, 0), (-2, 2), (4, 4)]), 10, relire);
@@ -1417,6 +1432,7 @@ mod tests {
                 }
             });
         };
+        essai(11, &ENTRAVES, &[(1, 0), (4, 1), (2, 3)], 20);
         par_classe(24, 24, |classe, deck| {
             essai(classe, deck, &[(1, 0), (4, 1), (2, 3)], 4);
             essai(classe, deck, &[(1, 0), (-6, 7), (7, -7)], 3);

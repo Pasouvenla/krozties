@@ -6307,6 +6307,30 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "c",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "a,A",
+              "zone": {
+                "shape": "X",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 97,
+              "duration": 1
+            }
+          ]
+        }
       ]
     },
     {
@@ -25592,6 +25616,19 @@
               }
             }
           ]
+        }
+      ],
+      "moves": [
+        {
+          "id": 950,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 97,
+          "duration": 1
         }
       ]
     },

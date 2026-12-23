@@ -11017,6 +11017,17 @@
               "dice_num": 2
             }
           ]
+        },
+        {
+          "id": 950,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 157,
+          "duration": 1
         }
       ]
     },
@@ -18284,6 +18295,17 @@
         }
       ],
       "moves": [
+        {
+          "id": 950,
+          "target": "A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 7,
+          "duration": 1
+        },
         {
           "id": 792,
           "target": "C",
