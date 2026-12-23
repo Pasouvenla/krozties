@@ -1269,6 +1269,43 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 169,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 13165,
+              "dice_num": 100
+            },
+            {
+              "id": 169,
+              "target": "A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 13165,
+              "dice_num": 100
+            }
+          ]
+        }
       ]
     },
     {
@@ -9750,6 +9787,20 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 169,
+          "target": "A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 13141,
+          "dice_num": 100
+        }
       ]
     },
     {
@@ -10532,6 +10583,30 @@
           "placed_lines": [],
           "placed_critical_lines": [],
           "placed_effect_ids": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 406,
+          "target": "a",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 13143
+        },
+        {
+          "id": 128,
+          "target": "a",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 13143,
+          "dice_num": 3
         }
       ]
     },

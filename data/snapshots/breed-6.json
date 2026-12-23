@@ -1523,6 +1523,34 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 128,
+          "target": "a,A",
+          "zone": {
+            "shape": "a",
+            "size": 1,
+            "size2": 0
+          },
+          "random": 4.55,
+          "duration": 1,
+          "source": 12840,
+          "dice_num": 2
+        },
+        {
+          "id": 117,
+          "target": "a,A",
+          "zone": {
+            "shape": "a",
+            "size": 1,
+            "size2": 0
+          },
+          "random": 4.55,
+          "duration": 1,
+          "source": 12840,
+          "dice_num": 5
+        }
       ]
     },
     {
@@ -2723,6 +2751,31 @@
               "duration": 2
             },
             {
+              "id": 792,
+              "target": "C,*e5597,*e5598",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "random": 25,
+              "moves": [
+                {
+                  "id": 128,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "duration": 1,
+                  "source": 21432,
+                  "stack": 1,
+                  "dice_num": 1
+                }
+              ]
+            },
+            {
               "id": 951,
               "target": "C,*E5598",
               "zone": {
@@ -2765,6 +2818,30 @@
               },
               "value": 5598,
               "duration": 2
+            },
+            {
+              "id": 792,
+              "target": "C,*E5597",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 128,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "duration": 1,
+                  "source": 21432,
+                  "stack": 1,
+                  "dice_num": 1
+                }
+              ]
             }
           ]
         }
@@ -4022,6 +4099,19 @@
         }
       ],
       "moves": [
+        {
+          "id": 128,
+          "target": "a",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 12844,
+          "stack": 3,
+          "dice_num": 1
+        },
         {
           "id": 4,
           "target": "a,*e7",
@@ -8972,6 +9062,91 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 1160,
+              "target": "a,A",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0
+              },
+              "random": 4.55,
+              "moves": [
+                {
+                  "id": 169,
+                  "target": "a,A",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "duration": 1,
+                  "source": 30014,
+                  "dice_num": 2
+                }
+              ]
+            },
+            {
+              "id": 1160,
+              "target": "a,A",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0
+              },
+              "random": 4.55,
+              "moves": [
+                {
+                  "id": 116,
+                  "target": "a,A",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "duration": 1,
+                  "source": 30020,
+                  "dice_num": 6
+                }
+              ]
+            },
+            {
+              "id": 1160,
+              "target": "a,A",
+              "zone": {
+                "shape": "a",
+                "size": 1,
+                "size2": 0
+              },
+              "random": 4.55,
+              "moves": [
+                {
+                  "id": 117,
+                  "target": "a,A",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "duration": 1,
+                  "source": 30021,
+                  "dice_num": 6
+                }
+              ]
+            }
+          ]
+        }
       ]
     },
     {
@@ -12599,6 +12774,33 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 128,
+          "target": "a,A",
+          "zone": {
+            "shape": "C",
+            "size": 3,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 12854,
+          "dice_num": 2
+        },
+        {
+          "id": 169,
+          "target": "a,A",
+          "zone": {
+            "shape": "C",
+            "size": 3,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 12854,
+          "delay": 1,
+          "dice_num": 2
+        }
       ]
     },
     {
@@ -13768,6 +13970,20 @@
           "placed_lines": [],
           "placed_critical_lines": [],
           "placed_effect_ids": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 128,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 12857,
+          "dice_num": 1
         }
       ]
     },

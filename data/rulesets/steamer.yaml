@@ -74,6 +74,49 @@ resources:
       subie par la cible a chaque tour, comptee une fois au debut du tour
       suivant si l'etat est encore la.
 
+  # Haute (5282) ou basse (5283), comme au début du combat.
+  - id: maree_haute
+    scope: caster
+    fight_only: true
+    max: 1
+    default: 0
+    monotone: none
+    game_states: [5282]
+    game_states_when_zero: [5283]
+    note: |
+      La Marée est haute. Marée lancée sur soi la retourne, et elle le reste d'un
+      tour à l'autre.
+
+  - id: maree_retournee
+    scope: caster
+    fight_only: true
+    max: 2
+    default: 0
+    monotone: none
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Combien de fois Marée a retourné la Marée ce tour : deux au plus.
+
+  - id: maree_lancee
+    scope: caster
+    fight_only: true
+    max: 1
+    default: 0
+    monotone: none
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Marée a visé une cible ce tour : une fois au plus.
+
+  - id: maree_rendue
+    scope: caster
+    fight_only: true
+    max: 2
+    default: 0
+    monotone: none
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Les lancers de Marée rendus ce tour, un par lancer.
+
 states_outside_model:
   # Etats que lisent des conditions de lancement et qu'aucun compteur ne
   # represente : le moteur les tient pour ABSENTS.
@@ -105,15 +148,16 @@ spells:
     name: { fr: "Marée", en: "Tide" }
     ap_cost: { base: 3 }
     casts_per_turn: 1
+    extra_casts: { resource: maree_rendue, per_stack: 1, cap: 2 }
     crit: { base_rate: unknown }
+    blocked_by: maree_lancee
     note: |
       Échange de position avec la cible et occasionne des dommages Eau aux ennemis.
       
       Sur le lanceur : modifie l'état de Marée et rembourse le coût en PA et l'utilisation du sort.
       Cet effet peut être déclenché 2 fois maximum par tour.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Marée », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
-      - "Deux modes de lancer. Sur un ennemi, le sort échange les positions et frappe en Eau, ce qui est compté ici. Sur le lanceur, il retourne la Marée, se rembourse ses PA et son utilisation, et peut repartir deux fois par tour au plus : ce mode ne frappe pas, et la Marée ne commande que des poussées, des attirances, des portées et des lignes de vue. Il n'est donc pas écrit, et le total reste juste."
+      - "Deux modes de lancer. Sur une cible, une fois par tour, il échange les positions et frappe en Eau. Sur soi, deux fois par tour au plus, il retourne la Marée et rend ses 3 PA et son lancer : la Marée commande des poussées, des attirances, des portées et des lignes de vue."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: water
@@ -121,6 +165,23 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+      - effect: gain
+        resource: maree_lancee
+      - effect: gain
+        resource: maree_rendue
+    mode_name: { fr: "sur une cible", en: "on a target" }
+    modes:
+      - name: { fr: "sur soi", en: "on self" }
+        on_self: true
+        blocked_at_max: maree_retournee
+        effects:
+          - effect: toggle
+            resource: maree_haute
+          - effect: gain
+            resource: maree_retournee
+            ap_bonus: { amount: 3 }
+          - effect: gain
+            resource: maree_rendue
 
   - id: ressac
     dofusdb_id: 13821
@@ -723,6 +784,9 @@ spells:
     ap_cost: { base: 3 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 5282, aim: { range_boostable: true } }
+      - { state: 5282, held: false, aim: { needs_line_of_sight: false } }
     note: |
       Occasionne des dommages Eau aux ennemis et leur applique l'état Mal de Mer :
       • Vole des PM si la cible est attirée, poussée ou transposée (cumulable 3 fois).

@@ -22958,6 +22958,20 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 128,
+          "target": "a",
+          "zone": {
+            "shape": "C",
+            "size": 2,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 23826,
+          "dice_num": 2
+        }
       ]
     },
     {
@@ -24293,6 +24307,32 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 116,
+              "target": "a,A",
+              "zone": {
+                "shape": "C",
+                "size": 63,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 24584,
+              "stack": 1,
+              "dice_num": 6
+            }
+          ]
+        }
       ]
     },
     {
@@ -25027,6 +25067,56 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 2960,
+          "target": "a,A,*E3360",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 116,
+              "target": "A",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0
+              },
+              "duration": 2,
+              "source": 24449,
+              "stack": 1,
+              "dice_num": 3
+            }
+          ]
+        },
+        {
+          "id": 2960,
+          "target": "a,A,*E3589",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 116,
+              "target": "A",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 0
+              },
+              "duration": 2,
+              "source": 24449,
+              "stack": 1,
+              "dice_num": 3
+            }
+          ]
         }
       ]
     },

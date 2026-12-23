@@ -2084,6 +2084,9 @@ pub(crate) fn preparer(
     let a_relever = crate::donnees::objets_a_relever(&build.items).into_iter().collect();
     noter(&mut resolved.assumptions, "Équipement", a_relever);
     let mut ruleset = load_ruleset(build.class)?;
+    if !request.geste_par_geste {
+        ruleset.pour_la_rotation();
+    }
     crate::objets_de_classe::sur_les_regles(&mut ruleset, &resolved);
     let mut ruleset = if ruleset.costly.is_empty() {
         ruleset

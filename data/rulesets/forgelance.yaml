@@ -302,6 +302,8 @@ spells:
     ap_cost: { base: 3 }
     casts_per_turn: 1
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 3360, aim: { fixed_max_range: 0 } }
     note: |
       Occasionne des dommages Eau aux ennemis en zone jusqu'à la Lance.
       
@@ -1084,6 +1086,9 @@ spells:
     ap_cost: { base: 1 }
     casts_per_turn: 1
     crit: { base_rate: 0, can_crit: false }
+    aim_while:
+      - { state: 3360, aim: { fixed_min_range: 1, needs_free_cell: true } }
+      - { state: 3361, aim: { needs_line_of_sight: false } }
     note: |
       Invoque ou rappelle la Lance.
       

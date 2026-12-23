@@ -615,3 +615,23 @@ fn un_compteur_donne_compte_dans_les_degats() {
     assert_eq!(coup(96, 0, 0), coup(0, 200, 0), "plafonné à douze");
     assert_eq!(coup(48, 0, 1), coup(0, 6, 1), "gardé au tour suivant");
 }
+
+/// Une ligne « selon les PM restants » suit ceux du tour, et un moment les rend.
+#[test]
+fn les_pm_du_tour_comptent_dans_les_degats() {
+    let rs = regles("iop", 8);
+    let cible = Case::new(1, 0);
+    let mut c = combat(&rs, &["zenith"], build(vec![]), scenario(1, None), Case::new(0, 0), &[cible]);
+    let depart = c.moment();
+    let mut zenith = |du_tour: u8, depenses: u8| {
+        c.revenir(&depart);
+        c.compter_les_pm(du_tour, depenses);
+        let ici = c.moment();
+        c.compter_les_pm(1, 0);
+        c.revenir(&ici);
+        sur(&c.lancer("zenith", cible, &[]).unwrap().coups, 0)
+    };
+    let (tous, la_moitie, un_tiers, aucun) = (zenith(3, 0), zenith(4, 2), zenith(3, 2), zenith(3, 3));
+    assert_eq!((zenith(6, 0), zenith(6, 3), zenith(6, 4)), (tous, la_moitie, un_tiers));
+    assert!(aucun < un_tiers && un_tiers < la_moitie && la_moitie < tous);
+}

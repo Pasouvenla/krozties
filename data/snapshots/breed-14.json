@@ -950,6 +950,244 @@
       ],
       "moves": [
         {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,E98",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E99",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 950,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 98,
+          "duration": -1
+        },
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            }
+          ]
+        },
+        {
           "id": 6,
           "target": "a,A",
           "zone": {
@@ -1554,6 +1792,272 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,E98",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E99",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 950,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 100,
+          "duration": -1
+        },
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            }
+          ]
+        },
+        {
+          "id": 128,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": -1,
+          "source": 13387,
+          "stack": 1,
+          "dice_num": 1
+        },
+        {
+          "id": 128,
+          "target": "g,b14,f5152",
+          "zone": {
+            "shape": "X",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 2,
+          "source": 13387,
+          "stack": 1,
+          "dice_num": 1
+        }
       ]
     },
     {
@@ -2147,6 +2651,246 @@
           "placed_lines": [],
           "placed_critical_lines": [],
           "placed_effect_ids": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,E98",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E99",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 950,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 99,
+          "duration": -1
+        },
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            }
+          ]
         }
       ]
     },
@@ -6188,6 +6932,18 @@
           },
           "dice_num": 1,
           "dice_side": 0
+        },
+        {
+          "id": 128,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 13401,
+          "dice_num": 1
         }
       ]
     },
@@ -7960,6 +8716,272 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,E98",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E99",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 950,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 100,
+          "duration": -1
+        },
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            }
+          ]
+        },
+        {
+          "id": 117,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": -1,
+          "source": 13406,
+          "stack": 1,
+          "dice_num": 1
+        },
+        {
+          "id": 117,
+          "target": "g,b14,f5152",
+          "zone": {
+            "shape": "X",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 2,
+          "source": 13406,
+          "stack": 1,
+          "dice_num": 1
+        }
       ]
     },
     {
@@ -8696,6 +9718,246 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,E98",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E99",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 950,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 98,
+          "duration": -1
+        },
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            }
+          ]
+        }
       ]
     },
     {
@@ -8912,6 +10174,21 @@
           "placed_lines": [],
           "placed_critical_lines": [],
           "placed_effect_ids": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 128,
+          "target": "a",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 2,
+          "source": 13411,
+          "stack": 1,
+          "dice_num": 2
         }
       ]
     },
@@ -9222,6 +10499,244 @@
         }
       ],
       "moves": [
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,E98",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E99",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 792,
+              "target": "C,E100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 792,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 951,
+                      "target": "C,E98",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 98,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E99",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 99,
+                      "duration": 0
+                    },
+                    {
+                      "id": 951,
+                      "target": "C,E100",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 100,
+                      "duration": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 950,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 99,
+          "duration": -1
+        },
+        {
+          "id": 2794,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "C,*e100",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13387
+            },
+            {
+              "id": 406,
+              "target": "a,b14,*e100",
+              "zone": {
+                "shape": "Q",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 13406
+            }
+          ]
+        },
         {
           "id": 5,
           "target": "a,A",
@@ -12342,6 +13857,21 @@
           "placed_lines": [],
           "placed_critical_lines": [],
           "placed_effect_ids": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 116,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 13425,
+          "stack": 1,
+          "dice_num": 4
         }
       ]
     },

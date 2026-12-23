@@ -750,6 +750,9 @@ spells:
     ap_cost: { base: 3 }
     casts_per_turn: 1
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 7289, aim: { fixed_min_range: 2, fixed_max_range: 3 } }
+      - { state: 7290, aim: { fixed_min_range: 4, fixed_max_range: 5 } }
     note: |
       Téléporte le lanceur sur la case ciblée et vole de la vie dans l'élément Feu aux ennemis en zone.
 
@@ -764,6 +767,9 @@ spells:
     ap_cost: { base: 3 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 7289, aim: { fixed_max_range: 1 } }
+      - { state: 7290, aim: { fixed_max_range: 3 } }
     note: |
       Téléporte le lanceur symétriquement par rapport à la cible, occasionne des dommages Eau aux ennemis et soigne le lanceur.
 
@@ -779,6 +785,9 @@ spells:
     casts_per_turn: 3
     casts_per_target: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 7289, aim: { fixed_max_range: 1 } }
+      - { state: 7290, aim: { fixed_max_range: 3 } }
     note: |
       Échange de position avec la cible et occasionne des dommages Eau aux ennemis ou soigne les alliés.
 

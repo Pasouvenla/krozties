@@ -7,17 +7,22 @@ use std::collections::{BTreeMap, VecDeque};
 
 use dofus_engine::combat::{Butee, Combat, Coup, Ennemi, Origine, Porte, Refus};
 use dofus_engine::{Build, Case, Scenario};
-use dofus_ruleset::{BaseBonus, Effect, LineDef, MoveDef, MoveKind, ResourceDef, Ruleset, SpellDef};
+use dofus_grid::tir::Contraintes;
+use dofus_ruleset::snapshot::CastRules;
+use dofus_ruleset::{Adjust, AimDef, BaseBonus, Effect, LineDef, MoveDef, MoveKind, ResourceDef, Ruleset, SpellDef};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::cartes::Plateau;
-use crate::deplacement::{Contexte, Deplacement, Qui, Scene, Suites, PORTEUR};
-use crate::grille::{contraintes_du_sort, poussee_au_contact, refus_de_visee, zone_du_sort};
+use crate::deplacement::{Contexte, Deplacement, Qui, Reglage, Scene, Suites, PORTEUR};
+use crate::grille::{poussee_au_contact, refus_de_visee, visee_du_sort, zone_du_sort};
 use crate::solve::{preparer, to_engine_build, Request};
 
 /// Un combat ne dure pas plus longtemps.
 const DERNIER_TOUR: u8 = 99;
+
+/// L'état « Souffrance 6+ » du Sacrieur : à la moitié de sa vie, ou moins.
+const SOUFFRANCE_6: u32 = 5380;
 
 #[derive(Debug, Deserialize)]
 pub struct DemandeDeCombat {
@@ -86,15 +91,30 @@ fn motif(r: &Refus) -> Value {
     }
 }
 
+/// Ce qu'un sort a changé aux PM, à la Portée ou à la visée du lanceur.
+#[derive(Clone, Debug)]
+struct EnCours {
+    /// Le sort lancé, et celui qui porte l'effet.
+    sort: String,
+    source: u32,
+    quoi: Adjust,
+    /// Du premier au dernier tour, compris ; sans dernier, jusqu'à ce qu'un sort le retire.
+    debut: u8,
+    fin: Option<u8>,
+}
+
 /// La partie en cours : le moteur compte les dégâts, la scène tient les places.
 struct Partie<'r> {
     regles: &'r Ruleset,
     plateau: Plateau,
     combat: Combat<'r>,
     scene: Scene,
+    effets: Vec<EnCours>,
+    souffrance: bool,
+    /// La Portée et les PM du personnage, sans ce que les sorts et les états y changent.
     bonus_portee: i32,
-    /// Les PM d'un tour, et ceux que le lanceur y a dépensés, puis au tour d'avant.
     pm: u8,
+    /// Les PM que le lanceur a dépensés ce tour, et au tour d'avant.
     pas: u8,
     pas_d_avant: u8,
     /// Les objets portés qui jouent sur ce qui est au contact.
@@ -116,12 +136,15 @@ impl<'r> Partie<'r> {
         let illisible = |e: String| json!({ "motif": "regles", "texte": e });
         let pm = build.base_mp;
         let resistance = scenario.resistance;
+        let vie = scenario.etats_declares.iter().find(|(id, _)| id == "vie_restante").map_or(100, |&(_, v)| v);
         let ennemis = cases.iter().map(|&case| Ennemi { case, resistance, present: true }).collect();
         Ok(Partie {
             regles,
             plateau,
             combat: Combat::new(regles, build, scenario, lanceur, ennemis).map_err(|e| illisible(e.to_string()))?,
             scene: Scene::nouvelle(lanceur, cases),
+            effets: Vec::new(),
+            souffrance: vie <= 50,
             bonus_portee: 0,
             pm,
             pas: 0,
@@ -163,29 +186,94 @@ impl<'r> Partie<'r> {
         }
         let contacts = u8::try_from(self.au_contact().len()).unwrap_or(u8::MAX);
         self.combat.donner("ennemis_au_contact", contacts);
-        self.combat.depenser_des_pm(self.pas);
+        self.combat.compter_les_pm(self.pm_du_tour(), self.pas);
         let pas = self.pas.saturating_add(self.pas_d_avant);
         for compteur in ["garde_champetre", "objet_menalt"] {
             self.combat.donner(compteur, pas);
         }
     }
 
-    /// Joue des étapes sur une copie de la scène.
-    fn deplacer(&self, etapes: &[MoveDef], visee: Case) -> (Scene, Suites) {
-        let etat = |qui: Qui, etat: u32| match qui {
+    /// Un état que les règles suivent, `None` quand seule la scène peut le tenir.
+    fn etat(&self, qui: Qui, etat: u32) -> Option<bool> {
+        match qui {
+            Qui::Lanceur if etat == SOUFFRANCE_6 => Some(self.souffrance),
             Qui::Lanceur => self.combat.le_lanceur_porte(etat),
             Qui::Ennemi(e) => self.combat.l_ennemi_porte(e, etat),
-        };
+        }
+    }
+
+    /// Joue des étapes sur une copie de la scène.
+    fn deplacer(&self, etapes: &[MoveDef], visee: Case) -> (Scene, Suites) {
+        let etat = |qui: Qui, etat: u32| self.etat(qui, etat);
         let aura = self.combat.aura().map(|rayon| (self.combat.centre_de_l_aura(), rayon));
         let mut apres = self.scene.clone();
         let suites = apres.jouer(etapes, visee, &Contexte { plateau: &self.plateau, etat: &etat, aura });
         (apres, suites)
     }
 
+    // -- PM, Portée et visée ---------------------------------------------------
+
+    /// Garde ce qu'un sort vient de changer, et retire ce qu'il dissipe.
+    fn regler(&mut self, sort: &str, reglages: Vec<Reglage>) {
+        let tour = self.combat.tour();
+        for r in reglages {
+            let a = match r {
+                Reglage::Retire(source) => {
+                    self.effets.retain(|e| e.source != source);
+                    continue;
+                }
+                Reglage::Pose(a) => a,
+            };
+            let debut = tour.saturating_add(a.delay);
+            let pareil = |e: &EnCours| e.source == a.source && e.quoi == a.what;
+            // Au-delà de ce qui se cumule, le plus ancien laisse sa place.
+            if a.stack > 0 && self.effets.iter().filter(|e| pareil(e)).count() >= usize::from(a.stack) {
+                if let Some(ancien) = self.effets.iter().position(pareil) {
+                    self.effets.remove(ancien);
+                }
+            }
+            let fin = u8::try_from(a.turns).ok().map(|n| debut.saturating_add(n.saturating_sub(1)));
+            self.effets.push(EnCours { sort: sort.to_string(), source: a.source, quoi: a.what, debut, fin });
+        }
+    }
+
+    /// Ce qui vaut pour le tour en cours, dans l'ordre où des sorts l'ont posé.
+    fn en_cours(&self) -> impl Iterator<Item = &Adjust> {
+        let tour = self.combat.tour();
+        self.effets.iter().filter(move |e| e.debut <= tour && e.fin.is_none_or(|f| tour <= f)).map(|e| &e.quoi)
+    }
+
+    /// Les PM du tour, ceux qu'il a déjà dépensés compris.
+    fn pm_du_tour(&self) -> u8 {
+        let par_les_etats = self.combat.du_lanceur().into_iter().filter_map(|p| self.regles.resource(&p.id)?.grants_mp);
+        let par_les_sorts = self.en_cours().map(|q| if let Adjust::Mp(n) = q { *n } else { 0 });
+        let total = i32::from(self.pm) + par_les_etats.map(i32::from).sum::<i32>() + par_les_sorts.sum::<i32>();
+        u8::try_from(total.max(0)).unwrap_or(u8::MAX)
+    }
+
+    fn pm_restants(&self) -> u8 {
+        self.pm_du_tour().saturating_sub(self.pas)
+    }
+
+    /// Comment ce sort se vise en ce moment : sa portée, et ses règles de lancement.
+    fn visee(&self, def: &SpellDef) -> (Option<Contraintes>, CastRules) {
+        let etat = |qui: Qui, etat: u32| self.etat(qui, etat);
+        let ctx = Contexte { plateau: &self.plateau, etat: &etat, aura: None };
+        let par_les_etats = def.aim_while.iter().filter(|a| self.scene.tient(Qui::Lanceur, a.state, &ctx) == a.held);
+        let concerne = |sorts: &[u32]| sorts.iter().any(|&s| s == 0 || Some(s) == def.dofusdb_id);
+        let par_les_sorts = self.en_cours().filter_map(|q| match q {
+            Adjust::Aim { spells, aim } if concerne(spells) => Some(*aim),
+            _ => None,
+        });
+        let effets: Vec<AimDef> = par_les_etats.map(|a| a.aim).chain(par_les_sorts).collect();
+        let portee: i32 = self.en_cours().map(|q| if let Adjust::Range(n) = q { *n } else { 0 }).sum();
+        visee_du_sort(def, self.bonus_portee + portee, &effets)
+    }
+
     /// Où le lanceur peut marcher avec les PM qui lui restent, et par où.
     fn marche(&self) -> BTreeMap<Case, Vec<Case>> {
         let depart = self.scene.lanceur();
-        let reste = usize::from(self.pm.saturating_sub(self.pas));
+        let reste = usize::from(self.pm_restants());
         let mut chemins: BTreeMap<Case, Vec<Case>> = BTreeMap::new();
         let mut file = VecDeque::from([(depart, Vec::new())]);
         while let Some((ici, chemin)) = file.pop_front() {
@@ -218,8 +306,8 @@ impl<'r> Partie<'r> {
 
     /// Pourquoi ce sort ne part pas sur cette case. `corps` : voir [`Partie::corps`].
     fn refus(&self, def: &SpellDef, visee: Case, corps: &[Case]) -> Option<Value> {
-        let contraintes = contraintes_du_sort(def, self.bonus_portee);
-        let v = refus_de_visee(def, contraintes, &self.plateau, self.scene.lanceur(), visee, corps);
+        let (contraintes, regles) = self.visee(def);
+        let v = refus_de_visee(regles, contraintes, &self.plateau, self.scene.lanceur(), visee, corps);
         if !v.is_null() {
             return Some(v);
         }
@@ -247,13 +335,15 @@ impl<'r> Partie<'r> {
     }
 
     /// Lance le sort de ce nom. Les dégâts se comptent sur les places d'avant ses
-    /// déplacements, sauf l'ennemi qu'il jette : il est déjà sur la case visée.
+    /// déplacements, sauf ceux de l'ennemi qu'il jette : il est déjà sur la case visée.
     fn lancer(&mut self, nom: &str, visee: Case) -> Result<(u8, Fait), Value> {
         let Some(def) = self.combat.sorts().iter().find(|s| s.name.fr == nom) else {
             return Err(motif(&Refus::SortInconnu));
         };
+        let sort = def.id.clone();
         let (apres, suites) = self.deplacer(&def.moves, visee);
-        let jette = self.scene.porte().filter(|_| def.moves.iter().any(|m| m.kind == MoveKind::Throw));
+        let frappe_en_jetant = !def.lines.is_empty() && def.moves.iter().any(|m| m.kind == MoveKind::Throw);
+        let jette = self.scene.porte().filter(|_| frappe_en_jetant);
         if let Some(e) = jette {
             self.combat.porter(None);
             self.combat.placer(e, visee);
@@ -261,6 +351,7 @@ impl<'r> Partie<'r> {
         let bilan = self.combat.lancer(nom, visee, &butees(&suites));
         if bilan.is_ok() {
             self.scene = apres;
+            self.regler(&sort, suites.reglages);
         }
         self.suivre_la_scene();
         let mut bilan = bilan.map_err(|r| motif(&r))?;
@@ -273,6 +364,8 @@ impl<'r> Partie<'r> {
 
     fn ouvrir(&mut self) -> Result<Fait, Refus> {
         let mut fait = Fait { coups: self.combat.debut_de_tour()?, ..Default::default() };
+        let tour = self.combat.tour();
+        self.effets.retain(|e| e.fin.is_none_or(|f| tour <= f));
         self.pas = 0;
         self.suivre_la_scene();
         self.botter(&mut fait)?;
@@ -340,7 +433,7 @@ impl<'r> Partie<'r> {
             Geste::Marcher { case } => {
                 let vers = case_de(*case);
                 let Some(chemin) = self.marche().remove(&vers) else {
-                    return Err(json!({ "motif": "hors_de_marche", "reste": self.pm.saturating_sub(self.pas) }));
+                    return Err(json!({ "motif": "hors_de_marche", "reste": self.pm_restants() }));
                 };
                 let de = self.scene.lanceur();
                 self.scene.marcher(&chemin);
@@ -423,6 +516,40 @@ impl<'r> Partie<'r> {
         retenu.map(|(_, r)| motif(&r))
     }
 
+    /// Ce que des sorts ont changé aux PM, à la Portée et à la visée, un par lancer
+    /// encore en cours ou qui attend son tour.
+    fn effets_json(&self) -> Vec<Value> {
+        let tour = self.combat.tour();
+        let mut lus: Vec<(&EnCours, i32, i32, bool)> = Vec::new();
+        for e in &self.effets {
+            let i = lus.iter().position(|(x, ..)| (&x.sort, x.debut, x.fin) == (&e.sort, e.debut, e.fin));
+            let i = i.unwrap_or_else(|| {
+                lus.push((e, 0, 0, false));
+                lus.len() - 1
+            });
+            match &e.quoi {
+                Adjust::Mp(n) => lus[i].1 += n,
+                Adjust::Range(n) => lus[i].2 += n,
+                Adjust::Aim { .. } => lus[i].3 = true,
+            }
+        }
+        lus.into_iter()
+            .map(|(e, pm, portee, visee)| {
+                let sort = self.regles.spells.iter().find(|s| s.id == e.sort);
+                json!({
+                    "sort": e.sort,
+                    "nom": sort.map(|s| &s.name.fr),
+                    "dofusdb_id": sort.and_then(|s| s.dofusdb_id),
+                    "pm": pm,
+                    "portee": portee,
+                    "visee": visee,
+                    "attente": e.debut.saturating_sub(tour),
+                    "tours": e.fin.map(|f| f.saturating_sub(tour)),
+                })
+            })
+            .collect()
+    }
+
     /// Les cases du sort pris en main, et ce qu'il ferait sur chacune.
     fn en_main(&mut self, sort: &str) -> Value {
         let (mut a_portee, mut masquees) = (Vec::new(), Vec::new());
@@ -461,10 +588,11 @@ impl<'r> Partie<'r> {
             .filter(|&c| self.plateau.est_sol(c))
             .map(paire)
             .collect();
-        let (moment, scene) = (self.combat.moment(), self.scene.clone());
+        let (moment, scene, effets) = (self.combat.moment(), self.scene.clone(), self.effets.clone());
         let fait = self.lancer(&noms[0], visee);
         self.combat.revenir(&moment);
         self.scene = scene;
+        self.effets = effets;
         let mut j = match fait {
             Ok((_, fait)) => {
                 let mut par_ennemi: BTreeMap<usize, (f64, (i64, i64))> = BTreeMap::new();
@@ -619,7 +747,7 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
 
     let donne = |s: &SpellDef| {
         let effets = s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects));
-        effets.into_iter().any(|e| matches!(e, Effect::Gain { resource, .. } if *resource == r.id))
+        effets.into_iter().any(|e| matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } if *resource == r.id))
     };
     let lu = |s: &SpellDef| s.alternatives().iter().any(|a| lit(a, &r.id));
     let sien = par_son_id(&r.id).or_else(|| seul(sorts.iter().filter(|s| donne(s))));
@@ -668,8 +796,12 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
     requete.pm_depenses = None;
     requete.targets = Some(u8::try_from(places.ennemis.len()).unwrap_or(u8::MAX).max(1));
     let requete = &requete;
-    let (build, resolved, ruleset, mut scenario, _) = preparer(requete)?;
+    let (build, resolved, mut ruleset, mut scenario, _) = preparer(requete)?;
     scenario.prune_spells = false;
+    // La Rotation ne fait que porter avec Karcham et Chamrak ; ici, ils jettent aussi.
+    for s in ruleset.spells.iter_mut().filter(|s| s.moves.iter().any(|m| m.kind == MoveKind::Carry)) {
+        s.requires = None;
+    }
     let mut engine_build = to_engine_build(requete, &resolved);
     engine_build.name = format!("classe {}", build.class);
     let deck: Vec<&SpellDef> =
@@ -765,6 +897,7 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
                 "dofusdb_id": s.dofusdb_id,
                 "icone_objet": icone_objet(&s.id),
                 "cout": partie.combat.cout(&s.id).unwrap_or(s.ap_cost.base),
+                "portee": partie.visee(s).0.map(|c| [c.portee_min, c.portee_max]),
                 "refus": partie.grise(&s.id, vide),
             })
         })
@@ -788,9 +921,13 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
     Ok(json!({
         "tour": partie.combat.tour(),
         "pa": { "reste": partie.combat.pa(), "tour": engine_build.base_ap },
-        "pm": { "reste": partie.pm.saturating_sub(partie.pas), "tour": partie.pm },
+        "pm": { "reste": partie.pm_restants(), "tour": partie.pm_du_tour() },
         "vie": resolved.profile.life,
-        "lanceur": { "case": paire(partie.scene.lanceur()), "etats": etats(partie.combat.du_lanceur()) },
+        "lanceur": {
+            "case": paire(partie.scene.lanceur()),
+            "etats": etats(partie.combat.du_lanceur()),
+            "effets": partie.effets_json(),
+        },
         "ennemis": ennemis,
         "sorts": sorts,
         "marche": marche,
@@ -869,8 +1006,16 @@ mod tests {
         porteur["etats"].as_array().unwrap().iter().map(|e| e["nom"].as_str().unwrap().to_string()).collect()
     }
 
+    fn dans_la_barre<'a>(r: &'a Value, sort: &str) -> &'a Value {
+        r["sorts"].as_array().unwrap().iter().find(|s| s["id"] == sort).unwrap()
+    }
+
     fn refus_dans_la_barre<'a>(r: &'a Value, sort: &str) -> &'a Value {
-        &r["sorts"].as_array().unwrap().iter().find(|s| s["id"] == sort).unwrap()["refus"]
+        &dans_la_barre(r, sort)["refus"]
+    }
+
+    fn portee<'a>(r: &'a Value, sort: &str) -> &'a Value {
+        &dans_la_barre(r, sort)["portee"]
     }
 
     /// Un combat rejoué d'un geste de moins redonne exactement l'état d'avant, et un
@@ -976,6 +1121,14 @@ mod tests {
         assert_eq!(places(&jete)[1], &json!([3, 1]));
         assert_eq!(jete["ennemis"][0]["porte"], false);
         assert_eq!(coups(&jete["gestes"][2], 0).len(), 1);
+        // Karcham jette aussi, plus loin qu'il ne porte.
+        let au_loin = sans_refus(d(), &[lancer("karcham", 1, 0), marcher(0, 2), lancer("karcham", 0, -4)]);
+        assert_eq!(places(&au_loin), [&json!([0, 2]), &json!([0, -4]), &json!([4, 0])]);
+        assert_eq!((&au_loin["lanceur"]["etats"], portee(&au_loin, "karcham")), (&json!([]), &json!([1, 1])));
+        assert_eq!(refus_dans_la_barre(&au_loin, "distillation"), &Value::Null);
+        let trop = joue(d(), &[lancer("karcham", 1, 0), marcher(0, 2), lancer("karcham", 0, -5)]);
+        assert_eq!(trop["refus"], json!({ "motif": "trop_loin", "distance": 7, "limite": 6 }));
+        assert_eq!(joue(d(), &[lancer("karcham", 1, 0), lancer("karcham", 4, 0)])["refus"]["motif"], "case_occupee");
         // Reposé ou retiré à la main, il n'est plus porté.
         for geste in [json!({ "geste": "placer", "ennemi": 0, "case": [1, 0] }), json!({ "geste": "retirer", "ennemi": 0 })] {
             let r = sans_refus(d(), &[lancer("karcham", 1, 0), geste]);
@@ -985,6 +1138,181 @@ mod tests {
         // Tombé au contact de l'autre ennemi, il n'a pas pris sa place.
         assert_eq!(joue(d(), &[lancer("karcham", 1, 0), lancer("eau_de_vie", 4, 0)])["refus"]["motif"], "case_occupee");
         assert_eq!(refus_dans_la_barre(&sans_refus(d(), &[]), "eau_de_vie")["motif"], "condition");
+    }
+
+    /// Les PM qu'un sort ou un état donne ou retire tiennent les tours qu'il dit, puis
+    /// s'en vont.
+    #[test]
+    fn les_pm_gagnes_durent_les_tours_qu_il_faut() {
+        let pm = |r: &Value| (r["pm"]["reste"].as_i64().unwrap(), r["pm"]["tour"].as_i64().unwrap());
+        for (classe, sort, (x, y), attendus) in [
+            (8, "agitation", (0, 0), [6, 3, 3]),
+            (8, "duel", (1, 0), [0, 3, 3]),
+            (9, "pas_chasse", (0, 1), [3, 4, 3]),
+            (6, "odorat", (0, 0), [5, 1, 3]),
+            (12, "picole", (0, 0), [2, 2, 3]),
+            (18, "nouvelle_lune", (0, 0), [5, 5, 3]),
+            (14, "masque_du_pleutre", (0, 0), [4, 4, 4]),
+        ] {
+            let d = demande(classe, &[], &[sort], (0, 0), &[(1, 0)]);
+            for (tours, attendu) in attendus.into_iter().enumerate() {
+                let mut gestes = vec![lancer(sort, x, y)];
+                gestes.extend(vec![fin(); tours]);
+                assert_eq!(pm(&sans_refus(d.clone(), &gestes)), (attendu, attendu), "{sort}, {tours} tours après");
+            }
+        }
+        let d = || demande(8, &[], &["agitation"], (0, 0), &[(1, 0)]);
+        let r = sans_refus(d(), &[marcher(0, 2), lancer("agitation", 0, 2), marcher(0, 5)]);
+        assert_eq!((pm(&r), r["marche"].as_array().unwrap().len()), ((1, 6), 4));
+        let effet = &r["lanceur"]["effets"][0];
+        assert_eq!((&effet["sort"], &effet["pm"], &effet["tours"]), (&json!("agitation"), &json!(3), &json!(0)));
+        // Agitation ne rend pas les PM que Duel a pris.
+        let d = demande(8, &[], &["duel", "agitation"], (0, 0), &[(1, 0)]);
+        assert_eq!(pm(&sans_refus(d, &[lancer("duel", 1, 0), lancer("agitation", 0, 0)])), (0, 0));
+    }
+
+    /// Un effet se cumule jusqu'à sa limite ; au-delà, il repart pour ses tours.
+    #[test]
+    fn un_effet_se_cumule_jusqu_a_sa_limite() {
+        let felin = demande(6, &[], &["bond_du_felin"], (0, 0), &[(5, 5)]);
+        assert_eq!(sans_refus(felin, &vec![lancer("bond_du_felin", 0, 0); 3])["pm"]["tour"], 6);
+        let vue = |gestes: &[Value]| {
+            let r = sans_refus(demande(15, &[], &["longue_vue", "corrosion"], (0, 0), &[(2, 0)]), gestes);
+            portee(&r, "corrosion")[1].as_i64().unwrap()
+        };
+        let (voir, nue) = (lancer("longue_vue", 2, 0), vue(&[]));
+        assert_eq!(vue(&[voir.clone(), voir.clone()]), nue + 3);
+        assert_eq!(vue(&[voir.clone(), fin(), fin()]), nue, "deux tours");
+        assert_eq!(vue(&[voir.clone(), fin(), voir, fin()]), nue + 3, "relancé, il repart pour deux tours");
+    }
+
+    /// La portée d'un sort suit ce que les autres y changent : tout de suite ou au tour
+    /// d'après, sur tous les sorts ou sur quelques-uns, et la seule portée modifiable.
+    #[test]
+    fn la_portee_suit_ce_que_les_sorts_y_changent() {
+        let deck = ["fleche_de_recul", "pas_chasse", "tirs_eloignes", "sentinelle", "tirs_puissants", "acuite_absolue"];
+        let d = || demande(9, &[], &deck, (0, 0), &[(2, 0), (5, 0)]);
+        let sur_soi = |sort| lancer(sort, 0, 0);
+        for (gestes, recul, chasse) in [
+            (vec![], [1, 8], [1, 2]),
+            (vec![sur_soi("tirs_eloignes")], [4, 14], [1, 2]),
+            (vec![sur_soi("tirs_eloignes"), fin()], [1, 8], [1, 2]),
+            (vec![fin(), sur_soi("sentinelle"), fin()], [1, 18], [1, 2]),
+            (vec![fin(), sur_soi("sentinelle"), fin(), fin()], [1, 8], [1, 2]),
+            (vec![sur_soi("tirs_puissants")], [1, 8], [1, 2]),
+            (vec![sur_soi("tirs_puissants"), fin()], [0, 5], [0, 2]),
+        ] {
+            let r = sans_refus(d(), &gestes);
+            assert_eq!((portee(&r, "fleche_de_recul"), portee(&r, "pas_chasse")), (&json!(recul), &json!(chasse)));
+        }
+        let derriere = lancer("fleche_de_recul", 5, 0);
+        assert_eq!(joue(d(), &[fin(), derriere.clone()])["refus"]["motif"], "hors_vue");
+        sans_refus(d(), &[fin(), sur_soi("acuite_absolue"), derriere]);
+        // Un vol rend au lanceur ce qu'il prend à chaque ennemi touché.
+        let vole = demande(7, &[], &["chapardage"], (0, 0), &[(3, 0), (3, 1)]);
+        let r = sans_refus(vole.clone(), &[lancer("chapardage", 3, 0), lancer("chapardage", 3, 1)]);
+        assert_eq!(r["lanceur"]["effets"][0]["portee"], 4);
+        assert_eq!(sans_refus(vole, &[lancer("chapardage", 0, 4)])["lanceur"]["effets"], json!([]));
+    }
+
+    /// Un état du lanceur change la visée des sorts qui le lisent, et la rend en partant.
+    #[test]
+    fn la_visee_suit_les_etats_du_lanceur() {
+        let sur_soi = |sort| lancer(sort, 0, 0);
+        let lance = lancer("lance_pierre", 3, 0);
+        for (classe, deck, geste, sort, avant, apres) in [
+            (12, ["picole", "flasque_explosive"], sur_soi("picole"), "flasque_explosive", [1, 8], [1, 4]),
+            (12, ["picole", "brassage"], sur_soi("picole"), "brassage", [1, 6], [0, 3]),
+            (18, ["nouvelle_lune", "affection"], sur_soi("nouvelle_lune"), "affection", [1, 4], [0, 0]),
+            (18, ["nouvelle_lune", "humerus"], sur_soi("nouvelle_lune"), "humerus", [1, 1], [1, 2]),
+            (21, ["expiration", "foulee_rubiconde"], sur_soi("expiration"), "foulee_rubiconde", [3, 4], [4, 5]),
+            (21, ["recueillement", "plongeon"], sur_soi("recueillement"), "plongeon", [1, 2], [1, 1]),
+            (20, ["lance_pierre", "jormun"], lance, "jormun", [0, 0], [0, 9]),
+        ] {
+            let d = || demande(classe, &[], &deck, (0, 0), &[(1, 0)]);
+            assert_eq!(portee(&sans_refus(d(), &[]), sort), &json!(avant), "{sort}, avant");
+            assert_eq!(portee(&sans_refus(d(), &[geste]), sort), &json!(apres), "{sort}, après");
+        }
+        // La moitié de la vie perdue vaut quatre cases au Sacrieur.
+        for (vie, attendue) in [(51, [2, 10]), (50, [2, 14])] {
+            let mut d = demande(11, &[], &["attirance"], (0, 0), &[(1, 0)]);
+            d["requete"]["etats_declares"] = json!({ "vie_restante": vie });
+            assert_eq!(portee(&sans_refus(d, &[]), "attirance"), &json!(attendue), "{vie} % de vie");
+        }
+        // À marée haute, le Périscope ne passe plus derrière un ennemi.
+        let d = || demande(15, &[], &["maree", "periscope"], (0, 0), &[(1, 0), (3, 0)]);
+        sans_refus(d(), &[lancer("periscope", 3, 0)]);
+        assert_eq!(joue(d(), &[sur_soi("maree"), lancer("periscope", 3, 0)])["refus"]["motif"], "hors_vue");
+    }
+
+    /// Un masque du Zobal remplace l'autre, avec ce qu'il donnait.
+    #[test]
+    fn un_masque_retire_ce_que_donnait_l_autre() {
+        let d = || demande(14, &[], &["masque_du_couard", "masque_de_l_intrepide"], (0, 0), &[(5, 5)]);
+        let couard = sans_refus(d(), &[lancer("masque_du_couard", 0, 0), fin(), fin(), fin()]);
+        let effets = &couard["lanceur"]["effets"];
+        assert_eq!((&effets[0]["portee"], &effets[0]["tours"]), (&json!(1), &Value::Null));
+        let r = sans_refus(d(), &[lancer("masque_du_couard", 0, 0), lancer("masque_de_l_intrepide", 0, 0)]);
+        assert_eq!(r["lanceur"]["effets"], json!([]));
+    }
+
+    /// La Flèche du Jugement suit la part des PM qui restent, ceux qu'un sort a donnés
+    /// compris.
+    #[test]
+    fn une_ligne_selon_les_pm_compte_ceux_d_un_sort() {
+        let jugement = |avant: &[Value]| {
+            let gestes = [avant, &[lancer("fleche_du_jugement", 5, 0)]].concat();
+            let d = demande(9, &[], &["pas_chasse", "fleche_du_jugement"], (0, 0), &[(5, 0)]);
+            coups(&sans_refus(d, &gestes)["gestes"][avant.len()], 0)[0].2
+        };
+        let (chasse, pas) = (lancer("pas_chasse", 0, 1), |y| marcher(0, y));
+        let sur_trois = |n: usize| jugement(&[&[fin()], &[pas(1), pas(2)][..n]].concat());
+        let sur_quatre = |n: usize| jugement(&[&[chasse.clone(), fin()], &[pas(2), pas(3)][..n]].concat());
+        assert_eq!(sur_trois(0), sur_quatre(0), "tous ses PM");
+        assert!(sur_trois(2) < sur_quatre(2) && sur_quatre(2) < sur_trois(1), "un sur trois, deux sur quatre, deux sur trois");
+    }
+
+    /// L'état qu'un sort pose lui-même fait la Combinaison, sur l'ennemi qui portait déjà
+    /// l'autre : l'Assèchement vole trois de Portée pour le tour.
+    #[test]
+    fn une_combinaison_part_dans_le_lancer_qui_la_complete() {
+        let joue = |second: i16, plus: &[Value]| {
+            let d = demande(17, &[], &["onde_sismique", "rafale"], (0, 0), &[(3, 0), (-3, 0)]);
+            let gestes = [&[lancer("onde_sismique", 3, 0), lancer("rafale", second, 0)], plus].concat();
+            let r = sans_refus(d, &gestes);
+            (r["lanceur"]["effets"].as_array().unwrap().iter().map(|e| e["portee"].clone()).collect::<Vec<_>>(), r)
+        };
+        let (volee, r) = joue(3, &[]);
+        assert_eq!((volee, portee(&r, "onde_sismique")), (vec![json!(3)], &json!([1, 11])));
+        assert_eq!(joue(-3, &[]).0, Vec::<Value>::new(), "deux ennemis, un état chacun");
+        assert_eq!(joue(3, &[fin()]).0, Vec::<Value>::new(), "le tour suivant");
+    }
+
+    /// Marée se lance deux fois par tour sur soi, pour rien, et une fois sur une cible.
+    #[test]
+    fn la_maree_se_retourne_deux_fois_par_tour() {
+        let (soi, cible) = (lancer("maree", 0, 0), lancer("maree", 2, 0));
+        let joue = |gestes: &[&Value]| {
+            let gestes: Vec<Value> = gestes.iter().map(|&g| g.clone()).collect();
+            joue(demande(15, &[], &["maree"], (0, 0), &[(2, 0)]), &gestes)
+        };
+        for (gestes, reste, haute) in [
+            (vec![&soi], 12, true),
+            (vec![&soi, &soi], 12, false),
+            (vec![&soi, &cible], 9, true),
+            (vec![&soi, &soi, &cible], 9, false),
+            (vec![&soi, &soi, &fin(), &soi], 12, true),
+        ] {
+            let r = joue(&gestes);
+            assert_eq!((&r["refus"], &r["pa"]["reste"]), (&Value::Null, &json!(reste)), "{gestes:?}");
+            assert_eq!(noms(&r["lanceur"]).contains(&"Marée Haute".to_string()), haute, "{gestes:?}");
+        }
+        assert_eq!(joue(&[&soi])["lanceur"]["etats"][0]["dofusdb_id"], 13820);
+        assert_eq!(joue(&[&soi, &soi, &soi])["refus"]["motif"], "trop_pres");
+        // Le lanceur a pris la place de sa cible : la même case, c'est maintenant lui.
+        assert_eq!(joue(&[&cible, &soi])["refus"]["motif"], "trop_loin");
+        assert_eq!(joue(&[&cible, &cible, &cible])["refus"], Value::Null);
+        assert_eq!(joue(&[&cible, &cible, &cible, &cible])["refus"], json!({ "motif": "par_tour", "limite": 3 }));
     }
 
     /// La case dit la façon de lancer le sort : sur soi, il charge ; sur un ennemi, il
@@ -1181,6 +1509,7 @@ mod tests {
         assert_eq!(apres(9, &["fleche_cinglante", "fleche_de_redemption"], &retrait).0, ["Flèche de Rédemption"]);
         assert_eq!(apres(14, &["masque_de_l_infatigable"], &[("masque_de_l_infatigable", 0)]).0, ["Intrépide"]);
         assert_eq!(apres(14, &["masque_du_psychopathe"], &[("masque_du_psychopathe", 0)]).0, ["Psychopathe"]);
+        assert_eq!(apres(15, &["maree"], &[("maree", 0)]).0, ["Marée Haute"]);
         // Un ennemi au contact renforce la Muselière : le plateau le montre déjà.
         assert_eq!(apres(18, &["museliere"], &[]).0, Vec::<String>::new());
     }

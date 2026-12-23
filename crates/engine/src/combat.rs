@@ -191,6 +191,9 @@ struct ParFrappe {
     figees: Vec<usize>,
 }
 
+/// Les ennemis touchés, la mêlée, les PM du tour et ceux qui sont dépensés.
+type CleDeMoteur = (u8, bool, u8, u8);
+
 pub struct Combat<'r> {
     regles: &'r Ruleset,
     build: Build,
@@ -207,7 +210,7 @@ pub struct Combat<'r> {
     etats_d_un_ennemi: HashMap<u32, Vec<Porteur>>,
     par_ennemi: Vec<ParEnnemiTouche>,
     par_frappe: Vec<ParFrappe>,
-    moteurs: RefCell<HashMap<(u8, bool, u8), Rc<Engine>>>,
+    moteurs: RefCell<HashMap<CleDeMoteur, Rc<Engine>>>,
     /// Le tour en cours, ou celui qui va s'ouvrir, à partir de zéro.
     tour: u8,
     ouvert: bool,
@@ -215,6 +218,7 @@ pub struct Combat<'r> {
     ennemis: Vec<Ennemi>,
     /// L'ennemi que porte le lanceur : il partage sa case, et aucun sort ne l'atteint.
     emmene: Option<usize>,
+    pm_du_tour: u8,
     pm_depenses: u8,
     /// Un par ennemi, puis celui d'un lancer qui ne touche personne.
     suivis: Vec<Suivi>,
@@ -235,6 +239,7 @@ pub struct Moment {
     lanceur: Case,
     ennemis: Vec<Ennemi>,
     emmene: Option<usize>,
+    pm_du_tour: u8,
     pm_depenses: u8,
     suivis: Vec<Suivi>,
     au_sol: Vec<AuSol>,
@@ -272,6 +277,7 @@ impl<'r> Combat<'r> {
             .filter_map(|id| regles.spells.iter().find(|s| &s.id == id))
             .flat_map(SpellDef::alternatives)
             .collect();
+        let pm_du_tour = build.base_mp;
         let porte_par = |id: &str| regles.resources.iter().find(|r| r.id == id).map(|r| r.scope);
         let charges = sorts
             .iter()
@@ -360,6 +366,7 @@ impl<'r> Combat<'r> {
             lanceur,
             ennemis,
             emmene: None,
+            pm_du_tour,
             pm_depenses: 0,
             suivis: Vec::new(),
             au_sol: Vec::new(),
@@ -386,13 +393,13 @@ impl<'r> Combat<'r> {
     /// par ennemi touché en dépend, comme la mêlée et les PM déjà dépensés.
     fn moteur(&self, touches: usize, portee: Reach) -> Result<Rc<Engine>, EngineError> {
         let touches = u8::try_from(touches).unwrap_or(u8::MAX).max(1);
-        let cle = (touches, portee == Reach::Melee, self.pm_depenses);
+        let cle = (touches, portee == Reach::Melee, self.pm_du_tour, self.pm_depenses);
         if let Some(m) = self.moteurs.borrow().get(&cle) {
             return Ok(Rc::clone(m));
         }
         let mut moteur = Engine::new(
             self.regles,
-            self.build.clone(),
+            Build { base_mp: self.pm_du_tour, ..self.build.clone() },
             Scenario {
                 targets: touches,
                 etalement: 0,
@@ -435,6 +442,7 @@ impl<'r> Combat<'r> {
             lanceur: self.lanceur,
             ennemis: self.ennemis.clone(),
             emmene: self.emmene,
+            pm_du_tour: self.pm_du_tour,
             pm_depenses: self.pm_depenses,
             suivis: self.suivis.clone(),
             au_sol: self.au_sol.clone(),
@@ -453,6 +461,7 @@ impl<'r> Combat<'r> {
             lanceur,
             ennemis,
             emmene,
+            pm_du_tour,
             pm_depenses,
             suivis,
             au_sol,
@@ -466,6 +475,7 @@ impl<'r> Combat<'r> {
         self.lanceur = *lanceur;
         self.ennemis.clone_from(ennemis);
         self.emmene = *emmene;
+        self.pm_du_tour = *pm_du_tour;
         self.pm_depenses = *pm_depenses;
         self.suivis.clone_from(suivis);
         self.au_sol.clone_from(au_sol);
@@ -506,9 +516,10 @@ impl<'r> Combat<'r> {
         self.ennemis[ennemi].present && self.emmene != Some(ennemi)
     }
 
-    /// Les PM dépensés depuis le début du tour.
-    pub fn depenser_des_pm(&mut self, total: u8) {
-        self.pm_depenses = total;
+    /// Les PM du tour, et ce que le lanceur en a dépensé depuis son début.
+    pub fn compter_les_pm(&mut self, du_tour: u8, depenses: u8) {
+        self.pm_du_tour = du_tour;
+        self.pm_depenses = depenses;
     }
 
     pub fn lanceur(&self) -> Case {
@@ -842,7 +853,7 @@ impl<'r> Combat<'r> {
                     &self.build.profile,
                     &Cibles::default(),
                     self.pm_depenses,
-                    self.build.base_mp,
+                    self.pm_du_tour,
                     &vie,
                 );
                 ligne.tirage = tirage;

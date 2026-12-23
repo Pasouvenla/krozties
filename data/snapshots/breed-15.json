@@ -1417,6 +1417,21 @@
               "duration": 1
             },
             {
+              "id": 280,
+              "target": "C,*E5304,*e5317",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 29129,
+              "value": 1,
+              "spells": [
+                13820
+              ]
+            },
+            {
               "id": 792,
               "target": "C,*e5307",
               "zone": {
@@ -1492,6 +1507,36 @@
               },
               "value": 5317,
               "duration": 1
+            },
+            {
+              "id": 2906,
+              "target": "C,*e5307",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 29129,
+              "value": 0,
+              "spells": [
+                13820
+              ]
+            },
+            {
+              "id": 2905,
+              "target": "C,*e5307",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 29129,
+              "value": 0,
+              "spells": [
+                13820
+              ]
             }
           ]
         }
@@ -8697,6 +8742,21 @@
           "placed_lines": [],
           "placed_critical_lines": [],
           "placed_effect_ids": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 117,
+          "target": "C,a,*e5282",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 2,
+          "source": 13837,
+          "stack": 1,
+          "dice_num": 3
         }
       ]
     },
@@ -17735,6 +17795,21 @@
           "placed_lines": [],
           "placed_critical_lines": [],
           "placed_effect_ids": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 116,
+          "target": "A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 14306,
+          "stack": 1,
+          "dice_num": 4
         }
       ]
     },

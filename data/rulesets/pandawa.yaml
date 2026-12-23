@@ -133,6 +133,7 @@ resources:
       refresh: on_apply
       on_expire: reset_to_default
       then_gain: sorti_de_saoul
+    grants_mp: -1
     note: |
       L'état Saoul (498), le cœur du Pandawa. Cinq de ses sorts offensifs frappent
       plus fort sous cet état, chaque fourchette étant étiquetée « Lanceur sous
@@ -396,6 +397,8 @@ spells:
     ap_cost: { base: 3 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 498, aim: { max_range: -5 } }
     note: |
       Occasionne des dommages Air aux ennemis et repousse les cibles en zone.
       
@@ -465,6 +468,8 @@ spells:
     casts_per_target: 1
     extra_casts: { resource: varappe, per_stack: 2, cap: 2, per_target: 1 }
     crit: { base_rate: 0, can_crit: false }
+    aim_while:
+      - { state: 3, aim: { max_range: 5, needs_free_cell: true, needs_taken_cell: false } }
     note: |
       Porte ou jette la cible.
       
@@ -610,6 +615,8 @@ spells:
     ap_cost: { base: 4 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 498, aim: { max_range: -5 } }
     note: |
       Occasionne des dommages Eau aux ennemis et repousse les cibles en zone.
       La poussée est appliquée uniquement si le lanceur est Sobre.
@@ -637,6 +644,8 @@ spells:
     ap_cost: { base: 2 }
     casts_per_turn: 1
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 498, aim: { max_range: -4 } }
     note: |
       Occasionne des dommages Feu en zone.
       N'affecte pas le lanceur.
@@ -664,6 +673,8 @@ spells:
     ap_cost: { base: 4 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 498, aim: { max_range: -3 } }
     note: |
       Occasionne des dommages Terre en zone.
       
@@ -886,6 +897,8 @@ spells:
     casts_per_target: 1
     extra_casts: { resource: varappe, per_stack: 2, cap: 2, per_target: 1 }
     crit: { base_rate: 0, can_crit: false }
+    aim_while:
+      - { state: 3, aim: { max_range: 3, needs_free_cell: true, needs_taken_cell: false } }
     note: |
       Porte ou jette la cible.
       
@@ -1026,6 +1039,9 @@ spells:
     casts_per_turn: 2
     casts_per_target: 1
     crit: { base_rate: 0, can_crit: false }
+    aim_while:
+      - { state: 498, aim: { max_range: -3 } }
+      - { state: 498, held: false, aim: { fixed_min_range: 1, range_boostable: true } }
     note: |
       Applique des effets sur la cible selon l'état du lanceur :
       • Sobre : augmente les dommages subis par la cible.

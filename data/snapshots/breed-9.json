@@ -4288,6 +4288,21 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 116,
+          "target": "a,A",
+          "zone": {
+            "shape": "C",
+            "size": 2,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32437,
+          "stack": 1,
+          "dice_num": 3
+        }
       ]
     },
     {
@@ -6794,6 +6809,32 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 116,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 32451,
+              "stack": 1,
+              "dice_num": 3
+            }
+          ]
         }
       ]
     },
@@ -13176,6 +13217,19 @@
           },
           "dice_num": 2,
           "dice_side": 0
+        },
+        {
+          "id": 128,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32464,
+          "delay": 1,
+          "dice_num": 1
         }
       ]
     },
@@ -17101,6 +17155,130 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 280,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32465,
+          "stack": 1,
+          "value": 3,
+          "spells": [
+            32455,
+            32443,
+            32435,
+            32426,
+            32444,
+            32453,
+            32427,
+            32436,
+            32428,
+            32445,
+            32437,
+            32454,
+            32456,
+            32438,
+            32429,
+            32446,
+            32531,
+            32459,
+            32708,
+            32449,
+            32439,
+            32433,
+            32458,
+            32448,
+            32447,
+            32457,
+            32431,
+            32441,
+            32472,
+            32473,
+            32460,
+            32442,
+            32432,
+            32450
+          ]
+        },
+        {
+          "id": 281,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32465,
+          "stack": 1,
+          "value": 6,
+          "spells": [
+            32455,
+            32443,
+            32435,
+            32426,
+            32444,
+            32453,
+            32427,
+            32436,
+            32428,
+            32445,
+            32437,
+            32454,
+            32456,
+            32438,
+            32429,
+            32446,
+            32531,
+            32459,
+            32708,
+            32449,
+            32439,
+            32433,
+            32458,
+            32448,
+            32447,
+            32457,
+            32431,
+            32441,
+            32472,
+            32473,
+            32460,
+            32442,
+            32432,
+            32450
+          ]
+        },
+        {
+          "id": 1160,
+          "target": "C",
+          "zone": {
+            "shape": "a",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 117,
+              "target": "g,b9",
+              "zone": {
+                "shape": "C",
+                "size": 2,
+                "size2": 1
+              },
+              "duration": 1,
+              "source": 32558,
+              "stack": 1,
+              "dice_num": 3
+            }
+          ]
+        }
       ]
     },
     {
@@ -18338,6 +18516,73 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 116,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32466,
+          "delay": 1,
+          "dice_num": 3
+        },
+        {
+          "id": 295,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32466,
+          "delay": 1,
+          "value": 3,
+          "spells": [
+            0
+          ]
+        },
+        {
+          "id": 280,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32466,
+          "delay": 1,
+          "value": 3,
+          "spells": [
+            32443,
+            32459,
+            32439,
+            32447
+          ]
+        },
+        {
+          "id": 280,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32466,
+          "delay": 1,
+          "value": 1,
+          "spells": [
+            32457,
+            32429
+          ]
         }
       ]
     },
@@ -20079,6 +20324,71 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 280,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32469,
+          "value": 3,
+          "spells": [
+            32455,
+            32443,
+            32435,
+            32426,
+            32444,
+            32453,
+            32427,
+            32436,
+            32428,
+            32445,
+            32437,
+            32454,
+            32456,
+            32438,
+            32429,
+            32446,
+            32531,
+            32459,
+            32708,
+            32449,
+            32439,
+            32433,
+            32458,
+            32448,
+            32447,
+            32457,
+            32431,
+            32441,
+            32472,
+            32473,
+            32460,
+            32442,
+            32432,
+            32450
+          ]
+        },
+        {
+          "id": 289,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32469,
+          "value": 1,
+          "spells": [
+            0
+          ]
+        }
       ]
     },
     {
@@ -20390,6 +20700,18 @@
           },
           "dice_num": 2,
           "dice_side": 0
+        },
+        {
+          "id": 117,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 32470,
+          "dice_num": 2
         }
       ]
     },
@@ -21416,6 +21738,21 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 117,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 2,
+          "source": 32475,
+          "stack": 10,
+          "dice_num": 10
         }
       ]
     },

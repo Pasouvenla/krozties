@@ -12,26 +12,42 @@ use crate::deplacement::{Butee, Contexte, Qui, Scene};
 use crate::solve::{load_ruleset, resolve_build, to_engine_build, Request};
 use dofus_engine::{Case, Engine, Mode, PousseeSurLaCarte, Reach, Scenario};
 use dofus_grid::tir::{visee_permise, Contraintes, Refus};
-use dofus_ruleset::{AreaDef, Critere, MaskDef, MoveDef, MoveKind, Ruleset, Scope, SpellDef};
+use dofus_ruleset::snapshot::CastRules;
+use dofus_ruleset::{AimDef, AreaDef, Critere, MaskDef, MoveDef, MoveKind, Ruleset, Scope, SpellDef};
 
 /// La portée et l'axe d'un sort, ce que le jeu montre en bleu quand on le prend
-/// en main ; `None` si la donnée n'en porte pas. Le bonus de Portée du build ne
-/// vaut que pour une portée modifiable, et un malus ne la fait pas descendre sous
-/// la portée minimale.
-pub(crate) fn contraintes_du_sort(def: &SpellDef, bonus_portee: i32) -> Option<Contraintes> {
-    let (min, max) = def.range?;
-    let boostable = def.cast.is_none_or(|c| c.range_boostable);
-    let max = if boostable {
-        (i32::from(max) + bonus_portee).max(i32::from(min))
-    } else {
-        i32::from(max)
-    };
-    Some(Contraintes {
-        portee_min: u16::from(min),
-        portee_max: u16::try_from(max).unwrap_or(0),
-        en_ligne: def.cast.is_some_and(|c| c.in_line),
-        en_diagonale: def.cast.is_some_and(|c| c.in_diagonal),
-    })
+/// en main, `None` si la donnée n'en porte pas ; et ses règles de lancement. Le bonus
+/// de Portée du build ne vaut que pour une portée modifiable, et un malus ne la fait pas
+/// descendre sous la portée minimale. `effets` : ce qui change cette visée en combat ;
+/// une portée fixée l'emporte sur tout le reste, et le dernier effet sur les autres.
+pub(crate) fn visee_du_sort(def: &SpellDef, bonus_portee: i32, effets: &[AimDef]) -> (Option<Contraintes>, CastRules) {
+    let mut regles = def.cast.unwrap_or(CastRules {
+        needs_line_of_sight: true,
+        range_boostable: true,
+        ..CastRules::default()
+    });
+    for e in effets {
+        regles.in_line = e.in_line.unwrap_or(regles.in_line);
+        regles.needs_line_of_sight = e.needs_line_of_sight.unwrap_or(regles.needs_line_of_sight);
+        regles.range_boostable = e.range_boostable.unwrap_or(regles.range_boostable);
+        regles.needs_free_cell = e.needs_free_cell.unwrap_or(regles.needs_free_cell);
+        regles.needs_taken_cell = e.needs_taken_cell.unwrap_or(regles.needs_taken_cell);
+    }
+    let fixee = |lire: fn(&AimDef) -> Option<u8>| effets.iter().rev().find_map(lire).map(i32::from);
+    let contraintes = def.range.map(|(min, max)| {
+        let min = i32::from(min) + effets.iter().map(|e| e.min_range).sum::<i32>();
+        let min = fixee(|e| e.fixed_min_range).unwrap_or(min).max(0);
+        let bonus = if regles.range_boostable { bonus_portee } else { 0 };
+        let max = i32::from(max) + effets.iter().map(|e| e.max_range).sum::<i32>() + bonus;
+        let max = fixee(|e| e.fixed_max_range).unwrap_or(max).max(min);
+        Contraintes {
+            portee_min: u16::try_from(min).unwrap_or(u16::MAX),
+            portee_max: u16::try_from(max).unwrap_or(u16::MAX),
+            en_ligne: regles.in_line,
+            en_diagonale: regles.in_diagonal,
+        }
+    });
+    (contraintes, regles)
 }
 
 /// Pourquoi le sort ne part pas sur la case visée, ou `null` ; la page en
@@ -39,7 +55,7 @@ pub(crate) fn contraintes_du_sort(def: &SpellDef, bonus_portee: i32) -> Option<C
 /// carte la coupent, et les ennemis posés aussi. Hors du plateau, un mur ou un
 /// trou ne se vise pas.
 pub(crate) fn refus_de_visee(
-    def: &SpellDef,
+    regles: CastRules,
     contraintes: Option<Contraintes>,
     plateau: &Plateau,
     lanceur: Case,
@@ -61,11 +77,10 @@ pub(crate) fn refus_de_visee(
             Err(_) => return serde_json::json!({ "motif": "hors_axe" }),
         }
     }
-    if exige_la_vue(def) && !plateau.en_vue(lanceur, visee, ennemis) {
+    if regles.needs_line_of_sight && !plateau.en_vue(lanceur, visee, ennemis) {
         return serde_json::json!({ "motif": "hors_vue" });
     }
     let occupee = visee == lanceur || ennemis.contains(&visee);
-    let regles = def.cast.unwrap_or_default();
     if regles.needs_taken_cell && !occupee {
         return serde_json::json!({ "motif": "case_vide" });
     }
@@ -73,12 +88,6 @@ pub(crate) fn refus_de_visee(
         return serde_json::json!({ "motif": "case_occupee" });
     }
     serde_json::Value::Null
-}
-
-/// Le sort exige-t-il la ligne de vue ? La donnée le dit pour chaque sort ;
-/// muette, elle vaut oui, le cas de presque tout le parc.
-fn exige_la_vue(def: &SpellDef) -> bool {
-    def.cast.is_none_or(|c| c.needs_line_of_sight)
 }
 
 /// Ce qu'un sort fait depuis le placement : la case qu'il vise, les cases de
@@ -111,7 +120,7 @@ pub fn meilleures_visees(
     let sorts = ruleset.spells.iter().filter(|s| deck.contains(&s.id)).flat_map(SpellDef::alternatives);
     for def in sorts {
         let aire = la_plus_large(def.lines.iter()).and_then(|l| l.area.as_ref());
-        let contraintes = contraintes_du_sort(&def, bonus_portee);
+        let (contraintes, regles) = visee_du_sort(&def, bonus_portee, &[]);
         // Le tir sur une case, réduit à ce qu'il frappe : sa zone, et les ennemis
         // touchés avec leur taux.
         let tirer = |v: Case| -> Option<(Vec<Case>, Vec<(usize, u32)>)> {
@@ -143,7 +152,7 @@ pub fn meilleures_visees(
         };
         let mut meilleure: Option<((u32, i32), Case)> = None;
         for &v in &sol {
-            if !refus_de_visee(&def, contraintes, &plateau, pose.lanceur, v, &pose.ennemis).is_null() {
+            if !refus_de_visee(regles, contraintes, &plateau, pose.lanceur, v, &pose.ennemis).is_null() {
                 continue;
             }
             let valeur: u32 = tirer(v).map_or(0, |(_, touches)| touches.iter().map(|(_, taux)| taux).sum());
@@ -203,8 +212,10 @@ pub fn visees_au_mieux(
 /// Les cases que ce sort prend, lancé sur `visee` : sa zone la plus large, celle de ses
 /// dégâts ou, à défaut, de ses déplacements ; la seule case visée sans zone.
 pub(crate) fn zone_du_sort(ruleset: &Ruleset, def: &SpellDef, lanceur: Case, visee: Case) -> Vec<Case> {
+    let deplace = |e: &&MoveDef| !matches!(e.kind, MoveKind::Adjust(_) | MoveKind::Dispel { .. });
     let des_deplacements = || {
-        a_plat(&def.moves).into_iter().filter_map(|e| e.zone.as_ref()).max_by_key(|z| z.max_targets.unwrap_or(0))
+        let zones = a_plat(&def.moves).into_iter().filter(deplace).filter_map(|e| e.zone.as_ref());
+        zones.max_by_key(|z| z.max_targets.unwrap_or(0))
     };
     let aire = ligne_dessinee(ruleset, def).and_then(|l| l.area.as_ref()).or_else(des_deplacements);
     aire.and_then(|a| {
@@ -785,8 +796,8 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
         // Les cases d'où le sort part, vues de la case du lanceur, et ce qui
         // l'empêche de partir sur la case visée. À portée mais hors de vue,
         // une case est « masquée » : le jeu la montre d'un bleu plus pâle.
-        let contraintes = contraintes_du_sort(def, bonus_portee);
-        let vue = exige_la_vue(def);
+        let (contraintes, regles) = visee_du_sort(def, bonus_portee, &[]);
+        let vue = regles.needs_line_of_sight;
         let (lancables, masquees): (Vec<Case>, Vec<Case>) = contraintes
             .map(|c| {
                 plateau
@@ -798,11 +809,11 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
             .unwrap_or_default();
         let portee = serde_json::json!({
             "bornes": contraintes.map(|c| [c.portee_min, c.portee_max]),
-            "bonus": if def.cast.is_none_or(|c| c.range_boostable) { bonus_portee } else { 0 },
+            "bonus": if regles.range_boostable { bonus_portee } else { 0 },
             "cases": lancables.iter().map(|c| [c.x, c.y]).collect::<Vec<_>>(),
             "masquees": masquees.iter().map(|c| [c.x, c.y]).collect::<Vec<_>>(),
             "ligne_de_vue": vue,
-            "visee": refus_de_visee(def, contraintes, &plateau, lanceur, visee, &ennemis),
+            "visee": refus_de_visee(regles, contraintes, &plateau, lanceur, visee, &ennemis),
         });
         let Some(aire) = aire else {
             sorts.push(serde_json::json!({
@@ -946,6 +957,48 @@ mod tests {
     fn apercu(r: &Request) -> serde_json::Value {
         serde_json::from_str(&zones_json(r).expect("l'aperçu doit se calculer"))
             .expect("l'aperçu doit être du JSON")
+    }
+
+    /// Ce que des effets changent à une visée : leurs portées s'ajoutent, une portée
+    /// fixée l'emporte, et le dernier a raison des autres.
+    #[test]
+    fn une_visee_suit_ses_effets() {
+        let nue = AimDef::default();
+        let mut def = load_ruleset(8).unwrap().spells.swap_remove(0);
+        def.range = Some((2, 6));
+        def.cast = Some(CastRules { in_line: true, range_boostable: true, needs_taken_cell: true, ..CastRules::default() });
+        let portee = |bonus: i32, effets: &[AimDef]| {
+            let c = visee_du_sort(&def, bonus, effets).0.unwrap();
+            (c.portee_min, c.portee_max)
+        };
+        let fixe = AimDef { range_boostable: Some(false), ..nue };
+        let (deux, trois) = (AimDef { fixed_max_range: Some(2), ..nue }, AimDef { fixed_max_range: Some(3), ..nue });
+        for (bonus, effets, attendue) in [
+            (3, vec![], (2, 9)),
+            (-3, vec![], (2, 3)),
+            (-9, vec![], (2, 2)),
+            (3, vec![fixe], (2, 6)),
+            (3, vec![fixe, AimDef { range_boostable: Some(true), ..nue }], (2, 9)),
+            (0, vec![AimDef { max_range: -3, ..nue }, AimDef { max_range: 1, min_range: -1, ..nue }], (1, 4)),
+            (0, vec![AimDef { min_range: -5, ..nue }], (0, 6)),
+            (3, vec![deux, trois], (2, 3)),
+            (3, vec![trois, deux, AimDef { max_range: 5, ..nue }], (2, 2)),
+            (0, vec![AimDef { fixed_min_range: Some(4), ..nue }, deux], (4, 4)),
+        ] {
+            assert_eq!(portee(bonus, &effets), attendue, "{bonus} {effets:?}");
+        }
+        let (droite, regles) = visee_du_sort(&def, 0, &[]);
+        assert!(droite.unwrap().en_ligne && regles.needs_taken_cell && !regles.needs_free_cell);
+        let libre = AimDef {
+            in_line: Some(false),
+            needs_line_of_sight: Some(true),
+            needs_free_cell: Some(true),
+            needs_taken_cell: Some(false),
+            ..nue
+        };
+        let (partout, regles) = visee_du_sort(&def, 0, &[libre]);
+        assert!(!partout.unwrap().en_ligne && regles.needs_line_of_sight);
+        assert!(regles.needs_free_cell && !regles.needs_taken_cell);
     }
 
     /// Chaque sort vise sa meilleure case : la case visée du placement est vide,

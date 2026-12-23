@@ -58,7 +58,7 @@ pub struct RawMove {
     #[serde(default)]
     pub zone: Option<Zone>,
     #[serde(default)]
-    pub random: Option<u8>,
+    pub random: Option<f32>,
     #[serde(default)]
     pub dice_num: Option<i32>,
     #[serde(default)]
@@ -67,6 +67,14 @@ pub struct RawMove {
     pub value: Option<i32>,
     #[serde(default)]
     pub duration: Option<i32>,
+    #[serde(default)]
+    pub delay: Option<u8>,
+    #[serde(default)]
+    pub source: Option<u32>,
+    #[serde(default)]
+    pub stack: Option<u8>,
+    #[serde(default)]
+    pub spells: Vec<u32>,
     #[serde(default)]
     pub moves: Vec<RawMove>,
 }
