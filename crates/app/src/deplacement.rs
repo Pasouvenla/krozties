@@ -66,7 +66,7 @@ pub struct Contexte<'a> {
 const TAILLE_DE_L_AURA: u32 = 33276;
 
 /// L'état de qui porte quelqu'un.
-const PORTEUR: u32 = 3;
+pub(crate) const PORTEUR: u32 = 3;
 
 impl Contexte<'_> {
     fn dans_l_aura(&self, case: Case) -> bool {

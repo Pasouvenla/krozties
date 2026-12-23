@@ -275,6 +275,21 @@ fn handle(mut stream: TcpStream, port: u16) -> Result<(), String> {
                 ),
             }
         }
+        // Un combat joué geste par geste.
+        ("POST", "/api/combat") => {
+            match serde_json::from_str::<dofus_app::combat::DemandeDeCombat>(&request.body)
+                .map_err(|e| e.to_string())
+                .and_then(|d| dofus_app::combat::combat_json(&d))
+            {
+                Ok(json) => respond(&mut stream, "200 OK", "application/json", &json),
+                Err(e) => respond(
+                    &mut stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &error_json(&e),
+                ),
+            }
+        }
         // Les invocations du build : les dégâts de chaque attaque.
         ("POST", "/api/invocations") => {
             match serde_json::from_str::<dofus_build::BuildInput>(&request.body)

@@ -18,7 +18,7 @@ use dofus_ruleset::{AreaDef, Critere, MaskDef, MoveDef, MoveKind, Ruleset, Scope
 /// en main ; `None` si la donnée n'en porte pas. Le bonus de Portée du build ne
 /// vaut que pour une portée modifiable, et un malus ne la fait pas descendre sous
 /// la portée minimale.
-fn contraintes_du_sort(def: &SpellDef, bonus_portee: i32) -> Option<Contraintes> {
+pub(crate) fn contraintes_du_sort(def: &SpellDef, bonus_portee: i32) -> Option<Contraintes> {
     let (min, max) = def.range?;
     let boostable = def.cast.is_none_or(|c| c.range_boostable);
     let max = if boostable {
@@ -38,7 +38,7 @@ fn contraintes_du_sort(def: &SpellDef, bonus_portee: i32) -> Option<Contraintes>
 /// compose la phrase. Pour un sort qui exige la ligne de vue, les murs de la
 /// carte la coupent, et les ennemis posés aussi. Hors du plateau, un mur ou un
 /// trou ne se vise pas.
-fn refus_de_visee(
+pub(crate) fn refus_de_visee(
     def: &SpellDef,
     contraintes: Option<Contraintes>,
     plateau: &Plateau,
@@ -200,6 +200,20 @@ pub fn visees_au_mieux(
     Ok(visees)
 }
 
+/// Les cases que ce sort prend, lancé sur `visee` : sa zone la plus large, celle de ses
+/// dégâts ou, à défaut, de ses déplacements ; la seule case visée sans zone.
+pub(crate) fn zone_du_sort(ruleset: &Ruleset, def: &SpellDef, lanceur: Case, visee: Case) -> Vec<Case> {
+    let des_deplacements = || {
+        a_plat(&def.moves).into_iter().filter_map(|e| e.zone.as_ref()).max_by_key(|z| z.max_targets.unwrap_or(0))
+    };
+    let aire = ligne_dessinee(ruleset, def).and_then(|l| l.area.as_ref()).or_else(des_deplacements);
+    aire.and_then(|a| {
+        let taille = u16::from(a.size.unwrap_or(0));
+        dofus_grid::tir::tir(a.shape, taille, u16::from(a.size2), lanceur, visee, &[], Contraintes::libre(0, u16::MAX)).ok()
+    })
+    .map_or_else(|| vec![visee], |t| t.cases)
+}
+
 /// Les états du jeu que les règles suivent sur le lanceur.
 fn etats_du_lanceur(ruleset: &Ruleset) -> BTreeSet<u32> {
     ruleset
@@ -314,7 +328,14 @@ pub fn poussees_sur_la_carte(
 pub fn bute_au_contact(placement: &crate::solve::PlacementInput, cases: u8) -> Result<bool, String> {
     let pose = placement.en_placement();
     let plateau = Plateau::de(placement.carte, placement.damier)?;
-    let etape = MoveDef {
+    let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura: None };
+    let suites = Scene::nouvelle(pose.lanceur, &pose.ennemis).jouer(&[poussee_au_contact(cases)], pose.lanceur, &ctx);
+    Ok(!suites.butees.is_empty())
+}
+
+/// La poussée des ennemis au contact du lanceur, visée sur lui.
+pub(crate) fn poussee_au_contact(cases: u8) -> MoveDef {
+    MoveDef {
         kind: MoveKind::Push { cells: cases, along: false, hurts: true },
         mask: MaskDef { enemies: true, ..MaskDef::default() },
         zone: Some(AreaDef {
@@ -326,10 +347,7 @@ pub fn bute_au_contact(placement: &crate::solve::PlacementInput, cases: u8) -> R
             falloff_steps: 0,
         }),
         chance: None,
-    };
-    let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura: None };
-    let suites = Scene::nouvelle(pose.lanceur, &pose.ennemis).jouer(&[etape], pose.lanceur, &ctx);
-    Ok(!suites.butees.is_empty())
+    }
 }
 
 /// Le placement tel que la Rotation le montre : pour chaque sort qui touche
@@ -1028,6 +1046,77 @@ mod tests {
             par_lancer(&file),
             sec.iter().map(|d| d + poussee(2, 0) + poussee(2, 1) + poussee(2, 2)).collect::<Vec<_>>()
         );
+    }
+
+    /// Une arme qui repousse bute sur la carte comme un sort : la Flamberge du Dark Vlad,
+    /// deux cases, avec les Dommages Poussée qu'elle donne.
+    #[test]
+    fn la_poussee_d_une_arme_bute_sur_la_carte() {
+        let mut items = vec![0u32; 17];
+        items[8] = 30861;
+        let requete = |ennemis: Vec<(i16, i16)>| -> Request {
+            serde_json::from_value(serde_json::json!({
+                "class": 8, "level": 200, "items": items, "invested": { "intelligence": 400 },
+                "deck": ["arme"], "horizon": 1,
+                "placement": { "lanceur": [0, 0], "visee": [0, 0], "ennemis": ennemis },
+            }))
+            .expect("la requête de test doit se lire")
+        };
+        let coup = |ennemis: Vec<(i16, i16)>| {
+            let r = requete(ennemis);
+            let v: serde_json::Value = serde_json::from_str(&crate::solve::solve_json(&r).unwrap()).unwrap();
+            (par_lancer(&v["rotation"]), v["rotation"]["placement"]["sorts"]["arme"]["butees"].clone())
+        };
+        let (libre, butees) = coup(vec![(1, 0)]);
+        assert_eq!((libre.len(), butees), (1, serde_json::json!([])));
+        let (barree, butees) = coup(vec![(1, 0), (3, 0)]);
+        assert_eq!(butees, serde_json::json!([{ "pousse": 0, "percute": [1], "cases": 1 }]));
+        let dommages = crate::solve::resolve_build(&requete(vec![]).build).unwrap().profile.push_damage;
+        assert!(dommages > 0);
+        let poussee = |rang| f64::from(dofus_damage::degats_de_poussee(200, dommages, 0, 1, rang));
+        assert_eq!(barree, [libre[0] + poussee(0) + poussee(1)]);
+    }
+
+    /// L'Éternel Cauchemar naît des dommages de poussée, pas de la poussée : au milieu
+    /// du damier, la seconde Flèche de Recul frappe comme la première ; au bord, elle a
+    /// 100 Puissance de plus.
+    #[test]
+    fn une_poussee_qui_ne_bute_pas_n_arme_pas_le_cauchemar() {
+        let lancers = |cauchemar: bool, puissance: i32, ennemi: (i16, i16)| {
+            let mut items = vec![0u32; 17];
+            items[11] = if cauchemar { 26066 } else { 0 };
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 9, "level": 200, "items": items,
+                "invested": { "agility": 400, "power": puissance }, "deck": ["fleche_de_recul"], "horizon": 1,
+                "placement": { "lanceur": [0, 0], "visee": [0, 0], "ennemis": [ennemi] },
+            }))
+            .expect("la requête de test doit se lire");
+            let v: serde_json::Value = serde_json::from_str(&crate::solve::solve_json(&r).unwrap()).unwrap();
+            par_lancer(&v["rotation"])
+        };
+        let (milieu, bord) = ((3, 0), (6, 0));
+        let nus = lancers(false, 0, milieu);
+        assert_eq!(nus.len(), 2);
+        assert_eq!(lancers(true, 0, milieu), nus);
+        let (sans, armes) = (lancers(false, 0, bord), lancers(false, 100, bord));
+        assert!(armes[1] > sans[1]);
+        assert_eq!(lancers(true, 0, bord), [sans[0], armes[1]]);
+        // À une case du bord, la Flèche de Barrage pousse d'une case sans buter, la
+        // Flèche de Recul bute.
+        let recul_apres = |premier: &str, cauchemar: bool| {
+            let mut items = vec![0u32; 17];
+            items[11] = if cauchemar { 26066 } else { 0 };
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 9, "level": 200, "items": items, "invested": { "agility": 400 },
+                "deck": ["fleche_de_barrage", "fleche_de_recul"], "horizon": 1,
+                "placement": { "lanceur": [0, 0], "visee": [0, 0], "ennemis": [bord] },
+            }))
+            .unwrap();
+            let tour = vec![premier.to_string(), "fleche_de_recul".to_string()];
+            crate::solve::rejouer(&r, &[tour]).unwrap().turns[0].casts[1].damage
+        };
+        assert_eq!(recul_apres("fleche_de_barrage", true), recul_apres("fleche_de_barrage", false));
+        assert!(recul_apres("fleche_de_recul", true) > recul_apres("fleche_de_recul", false));
     }
 
     /// Deux ennemis que la Flèche de Recul touche autant : elle vise celui

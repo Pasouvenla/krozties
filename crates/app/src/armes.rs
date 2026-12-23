@@ -82,7 +82,12 @@ pub fn sort(resolu: &Resolved, maitrise: i32, reach: Reach) -> Option<SpellDef> 
         return None;
     }
     let malus = a_distance(portee, reach) && MALUS_A_DISTANCE.contains(&a.type_id);
-    let zone = type_d_arme(a.type_id).map(|t| &t.zone).filter(|z| z.shape != "P");
+    let zone = type_d_arme(a.type_id).map(|t| &t.zone).filter(|z| z.shape != "P").map(|z| {
+        serde_json::json!({
+            "shape": z.shape, "size": z.size, "size2": z.size2, "max_targets": z.cells,
+            "falloff_percent": z.falloff_percent, "falloff_steps": z.falloff_steps,
+        })
+    });
     let lignes: Vec<serde_json::Value> = frappent
         .iter()
         .map(|l| {
@@ -99,20 +104,22 @@ pub fn sort(resolu: &Resolved, maitrise: i32, reach: Reach) -> Option<SpellDef> 
             if malus {
                 ligne["facteur"] = serde_json::json!(90);
             }
-            if let Some(z) = zone {
-                ligne["area"] = serde_json::json!({
-                    "shape": z.shape, "size": z.size, "size2": z.size2, "max_targets": z.cells,
-                    "falloff_percent": z.falloff_percent, "falloff_steps": z.falloff_steps,
-                });
+            if let Some(z) = &zone {
+                ligne["area"] = z.clone();
             }
             ligne
         })
         .collect();
-    let poussees: Vec<serde_json::Value> = a
-        .effects
-        .iter()
-        .filter(|e| e.kind == "push" && e.max > 0)
-        .map(|e| serde_json::json!({ "cells": e.max }))
+    let repousse = || a.effects.iter().filter(|e| e.kind == "push" && e.max > 0);
+    let poussees: Vec<serde_json::Value> = repousse().map(|e| serde_json::json!({ "cells": e.max })).collect();
+    let deplacements: Vec<serde_json::Value> = repousse()
+        .map(|e| {
+            serde_json::json!({
+                "kind": { "push": { "cells": e.max, "along": false, "hurts": true } },
+                "mask": { "enemies": true, "caster_in_zone": false, "caster": false },
+                "zone": zone,
+            })
+        })
         .collect();
     let mut etiquettes = Vec::new();
     if a.effects.iter().any(|e| e.kind == "ap_removal") {
@@ -139,6 +146,7 @@ pub fn sort(resolu: &Resolved, maitrise: i32, reach: Reach) -> Option<SpellDef> 
         "lines": lignes,
         "effects": [{ "effect": "damage" }],
         "pushes": poussees,
+        "moves": deplacements,
         "tags": etiquettes,
         "arme": true,
     }))

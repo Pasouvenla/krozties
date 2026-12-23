@@ -253,6 +253,11 @@ pub struct Request {
     /// normale, par défaut) ou 360 (la critique).
     #[serde(default)]
     pub maitrise_d_arme: Option<u16>,
+    /// Les règles se préparent pour un combat joué geste par geste : ce qui se
+    /// déclare pour une rotation (PM dépensés, poussées, contacts) s'y lit sur le
+    /// plateau. Voir `crate::combat`.
+    #[serde(skip)]
+    pub geste_par_geste: bool,
 }
 
 fn default_horizon() -> u8 {
@@ -782,8 +787,8 @@ fn avec_les_effets_de_dofus(
             for e in etats {
                 ruleset.resources.push(serde_json::from_value(e).map_err(|e| e.to_string())?);
             }
-            let gain = |resource: &str, si_le_lanceur_a: Option<&str>| -> Result<dofus_ruleset::Effect, String> {
-                let mut g = serde_json::json!({ "effect": "gain", "resource": resource });
+            let gain = |resource: &str, bute: bool, si_le_lanceur_a: Option<&str>| -> Result<dofus_ruleset::Effect, String> {
+                let mut g = serde_json::json!({ "effect": "gain", "resource": resource, "on_push_damage": bute });
                 if let Some(r) = si_le_lanceur_a {
                     g["requires"] = serde_json::json!({ "kind": "caster_has", "resource": r });
                 }
@@ -794,19 +799,22 @@ fn avec_les_effets_de_dofus(
                 let entrave = !par_ses_sorts.is_empty() && entrave_son_lanceur(sort);
                 let mut gains = Vec::new();
                 if pousse {
-                    gains.push(gain("eternel_cauchemar", None)?);
+                    gains.push(gain("eternel_cauchemar", true, None)?);
                 }
                 if entrave {
-                    gains.push(gain("bouclier_bontarien", None)?);
+                    gains.push(gain("bouclier_bontarien", false, None)?);
                 }
                 // L'Œil part avec le second déclencheur du tour.
                 match (pousse, entrave) {
-                    (true, _) if declare => gains.push(gain("oeil_du_cauchemar", None)?),
-                    (true, true) => gains.push(gain("oeil_du_cauchemar", None)?),
-                    (true, false) if oeil => {
-                        gains.push(gain("oeil_du_cauchemar", Some("bouclier_bontarien"))?)
+                    (true, _) if declare => gains.push(gain("oeil_du_cauchemar", true, None)?),
+                    (true, true) => {
+                        gains.push(gain("oeil_du_cauchemar", true, None)?);
+                        gains.push(gain("oeil_du_cauchemar", false, Some("eternel_cauchemar"))?);
                     }
-                    (false, true) => gains.push(gain("oeil_du_cauchemar", Some("eternel_cauchemar"))?),
+                    (true, false) if oeil => {
+                        gains.push(gain("oeil_du_cauchemar", true, Some("bouclier_bontarien"))?)
+                    }
+                    (false, true) => gains.push(gain("oeil_du_cauchemar", false, Some("eternel_cauchemar"))?),
                     _ => {}
                 }
                 sort.effects.extend(gains.iter().cloned());
@@ -837,7 +845,17 @@ fn avec_les_effets_de_dofus(
         Ok(true)
     };
     let pm = request.pm_depenses.unwrap_or(0).min(resolved.base_mp);
-    if resolved.puissance_par_pm > 0 && pm > 0 {
+    if resolved.puissance_par_pm > 0 && request.geste_par_geste {
+        // Un cran par PM du tour et du précédent.
+        greffer(&mut ruleset, serde_json::json!({
+            "id": "garde_champetre",
+            "scope": "caster",
+            "max": 2 * to_engine_build(request, resolved).base_mp,
+            "default": 0,
+            "monotone": "increasing",
+            "modifies_damage": [{ "kind": "characteristic", "amount": resolved.puissance_par_pm }],
+        }))?;
+    } else if resolved.puissance_par_pm > 0 && pm > 0 {
         greffer(&mut ruleset, serde_json::json!({
             "id": "garde_champetre",
             "scope": "caster",
@@ -2047,7 +2065,7 @@ pub(crate) fn duree_de_vie(instantane: &Snapshot, sort: u32, monstre: u32) -> Op
 /// (invocations, pièges, tourelles, arme, Dofus) que l'onglet Rotation affiche,
 /// jointes aux hypothèses du build après celles de l'équipement, chacune avec
 /// ce qu'elle concerne : l'onglet les range par sujet.
-fn preparer(
+pub(crate) fn preparer(
     request: &Request,
 ) -> Result<(dofus_build::BuildInput, Resolved, Ruleset, Scenario, Vec<(&'static str, String)>), String> {
     let build = request.build.normalise();
@@ -2133,7 +2151,12 @@ fn preparer(
         ennemis: request.targets.unwrap_or(1).clamp(1, MAX_ENNEMIS),
         poussees_bloquees: bottes_butent,
         sur_la_carte: request.placement.is_some(),
-        pm_depenses: request.pm_depenses.unwrap_or(0).min(resolved.base_mp),
+        pm_depenses: if request.geste_par_geste {
+            to_engine_build(request, &resolved).base_mp
+        } else {
+            request.pm_depenses.unwrap_or(0).min(resolved.base_mp)
+        },
+        geste_par_geste: request.geste_par_geste,
     };
     let lectures = if crate::effets_d_objets::lit_la_donnee(&build) {
         crate::effets_d_objets::Lectures::depuis(&snapshot_for(build.class)?)
@@ -2204,6 +2227,9 @@ fn preparer(
         scenario.etats_declares.push(("poussee_subie".to_string(), 1));
         let bottes = "Bottes du Cul Botté : « La cible subit des dommages de poussée à chaque tour » compté coché";
         noter(&mut resolved.assumptions, "Équipement", vec![bottes.to_string()]);
+    }
+    if request.geste_par_geste {
+        scenario.etats_declares.retain(|(id, _)| id != "poussee_subie");
     }
     // Sur la carte, ce que le calcul suppose des déplacements et des poussées.
     if scenario.placement.is_some() {

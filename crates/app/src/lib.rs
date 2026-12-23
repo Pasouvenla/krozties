@@ -5,6 +5,7 @@
 pub mod armes;
 pub mod bombes;
 pub mod cartes;
+pub mod combat;
 pub mod deplacement;
 pub mod donnees;
 pub mod effets_d_objets;

@@ -23,6 +23,7 @@ use dofus_ruleset::{Ruleset, SpellDef};
 use serde_json::{json, Value};
 
 /// Le combat déclaré, ce dont les effets dépendent.
+#[derive(Default)]
 pub struct Combat {
     pub ennemis: u8,
     /// « Vos poussées butent contre un obstacle » : sans ce réglage, une
@@ -30,8 +31,12 @@ pub struct Combat {
     pub poussees_bloquees: bool,
     /// Le combat est placé sur une carte, et non déclaré.
     pub sur_la_carte: bool,
-    /// Les PM que le joueur déclare dépenser à chaque tour.
+    /// Les PM que le joueur déclare dépenser à chaque tour ; geste par geste, tous
+    /// ceux de son tour.
     pub pm_depenses: u8,
+    /// Le combat se joue geste par geste : les pas et les contacts se lisent sur le
+    /// plateau (`crate::combat`), et rien ne s'en déclare.
+    pub geste_par_geste: bool,
 }
 
 /// Ce que les effets lisent dans la donnée de la classe, une fois.
@@ -108,6 +113,11 @@ struct Effet {
     sinon: Option<fn(&Combat) -> Greffe>,
 }
 
+/// Ce que le Crocobur vole à un ennemi, une ligne de règles.
+pub(crate) fn vol_du_crocobur() -> Value {
+    json!({ "best_element": true, "normal": [15, 15], "critical": [15, 15], "sans_critique": true })
+}
+
 /// Les compteurs qui infligent des dégâts d'eux-mêmes, avec l'objet qui les
 /// porte : la répartition des dégâts les nomme comme des sorts.
 const SOURCES: &[(&str, u32, &str)] =
@@ -116,6 +126,14 @@ const SOURCES: &[(&str, u32, &str)] =
 /// Le nom et l'objet d'un compteur qui inflige des dégâts de lui-même.
 pub fn source(id: &str) -> Option<(&'static str, u32)> {
     SOURCES.iter().find(|(c, _, _)| *c == id).map(|(_, objet, nom)| (*nom, *objet))
+}
+
+/// L'objet qui porte ce compteur dans un combat joué geste par geste, son nom et son
+/// identifiant.
+pub(crate) fn objet_du_compteur(id: &str) -> Option<(&'static str, u32)> {
+    let combat = Combat { ennemis: 1, pm_depenses: 1, geste_par_geste: true, ..Default::default() };
+    let tient = |e: &&Effet| (e.greffe)(&combat).compteurs.iter().any(|c| c["id"] == id);
+    EFFETS.iter().filter(|_| id.starts_with("objet_")).find(tient).map(|e| (e.nom, e.objet))
 }
 
 /// Les effets qui ne changent les dégâts qu'avec un autre objet porté : le
@@ -416,6 +434,15 @@ const EFFETS: &[Effet] = &[
                     ..Default::default()
                 };
             }
+            if c.geste_par_geste {
+                return simple(
+                    json!({
+                        "id": "objet_menalt", "scope": "caster", "max": 2 * c.pm_depenses, "default": 0,
+                        "monotone": "increasing", "modifies_damage": [dommages_poussee(6)],
+                    }),
+                    "Lance-Éclair de Menalt : +6 Dommages Poussée par PM dépensé ce tour et le précédent",
+                );
+            }
             let n = 6 * i32::from(c.pm_depenses);
             simple(
                 json!({
@@ -461,6 +488,12 @@ const EFFETS: &[Effet] = &[
         condition: Some(("deux poussées de 2 cases par tour", "si un ennemi est à votre contact au début et à la fin du tour")),
         sinon: None,
         greffe: |c| {
+            if c.geste_par_geste {
+                return Greffe {
+                    remarque: "Bottes du Cul Botté : deux poussées de 2 cases par tour sur les ennemis au contact".into(),
+                    ..Default::default()
+                };
+            }
             if !c.poussees_bloquees {
                 return Greffe {
                     remarque: if c.sur_la_carte {
@@ -492,17 +525,24 @@ const EFFETS: &[Effet] = &[
         nom: "Crocobur",
         condition: Some(("vol de vie à chaque fin de tour", "si un ennemi est à votre contact en fin de tour")),
         sinon: None,
-        greffe: |_| simple(
-            json!({
-                "id": "objet_crocobur", "scope": "caster", "max": 1, "default": 1,
-                "while_present": [{
-                    "trigger": "turn_start",
-                    "lines": [{ "best_element": true, "normal": [15, 15], "critical": [15, 15], "sans_critique": true }],
-                }],
-            }),
-            "Crocobur : 15 de vol de vie dans votre meilleur élément sur l'ennemi au contact à chaque fin de tour, \
-             compté au début du tour",
-        ),
+        greffe: |c| {
+            if c.geste_par_geste {
+                return Greffe {
+                    remarque: "Crocobur : 15 de vol de vie dans votre meilleur élément sur les ennemis au contact à \
+                               chaque fin de tour"
+                        .into(),
+                    ..Default::default()
+                };
+            }
+            simple(
+                json!({
+                    "id": "objet_crocobur", "scope": "caster", "max": 1, "default": 1,
+                    "while_present": [{ "trigger": "turn_start", "lines": [vol_du_crocobur()] }],
+                }),
+                "Crocobur : 15 de vol de vie dans votre meilleur élément sur l'ennemi au contact à chaque fin de tour, \
+                 compté au début du tour",
+            )
+        },
     },
     // L'Audace : au début du tour, le porteur change de case (téléporté ou
     // échangé) et gagne 1 PM et 10 % de critique pour le tour ; s'il ne peut
@@ -637,7 +677,7 @@ pub fn greffer(
 pub fn lit_la_donnee(build: &BuildInput) -> bool {
     EFFETS.iter().filter(|e| porte(build, e.objet)).any(|e| {
         matches!(
-            (e.greffe)(&Combat { ennemis: 1, poussees_bloquees: true, sur_la_carte: false, pm_depenses: 0 }).declencheur,
+            (e.greffe)(&Combat { ennemis: 1, poussees_bloquees: true, ..Default::default() }).declencheur,
             Some(Declencheur::Retrait(_) | Declencheur::Deplacement { .. })
         )
     })
@@ -722,7 +762,7 @@ mod tests {
     }
 
     fn combat(ennemis: u8, poussees_bloquees: bool) -> Combat {
-        Combat { ennemis, poussees_bloquees, sur_la_carte: false, pm_depenses: 0 }
+        Combat { ennemis, poussees_bloquees, ..Default::default() }
     }
 
     /// Chaque effet se lit dans les règles, sur les deux nombres d'ennemis

@@ -268,6 +268,10 @@ pub struct ResourceDef {
     /// Pandawa qui porte ne peut que jeter).
     #[serde(default)]
     pub prevents_spell_cast: bool,
+    /// Tant que ce compteur vaut au moins un, le lanceur ne frappe pas avec son arme
+    /// (drapeau `preventsFight`).
+    #[serde(default)]
+    pub prevents_weapon: bool,
     #[serde(default)]
     pub note: Option<String>,
 }
@@ -1138,6 +1142,9 @@ pub enum Effect {
         /// quand le taux atteint le seuil de [`CRITICAL_EFFECT_THRESHOLD`].
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         on_critical: bool,
+        /// Le gain n'a lieu que si une poussée de ce lancer bute (le Dofus Cauchemar).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        on_push_damage: bool,
         /// Le gain vaut `amount` par ennemi du scénario, au plus autant de fois, et
         /// `ap_bonus` de même : le sous-sort d'Ovation, lancé depuis chaque entité
         /// dans la Bellaura et cumulable quatre fois.

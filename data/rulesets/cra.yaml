@@ -151,6 +151,15 @@ resources:
           première. Le rapport le confirme : 234-215 = 19 pour un écart de base de 4,
           185-176 = 9 pour un écart de 2. C'est donc 20-22 qui empoisonne et 28-32
           qui frappe. Le poison tombe au début de nos deux tours suivants.
+      # La poussée d'un sort du Crâ, quand elle bute : la décharge part aussitôt et
+      # le poison tombe.
+      - trigger: push_damage
+        # Sous-sort 32488, grade 3 : 1 % de critique de base.
+        crit_base_percent: 1
+        lines:
+          - element: fire
+            critical: [34, 38]
+            normal: [28, 32]
 
 
   - id: fleche_harcelante
@@ -751,7 +760,7 @@ spells:
         critical: unknown
         normal: unknown
     assumptions:
-      - "Les trois fourchettes Feu sont trois effets distincts : 28-32 le coup immédiat, 20-22 le poison de fin de tour qui dure 2 tours, et la troisième, de nouveau 28-32, la décharge anticipée quand la cible subit des dommages de poussée. Sans le réglage de poussée, le coup et le poison comptent ; avec lui, le coup et la décharge, une fois par tour au début du suivant, et plus de poison : la poussée le retire."
+      - "Les trois fourchettes Feu sont trois effets distincts : 28-32 le coup immédiat, 20-22 le poison de fin de tour qui dure 2 tours, et la troisième, de nouveau 28-32, la décharge anticipée quand la cible subit des dommages de poussée. Sans le réglage de poussée, le coup et le poison comptent ; avec lui, le coup et la décharge, une fois par tour au début du suivant, et plus de poison : la poussée le retire. Une poussée de vos propres sorts qui bute contre un obstacle la fait partir aussitôt."
     effects:
       - effect: damage
       - effect: gain

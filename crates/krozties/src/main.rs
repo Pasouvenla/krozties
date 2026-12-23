@@ -11,7 +11,7 @@ mod compagnon;
 mod import;
 mod partage;
 
-use dofus_app::{bombes, cartes, grille, invocations, portails, reseau, solve};
+use dofus_app::{bombes, cartes, combat, grille, invocations, portails, reseau, solve};
 use dofus_build::BuildInput;
 
 /// Les commandes rendent le JSON déjà sérialisé, les mêmes chaînes que le
@@ -96,6 +96,15 @@ fn conseil_par_tour(demande: solve::DemandeDeConseil) -> Sortie {
 #[tauri::command]
 async fn reprise_du_combat(demande: solve::DemandeDeReprise) -> Sortie {
     tauri::async_runtime::spawn_blocking(move || solve::reprise_json(&demande))
+        .await
+        .map_err(|e| format!("le calcul n'a pas pu aller au bout : {e}"))?
+}
+
+/// Un combat joué geste par geste, rejoué depuis le début à chaque appel. Hors du
+/// fil de l'interface : le sort en main s'essaie sur chacune de ses cases.
+#[tauri::command]
+async fn combat_joue(demande: combat::DemandeDeCombat) -> Sortie {
+    tauri::async_runtime::spawn_blocking(move || combat::combat_json(&demande))
         .await
         .map_err(|e| format!("le calcul n'a pas pu aller au bout : {e}"))?
 }
@@ -402,6 +411,7 @@ fn main() {
             invocations_du_build,
             conseil_par_tour,
             reprise_du_combat,
+            combat_joue,
             cartes_de_boss,
             beta_en_cours,
             regler_la_donnee,

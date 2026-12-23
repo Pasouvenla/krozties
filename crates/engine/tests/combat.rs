@@ -521,3 +521,97 @@ fn un_etat_du_jeu_se_lit_sur_qui_le_porte() {
     c.lancer(&marque, ennemis[0], &[]).unwrap();
     assert_eq!([0, 1].map(|e| c.l_ennemi_porte(e, proie)), [Some(true), Some(false)], "{marque}");
 }
+
+/// L'ennemi que porte le lanceur échappe à ses sorts, zone comprise ; ce qu'il porte
+/// lui-même le frappe encore.
+#[test]
+fn un_ennemi_porte_echappe_aux_sorts() {
+    let rs = regles("pandawa", 12);
+    let (moi, devant) = (Case::new(0, 0), Case::new(1, 0));
+    let ennemis = [devant, Case::new(2, 0)];
+    let mut c = combat(&rs, &["distillation"], build(vec![]), scenario(3, None), moi, &ennemis);
+    assert_eq!(c.lancer("distillation", devant, &[]).unwrap().touches, [0, 1]);
+    c.placer(0, moi);
+    c.porter(Some(0));
+    let poisons: Vec<usize> = tour_suivant(&mut c).iter().map(|c| c.ennemi).collect();
+    assert_eq!(poisons, [0, 1], "le poison suit celui qui le porte");
+    assert_eq!(c.ennemi_sur(moi), None);
+    assert_eq!(c.permis("distillation", devant), Ok(4));
+    let porte = c.moment();
+    c.porter(None);
+    let repose = c.moment();
+    assert_eq!(c.lancer("distillation", devant, &[]).unwrap().touches, [0, 1], "reposé, il est touché");
+    c.revenir(&porte);
+    assert_eq!(c.lancer("distillation", devant, &[]).unwrap().touches, [1]);
+    c.revenir(&repose);
+    assert_eq!(c.lancer("distillation", devant, &[]).unwrap().touches, [0, 1]);
+}
+
+/// Un état qui frappe en zone atteint aussi celui qui le porte, même porté.
+#[test]
+fn un_etat_de_zone_atteint_l_ennemi_porte() {
+    let rs = regles("steamer", 15);
+    let moi = Case::new(0, 0);
+    let ennemis = [Case::new(1, 0), Case::new(2, 0)];
+    let mut c = combat(&rs, &["flibuste"], build(vec![]), scenario(3, None), moi, &ennemis);
+    c.lancer("flibuste", ennemis[0], &[]).unwrap();
+    c.placer(0, moi);
+    c.porter(Some(0));
+    c.donner("poussee_subie", 1);
+    let explose: Vec<usize> = tour_suivant(&mut c).iter().map(|c| c.ennemi).collect();
+    assert_eq!(explose, [0]);
+}
+
+/// Une poussée qu'aucun sort ne fait : ses dommages, et la réponse d'un état qu'elle
+/// consomme, une seule fois.
+#[test]
+fn une_poussee_sans_sort_consomme_ce_qu_une_poussee_consomme() {
+    let rs = regles("steamer", 15);
+    let ennemis = [Case::new(2, 0), Case::new(3, 0)];
+    let mut c = combat(&rs, &["flibuste"], build(vec![]), scenario(1, None), Case::new(0, 0), &ennemis);
+    c.lancer("flibuste", ennemis[0], &[]).unwrap();
+    let mut pousser = || {
+        let coups = c.pousser("bottes", &[Butee { ennemi: 0, cases: 2, rang: 0 }]).unwrap();
+        coups.into_iter().map(|c| (c.source, c.origine, c.ennemi, c.normal)).collect::<Vec<_>>()
+    };
+    let premiere = pousser();
+    // (200 / 2 + 32) x 2 / 4.
+    let poussee = ("bottes".to_string(), Origine::Poussee, 0, (66, 66));
+    assert_eq!(premiere[0], poussee);
+    let reponse: Vec<_> = premiere[1..].iter().map(|(s, o, e, _)| (s.as_str(), *o, *e)).collect();
+    assert_eq!(reponse, [("flibuste", Origine::Etat, 0), ("flibuste", Origine::Etat, 1)]);
+    assert_eq!(pousser(), [poussee], "l'état est parti avec la première");
+    c.fin_de_tour().unwrap();
+    assert_eq!(c.pousser("bottes", &[]), Err(Refus::HorsDuTour));
+}
+
+/// Un compteur donné à la main vaut comme un gain : pour tous les ennemis, et jusqu'à
+/// ce qu'on le change.
+#[test]
+fn un_compteur_donne_compte_dans_les_degats() {
+    let mut rs = regles("iop", 8);
+    rs.resources.push(
+        serde_json::from_value(serde_json::json!({
+            "id": "pas", "scope": "caster", "max": 12, "default": 0,
+            "modifies_damage": [{ "kind": "characteristic", "amount": 8 }],
+        }))
+        .unwrap(),
+    );
+    let ennemis = [Case::new(1, 0), Case::new(2, 0)];
+    let sort = "epee_divine";
+    let coup = |puissance: i32, pas: u8, tours: usize| {
+        let mut b = Build { modifiers: vec![], ..build(vec![]) };
+        b.profile.power += puissance;
+        let mut c = combat(&rs, &[sort], b, scenario(3, None), Case::new(0, 0), &ennemis);
+        c.donner("pas", pas);
+        for _ in 0..tours {
+            tour_suivant(&mut c);
+        }
+        let coups = c.lancer(sort, Case::new(0, 0), &[]).or_else(|_| c.lancer(sort, ennemis[0], &[])).unwrap().coups;
+        (sur(&coups, 0), sur(&coups, 1))
+    };
+    assert_ne!(coup(0, 0, 0), coup(0, 6, 0));
+    assert_eq!(coup(48, 0, 0), coup(0, 6, 0));
+    assert_eq!(coup(96, 0, 0), coup(0, 200, 0), "plafonné à douze");
+    assert_eq!(coup(48, 0, 1), coup(0, 6, 1), "gardé au tour suivant");
+}
