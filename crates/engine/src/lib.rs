@@ -1868,7 +1868,6 @@ impl Engine {
                 r.default > 0
                     || r.gain_per_turn > 0
                     || r.gain_at_turn_end > 0
-                    || ruleset.resources[i].gain_per_trap.is_some()
                     || declares.iter().any(|(d, v)| *d == i && *v > 0)
                     || schedules.iter().any(|s| s.grants.is_some_and(|(g, _)| g == i))
                     // Une bascule pose son compteur à un aussi : le Berserk du

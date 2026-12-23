@@ -699,6 +699,7 @@ fn oppose(case: Case, centre: Case) -> Case {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grille::a_plat;
 
     const fn c(x: i16, y: i16) -> Case {
         Case::new(x, y)
@@ -970,12 +971,20 @@ mod tests {
         assert!(!jouer(&mut s, 6, "Griffe de Ceangal", c(2, 0)).au_hasard);
     }
 
-    /// Vingt classes, chaque sort, cent placements : personne ne finit sur la case d'un
-    /// autre ni hors du sol, et chaque pas d'une glissade touche le précédent.
+    /// Vingt classes, chaque sort, cent placements, des pièges autour : personne ne finit
+    /// sur la case d'un autre ni hors du sol, chaque pas d'une glissade touche le précédent,
+    /// et seuls les pièges partis ont quitté le sol.
     #[test]
     fn aucun_sort_ne_superpose_deux_pieces() {
         let plateau = Plateau::de(None, None).unwrap();
         let sol = plateau.sol();
+        let poseurs = |classe: u32| crate::solve::load_ruleset(classe).unwrap().spells;
+        let poses: Vec<MoveDef> = [4, 9, 13]
+            .into_iter()
+            .flat_map(|classe| poseurs(classe).into_iter().flat_map(|s| s.moves))
+            .filter(|e| matches!(e.kind, MoveKind::Trap { .. }))
+            .collect();
+        let mut enchaines = 0;
         let mut graine = 7u32;
         let mut tirer = |n: usize| {
             graine = graine.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
@@ -999,9 +1008,18 @@ mod tests {
                     }
                     let mut s = Scene::nouvelle(lanceur, &ennemis);
                     let aura = Some((lanceur, 1 + u8::try_from(tirer(3)).unwrap()));
-                    let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura, pieges: &[] };
+                    let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura, pieges: &poses };
+                    for _ in 0..tirer(5) {
+                        let MoveKind::Trap { source, .. } = poses[tirer(poses.len())].kind else { unreachable!() };
+                        s.pieges_mut().push(Piege { source, centre: pres[tirer(pres.len())] });
+                    }
                     for _ in 0..3 {
+                        let au_sol = s.pieges().len();
                         let suites = s.jouer(&sort.moves, pres[tirer(pres.len())], &ctx);
+                        let partis = partis(&suites).len();
+                        let poses_la = a_plat(&sort.moves).iter().any(|e| matches!(e.kind, MoveKind::Trap { .. }));
+                        assert!(poses_la || s.pieges().len() + partis == au_sol, "{}", sort.name.fr);
+                        enchaines += usize::from(partis > 1);
                         let debout: Vec<Case> = s.debout().map(|(_, c)| c).collect();
                         let ou = || format!("classe {classe}, {}, lanceur {lanceur:?}, ennemis {ennemis:?}", sort.name.fr);
                         assert!(debout.iter().all(|&c| plateau.est_sol(c)), "{}", ou());
@@ -1018,7 +1036,7 @@ mod tests {
                 }
             }
         }
-        assert!(joues > 50_000, "{joues} lancers");
+        assert!(joues > 50_000 && enchaines > 500, "{joues} lancers, {enchaines} chaînes");
     }
 
     /// Une scène où ces pièges du Sram sont au sol, dans l'ordre, et de quoi les lire.
@@ -1120,6 +1138,29 @@ mod tests {
         assert_eq!(frappes(&suites), vec![(c(3, 0), 0, (14, 17)), (c(3, 0), 1, (14, 17))]);
         let butee = Butee { qui: Qui::Ennemi(1), cases: 1, file: vec![Qui::Lanceur] };
         assert!(suites.butees.is_empty() && suites.pieges.iter().any(|(_, _, e)| *e == Eclat::Bute(butee.clone())));
+
+        // La zone du Piège Magnétique compte son centre : celui qui s'y tient y reste.
+        let poses = etapes(13, "Piège Magnétique");
+        let mut s = Scene::nouvelle(c(0, 0), &[c(2, 0), c(3, 3)]);
+        jouer_sur(&mut s, &poses, &poses, c(3, 0));
+        jouer_sur(&mut s, &poses, &etapes(8, "Intimidation"), c(2, 0));
+        assert_eq!(places(&s), (c(2, 0), vec![c(3, 0), c(3, 1)]));
+    }
+
+    /// Dans un échange, le lanceur déclenche sa case en dernier, qui que le sort envoie.
+    #[test]
+    fn le_lanceur_declenche_en_dernier() {
+        let zone = AreaDef { shape: 'a', size: None, ..etapes(4, "Piège Sournois")[0].zone.clone().unwrap() };
+        let mask = MaskDef { enemies: true, ..MaskDef::default() };
+        let envoi = vec![MoveDef { kind: MoveKind::TargetAcrossImpact, mask, zone: Some(zone), chance: None }];
+        for (sort, visee) in [(envoi, c(2, 0)), (etapes(11, "Transposition"), c(4, 0))] {
+            let pieges = [("Piège Fangeux", c(0, 0)), ("Piège Fangeux", c(4, 0))];
+            let (mut s, poses) = avec_pieges(c(0, 5), &[c(4, 5)], &pieges);
+            s.placer(Qui::Lanceur, c(0, 0));
+            s.placer(Qui::Ennemi(0), c(4, 0));
+            let suites = jouer_sur(&mut s, &poses, &sort, visee);
+            assert_eq!((places(&s), partis(&suites)), ((c(4, 0), vec![c(0, 0)]), vec![c(0, 0), c(4, 0)]));
+        }
     }
 
     /// Chacun part dans la direction prise quand le piège est parti, d'où qu'un autre
@@ -1185,6 +1226,47 @@ mod tests {
             _ => None,
         });
         assert_eq!(poisons.collect::<Vec<_>>(), vec![true, false]);
+    }
+
+    /// La Fosse Commune pose Pesanteur, un tour, à tous ceux de sa zone : plus personne
+    /// n'échange sa place.
+    #[test]
+    fn un_piege_pose_un_etat() {
+        let (mut s, poses) = avec_pieges(c(0, 0), &[c(2, 0), c(5, 1), c(6, 6)], &[("Fosse Commune", c(3, 0))]);
+        jouer_sur(&mut s, &poses, &etapes(8, "Intimidation"), c(2, 0));
+        let tenus = [Qui::Ennemi(0), Qui::Ennemi(1), Qui::Ennemi(2), Qui::Lanceur].map(|q| s.entraves(q));
+        assert_eq!(tenus, [vec![(PESANTEUR, 1)], vec![], vec![], vec![]]);
+        jouer(&mut s, 11, "Transposition", c(3, 0));
+        assert_eq!(s.ennemi(0), Some(c(3, 0)));
+        s.nouveau_tour();
+        jouer(&mut s, 11, "Transposition", c(3, 0));
+        assert_eq!(s.ennemi(0), Some(c(0, 0)));
+    }
+
+    /// Un piège ne prend pas pour siens les échanges du sort qui l'a fait partir, et ce sort
+    /// garde les siens.
+    #[test]
+    fn chacun_lit_ses_echanges() {
+        let partout = AreaDef { shape: 'a', size: None, ..etapes(4, "Piège Sournois")[0].zone.clone().unwrap() };
+        let marquer = |state| MoveDef {
+            kind: MoveKind::SetState { state, turns: 2 },
+            mask: MaskDef { enemies: true, swapped: true, ..MaskDef::default() },
+            zone: Some(partout.clone()),
+            chance: None,
+        };
+        let piege = MoveDef {
+            kind: MoveKind::Trap { source: 1, moves: vec![marquer(244)] },
+            mask: MaskDef::default(),
+            zone: None,
+            chance: None,
+        };
+        let mut s = Scene::nouvelle(c(0, 0), &[c(3, 0)]);
+        s.pieges_mut().push(Piege { source: 1, centre: c(0, 0) });
+        let sort = [etapes(11, "Transposition"), vec![marquer(251)]].concat();
+        let suites = jouer_sur(&mut s, &[piege], &sort, c(3, 0));
+        assert_eq!((places(&s), partis(&suites)), ((c(3, 0), vec![c(0, 0)]), vec![c(0, 0)]));
+        let porte = |etat| s.etats.contains_key(&(Qui::Ennemi(0), etat));
+        assert_eq!((porte(244), porte(251)), (false, true));
     }
 
     /// Un ennemi retiré ne barre plus rien, et un ennemi posé à la main n'a pas de

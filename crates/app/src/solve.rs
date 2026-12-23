@@ -1527,11 +1527,6 @@ fn avec_les_invocations(
     Ok((ruleset, notes))
 }
 
-/// Le compteur qui porte le poison d'un piège, à qui l'a pris.
-pub(crate) fn poison_du_piege(sort: &str) -> String {
-    format!("poison_{sort}")
-}
-
 /// Les pièges et les glyphes que la cible déclenche, N par tour selon le joueur
 /// (`pieges_declenches`) : chaque piège posé compte ses dégâts sur la cible
 /// debout sur son centre, dans cette limite, par une réserve (`pieges_du_tour`)
@@ -1604,7 +1599,7 @@ fn avec_les_pieges(
         serde_json::from_value(e).map_err(|e| e.to_string())
     };
     for (i, _, poisons) in pieges.iter().filter(|(_, _, poisons)| !poisons.is_empty()) {
-        let poison = poison_du_piege(&ruleset.spells[*i].id);
+        let poison = format!("poison_{}", ruleset.spells[*i].id);
         ruleset.resources.push(
             serde_json::from_value(serde_json::json!({
                 "id": poison, "scope": "target", "max": 1, "default": 0, "monotone": "increasing",
@@ -6114,14 +6109,24 @@ mod tests {
         assert!(vol >= 12.0, "12 de base montés par le build, mesuré {vol}");
         let p = rejouer(&r, &tours(&[&["piege_insidieux"], &[]])).unwrap();
         assert!(p.turns[1].opening_damage.as_f64() > 0.0, "le poison du piège");
-        // Seul un combat fait partir des pièges : ailleurs, l'état qui les attend ne
-        // distinguerait que des tours qui se valent.
-        for (combat, declares) in [(false, 0), (false, 2), (true, 0)] {
-            let mut r = classe_nue(4, &deck, serde_json::json!({ "pieges_declenches": declares }));
-            r.geste_par_geste = combat;
-            let regles = preparer(&r).unwrap().2;
-            let attend = |w: &dofus_ruleset::StateEffect| matches!(w.trigger, dofus_ruleset::StateTrigger::TrapDamage);
-            assert_eq!(regles.resources.iter().flat_map(|r| &r.while_present).any(attend), combat, "{declares}");
+    }
+
+    /// Un combat pose ses pièges sur le plateau : aucun ne frappe au lancer, même déclaré,
+    /// et lui seul garde l'état qui attend un piège.
+    #[test]
+    fn un_combat_pose_ses_pieges() {
+        for (classe, piege) in [(4, "piege_sournois"), (9, "vendetta")] {
+            for (combat, declares) in [(false, 0), (false, 1), (true, 0), (true, 1)] {
+                let deck = [piege, "concentration_de_chakra"];
+                let mut r = classe_nue(classe, &deck, serde_json::json!({ "pieges_declenches": declares }));
+                r.geste_par_geste = combat;
+                let regles = preparer(&r).unwrap().2;
+                let frappe = regles.spells.iter().any(|s| s.id == piege && !s.lines.is_empty());
+                assert_eq!(frappe, !combat && declares > 0, "{piege}, {declares}");
+                let attend =
+                    |w: &dofus_ruleset::StateEffect| matches!(w.trigger, dofus_ruleset::StateTrigger::TrapDamage);
+                assert_eq!(regles.resources.iter().flat_map(|r| &r.while_present).any(attend), combat && classe == 4);
+            }
         }
     }
 

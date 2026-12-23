@@ -848,6 +848,30 @@ fn un_compteur_donne_compte_dans_les_degats() {
     assert_eq!(coup(48, 0, 1), coup(0, 6, 1), "gardé au tour suivant");
 }
 
+/// Un compteur de pièges monte avec ceux qui partent, jusqu'à son plafond, et ce qu'il
+/// donne compte.
+#[test]
+fn un_piege_parti_monte_ses_compteurs() {
+    let mut rs = regles("iop", 8);
+    rs.resources.push(
+        serde_json::from_value(json!({
+            "id": "partis", "scope": "caster", "max": 5, "default": 0, "gain_per_trap": 2,
+            "modifies_damage": [{ "kind": "characteristic", "amount": 8 }],
+        }))
+        .unwrap(),
+    );
+    let coup = |puissance: i32, partis: u8| {
+        let mut b = Build { modifiers: vec![], ..build(vec![]) };
+        b.profile.power += puissance;
+        let mut c = combat(&rs, &["epee_divine"], b, scenario(3, None), Case::new(0, 0), &[Case::new(1, 0)]);
+        c.compter_les_pieges(partis);
+        let monte = porte(&c, "partis");
+        (monte, sur(&c.lancer("epee_divine", Case::new(0, 0), &[]).unwrap().coups, 0))
+    };
+    let nu = |puissance: i32| coup(puissance, 0).1;
+    assert_eq!([coup(0, 0), coup(0, 1), coup(0, 4)], [(0, nu(0)), (2, nu(16)), (5, nu(40))]);
+}
+
 /// Une ligne « selon les PM restants » ou « pour chaque PM utilisé » suit ceux du tour,
 /// sans qu'aucun état les lise, et un moment les rend.
 #[test]

@@ -1903,7 +1903,7 @@ mod tests {
                         let dit = match d["quand"].as_str() {
                             Some("sort") => !d["sorts"].as_array().unwrap().is_empty(),
                             Some("perte") => d["etat"].is_string(),
-                            Some("debut_de_tour" | "poussee") => true,
+                            Some("debut_de_tour" | "poussee" | "piege") => true,
                             _ => false,
                         };
                         assert!(dit, "{} : {d}", sort.id);

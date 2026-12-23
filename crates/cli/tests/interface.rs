@@ -544,7 +544,8 @@ fn chaque_outil_s_affiche_sans_erreur() {
     assert_eq!(
         r["meilleurElement"],
         serde_json::json!({
-            "couleur": true, "degats": true, "fiche": true, "differe": "Au tour suivant :", "portail": true,
+            "couleur": true, "degats": true, "fiche": true, "differe": "Au tour suivant :",
+            "piege": "Quand la cible subit les dommages d'un piège :", "portail": true,
         }),
         "{r}"
     );

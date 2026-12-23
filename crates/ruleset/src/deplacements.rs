@@ -225,9 +225,6 @@ pub(crate) fn lire(e: &RawMove) -> Result<Option<MoveDef>, String> {
         96..=100 | 2822 => {
             // Un piège déplace tout le monde, mais ne blesse que les ennemis.
             (mask.caster, mask.caster_in_zone) = (false, false);
-            if !mask.enemies {
-                return Ok(None);
-            }
             let low = e.dice_num.unwrap_or(0);
             MoveKind::Hit {
                 element: element_du_coup(e.id),

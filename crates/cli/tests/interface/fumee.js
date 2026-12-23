@@ -877,6 +877,9 @@ try {
   await observer('classeZone', '20', () => document.querySelector('#sortChoisi [value=eclipse]'));
   await observer('sortChoisi', 'eclipse', () => texte('#ficheZone h4') === 'Éclipse');
   resultat.meilleurElement.differe = texte('#detailZone p.aide');
+  await observer('classeZone', '4', () => document.querySelector('#sortChoisi [value=concentration_de_chakra]'));
+  await observer('sortChoisi', 'concentration_de_chakra', () => texte('#ficheZone h4') === 'Concentration de Chakra');
+  resultat.meilleurElement.piege = texte('#detailZone p.aide');
   // La Transfusion du Sacrieur frappe en pourcentage de vie : un seul montant.
   await observer('classeZone', '11', () => document.querySelector('#sortChoisi [value=transfusion]'));
   await observer('sortChoisi', 'transfusion', () => texte('#ficheZone h4') === 'Transfusion');

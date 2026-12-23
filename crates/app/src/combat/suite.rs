@@ -175,6 +175,8 @@ struct Fiche {
     pose: bool,
     /// Il ne fait que poser un piège.
     piege: Option<PiegeLu>,
+    /// Il ne part pas sur le centre d'un piège.
+    evite_les_pieges: bool,
 }
 
 /// Des cases autour d'une autre, par leur écart.
@@ -434,6 +436,7 @@ fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32]
         emmene: etapes.iter().any(|e| emmene_le_lanceur(e)),
         pose: etapes.iter().any(|e| matches!(e.kind, MoveKind::Throw)),
         piege: None,
+        evite_les_pieges: false,
     }
 }
 
@@ -486,6 +489,9 @@ impl<'a, 'r> Recherche<'a, 'r> {
             .collect();
         let mut fiches: Vec<Fiche> =
             sorts.iter().map(|s| fiche(s, &sorts, partie.regles, &etats_lus, !pieges.is_empty())).collect();
+        for (f, s) in fiches.iter_mut().zip(&sorts) {
+            f.evite_les_pieges = partie.visee(s).1.needs_free_trap_cell;
+        }
         // Un ennemi en vaut un autre : ils ont les mêmes résistances.
         let present = (0..partie.combat.ennemis().len()).find(|&e| partie.scene.ennemi(e).is_some());
         let mut une_case = Damage::ZERO;
@@ -580,6 +586,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
     fn visables<'p>(&mut self, i: usize, ici: &'p Place) -> &'p [Visable] {
         match &ici.nue {
             Some(nue) if !self.fiches[i].bouge => self.visables(i, nue),
+            Some(_) if self.fiches[i].evite_les_pieges => ici.visables[i].get_or_init(|| self.viser(i)),
             Some(nue) => ici.visables[i].get_or_init(|| {
                 let mut vues = self.visables(i, nue).to_vec();
                 for v in &mut vues {
@@ -660,6 +667,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
         let (lanceur, corps) = (p.scene.lanceur(), p.corps());
         let part = |c: Case| {
             (c != lanceur || !f.soi_reserve)
+                && !(f.evite_les_pieges && p.scene.pieges().iter().any(|x| x.centre == c))
                 && interdit(regles, contraintes, &p.plateau, lanceur, c, &corps).is_none()
                 && match def.aim {
                     Some(Aim::EmptyCell) => !corps.contains(&c),
@@ -904,9 +912,6 @@ impl<'a, 'r> Recherche<'a, 'r> {
         };
         let mut notes: Vec<(Reverse<(Damage, usize)>, usize)> = Vec::new();
         for (k, v) in vues.iter().enumerate() {
-            if scene.pieges().iter().any(|p| p.centre == v.case) {
-                continue;
-            }
             let la = entrees.iter().filter(|(_, c)| piege.declenche.contains(&ecart(*c, v.case)));
             let valeurs: Vec<Damage> = la.map(|&e| vaut(v.case, e)).filter(|&x| x != Damage::ZERO).collect();
             if let Some(&mieux) = valeurs.iter().max() {
@@ -1628,27 +1633,30 @@ mod tests {
     /// ajoutent s'offre à part.
     #[test]
     fn une_offre_vaut_le_meilleur_lancer() {
+        let offertes = |r: &mut Recherche| {
+            let ici = r.place();
+            let offres = r.offres(&ici, None);
+            let retour = r.partie.pause();
+            let mut mieux = vec![Damage::ZERO; r.fiches.len()];
+            let mut avec_pieges = Damage::ZERO;
+            for (sort, case) in r.possibles() {
+                let (_, fait) = r.partie.lancer(&r.fiches[sort].nom, case).unwrap();
+                mieux[sort] = mieux[sort].max(r.somme(&fait.coups[..fait.du_sort]));
+                avec_pieges = avec_pieges.max(r.somme(&fait.coups[fait.du_sort..]));
+                r.partie.reprendre(&retour);
+            }
+            for ((offre, mieux), f) in offres.iter().zip(&mieux).zip(&r.fiches) {
+                assert_eq!(offre.0, *mieux, "{}", f.nom);
+            }
+            let en_plus = offres[r.fiches.len()..].iter().map(|o| o.0).max().unwrap_or_default();
+            assert!(en_plus >= avec_pieges, "{en_plus:?} et {avec_pieges:?}");
+        };
         par_classe(24, 24, |classe, deck| {
-            let d = demande(classe, &[], deck, (6, 0), &[(7, 0), (4, 1), (5, 2)]);
-            au_hasard(&d, 6, |r| {
-                let ici = r.place();
-                let offres = r.offres(&ici, None);
-                let retour = r.partie.pause();
-                let mut mieux = vec![Damage::ZERO; r.fiches.len()];
-                let mut avec_pieges = Damage::ZERO;
-                for (sort, case) in r.possibles() {
-                    let (_, fait) = r.partie.lancer(&r.fiches[sort].nom, case).unwrap();
-                    mieux[sort] = mieux[sort].max(r.somme(&fait.coups[..fait.du_sort]));
-                    avec_pieges = avec_pieges.max(r.somme(&fait.coups[fait.du_sort..]));
-                    r.partie.reprendre(&retour);
-                }
-                for ((offre, mieux), f) in offres.iter().zip(&mieux).zip(&r.fiches) {
-                    assert_eq!(offre.0, *mieux, "{classe}, {}", f.nom);
-                }
-                let en_plus = offres[r.fiches.len()..].iter().map(|o| o.0).max().unwrap_or_default();
-                assert!(en_plus >= avec_pieges, "{classe} : {en_plus:?} et {avec_pieges:?}");
-            });
+            au_hasard(&demande(classe, &[], deck, (6, 0), &[(7, 0), (4, 1), (5, 2)]), 6, offertes);
         });
+        // Un même sort, deux voisins, et devant chacun un autre piège.
+        let deck = ["piege_fangeux", "piege_sournois", "peur"];
+        au_hasard(&demande(4, &[], &deck, (0, 0), &[(1, 0), (0, 1)]), 60, offertes);
     }
 
     /// Ce que trouve la recherche ne dépend pas du nombre de fils.
@@ -1885,14 +1893,26 @@ mod tests {
     fn au_mieux(demande: &Value) -> f64 {
         let (s, mieux) = (suite_de(demande, 100_000), exhaustif(demande));
         let deck = &demande["requete"]["deck"];
+        let faits = demande["gestes"].as_array().into_iter().chain(s["gestes"].as_array());
+        sans_refus(demande.clone(), &faits.flatten().cloned().collect::<Vec<_>>());
         assert!(pareils(total(&s), mieux), "{deck} : {} pour {mieux}\n{}", total(&s), s["gestes"]);
         mieux
+    }
+
+    /// Un piège a trop de cases où se poser pour les essayer toutes sur un grand damier.
+    fn sans_piege(classe: u32, deck: &[&str]) -> bool {
+        let regles = crate::solve::load_ruleset(classe).unwrap();
+        let sorts = regles.spells.iter().filter(|s| deck.contains(&s.id.as_str()));
+        sorts.flat_map(|s| toutes_les_etapes(&s.moves)).all(|e| !matches!(e.kind, MoveKind::Trap { .. }))
     }
 
     /// Sur une petite barre, la suite vaut le mieux de tout ce qui peut se jouer.
     #[test]
     fn une_petite_barre_se_joue_au_mieux() {
         par_classe(2, 8, |classe, deck| {
+            if !sans_piege(classe, deck) {
+                return;
+            }
             let mut d = demande(classe, &[], deck, (0, 0), &[(2, 0), (3, 1)]);
             d["sur_place"] = json!(true);
             au_mieux(&d);
@@ -1903,6 +1923,9 @@ mod tests {
     #[test]
     fn une_marche_se_choisit_au_mieux() {
         par_classe(1, 7, |classe, deck| {
+            if !sans_piege(classe, deck) {
+                return;
+            }
             let mut d = demande(classe, &[], deck, (0, 0), &[(4, 0), (5, 2)]);
             d["requete"]["ajout"] = Value::Null;
             d["ennemi"] = if deck[0].len() % 2 == 0 { json!(1) } else { Value::Null };
@@ -1972,6 +1995,29 @@ mod tests {
             let au_sol = [lancer("piege_repulsif", 4, 0), lancer("piege_repulsif", 1, 2)];
             s.spawn(move || essai(4, &["peur", "piege_repulsif"], &contact, &au_sol, 9));
         });
+    }
+
+    /// Un sort qui ne frappe pas se vise là où il fait partir le meilleur des pièges au sol.
+    #[test]
+    fn un_piege_au_sol_se_declenche() {
+        let mut d = demande(4, &[], &["piege_fangeux", "piege_sournois", "peur"], (0, 0), &[(1, 0), (0, 1)]);
+        d["requete"]["ajout"] = Value::Null;
+        d["sur_place"] = json!(true);
+        // Des 7 PA, il n'en reste que pour une Peur, vers l'un ou vers l'autre.
+        let pose = |sort: &str, x: i16, y: i16| json!({ "geste": "lancer", "sort": sort, "case": [x, y] });
+        d["gestes"] = json!([pose("piege_fangeux", 3, 0), pose("piege_sournois", 0, 3)]);
+        assert!(au_mieux(&d) > 0.0);
+    }
+
+    /// Un sort qui vaut partout pareil part à côté du piège qui tient la première case.
+    #[test]
+    fn une_case_piegee_en_laisse_d_autres() {
+        let mut d = demande(13, &[], &["piege_magnetique", "bombe_collante", "detonateur"], (0, 0), &[(7, 0)]);
+        d["sur_place"] = json!(true);
+        for case in [[-1, 0], [0, -1]] {
+            d["gestes"] = json!([{ "geste": "lancer", "sort": "piege_magnetique", "case": case }]);
+            assert!(au_mieux(&d) > 0.0);
+        }
     }
 
     /// Un piège qui reste au sol ne vaut rien, et celui qui ne blesse personne ne se pose pas.

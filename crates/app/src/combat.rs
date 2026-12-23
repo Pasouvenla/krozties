@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use crate::cartes::Plateau;
 use crate::deplacement::{self, Contexte, Deplacement, Eclat, Piege, Qui, Reglage, Scene, Suites, PORTEUR};
 use crate::grille::{a_plat, poussee_au_contact, refus_de_visee, visee_du_sort, zone_du_sort};
-use crate::solve::{poison_du_piege, preparer, to_engine_build, Request};
+use crate::solve::{preparer, to_engine_build, Request};
 
 mod suite;
 
@@ -253,16 +253,15 @@ impl<'r> Partie<'r> {
     /// partir, dans l'ordre.
     fn suivre(&mut self, apres: Scene, suites: Suites, fait: &mut Fait) -> Result<(), Refus> {
         self.scene = apres;
-        let deja = fait.deplacements.len();
-        fait.deplacements.extend(suites.deplacements);
-        fait.au_hasard |= suites.au_hasard;
+        fait.deplacements = suites.deplacements;
+        fait.au_hasard = suites.au_hasard;
         let mut partis = 0;
         for (piege, avant, eclat) in suites.pieges {
             let Some(sort) = self.poseur(piege) else { continue };
             match eclat {
                 Eclat::Part => {
                     partis += 1;
-                    fait.pieges.push(Parti { sort: sort.id.clone(), case: piege.centre, apres: deja + avant });
+                    fait.pieges.push(Parti { sort: sort.id.clone(), case: piege.centre, apres: avant });
                 }
                 Eclat::Frappe { ennemi, coup, case, lanceur } => {
                     if !coup.poison {
@@ -270,12 +269,9 @@ impl<'r> Partie<'r> {
                         self.combat.placer(ennemi, case);
                         fait.coups.extend(self.combat.pieger(&sort.id, coup.element, coup.jets, ennemi)?);
                     }
-                    let poison = poison_du_piege(&sort.id);
                     for e in &sort.trap_effects {
                         if let Effect::Gain { resource, amount, .. } = e {
-                            if (*resource == poison) == coup.poison {
-                                self.combat.poser(ennemi, resource, *amount);
-                            }
+                            self.combat.poser(ennemi, resource, *amount);
                         }
                     }
                 }
@@ -1958,6 +1954,47 @@ mod tests {
         let (renforcee, epuisee) = (coups(&r["gestes"][3], 0)[0].2, coups(&r["gestes"][4], 0)[0].2);
         assert!((renforcee as f64 - 36.0 * par_point).abs() < 2.0, "{renforcee}, {par_point} par point");
         assert_eq!((epuisee, noms(&r["lanceur"])), (base(&nue), vec![]));
+
+        // Six pièges autour d'une même case : il y entre, et tous partent.
+        let deck = ["piege_sournois", "piege_repulsif", "piege_de_derive", "piege_insidieux", "chausse_trappe"];
+        let autour = [(0, 1, 0), (1, 2, 0), (1, 1, 1), (2, 2, 1), (2, 2, -1), (3, 0, 1)];
+        let mut gestes = autour.map(|(sort, x, y)| lancer(deck[sort], x, y)).to_vec();
+        gestes.push(marcher(1, 0));
+        let r = sans_refus(demande(4, &[], &deck, (0, 0), &[(6, 6)]), &gestes);
+        assert_eq!(r["gestes"][6]["pieges"].as_array().unwrap().len(), 6);
+        assert_eq!(r["lanceur"]["etats"][0]["valeur"], json!(5));
+    }
+
+    /// Le coup d'un piège est de mêlée ou à distance selon les places du moment où il tombe,
+    /// pas selon celles d'avant le lancer.
+    #[test]
+    fn un_piege_frappe_de_la_ou_il_amene() {
+        let coup = |deck: &[&str], ennemi: (i16, i16), gestes: &[Value], ajout: Value| {
+            let mut d = demande(4, &[], deck, (0, 0), &[ennemi]);
+            d["requete"]["ajout"] = ajout;
+            jets(sans_refus(d, gestes)["gestes"].as_array().unwrap().last().unwrap(), 0, "piege").0 as f64
+        };
+        let melee = json!({ "stat": "melee", "montant": 50 });
+        // Le Scélérat amène à son contact un ennemi qui se tenait à trois cases, puis le
+        // frappe ; Peur éloigne sur le Fangeux celui qui était au contact.
+        let attire = [lancer("piege_scelerat", 1, 0), marcher(1, 0)];
+        let eloigne = [lancer("piege_fangeux", 3, 0), lancer("peur", 3, 0)];
+        let [pres, pres_nu] = [melee.clone(), Value::Null].map(|a| coup(&["piege_scelerat"], (4, 0), &attire, a));
+        assert!((pres / pres_nu - 1.5).abs() < 0.03, "{pres} pour {pres_nu}");
+        let [loin, loin_nu] = [melee, Value::Null].map(|a| coup(&["piege_fangeux", "peur"], (1, 0), &eloigne, a));
+        assert_eq!(loin, loin_nu);
+    }
+
+    /// La poussée d'un piège qui bute arme le Dofus Cauchemar, comme celle d'un sort.
+    #[test]
+    fn un_piege_arme_le_cauchemar() {
+        for (voisin, etats) in [((2, -2), vec!["Éternel Cauchemar"]), ((4, 4), vec![])] {
+            // Peur amène l'ennemi à côté du centre du piège, qui le repousse de deux cases.
+            let d = demande(4, &[CAUCHEMAR], &["piege_repulsif", "peur"], (0, 0), &[(1, 0), voisin]);
+            let r = sans_refus(d, &[lancer("piege_repulsif", 2, 1), lancer("peur", 3, 0)]);
+            assert_eq!(r["pieges"], json!([]));
+            assert_eq!(noms(&r["lanceur"]), etats, "{voisin:?} : {}", r["gestes"][1]);
+        }
     }
 
     /// La Concentration de Chakra répond à chaque dégât de piège, un vol par coup, et pas à
@@ -1998,6 +2035,19 @@ mod tests {
         let (sans, avec) = (coups(&nu["gestes"][0], 0)[0].2, coups(&r["gestes"][2], 0)[0].2);
         assert!((avec as f64 - sans as f64 * 1.1).abs() <= 1.0, "{avec} contre {sans}");
         assert_eq!(noms(&r["ennemis"][0]), ["Vendetta"]);
+        // Encore tout le tour suivant, et plus après.
+        let suivants = |tours: usize| {
+            let gestes = [&gestes[..2], &vec![fin(); tours], &[lancer("fleche_glacee", 4, 0)]].concat();
+            coups(sans_refus(d(), &gestes)["gestes"].as_array().unwrap().last().unwrap(), 0)[0].2
+        };
+        assert_eq!((suivants(1), suivants(2)), (avec, sans));
+        // Le piège frappe dans le meilleur élément du lanceur.
+        let [agile, fort] = ["agility", "strength"].map(|stat| {
+            let mut d = d();
+            d["requete"]["invested"] = json!({ stat: 400 });
+            coups(&sans_refus(d, &gestes[..2])["gestes"][1], 0)[1].2
+        });
+        assert_eq!(agile, fort);
     }
 
     /// Un piège veut un centre libre, sans pièce ni autre centre, et reste au sol d'un tour
@@ -2017,7 +2067,7 @@ mod tests {
         }
         // Deux zones peuvent se recouvrir : seul le centre est pris.
         let r = sans_refus(d(), &[&pose[..], &[lancer("calamite", 2, 1)]].concat());
-        assert_eq!(r["pieges"].as_array().unwrap().len(), 2);
+        assert_eq!(r["pieges"][1]["zone"].as_array().unwrap().len(), 9);
         // Le sort en main le dit case par case, et montre ce que le piège couvrirait.
         let mut d = d();
         d["en_main"] = json!("piege_repulsif");
