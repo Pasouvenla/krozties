@@ -1663,7 +1663,7 @@ fn multiplicateurs(resolved: &dofus_build::Resolved) -> (FinalMultiplier, FinalM
 
 /// La Portée du build s'ajoute au maximum de chaque sort à portée modifiable,
 /// sans le faire passer sous son minimum, comme dans KrozZone
-/// (`grille::contraintes_du_sort`). KrozTrap lit ses portées dans
+/// (`grille::visee_du_sort`). KrozTrap lit ses portées dans
 /// l'instantané, qui la reçoit donc ici, après les objets de classe : l'un
 /// d'eux peut rendre une portée modifiable.
 fn avec_la_portee_du_build(snap: &mut dofus_ruleset::snapshot::Snapshot, bonus: i32) {

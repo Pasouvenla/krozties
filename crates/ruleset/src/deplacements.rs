@@ -1,6 +1,7 @@
 //! Ce qu'un sort fait des places : poussées, attirances, téléportations, échanges,
-//! et les états qui commandent les étapes suivantes. Lu dans la fiche de la classe,
-//! dans l'ordre où le sort l'applique.
+//! et les états qui commandent les étapes suivantes ; ce qu'il change des PM, de la
+//! Portée et de la visée du lanceur. Lu dans la fiche de la classe, dans l'ordre où le
+//! sort l'applique.
 
 use serde::{Deserialize, Serialize};
 
@@ -8,7 +9,7 @@ use crate::snapshot::RawMove;
 use crate::{AreaDef, PushDef};
 
 /// Une étape : ce qu'elle fait, à qui, et dans quelle zone.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MoveDef {
     pub kind: MoveKind,
     pub mask: MaskDef,
@@ -16,7 +17,7 @@ pub struct MoveDef {
     pub zone: Option<AreaDef>,
     /// L'étape ne part que ce nombre de fois sur cent, tirée au sort.
     #[serde(default)]
-    pub chance: Option<u8>,
+    pub chance: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,7 +30,7 @@ pub enum CastAt {
     Caster,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MoveKind {
     /// Éloigne la cible de la case visée. `along` : dans le sens du tir. `hurts` : ce
@@ -63,8 +64,55 @@ pub enum MoveKind {
     /// Pose un état du jeu, pour tant de tours, sans fin sous zéro.
     SetState { state: u32, turns: i32 },
     ClearState { state: u32 },
+    Adjust(AdjustDef),
+    /// Retire tout ce que ce sort a changé des PM, de la Portée et de la visée.
+    Dispel { spell: u32 },
     /// Lance un sous-sort : ses étapes, depuis le lanceur, sur une autre case.
     Cast { at: CastAt, moves: Vec<MoveDef> },
+}
+
+/// Ce qu'une étape change au lanceur, et pour combien de temps.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdjustDef {
+    pub what: Adjust,
+    /// En tours, celui où il commence compris ; sans fin sous zéro.
+    pub turns: i32,
+    /// Les tours à attendre avant qu'il commence.
+    #[serde(default)]
+    pub delay: u8,
+    /// Le sort qui le porte, et combien il en cumule ; zéro : sans limite.
+    pub source: u32,
+    #[serde(default)]
+    pub stack: u8,
+    /// Pris à chaque ennemi touché.
+    #[serde(default)]
+    pub stolen: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Adjust {
+    Mp(i32),
+    Range(i32),
+    /// La visée de ces sorts, par leur identifiant ; zéro les désigne tous.
+    Aim { spells: Vec<u32>, aim: AimDef },
+}
+
+/// Ce qui change dans la façon de viser un sort.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AimDef {
+    /// En plus, ou en moins, de la portée du sort.
+    pub min_range: i32,
+    pub max_range: i32,
+    /// À la place de sa portée, quel que soit le reste.
+    pub fixed_min_range: Option<u8>,
+    pub fixed_max_range: Option<u8>,
+    pub range_boostable: Option<bool>,
+    pub in_line: Option<bool>,
+    pub needs_line_of_sight: Option<bool>,
+    pub needs_free_cell: Option<bool>,
+    pub needs_taken_cell: Option<bool>,
 }
 
 /// Qui une étape touche, le masque de la donnée réduit au lanceur et aux ennemis.
@@ -106,8 +154,7 @@ pub struct CounterIn {
 }
 
 /// Une étape de la fiche. `None` quand elle ne peut toucher ni le lanceur ni un
-/// ennemi, ou demande un portail ou une vie entamée ; une erreur quand elle ne se
-/// lit pas.
+/// ennemi, ou demande un portail ; une erreur quand elle ne se lit pas.
 pub(crate) fn lire(e: &RawMove) -> Result<Option<MoveDef>, String> {
     let Some(mut mask) = lire_le_masque(&e.target)? else {
         return Ok(None);
@@ -137,6 +184,12 @@ pub(crate) fn lire(e: &RawMove) -> Result<Option<MoveDef>, String> {
         51 => MoveKind::Throw,
         950 => MoveKind::SetState { state: state()?, turns: e.duration.unwrap_or(0) },
         951 => MoveKind::ClearState { state: state()? },
+        406 => {
+            if !au_lanceur(&mut mask) {
+                return Ok(None);
+            }
+            MoveKind::Dispel { spell: state()? }
+        }
         792 | 793 | 1017 | 1018 | 1019 | 1160 | 2017 | 2160 | 2792 | 2793 | 2794 | 2795 | 2960 | 3026 => {
             let at = match e.id {
                 2794 | 2795 | 2960 | 3026 => CastAt::Impact,
@@ -156,7 +209,27 @@ pub(crate) fn lire(e: &RawMove) -> Result<Option<MoveDef>, String> {
             }
             MoveKind::Cast { at, moves }
         }
-        autre => return Err(format!("effet {autre} inconnu")),
+        autre => {
+            let what = reglage(e).ok_or_else(|| format!("effet {autre} inconnu"))?;
+            let stolen = autre == 320;
+            let touche = if stolen {
+                (mask.caster, mask.caster_in_zone) = (false, false);
+                mask.enemies
+            } else {
+                au_lanceur(&mut mask)
+            };
+            if !touche {
+                return Ok(None);
+            }
+            MoveKind::Adjust(AdjustDef {
+                what,
+                turns: e.duration.unwrap_or(0),
+                delay: e.delay.unwrap_or(0),
+                source: e.source.ok_or_else(|| format!("effet {autre} sans sort"))?,
+                stack: e.stack.unwrap_or(0),
+                stolen,
+            })
+        }
     };
     let zone = e.zone.as_ref().map(|z| AreaDef {
         shape: z.shape,
@@ -167,6 +240,40 @@ pub(crate) fn lire(e: &RawMove) -> Result<Option<MoveDef>, String> {
         falloff_steps: z.falloff_steps,
     });
     Ok(Some(MoveDef { kind, mask, zone, chance: e.random }))
+}
+
+/// Réduit le masque au lanceur ; `false` s'il ne le touche pas.
+fn au_lanceur(mask: &mut MaskDef) -> bool {
+    mask.enemies = false;
+    mask.caster || mask.caster_in_zone
+}
+
+/// Ce que change un effet de PM, de Portée ou de visée ; `None` pour un autre effet.
+fn reglage(e: &RawMove) -> Option<Adjust> {
+    let n = e.dice_num.unwrap_or(0);
+    let v = e.value.unwrap_or(0);
+    let fixe = u8::try_from(v).ok();
+    let aim = match e.id {
+        78 | 128 => return Some(Adjust::Mp(n)),
+        127 | 169 => return Some(Adjust::Mp(-n)),
+        117 | 320 => return Some(Adjust::Range(n)),
+        116 => return Some(Adjust::Range(-n)),
+        280 => AimDef { min_range: v, ..AimDef::default() },
+        295 => AimDef { min_range: -v, ..AimDef::default() },
+        281 => AimDef { max_range: v, ..AimDef::default() },
+        294 => AimDef { max_range: -v, ..AimDef::default() },
+        282 => AimDef { range_boostable: Some(true), ..AimDef::default() },
+        2914 => AimDef { range_boostable: Some(false), ..AimDef::default() },
+        288 => AimDef { in_line: Some(false), ..AimDef::default() },
+        289 => AimDef { needs_line_of_sight: Some(false), ..AimDef::default() },
+        297 => AimDef { needs_taken_cell: Some(false), ..AimDef::default() },
+        299 => AimDef { needs_free_cell: Some(true), ..AimDef::default() },
+        314 => AimDef { needs_taken_cell: Some(true), ..AimDef::default() },
+        2905 => AimDef { fixed_max_range: fixe, ..AimDef::default() },
+        2906 => AimDef { fixed_min_range: fixe, ..AimDef::default() },
+        _ => return None,
+    };
+    Some(Adjust::Aim { spells: e.spells.clone(), aim })
 }
 
 pub(crate) fn lire_tous(etapes: &[RawMove]) -> Result<Vec<MoveDef>, String> {
@@ -214,9 +321,10 @@ fn lire_le_masque(texte: &str) -> Result<Option<MaskDef>, String> {
         let illisible = || format!("masque « {texte} » : « {jeton} » inconnu");
         let nombre = |rang: usize| jeton.get(rang..).and_then(|n| n.parse::<u32>().ok());
         match jeton {
-            "" | "g" | "r" => {}
+            // Ses alliés, leurs invocations : jamais une de nos pièces.
+            "" | "g" | "r" | "i" | "l" | "m" => {}
             "K" => m.carried = true,
-            "A" => m.enemies = true,
+            "A" | "L" | "M" => m.enemies = true,
             "a" | "c" => m.caster_in_zone = true,
             "C" => m.caster = true,
             "T" => m.swapped = true,
@@ -234,8 +342,6 @@ fn lire_le_masque(texte: &str) -> Result<Option<MaskDef>, String> {
             }
             // Pas ce monstre, pas cette classe, une vie encore haute : vrai de nos pièces.
             j if j.starts_with(['f', 'b', 'v']) && nombre(1).is_some() => {}
-            // Une vie déjà basse : le combat ne suit pas la vie.
-            j if j.starts_with('V') && nombre(1).is_some() => return Ok(None),
             _ => return Err(illisible()),
         }
     }
@@ -262,8 +368,10 @@ mod tests {
         assert_eq!(m.in_aura, Some(true));
         assert_eq!(m.counter, Some(CounterIn { counter: 33276, min: 3, max: u8::MAX }));
         assert_eq!(lire_le_masque("g").unwrap(), None, "les seuls alliés");
+        assert_eq!(lire_le_masque("i").unwrap(), None, "les seules invocations");
+        let tous = lire_le_masque("l,L,m,M,c").unwrap().unwrap();
+        assert!(tous.enemies && tous.caster_in_zone, "joueurs, monstres et lanceur");
         assert_eq!(lire_le_masque("a,A,R").unwrap(), None, "par un portail");
-        assert_eq!(lire_le_masque("C,V50,v40").unwrap(), None, "une vie entamée");
         assert!(lire_le_masque("a,A,Z").is_err());
         assert!(lire_le_masque("a,A,Exx").is_err());
     }
@@ -280,5 +388,51 @@ mod tests {
         };
         assert_eq!((at, moves.len()), (CastAt::Impact, 1));
         assert!(lire(&brut(12, "A", vec![])).is_err());
+    }
+
+    #[test]
+    fn un_reglage_ne_vaut_que_pour_le_lanceur() {
+        let brut = |id, target: &str| RawMove {
+            id,
+            target: target.into(),
+            dice_num: Some(3),
+            value: Some(4),
+            duration: Some(2),
+            source: Some(900),
+            spells: vec![12],
+            ..RawMove::default()
+        };
+        let lu = |id, target: &str| match lire(&brut(id, target)).unwrap() {
+            Some(MoveDef { kind: MoveKind::Adjust(a), mask, .. }) => Some((a.what, a.stolen, mask.enemies)),
+            None => None,
+            autre => panic!("{autre:?}"),
+        };
+        assert_eq!(lu(128, "a,A"), Some((Adjust::Mp(3), false, false)));
+        assert_eq!(lu(169, "C"), Some((Adjust::Mp(-3), false, false)));
+        assert_eq!(lu(116, "C"), Some((Adjust::Range(-3), false, false)));
+        assert_eq!(lu(116, "g,A"), None, "la Portée d'un ennemi");
+        assert_eq!(lu(320, "a,A"), Some((Adjust::Range(3), true, true)), "volée à l'ennemi");
+        assert_eq!(lu(320, "C"), None);
+        let nue = AimDef::default();
+        for (id, aim) in [
+            (280, AimDef { min_range: 4, ..nue }),
+            (295, AimDef { min_range: -4, ..nue }),
+            (281, AimDef { max_range: 4, ..nue }),
+            (294, AimDef { max_range: -4, ..nue }),
+            (282, AimDef { range_boostable: Some(true), ..nue }),
+            (2914, AimDef { range_boostable: Some(false), ..nue }),
+            (288, AimDef { in_line: Some(false), ..nue }),
+            (289, AimDef { needs_line_of_sight: Some(false), ..nue }),
+            (297, AimDef { needs_taken_cell: Some(false), ..nue }),
+            (299, AimDef { needs_free_cell: Some(true), ..nue }),
+            (314, AimDef { needs_taken_cell: Some(true), ..nue }),
+            (2905, AimDef { fixed_max_range: Some(4), ..nue }),
+            (2906, AimDef { fixed_min_range: Some(4), ..nue }),
+        ] {
+            assert_eq!(lu(id, "C"), Some((Adjust::Aim { spells: vec![12], aim }, false, false)), "{id}");
+        }
+        assert!(lire(&RawMove { source: None, ..brut(128, "C") }).is_err());
+        let retire = lire(&brut(406, "C")).unwrap().map(|m| m.kind);
+        assert_eq!(retire, Some(MoveKind::Dispel { spell: 4 }));
     }
 }

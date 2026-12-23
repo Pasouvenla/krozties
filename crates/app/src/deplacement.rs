@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use dofus_engine::Case;
 use dofus_grid::deplacement::{direction, file, trajet, Arret, Pas};
 use dofus_grid::tir::{tir, Contraintes};
-use dofus_ruleset::{AreaDef, CastAt, MaskDef, MoveDef, MoveKind};
+use dofus_ruleset::{AdjustDef, AreaDef, CastAt, MaskDef, MoveDef, MoveKind};
 
 use crate::cartes::Plateau;
 
@@ -109,11 +109,20 @@ impl Butee {
     }
 }
 
+/// Ce qu'un lancer change aux PM, à la Portée ou à la visée du lanceur.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reglage {
+    Pose(AdjustDef),
+    /// Retire tout ce que ce sort a posé.
+    Retire(u32),
+}
+
 /// Ce qu'un lancer a fait des places, dans l'ordre.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Suites {
     pub deplacements: Vec<Deplacement>,
     pub butees: Vec<Butee>,
+    pub reglages: Vec<Reglage>,
     /// Une étape tirée au sort, que rien n'a jouée.
     pub au_hasard: bool,
 }
@@ -124,6 +133,14 @@ struct Lancer<'a> {
     suites: Suites,
     /// Ceux qui viennent d'échanger leurs places.
     echanges: Vec<Qui>,
+    /// Les états que ce lancer vient de poser ou de retirer : ses sous-sorts les lisent.
+    etats: HashMap<(Qui, u32), bool>,
+}
+
+impl Lancer<'_> {
+    fn tient(&self, scene: &Scene, qui: Qui, etat: u32) -> bool {
+        self.etats.get(&(qui, etat)).copied().unwrap_or_else(|| scene.tient(qui, etat, self.ctx))
+    }
 }
 
 impl Scene {
@@ -236,7 +253,7 @@ impl Scene {
 
     /// Joue les étapes d'un sort lancé sur `visee`.
     pub fn jouer(&mut self, etapes: &[MoveDef], visee: Case, ctx: &Contexte) -> Suites {
-        let mut lancer = Lancer { ctx, suites: Suites::default(), echanges: Vec::new() };
+        let mut lancer = Lancer { ctx, suites: Suites::default(), echanges: Vec::new(), etats: HashMap::new() };
         self.etapes(etapes, visee, &mut lancer);
         self.etats.retain(|_, tours| *tours != 0);
         lancer.suites
@@ -266,7 +283,7 @@ impl Scene {
     /// dans l'autre sens pour une poussée : le premier poussé libère la place.
     fn cibles(&self, e: &MoveDef, visee: Case, l: &Lancer) -> Vec<Qui> {
         let m = &e.mask;
-        if !m.caster_states.iter().all(|&(etat, la)| self.tient(Qui::Lanceur, etat, l.ctx) == la)
+        if !m.caster_states.iter().all(|&(etat, la)| l.tient(self, Qui::Lanceur, etat) == la)
             || m.counter.is_some_and(|c| !(c.min..=c.max).contains(&l.ctx.compteur(c.counter)))
         {
             return Vec::new();
@@ -330,7 +347,7 @@ impl Scene {
             Qui::Ennemi(_) => m.enemies,
         };
         let Some(piece) = self.piece(qui) else { return false };
-        camp && m.target_states.iter().all(|&(etat, la)| self.tient(qui, etat, l.ctx) == la)
+        camp && m.target_states.iter().all(|&(etat, la)| l.tient(self, qui, etat) == la)
             && m.in_aura.is_none_or(|dedans| l.ctx.dans_l_aura(piece.ici) == dedans)
             && m.holds_aura.is_none_or(|la| l.ctx.aura.is_some_and(|(centre, _)| centre == piece.ici) == la)
             && (!m.swapped || l.echanges.contains(&qui))
@@ -338,7 +355,7 @@ impl Scene {
 
     /// `qui` porte-t-il cet état ? Les règles le disent quand un compteur le suit,
     /// sinon ce que les étapes ont posé.
-    fn tient(&self, qui: Qui, etat: u32, ctx: &Contexte) -> bool {
+    pub(crate) fn tient(&self, qui: Qui, etat: u32, ctx: &Contexte) -> bool {
         if (qui, etat) == (Qui::Lanceur, PORTEUR) {
             return self.porte.is_some();
         }
@@ -396,10 +413,14 @@ impl Scene {
             }
             MoveKind::SetState { state, turns } => {
                 self.etats.insert((qui, *state), *turns);
+                l.etats.insert((qui, *state), true);
             }
             MoveKind::ClearState { state } => {
                 self.etats.remove(&(qui, *state));
+                l.etats.insert((qui, *state), false);
             }
+            MoveKind::Adjust(a) => l.suites.reglages.push(Reglage::Pose(a.clone())),
+            MoveKind::Dispel { spell } => l.suites.reglages.push(Reglage::Retire(*spell)),
             MoveKind::Cast { at, moves } => {
                 let case = match at {
                     CastAt::Target => ici,

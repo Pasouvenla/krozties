@@ -396,6 +396,8 @@ spells:
     casts_per_turn: 3
     casts_per_target: 2
     crit: { base_rate: 0, can_crit: false }
+    aim_while:
+      - { state: 5380, aim: { max_range: 4 } }
     note: |
       Attire la cible.
       
@@ -411,6 +413,8 @@ spells:
     cooldown_turns: 3
     initial_cooldown: 1
     crit: { base_rate: 0, can_crit: false }
+    aim_while:
+      - { state: 5380, aim: { max_range: 4 } }
     note: |
       Échange de position avec la cible.
       
@@ -719,6 +723,8 @@ spells:
     casts_per_turn: 1
     cooldown_turns: 2
     crit: { base_rate: 0, can_crit: false }
+    aim_while:
+      - { state: 5380, aim: { max_range: 4 } }
     note: |
       Rapproche le lanceur vers la cible et applique l'état Liens du Sang sur l'ennemi ciblé :
       • Rapproche le lanceur vers l'ennemi ciblé si le lanceur subit des dommages ennemis.

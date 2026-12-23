@@ -148,7 +148,7 @@ def test_deplacements() -> None:
         avec(effet(4, 0, 0, cible="C"), random=50),
         effet(1160, 901, 2, forme=ord("C"), p1=2), effet(1160, 902, 1)]}}
     jeu = FauxJeu([sous, {"spellId": 902, "grade": 1, "effects": {"Array": [effet(99, 1, 2)]}}])
-    trouves = m.deplacements_des_sorts(jeu, {900: [{"grade": 0, "effects": {"Array": []}}, brut], 903: []}, {12})
+    trouves = m.deplacements_des_sorts(jeu, {900: [{"grade": 0, "effects": {"Array": []}}, brut], 903: []})
     assert list(trouves) == [900]
     un_a_un = [(e["id"], e["target"], e.get("dice_num"), e.get("random")) for e in trouves[900]]
     assert un_a_un == [(6, "a,A,*E12", 1, None), (4, "C", 0, 50), (1160, "A", None, None)], \
@@ -157,8 +157,39 @@ def test_deplacements() -> None:
     assert relais["zone"] == {"shape": "C", "size": 2, "size2": 0}
     assert [(e["id"], e.get("value"), e.get("dice_side")) for e in relais["moves"]] == [(950, 77, None), (5, None, 1)], \
         "le seul etat qu'un deplacement lit, une fois dans la boucle"
-    assert [x["id"] for x in m.deplacements_des_sorts(jeu, {900: [brut]}, {77})[900][2]["moves"]] == [5], \
-        "un etat que suit un compteur n'est pas pose ici"
+
+
+def test_reglages() -> None:
+    def avec(e, **champs):
+        e.update(champs)
+        return e
+
+    # 911 donne 2 PM et retire la ligne au sort 12, le tour d'apres.
+    sous = {"spellId": 911, "grade": 1, "maxStack": 3, "effects": {"Array": [
+        avec(effet(128, 2, 0, cible="C"), duration=1), avec(effet(288, 12, 0, cible="C"), value=1, duration=2),
+        effet(5, 1, 0)]}}
+    brut = {"spellId": 910, "grade": 1, "range": 4, "maxStack": -1, "effects": {"Array": [
+        avec(effet(117, 6, 0, cible="C"), duration=1), avec(effet(117, 6, 0, cible="C"), m_flags=16),
+        avec(effet(116, 6, 0, cible="C"), duration=1, delay=1), avec(effet(116, 6, 0, cible="C"), triggers="PD"),
+        avec(effet(281, 12, 0, cible="C"), value=3, duration=2), avec(effet(281, 14, 0, cible="C"), value=4, duration=2),
+        avec(effet(281, 13, 0, cible="C"), value=3, duration=2), avec(effet(117, 9, 0, cible="C,V50"), duration=1),
+        effet(77, 2, 0),
+        avec(effet(1160, 911, 1, cible="C"), delay=1)]}}
+    retire = {"spellId": 912, "grade": 1, "effects": {"Array": [
+        avec(effet(406, 0, 0, cible="C"), value=911), avec(effet(406, 0, 0, cible="C"), value=800)]}}
+    # Un etat suivi par un compteur porte lui-meme ce que ce sous-sort change.
+    tenu = {"spellId": m.TENUS_PAR_UN_ETAT[0], "grade": 1, "effects": {"Array": [
+        avec(effet(128, 2, 0, cible="C"), duration=2)]}}
+    trouves = m.deplacements_des_sorts(FauxJeu([sous]), {910: [brut], 912: [retire], tenu["spellId"]: [tenu]})
+    lus = [(e["id"], e.get("dice_num"), e.get("spells"), e.get("value"), e["duration"], e.get("delay"), e.get("stack"))
+           for e in trouves[910][:-1]]
+    assert lus == [(117, 6, None, None, 1, None, None), (116, 6, None, None, 1, 1, None),
+                   (281, None, [12, 13], 3, 2, None, None), (281, None, [14], 4, 2, None, None)], \
+        "ni infobulle, ni declencheur, ni vie basse, ni vol de PM ; un meme changement ne s'ecrit qu'une fois"
+    assert [(e["id"], e["source"], e["delay"], e["stack"]) for e in trouves[910][-1]["moves"]] == \
+        [(128, 911, 1, 3), (288, 911, 1, 3)], "le delai du relais vaut pour ce qu'il change, pas pour ce qu'il deplace"
+    assert [(e["id"], e["value"]) for e in trouves[912]] == [(406, 911)], "seul un sort qui change quelque chose se dissipe"
+    assert trouves[tenu["spellId"]] == []
 
 
 def test_paire_rangee_ailleurs() -> None:
@@ -190,5 +221,6 @@ if __name__ == "__main__":
     test_relecture_des_textes()
     test_effets_reels_et_sous_sorts()
     test_deplacements()
+    test_reglages()
     test_paire_rangee_ailleurs()
     print("import_jeu : tout passe")

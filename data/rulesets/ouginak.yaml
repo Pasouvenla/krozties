@@ -51,6 +51,8 @@ resources:
       # les sorts du tour, pas seulement a la Battue.
       - kind: characteristic
         amount: 150
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       « Augmente la Puissance du lanceur et des allies en zone. » La moitie du
       lanceur est inconditionnelle : le sort la donne en frappant, sans rien
@@ -187,6 +189,8 @@ resources:
         note: |
           Le poison, qui tombe au debut du tour de la cible. Deux tours de
           duree, donc deux tics.
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Cumul 2 : deux Vertèbres font deux poisons qui tombent chacun, la ligne du
       poison se répétant une fois par cran ; un seul lancer par cible, à relancer
@@ -238,6 +242,7 @@ resources:
         # Effet 1171, « % Dommages finaux » : ils s'additionnent à ceux des
         # Dofus et de l'équipement.
         finaux: true
+    grants_mp: 2
     note: |
       Le sous-sort « Bestialité Ouginak » (13746), lancé au troisième cran de
       Rage : état 517 et +20 % de dommages finaux, pour le tour de son
@@ -311,6 +316,8 @@ spells:
     ap_cost: { base: 4 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Occasionne des dommages Feu et retire des PM.
       
@@ -345,6 +352,8 @@ spells:
     casts_per_turn: 3
     casts_per_target: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Vole de la vie dans l'élément Feu.
       Vole des PM avant d'appliquer les effets si la cible est la Proie.
@@ -386,6 +395,8 @@ spells:
     casts_per_turn: 3
     casts_per_target: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Occasionne des dommages Terre aux ennemis et réduit les dommages subis par le lanceur.
       
@@ -421,6 +432,8 @@ spells:
     casts_per_turn: 4
     casts_per_target: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Vole de la vie dans l'élément Terre.
       Retire de la Fuite si la cible est la Proie.
@@ -503,6 +516,8 @@ spells:
     casts_per_turn: 3
     casts_per_target: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Occasionne des dommages Eau.
       Les dommages du sort sont augmentés après chaque lancer si la cible est la Proie.
@@ -590,6 +605,8 @@ spells:
     casts_per_turn: 3
     casts_per_target: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Érode la cible et occasionne des dommages Air.
       
@@ -624,6 +641,8 @@ spells:
     casts_per_turn: 4
     casts_per_target: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Occasionne des dommages Air.
       Les dommages du sort sont augmentés après chaque lancer si la cible est la Proie.
@@ -654,6 +673,8 @@ spells:
     cooldown_turns: 2
     requires: { kind: caster_has, resource: rage }
     crit: { base_rate: 0, can_crit: false }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 0 } }
     note: |
       Soigne l'allié ciblé.
       Nécessite et diminue la Rage.
@@ -804,6 +825,8 @@ spells:
     ap_cost: { base: 3 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Augmente l'Esquive PM du lanceur et des alliés, retire de l'Esquive PM et occasionne des dommages Feu aux ennemis en zone.
       
@@ -902,6 +925,8 @@ spells:
     cooldown_turns: 2
     requires: { kind: caster_has, resource: rage }
     crit: { base_rate: 0, can_crit: false }
+    aim_while:
+      - { state: 517, aim: { fixed_min_range: 0, fixed_max_range: 0 } }
     note: |
       Soigne le lanceur et l'allié ciblé et échange de position avec ce dernier.
       Nécessite et diminue la Rage.
@@ -951,6 +976,8 @@ spells:
     ap_cost: { base: 5 }
     casts_per_turn: 1
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Occasionne des dommages Terre.
       Augmente les dommages du sort pour chaque ennemi au contact du lanceur avant d'appliquer les effets si la cible est la Proie.
@@ -981,6 +1008,8 @@ spells:
     ap_cost: { base: 4 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Téléporte le lanceur symétriquement par rapport à la cible et occasionne des dommages Terre aux ennemis.
       
@@ -1016,6 +1045,8 @@ spells:
     casts_per_turn: 3
     casts_per_target: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Occasionne des dommages Feu aux ennemis et repousse la cible.
       Rapproche le lanceur vers la cible avant d'appliquer les effets si c'est la Proie.
@@ -1094,6 +1125,8 @@ spells:
     ap_cost: { base: 3 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Échange de position avec la cible et occasionne des dommages Eau aux ennemis.
       
@@ -1166,6 +1199,8 @@ spells:
     ap_cost: { base: 3 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Augmente les résistances en mêlée du lanceur et des alliés et occasionne des dommages Terre aux ennemis en zone.
       Les dommages de zone ne sont pas dégressifs.
@@ -1218,6 +1253,8 @@ spells:
     ap_cost: { base: 4 }
     casts_per_turn: 2
     crit: { base_rate: unknown }
+    aim_while:
+      - { state: 517, aim: { fixed_max_range: 2 } }
     note: |
       Réduit les soins reçus par la cible et occasionne des dommages Air.
       

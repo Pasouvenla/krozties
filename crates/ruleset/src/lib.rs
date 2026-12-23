@@ -22,7 +22,7 @@ use std::fmt;
 use dofus_damage::Element;
 use serde::{Deserialize, Serialize};
 
-pub use deplacements::{CastAt, CounterIn, MaskDef, MoveDef, MoveKind};
+pub use deplacements::{Adjust, AdjustDef, AimDef, CastAt, CounterIn, MaskDef, MoveDef, MoveKind};
 
 // ---------------------------------------------------------------------------
 // Unknowns
@@ -222,6 +222,10 @@ pub struct ResourceDef {
     /// compte : un budget sous-estimé ferait tomber un sort qu'il fallait garder.
     #[serde(default)]
     pub grants_ap: Option<u8>,
+    /// Les PM que l'état donne ou retire tant qu'il est là. Un combat les suit, la
+    /// rotation non.
+    #[serde(default)]
+    pub grants_mp: Option<i8>,
     /// Des bonus qui dépendent de la valeur du compteur : `paliers[v - 1]`
     /// s'applique quand il vaut `v`. Ainsi s'écrivent les effets d'objet qui changent
     /// d'un tour à l'autre (la Surpryz : 100 % de critique au premier tour, 35 au
@@ -272,6 +276,10 @@ pub struct ResourceDef {
     /// (drapeau `preventsFight`).
     #[serde(default)]
     pub prevents_weapon: bool,
+    /// Ce compteur ne change que des places, des PM ou des visées : seul un combat le
+    /// suit. Voir [`Ruleset::pour_la_rotation`].
+    #[serde(default)]
+    pub fight_only: bool,
     #[serde(default)]
     pub note: Option<String>,
 }
@@ -1287,6 +1295,22 @@ pub struct ApBonus {
     pub once_per_spell_per_turn: bool,
 }
 
+/// Ce qu'un état du jeu change à la visée d'un sort, tant que le lanceur le porte ; ou
+/// tant qu'il ne le porte pas, avec `held: false`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AimWhile {
+    pub state: u32,
+    #[serde(default = "AimWhile::porte")]
+    pub held: bool,
+    pub aim: AimDef,
+}
+
+impl AimWhile {
+    fn porte() -> bool {
+        true
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SpellDef {
     pub id: String,
@@ -1326,6 +1350,10 @@ pub struct SpellDef {
     /// sight needed, and so on. What a player has to respect to cast at all.
     #[serde(default)]
     pub cast: Option<crate::snapshot::CastRules>,
+    /// Ce que des états du lanceur changent à sa visée. Un combat le suit, la rotation
+    /// non.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aim_while: Vec<AimWhile>,
     #[serde(default)]
     pub lines: Vec<LineDef>,
     #[serde(default)]
@@ -1753,6 +1781,39 @@ impl Ruleset {
             }
         }
         allege
+    }
+
+    /// Retire les compteurs que seul un combat suit, ce qui les lit ou les change, et
+    /// les façons de lancer qui ne servaient qu'à eux.
+    pub fn pour_la_rotation(&mut self) {
+        let mut retires = Vec::new();
+        self.resources.retain(|r| {
+            if r.fight_only {
+                retires.push(r.id.clone());
+            }
+            !r.fight_only
+        });
+        if retires.is_empty() {
+            return;
+        }
+        let retire = |id: &str| retires.iter().any(|r| r == id);
+        let oublier = |lu: &mut Option<String>| *lu = lu.take().filter(|id| !retire(id));
+        let garde = |e: &Effect| !matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } if retire(resource));
+        for s in &mut self.spells {
+            s.effects.retain(garde);
+            s.extra_casts = s.extra_casts.take().filter(|x| !retire(&x.resource));
+            oublier(&mut s.blocked_by);
+            oublier(&mut s.blocked_at_max);
+            for m in &mut s.modes {
+                m.effects.retain(garde);
+                oublier(&mut m.blocked_by);
+                oublier(&mut m.blocked_at_max);
+            }
+            s.modes.retain(|m| !m.effects.is_empty());
+            if s.modes.is_empty() {
+                s.mode_name = None;
+            }
+        }
     }
 
     pub fn load(path: impl AsRef<std::path::Path>) -> Result<Ruleset, LoadError> {

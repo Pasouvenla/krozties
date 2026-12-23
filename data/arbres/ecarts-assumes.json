@@ -790,12 +790,10 @@
     },
     "steamer/maree": {
       "effets": [
-        120,
-        290,
         1045
       ],
-      "donne": "PA rendus, lancers par tour, relance fixée",
-      "raison": "À trier."
+      "donne": "relance fixée",
+      "raison": "Elle bloque le sort une fois ses trois lancers du tour faits, deux sur soi et un sur une cible : les règles le bornent déjà ainsi."
     },
     "steamer/ressac": {
       "effets": [

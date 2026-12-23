@@ -48,3 +48,28 @@ fn ce_qui_attend_un_geste_de_l_adversaire_compte_aussi() {
         assert!(c.missing.is_empty(), "{nom} : {:?}", c.missing);
     }
 }
+
+/// Hors combat, Marée n'a plus qu'une façon de partir, et rien ne lit un compteur que
+/// seul un combat suit.
+#[test]
+fn la_rotation_ignore_ce_que_seul_un_combat_suit() {
+    let dossier = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/rulesets");
+    let mut classes = 0;
+    for f in std::fs::read_dir(dossier).unwrap() {
+        let mut rs = Ruleset::load(f.unwrap().path()).unwrap_or_else(|e| panic!("{e}"));
+        rs.pour_la_rotation();
+        assert_eq!(rs.problems(), Vec::<String>::new(), "{}", rs.class);
+        assert!(rs.resources.iter().all(|r| !r.fight_only));
+        classes += 1;
+    }
+    assert_eq!(classes, 20);
+    let mut rs = Ruleset::load(format!("{dossier}/steamer.yaml")).unwrap_or_else(|e| panic!("{e}"));
+    let maree = |rs: &Ruleset| rs.spells.iter().find(|s| s.id == "maree").unwrap().alternatives();
+    let noms: Vec<String> = maree(&rs).into_iter().map(|s| s.name.fr).collect();
+    assert_eq!(noms, ["Marée (sur une cible)", "Marée (sur soi)"]);
+    rs.pour_la_rotation();
+    let seule = maree(&rs);
+    assert_eq!(seule.len(), 1);
+    assert_eq!((seule[0].name.fr.as_str(), seule[0].effects.len()), ("Marée", 1));
+    assert!(seule[0].extra_casts.is_none() && seule[0].blocked_by.is_none());
+}

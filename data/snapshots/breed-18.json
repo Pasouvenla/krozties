@@ -500,6 +500,19 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 950,
+          "target": "A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 516,
+          "duration": -1
+        }
       ]
     },
     {
@@ -847,6 +860,61 @@
               },
               "dice_num": 63,
               "dice_side": 0
+            },
+            {
+              "id": 1160,
+              "target": "C,*E496",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                }
+              ]
             }
           ]
         },
@@ -869,6 +937,61 @@
               },
               "dice_num": 63,
               "dice_side": 0
+            },
+            {
+              "id": 1160,
+              "target": "C,*e496",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                }
+              ]
             }
           ]
         },
@@ -1147,6 +1270,151 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 1
+            }
+          ]
+        },
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                },
+                {
+                  "id": 1160,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 950,
+                      "target": "C",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 517,
+                      "duration": 2
+                    }
+                  ]
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 0
+            }
+          ]
         }
       ]
     },
@@ -2843,6 +3111,151 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 1
+            }
+          ]
+        },
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                },
+                {
+                  "id": 1160,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 950,
+                      "target": "C",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 517,
+                      "duration": 2
+                    }
+                  ]
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 0
+            }
+          ]
         }
       ]
     },
@@ -4996,6 +5409,64 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "A,E516",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3515,
+              "duration": 1
+            }
+          ]
+        },
+        {
+          "id": 1160,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 128,
+              "target": "C,*E3515",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 13759,
+              "dice_num": 1
+            },
+            {
+              "id": 951,
+              "target": "C,*E3515",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3515,
+              "duration": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -6451,6 +6922,105 @@
           },
           "dice_num": 2,
           "dice_side": 0
+        },
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C,e515,e517",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": -1
+            },
+            {
+              "id": 950,
+              "target": "C,e515,e517",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": -1
+            },
+            {
+              "id": 950,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": -1
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": 0
+            },
+            {
+              "id": 1160,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 517,
+                  "duration": 2
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": 0
+            }
+          ]
         }
       ]
     },
@@ -7627,6 +8197,151 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 1
+            }
+          ]
+        },
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                },
+                {
+                  "id": 1160,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 950,
+                      "target": "C",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 517,
+                      "duration": 2
+                    }
+                  ]
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -8689,6 +9404,63 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "C,*e517",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": -1
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -9234,6 +10006,63 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": -1
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": 0
+            }
+          ]
         }
       ]
     },
@@ -10164,6 +10993,31 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 128,
+              "target": "a,A",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 23987,
+              "dice_num": 2
+            }
+          ]
+        }
       ]
     },
     {
@@ -10837,6 +11691,19 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 950,
+          "target": "A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 516,
+          "duration": -1
+        }
       ]
     },
     {
@@ -11426,6 +12293,151 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 1
+            }
+          ]
+        },
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                },
+                {
+                  "id": 1160,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 950,
+                      "target": "C",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 517,
+                      "duration": 2
+                    }
+                  ]
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 0
+            }
+          ]
         }
       ]
     },
@@ -12260,6 +13272,61 @@
               },
               "dice_num": 0,
               "dice_side": 0
+            },
+            {
+              "id": 1160,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                }
+              ]
             }
           ]
         }
@@ -12494,6 +13561,151 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 1
+            }
+          ]
+        },
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                },
+                {
+                  "id": 1160,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 950,
+                      "target": "C",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 517,
+                      "duration": 2
+                    }
+                  ]
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 0
+            }
+          ]
         }
       ]
     },
@@ -13190,6 +14402,105 @@
           },
           "dice_num": 0,
           "dice_side": 0
+        },
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C,e515,e517",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": -1
+            },
+            {
+              "id": 950,
+              "target": "C,e515,e517",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": -1
+            },
+            {
+              "id": 950,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": -1
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": 0
+            },
+            {
+              "id": 1160,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 517,
+                  "duration": 2
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": 0
+            }
+          ]
         }
       ]
     },
@@ -14040,6 +15351,63 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": -1
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -14701,6 +16069,28 @@
       ],
       "moves": [
         {
+          "id": 1160,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 1
+            }
+          ]
+        },
+        {
           "id": 8,
           "target": "a,A",
           "zone": {
@@ -14710,6 +16100,127 @@
           },
           "dice_num": 0,
           "dice_side": 0
+        },
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                },
+                {
+                  "id": 1160,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 950,
+                      "target": "C",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 517,
+                      "duration": 2
+                    }
+                  ]
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 0
+            }
+          ]
         }
       ]
     },
@@ -15848,6 +17359,107 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C,e515,e517",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": -1
+            },
+            {
+              "id": 950,
+              "target": "C,e515,e517",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": -1
+            },
+            {
+              "id": 950,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": -1
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": 0
+            },
+            {
+              "id": 1160,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 517,
+                  "duration": 2
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -16366,6 +17978,151 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 1
+            }
+          ]
+        },
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 792,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,e515,e517",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": -1
+                },
+                {
+                  "id": 950,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": -1
+                },
+                {
+                  "id": 951,
+                  "target": "C,E513",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 513,
+                  "duration": 0
+                },
+                {
+                  "id": 1160,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "moves": [
+                    {
+                      "id": 950,
+                      "target": "C",
+                      "zone": {
+                        "shape": "P",
+                        "size": 1,
+                        "size2": 0
+                      },
+                      "value": 517,
+                      "duration": 2
+                    }
+                  ]
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 514,
+                  "duration": 0
+                },
+                {
+                  "id": 951,
+                  "target": "C,E514",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 515,
+                  "duration": 0
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,*E3549",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 3549,
+              "duration": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -16524,6 +18281,107 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C,e515,e517",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": -1
+            },
+            {
+              "id": 950,
+              "target": "C,e515,e517",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": -1
+            },
+            {
+              "id": 950,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": -1
+            },
+            {
+              "id": 951,
+              "target": "C,E513",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": 0
+            },
+            {
+              "id": 1160,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 517,
+                  "duration": 2
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C,E514",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": 0
+            }
+          ]
         }
       ]
     },
@@ -16812,6 +18670,74 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 1160,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 1160,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 950,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "value": 517,
+                  "duration": 2
+                }
+              ]
+            },
+            {
+              "id": 951,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 513,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 514,
+              "duration": 0
+            },
+            {
+              "id": 951,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 515,
+              "duration": 0
+            }
+          ]
         }
       ]
     },

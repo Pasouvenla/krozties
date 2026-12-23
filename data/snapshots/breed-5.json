@@ -8947,6 +8947,18 @@
               "duration": 1
             }
           ]
+        },
+        {
+          "id": 128,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "duration": 1,
+          "source": 13260,
+          "dice_num": 2
         }
       ]
     },
@@ -11406,6 +11418,54 @@
           },
           "moves": [
             {
+              "id": 128,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 30962,
+              "stack": 3,
+              "dice_num": 1
+            }
+          ]
+        },
+        {
+          "id": 1160,
+          "target": "A,E251",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 128,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "duration": 1,
+              "source": 30962,
+              "stack": 3,
+              "dice_num": 1
+            }
+          ]
+        },
+        {
+          "id": 1160,
+          "target": "a,E244",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
               "id": 951,
               "target": "a",
               "zone": {
@@ -11481,6 +11541,54 @@
               },
               "value": 6140,
               "duration": 1
+            },
+            {
+              "id": 1160,
+              "target": "a,E244,e6140",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 128,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "duration": 1,
+                  "source": 30962,
+                  "stack": 3,
+                  "dice_num": 1
+                }
+              ]
+            },
+            {
+              "id": 1160,
+              "target": "A,E251,e6140",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "moves": [
+                {
+                  "id": 128,
+                  "target": "C",
+                  "zone": {
+                    "shape": "P",
+                    "size": 1,
+                    "size2": 0
+                  },
+                  "duration": 1,
+                  "source": 30962,
+                  "stack": 3,
+                  "dice_num": 1
+                }
+              ]
             },
             {
               "id": 1160,
