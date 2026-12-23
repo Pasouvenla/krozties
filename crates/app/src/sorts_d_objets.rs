@@ -315,6 +315,11 @@ fn icones() -> &'static BTreeMap<String, u32> {
 pub fn icone(resolu: &Resolved, id_du_sort: &str) -> Option<u32> {
     let sort: u32 = id_du_sort.strip_prefix(PREFIXE)?.parse().ok()?;
     let (objet, _, _) = resolu.sorts_d_objets.iter().find(|(_, _, s)| s.spell == sort)?;
+    icone_de_l_objet(*objet)
+}
+
+/// L'icône d'un objet, par son identifiant.
+pub fn icone_de_l_objet(objet: u32) -> Option<u32> {
     icones().get(&objet.to_string()).copied()
 }
 

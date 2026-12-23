@@ -619,6 +619,26 @@ struct Vie {
 }
 
 impl Vie {
+    /// Chaque réglage à sa valeur saisie, à défaut à celle que la classe déclare, à
+    /// défaut à celle du jeu : pleine vie, 10 % d'érosion.
+    fn du_combat(ruleset: &Ruleset, build: &Build, scenario: &Scenario) -> Vie {
+        let reglage = |nom: &str, faute: u8| -> u8 {
+            scenario
+                .etats_declares
+                .iter()
+                .find(|(n, _)| n == nom)
+                .map(|(_, v)| *v)
+                .or_else(|| ruleset.resource(nom).map(|r| r.default))
+                .unwrap_or(faute)
+        };
+        Vie {
+            max: build.profile.life,
+            base: dofus_damage::vie_de_base(build.profile.level),
+            restante: reglage("vie_restante", 100).min(100),
+            erosion: reglage("erosion", 10).min(100),
+        }
+    }
+
     /// La valeur brute d'une ligne, arrondie à l'inférieur.
     fn degats(&self, p: &dofus_ruleset::PercentOfLife) -> i32 {
         let max = i64::from(self.max.max(0));
@@ -653,6 +673,8 @@ enum Eff {
         jusqu_a: bool,
         /// Seulement sur un coup critique : voir `Effect::Gain::on_critical`.
         si_critique: bool,
+        /// Seulement quand une poussée du lancer bute.
+        si_bute: bool,
     },
     Consume {
         resource: usize,
@@ -976,6 +998,10 @@ trait Montants {
     fn poussees<'a>(&'a self, sort: &'a Spell) -> &'a [Poussee];
     /// Une poussée de ce lancer vient de buter.
     fn poussee(&self, _sort: &Spell, _degats: Damage) {}
+    /// Une poussée de ce lancer bute-t-elle ? `ici` : sur ce nœud.
+    fn bute(&self, ici: bool) -> bool {
+        ici
+    }
     /// Un compteur que ce lancer ne fait pas monter.
     fn ferme(&self, _moteur: &Engine, _compteur: usize) -> bool {
         false
@@ -1196,23 +1222,7 @@ impl Engine {
         // déclarés, et retombe sur eux forme par forme. Construit une seule
         // fois : rien ne bouge pendant la résolution.
         let cibles = Cibles::depuis(&scenario);
-        // Chaque réglage à sa valeur saisie, à défaut à celle que la classe
-        // déclare, à défaut à celle du jeu : pleine vie, 10 % d'érosion.
-        let reglage = |nom: &str, faute: u8| -> u8 {
-            scenario
-                .etats_declares
-                .iter()
-                .find(|(n, _)| n == nom)
-                .map(|(_, v)| *v)
-                .or_else(|| ruleset.resource(nom).map(|r| r.default))
-                .unwrap_or(faute)
-        };
-        let vie = Vie {
-            max: build.profile.life,
-            base: dofus_damage::vie_de_base(build.profile.level),
-            restante: reglage("vie_restante", 100).min(100),
-            erosion: reglage("erosion", 10).min(100),
-        };
+        let vie = Vie::du_combat(ruleset, &build, &scenario);
         // Un modificateur d'état tel que le moteur le lit. Une fermeture, et non
         // une boucle en place : les paliers d'un compteur (voir
         // `ResourceDef::paliers`) se compilent de la même façon.
@@ -1464,9 +1474,10 @@ impl Engine {
                 }
                 // Un état qui interdit de lancer ferme tout sort dont la
                 // condition ne l'exige pas : le Pandawa qui porte ne fait que
-                // jeter.
+                // jeter. Un état peut aussi ne fermer que l'arme.
                 for (r, def) in ruleset.resources.iter().enumerate() {
-                    if !def.prevents_spell_cast
+                    let ferme = def.prevents_spell_cast || (alt.arme && def.prevents_weapon);
+                    if !ferme
                         || alt
                             .cast_criterion
                             .as_ref()
@@ -2767,8 +2778,12 @@ impl Engine {
                     requires,
                     jusqu_a,
                     si_critique,
+                    si_bute,
                 } => {
-                    if montants.ferme(self, *resource) || montants.sans_gain(k) {
+                    if montants.ferme(self, *resource)
+                        || montants.sans_gain(k)
+                        || (*si_bute && !montants.bute(pousse))
+                    {
                         continue;
                     }
                     // Un gain de coup critique ne part que d'un lancer qui
@@ -3038,30 +3053,14 @@ impl Engine {
             }
         }
 
-        // Les états que les dommages de poussée de CE lancer consomment :
-        // la Flibuste du Steamer, la Noa du Forgelance. Après les effets,
-        // comme les marques, pour la même raison d'ordre.
+        // Après les effets, comme les marques, pour la même raison d'ordre.
         if pousse {
-            for (ti, trigger) in self.state_triggers.iter().enumerate() {
-                if trigger.kind != TriggerKind::Poussee
-                    || next.res[trigger.state] == 0
-                    || !condition_met(&trigger.requires, &next.res)
-                {
-                    continue;
-                }
-                if trigger.once_per_turn && next.state_proc & (1 << ti) != 0 {
-                    continue;
-                }
-                let du_proc = montants.detente(self, trigger, &next.res, odd);
-                cast_damage += du_proc;
-                next.state_proc |= 1 << ti;
-                next.res[trigger.state] =
-                    next.res[trigger.state].saturating_sub(trigger.spends);
+            cast_damage += self.repondre_a_la_poussee(montants, &mut next, odd, |trigger, du_proc| {
                 if recording {
                     notes.push(trigger.label.clone());
                     procs.push((trigger.source.clone(), du_proc));
                 }
-            }
+            });
         }
 
         Lancer {
@@ -3070,6 +3069,36 @@ impl Engine {
             notes,
             procs,
         }
+    }
+
+    /// Les états que des dommages de poussée consomment, la Flibuste du Steamer ou la
+    /// Noa du Forgelance. `dire` reçoit chaque détente qui part.
+    #[inline(always)]
+    fn repondre_a_la_poussee<M: Montants>(
+        &self,
+        montants: &M,
+        next: &mut Node,
+        odd: bool,
+        mut dire: impl FnMut(&StateTrigger, Damage),
+    ) -> Damage {
+        let mut degats = Damage::ZERO;
+        for (ti, trigger) in self.state_triggers.iter().enumerate() {
+            if trigger.kind != TriggerKind::Poussee
+                || next.res[trigger.state] == 0
+                || !condition_met(&trigger.requires, &next.res)
+            {
+                continue;
+            }
+            if trigger.once_per_turn && next.state_proc & (1 << ti) != 0 {
+                continue;
+            }
+            let du_proc = montants.detente(self, trigger, &next.res, odd);
+            degats += du_proc;
+            next.state_proc |= 1 << ti;
+            next.res[trigger.state] = next.res[trigger.state].saturating_sub(trigger.spends);
+            dire(trigger, du_proc);
+        }
+        degats
     }
 
     // -- across turns -------------------------------------------------------
@@ -4634,6 +4663,26 @@ fn compute_lines(
     total
 }
 
+/// Ce que les compteurs ajoutent aux dégâts de base d'une ligne. Un palier « tant que
+/// l'état est là » compte une fois, quel que soit le nombre de crans.
+fn bonus_de_base(line: &Line, res: &[u8; MAX_RESOURCES]) -> i32 {
+    let par_cran = line.per_resource.iter().map(|(r, a)| a * i32::from(res[*r])).sum::<i32>();
+    let gardes = line
+        .per_resource_gated
+        .iter()
+        .map(|(r, garde, a)| if res[*garde] > 0 { a * i32::from(res[*r]) } else { 0 })
+        .sum::<i32>();
+    let paliers = line
+        .steps
+        .iter()
+        .map(|(r, paliers)| {
+            (0..usize::from(res[*r])).map(|i| paliers[i.min(paliers.len().saturating_sub(1))]).sum::<i32>()
+        })
+        .sum::<i32>();
+    let presents = line.while_resource.iter().map(|(r, a)| if res[*r] > 0 { *a } else { 0 }).sum::<i32>();
+    par_cran + gardes + paliers + presents
+}
+
 /// Ce qu'une ligne inflige à une cible, sous les états `etats` et au taux
 /// `crit_rate` qu'ils donnent, une issue de tirage comptée pour sa chance ;
 /// `None` pour une ligne sans fourchette.
@@ -4651,37 +4700,7 @@ fn une_cible_de_la_ligne(
     let une = if let Some(valeur) = line.brut {
         raw_line(valeur, line.element, &etats.resistance)
     } else {
-        let bonus: i32 = line
-            .per_resource
-            .iter()
-            .map(|(r, a)| a * i32::from(res[*r]))
-            .sum::<i32>()
-            + line
-                .per_resource_gated
-                .iter()
-                .map(|(r, garde, a)| {
-                    if res[*garde] > 0 {
-                        a * i32::from(res[*r])
-                    } else {
-                        0
-                    }
-                })
-                .sum::<i32>()
-            + line
-                .steps
-                .iter()
-                .map(|(r, paliers)| {
-                    (0..usize::from(res[*r]))
-                        .map(|i| paliers[i.min(paliers.len().saturating_sub(1))])
-                        .sum::<i32>()
-                })
-                .sum::<i32>()
-            + line
-                .while_resource
-                .iter()
-                .map(|(r, a)| if res[*r] > 0 { *a } else { 0 })
-                .sum::<i32>()
-            + etats.flat_base;
+        let bonus = bonus_de_base(line, res) + etats.flat_base;
 
         let shift = |range: Option<(i32, i32)>| range.map(|(lo, hi)| (lo + bonus, hi + bonus));
         // Un sort qui ne peut pas critiquer n'a pas de fourchette critique : son
@@ -5489,6 +5508,7 @@ fn compile_effect(
             requires,
             up_to_zone,
             on_critical,
+            on_push_damage,
             // Multiplié dans `compile_spell`, qui seul connaît les cibles.
             per_target_cap: _,
             in_aura: _,
@@ -5505,6 +5525,7 @@ fn compile_effect(
             requires: requires.as_ref().map(|c| compile_condition(c, res_index)),
             jusqu_a: *up_to_zone,
             si_critique: *on_critical,
+            si_bute: *on_push_damage,
         },
         Effect::Consume {
             resource,
@@ -6706,31 +6727,7 @@ impl Engine {
                 ));
                 continue;
             }
-            let echelonne: i32 = line
-                .per_resource
-                .iter()
-                .map(|(r, a)| a * i32::from(res[*r]))
-                .sum::<i32>()
-                + line
-                    .steps
-                    .iter()
-                    .map(|(r, paliers)| {
-                        (0..usize::from(res[*r]))
-                            .map(|i| paliers[i.min(paliers.len().saturating_sub(1))])
-                            .sum::<i32>()
-                    })
-                    .sum::<i32>();
-            // Un palier « tant que l'etat est la » ne se cumule pas :
-            // present ou absent, une seule fois, quel que soit le
-            // nombre de crans.
-            let bonus: i32 = echelonne
-                + line
-                    .while_resource
-                    .iter()
-                    .filter(|(r, _)| res[*r] > 0)
-                    .map(|(_, a)| *a)
-                    .sum::<i32>()
-                + etats.flat_base;
+            let bonus = bonus_de_base(line, res) + etats.flat_base;
             let transmis = line.invocation.map(|f| profil_transmis(&etats.profile, f));
             let profil = transmis.as_ref().unwrap_or(&etats.profile);
             let propre = dommages_propres(line, profil);
@@ -6747,7 +6744,8 @@ impl Engine {
                 (a * repetitions, b * repetitions)
             });
             // Une ligne sans critique vaut, sur un coup critique, son jet normal.
-            let critique = if line.sans_critique { line.normal } else { line.critical };
+            let sans_critique = line.sans_critique || line.crit == Some(CritRate::NEVER);
+            let critique = if sans_critique { line.normal } else { line.critical };
             let critique = match critique {
                 Some((lo, hi)) if peut_crit => {
                     let l = SpellLine {
@@ -6759,7 +6757,7 @@ impl Engine {
                         &l,
                         profil,
                         mult,
-                        !line.sans_critique,
+                        !sans_critique,
                         &etats.resistance,
                     );
                     Some((a * repetitions, b * repetitions))

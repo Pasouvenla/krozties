@@ -224,6 +224,8 @@ resources:
     # Forme Bestiale (517) : Pelage Protecteur, Ferocite et Nouvelle Lune
     # l'exigent absente, Apaisement et Affection s'en contentent sans Rage.
     game_states: [517]
+    # Drapeau preventsFight de l'etat.
+    prevents_weapon: true
     scope: caster
     max: 1
     default: 0
