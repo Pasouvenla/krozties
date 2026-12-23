@@ -36,6 +36,7 @@ const CLASSES: &[(&str, u32)] = &[
     ("huppermage", 17),
     ("ouginak", 18),
     ("forgelance", 20),
+    ("bellaphone", 21),
 ];
 
 fn racine() -> &'static str {

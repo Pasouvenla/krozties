@@ -28,6 +28,7 @@ const CLASSES: &[(&str, u32)] = &[
     ("huppermage", 17),
     ("ouginak", 18),
     ("forgelance", 20),
+    ("bellaphone", 21),
 ];
 
 /// The ranges one spell of the snapshot holds, whatever the kind: plain damage

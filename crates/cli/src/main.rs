@@ -275,7 +275,7 @@ fn print_effets(classe: Option<&str>, tout: bool) -> Result<(), String> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let result = match args.get(1).map(String::as_str) {
-        // `gaps` sans argument donne le tableau des dix-neuf classes, avec un
+        // `gaps` sans argument donne le tableau de toutes les classes, avec un
         // nom de classe il détaille ce qui manque à chacun de ses sorts.
         Some("gaps") => print_gaps(args.get(2).map(String::as_str)),
         Some("beta") if args.len() > 2 => {

@@ -144,6 +144,7 @@ const CLASSES: &[(&str, u32)] = &[
     ("huppermage", 17),
     ("ouginak", 18),
     ("forgelance", 20),
+    ("bellaphone", 21),
 ];
 
 /// Les buffs portent leur valeur critique quand la donnée en donne une autre,
@@ -152,7 +153,7 @@ const CLASSES: &[(&str, u32)] = &[
 /// retirée (421) et Dommages Poussée (414). Ainsi le Kraps (28 à 30, 34 en
 /// critique), le Yams (3 à 18 %, 21 %), les Tirs Puissants du Crâ (15 %, 17 %),
 /// la Griffe Joueuse (31 à 35, 42), la Puissance du Iop (300, 350 en critique).
-/// Le contrôle lit la donnée des dix-neuf classes : un buff ajouté plus tard ne
+/// Le contrôle lit la donnée de toutes les classes : un buff ajouté plus tard ne
 /// perdra pas ses valeurs en silence.
 #[test]
 fn les_buffs_critiques_portent_leur_valeur_critique() {

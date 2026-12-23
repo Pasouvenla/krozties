@@ -277,7 +277,7 @@ try {
     quand: texte('#detailZone p.aide'),
   };
 
-  // Chaque fiche de sort se compose, pour les dix-neuf classes, avec et
+  // Chaque fiche de sort se compose, pour toutes les classes, avec et
   // sans build : une constante disparue y laisserait une erreur sur toute fiche
   // à effet critique. On y vérifie aussi qu'aucune ligne ne commence par une
   // minuscule.

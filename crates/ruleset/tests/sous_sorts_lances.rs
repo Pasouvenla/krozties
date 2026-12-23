@@ -11,7 +11,7 @@
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-/// Les dix-neuf classes, pas seulement les complètes : ce test ne demande pas
+/// Toutes les classes, pas seulement les complètes : ce test ne demande pas
 /// qu'un sort compte ce que son sous-sort inflige, seulement qu'il le dise.
 const TOUTES: &[(&str, u32)] = &[
     ("feca", 1),
@@ -33,6 +33,7 @@ const TOUTES: &[(&str, u32)] = &[
     ("huppermage", 17),
     ("ouginak", 18),
     ("forgelance", 20),
+    ("bellaphone", 21),
 ];
 
 /// Les effets qui lancent un autre sort.

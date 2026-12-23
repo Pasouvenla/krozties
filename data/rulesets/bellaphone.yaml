@@ -310,6 +310,49 @@ resources:
     note: |
       Combien de vos Piliers de la Terre touchent encore chaque ennemi au début de votre tour suivant : chacun lui inflige en Terre la vie qui lui reste.
 
+  # Ce que devient la Bellaura pour le tour, et que lisent les conditions de
+  # lancement. Seul un combat les suit : les sorts qui les posent n'ont aucun effet
+  # dans la rotation, qui ne les lance pas.
+  - id: bellaura_etendue
+    scope: caster
+    fight_only: true
+    max: 1
+    default: 0
+    monotone: none
+    game_states: [7291]
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      L'Extension du Territoire couvre tout le terrain ce tour : les sorts qui changent la taille de la Bellaura ne partent plus.
+
+  - id: bellaura_donnee
+    scope: caster
+    fight_only: true
+    max: 1
+    default: 0
+    monotone: none
+    game_states: [7277, 7434]
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Concorde ou Discorde a donné la Bellaura à un ennemi ce tour : ni l'une, ni l'autre, ni Ovation, ni le Poing du Dragon ne partent plus.
+
+  - id: bellaura_desactivee
+    scope: caster
+    fight_only: true
+    max: 1
+    default: 0
+    monotone: none
+    game_states: [7300]
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Ouroboros a désactivé la Bellaura ce tour : les sorts qui en dépendent ne partent plus.
+
+states_outside_model:
+  # États que lisent des conditions de lancement et qu'aucun compteur ne
+  # représente : le moteur les tient pour ABSENTS.
+  - state: 7
+    name: "Pesanteur"
+    note: "Aucun sort du Bellaphone ne la pose sur lui."
+
 # La Bellaura : un cercle de taille 2 autour du lanceur, 1 ou 3 pour le tour après
 # les sorts qui la changent. Concorde et Discorde la donnent à leur cible.
 aura:
@@ -664,7 +707,10 @@ spells:
       Rapproche le lanceur vers la cible et lui transfère la Bellaura.
 
       La Bellaura retourne vers le lanceur au tour suivant ou si la cible meurt.
-    effects: []
+    effects:
+      - effect: gain
+        resource: bellaura_donnee
+        at_cap: refresh
   - id: expiration
     dofusdb_id: 33234
     name: { fr: "Expiration", en: "Exhalation" }
@@ -882,7 +928,10 @@ spells:
       Éloigne le lanceur de la cible et lui transfère la Bellaura.
 
       La Bellaura retourne vers le lanceur au tour suivant ou si la cible meurt.
-    effects: []
+    effects:
+      - effect: gain
+        resource: bellaura_donnee
+        at_cap: refresh
   - id: ovation
     dofusdb_id: 33238
     name: { fr: "Ovation", en: "Ovation" }
@@ -1175,7 +1224,10 @@ spells:
       Étend la Bellaura sur tout le terrain.
 
       La Bellaura reprend sa taille initiale au tour suivant.
-    effects: []
+    effects:
+      - effect: gain
+        resource: bellaura_etendue
+        at_cap: refresh
   - id: ouroboros
     dofusdb_id: 33241
     name: { fr: "Ouroboros", en: "Ouroboros" }
@@ -1190,7 +1242,10 @@ spells:
       Applique également un seuil de vie sur le lanceur :
       • Lorsque ce seuil est atteint, les effets du sort sont retirés pour augmenter la Vitalité du lanceur.
       • La moitié de ce bonus se dissipe plus tôt.
-    effects: []
+    effects:
+      - effect: gain
+        resource: bellaura_desactivee
+        at_cap: refresh
 
   # Les sorts ultimes des lignées, rangés par le jeu dans la paire 743. La
   # donnée ne dit pas lequel va avec quelle lignée : les couleurs des dragons le

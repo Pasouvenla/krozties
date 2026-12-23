@@ -480,7 +480,7 @@ fn une_boucle_qui_renonce_s_arrete_au_plafond() {
 }
 
 /// Howard et Karp trouvent la même moyenne, au point près, partout où Karp
-/// répond : cinq sorts à dégâts par classe, les dix-neuf classes, sans les
+/// répond : cinq sorts à dégâts par classe, toutes les classes, sans les
 /// mécaniques coûteuses. Cette égalité donne à Howard le droit de chercher seul
 /// au-delà des bornes de Karp. Chaque boucle de Howard doit aussi valoir, tour
 /// par tour, la moyenne qu'elle annonce.
@@ -506,6 +506,7 @@ fn howard_trouve_la_meme_moyenne_que_karp() {
         ("huppermage", 17),
         ("ouginak", 18),
         ("forgelance", 20),
+        ("bellaphone", 21),
     ];
     let mut comparees = 0;
     for (classe, breed) in CLASSES {

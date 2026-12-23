@@ -26,9 +26,11 @@ const COMPLETES: &[(&str, u32)] = &[
     ("ouginak", 18),
     ("roublard", 13),
     ("osamodas", 2),
+    ("huppermage", 17),
     ("feca", 1),
     ("steamer", 15),
     ("forgelance", 20),
+    ("bellaphone", 21),
     ("sram", 4),
     ("sadida", 10),
     ("sacrieur", 11),
@@ -50,11 +52,12 @@ fn regles(classe: &str, breed: u32) -> Ruleset {
     rs
 }
 
-fn dofusbook(breed: u32) -> serde_json::Value {
+/// Le relevé DofusBook de la classe. Seule la Bellaphone n'en a pas.
+fn dofusbook(breed: u32) -> Option<serde_json::Value> {
     let r = racine();
-    let brut = std::fs::read_to_string(format!("{r}/data/snapshots/dofusbook-{breed}.json"))
-        .unwrap();
-    serde_json::from_str(&brut).unwrap()
+    let brut = std::fs::read_to_string(format!("{r}/data/snapshots/dofusbook-{breed}.json"));
+    assert_eq!(brut.is_err(), breed == 21, "le relevé de la classe {breed}");
+    Some(serde_json::from_str(&brut.ok()?).unwrap())
 }
 
 /// Les codes que DofusBook met devant une fourchette de dégâts ou de vol de vie :
@@ -98,7 +101,7 @@ fn aucun_sort_offensif_n_est_compte_a_zero() {
 
 fn verifier_aucun_zero(classe: &str, breed: u32) {
     let rs = regles(classe, breed);
-    let db = dofusbook(breed);
+    let Some(db) = dofusbook(breed) else { return };
     let vide: Vec<serde_json::Value> = Vec::new();
     let mut muets = Vec::new();
     for sort in db["sorts"].as_array().unwrap_or(&vide) {
@@ -229,7 +232,7 @@ fn les_sorts_absents_du_fichier_ne_frappent_pas() {
 
 fn verifier_absents(classe: &str, breed: u32) {
     let rs = regles(classe, breed);
-    let db = dofusbook(breed);
+    let Some(db) = dofusbook(breed) else { return };
     let vide: Vec<serde_json::Value> = Vec::new();
     let ecrits: BTreeSet<u32> = rs.spells.iter().filter_map(|s| s.dofusdb_id).collect();
     // Les sorts de la classe, tels que l'instantané les rattache à elle.
