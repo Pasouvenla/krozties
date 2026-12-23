@@ -132,6 +132,21 @@ def test_effets_reels_et_sous_sorts() -> None:
     assert len(texte.splitlines()) == 7, "une ligne par sort et par sous-sort"
 
 
+def test_duree_des_effets_declenches() -> None:
+    def declenche(action, a, declencheur, tours):
+        e = effet(action, a, 0)
+        e.update(triggers=declencheur, effectTriggerDuration=tours)
+        return e
+
+    effets = [declenche(1163, 110, "D", 2), declenche(1163, 115, "I", 2), declenche(1163, 104, "D", 0)]
+    for lus in (m.effets_reels(effets), m.autres_effets(effets, 4)):
+        assert [(e["dice_num"], e["duration"], e.get("trigger_duration")) for e in lus] == \
+            [(110, 0, 2), (115, 0, None), (104, 0, None)], "la duree d'un effet declenche, et elle seule"
+    piege = {"spellId": 902, "grade": 1, "effects": {"Array": [declenche(1163, 110, "D", 2)]}}
+    brut = {"effects": {"Array": [effet(400, 902, 1)]}}
+    assert [e.get("trigger_duration") for e in m.detail_des_poses(FauxJeu([piege]), brut)[1]] == [2]
+
+
 def test_deplacements() -> None:
     def avec(e, **champs):
         e.update(champs)
@@ -224,6 +239,7 @@ if __name__ == "__main__":
     test_lecture_des_niveaux()
     test_relecture_des_textes()
     test_effets_reels_et_sous_sorts()
+    test_duree_des_effets_declenches()
     test_deplacements()
     test_reglages()
     test_paire_rangee_ailleurs()

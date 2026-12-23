@@ -608,7 +608,7 @@ mod tests {
         let p = points_de(&charger(9), "Tir Perçant");
         assert_eq!(p.len(), 1, "{p:#?}");
         assert_eq!(p[0].genre, Genre::Effet);
-        assert_eq!(p[0].texte, "Augmente de 15 % les dommages subis par la cible");
+        assert_eq!(p[0].texte, "Augmente de 15 % les dommages subis par la cible, pendant 2 tours");
         assert_eq!(p[0].reference, "sort 32471, effet 1163");
     }
 

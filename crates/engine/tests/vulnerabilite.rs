@@ -1,13 +1,8 @@
-//! Une vulnérabilité qui ne sert que dans le tour où on la pose.
+//! Les vulnérabilités (« Dommages subis x N % ») que les sorts posent sur leur
+//! cible : elles amplifient ce qui les suit, le temps que dit le jeu.
 //!
-//! Quatre sorts posent « Dommages subis x N % » sur leur cible : le Fer Rouge du
-//! Forgelance, la Décimation du Sacrieur, le Coupe-gorge du Sram et le Volcan du
-//! Huppermage. Elle tient de la pose jusqu'au début du prochain tour du
-//! lanceur : le lanceur seul n'en profite que dans le même tour d'actions.
-//!
-//! `turns: 1` ne dit pas cela : les durées se décomptent en fin de tour, et un
-//! état posé au tour N avec `turns: 1` vit encore tout le tour N+1. C'est
-//! `turns: 0` qui veut dire « ce tour-ci ».
+//! Le Coupe-gorge dure un tour (`turns: 0`), le Fer Rouge deux (`turns: 1`), la
+//! Décimation trois (`turns: 2`) ; le Gibier reste sur sa Proie.
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
 use dofus_engine::*;
@@ -110,4 +105,49 @@ fn elle_ne_survit_pas_au_tour() {
         "le premier lancer de chaque tour doit valoir autant : si le second monte, \
          c'est que la vulnerabilite a survecu a la nuit ({premiers:?})"
     );
+}
+
+/// Posée au tour 1, chaque vulnérabilité multiplie le même coup jusqu'au tour où
+/// elle s'éteint, et plus après.
+#[test]
+fn chacune_tient_le_temps_que_dit_le_jeu() {
+    // Classe, sort qui pose, sort témoin, facteur, dernier tour où elle tient.
+    let cas = [
+        (("sram", 4), "coupe_gorge", "sournoiserie", 1.10, 1),
+        (("sram", 4), "marque_mortuaire", "sournoiserie", 1.02, 2),
+        (("iop", 8), "massacre", "pression", 1.15, 2),
+        (("sacrieur", 11), "decimation", "assaut", 1.03, 3),
+        (("pandawa", 12), "brassage", "eviction", 1.10, 2),
+        (("forgelance", 20), "fer_rouge", "fente", 1.07, 2),
+        (("ouginak", 18), "gibier", "molosse", 1.07, 5),
+    ];
+    for ((nom, breed), pose, temoin, facteur, dernier) in cas {
+        let rs = classe(nom, breed);
+        let moteur = moteur(&rs, &[pose, temoin], 5);
+        let coup = |premier: &[&str], tour: usize| {
+            let mut tours = vec![vec![temoin.to_string()]; 5];
+            tours[0] = premier.iter().map(|s| s.to_string()).collect();
+            let s = moteur.replay(&tours).unwrap_or_else(|e| panic!("{pose} : {e}"));
+            s.turns[tour].casts.last().unwrap().damage.as_f64()
+        };
+        for tour in 0..5 {
+            let (avec, sans) = (coup(&[pose, temoin], tour), coup(&[temoin], tour));
+            let attendu = sans * if tour < dernier { facteur } else { 1.0 };
+            // Chaque borne s'arrondit à l'entier inférieur.
+            assert!((avec - attendu).abs() < 1.0, "{pose}, tour {} : {avec}, attendu {attendu}", tour + 1);
+        }
+    }
+}
+
+/// Le Brassage n'augmente les dommages subis que lancé Sobre.
+#[test]
+fn le_brassage_saoul_n_augmente_rien() {
+    let rs = classe("pandawa", 12);
+    let moteur = moteur(&rs, &["picole", "brassage", "eviction"], 1);
+    let coup = |sorts: &[&str]| {
+        let tour = sorts.iter().map(|s| s.to_string()).collect();
+        moteur.replay(&[tour]).unwrap_or_else(|e| panic!("{e}")).turns[0].casts.last().unwrap().damage.0
+    };
+    assert_eq!(coup(&["picole", "brassage", "eviction"]), coup(&["picole", "eviction"]));
+    assert!(coup(&["brassage", "eviction"]) > coup(&["eviction"]));
 }

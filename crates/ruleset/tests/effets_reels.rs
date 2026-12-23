@@ -1,7 +1,7 @@
 //! Ce que le jeu applique vraiment, confronté aux règles.
 //!
 //! `data/arbres` porte l'arbre réel de chaque sort : ses effets et ceux des
-//! sous-sorts qu'il lance, sans infobulle ni animation. Deux contrôles :
+//! sous-sorts qu'il lance, sans infobulle ni animation. Quatre contrôles :
 //!
 //! 1. Tout ce qu'un sort donne au lanceur et qui change ses dégâts ou ses PA
 //!    (Puissance, dommages, dommages finaux, dégâts de base d'un sort, critique,
@@ -11,13 +11,19 @@
 //!    dans les vrais effets du sort, ou y est assumée.
 //! 3. Toute fourchette écrite à la main sur un état existe parmi les effets
 //!    réels de la classe : un chiffre copié d'une infobulle n'en est pas un.
+//! 4. Une vulnérabilité posée sur un ennemi (« dommages subis ») dure ce que dit
+//!    le jeu, et celles que les règles ne comptent pas sont assumées.
 //!
 //! La liste des écarts assumés ne peut que maigrir : un écart nouveau la fait
 //! échouer, et une entrée qui n'est plus un écart aussi.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use dofus_ruleset::{arbre::Arbre, snapshot::Snapshot, Ruleset};
+use dofus_ruleset::{
+    arbre::{sous_sort_lance, Arbre},
+    snapshot::{PlacedEffect, Snapshot},
+    Ruleset,
+};
 use serde_json::Value;
 
 const CLASSES: &[(&str, u32)] = &[
@@ -375,4 +381,86 @@ fn chaque_fourchette_d_etat_ecrite_existe_dans_le_jeu() {
         "fourchettes d'état absentes des effets réels du jeu, ni assumées : {nouvelles:?}\n\
          assumées mais retrouvées, à retirer : {perimees:?}"
     );
+}
+
+/// Les vulnérabilités qu'un sort pose sur un ennemi, pièges et glyphes compris :
+/// `(pourcentage, tours)`, 63 tours valant sans limite.
+fn vulnerabilites(arbre: &Arbre, sort: u32) -> BTreeSet<(i64, i64)> {
+    let mut pile: Vec<&PlacedEffect> =
+        arbre.spells.iter().filter(|s| s.id == sort).flat_map(|s| &s.real_effects).collect();
+    let (mut vus, mut out) = (BTreeSet::new(), BTreeSet::new());
+    while let Some(e) = pile.pop() {
+        let valeur = i64::from(e.dice_num.unwrap_or(0));
+        let ennemis = e.target.as_deref().unwrap_or("").split(',').any(|j| j.trim() == "A");
+        if e.id == 1163 && valeur > 100 && ennemis {
+            out.insert((valeur, i64::from(e.trigger_duration.unwrap_or(0))));
+        }
+        let pose = matches!(e.id, 400 | 401 | 402 | 1091 | 1165)
+            .then(|| (valeur as u32, e.dice_side.map_or(1, |g| g.max(1)) as u8));
+        let Some(cle) = sous_sort_lance(e).or(pose).filter(|c| vus.insert(*c)) else { continue };
+        pile.extend(arbre.subspells.iter().filter(|s| (s.id, s.grade) == cle).flat_map(|s| &s.real_effects));
+    }
+    out
+}
+
+/// Les compteurs que ce sort donne, son piège compris.
+fn gagnes_par(sort: &Value) -> impl Iterator<Item = &str> {
+    effets_du_sort(sort)
+        .into_iter()
+        .chain(sort["trap_effects"].as_array().into_iter().flatten())
+        .filter_map(|e| e["resource"].as_str())
+}
+
+/// La Combinaison Élémentaire de l'Huppermage mène à l'Éruption depuis tous ses
+/// sorts : un compteur que donne un autre sort de la classe suffit, au même
+/// pourcentage et de la même durée.
+#[test]
+fn chaque_vulnerabilite_dure_ce_que_dit_le_jeu() {
+    let classes = classes();
+    let assumees: BTreeMap<String, BTreeSet<i64>> = ecarts_assumes()["vulnerabilites"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.clone(), v["pourcentages"].as_array().unwrap().iter().filter_map(Value::as_i64).collect()))
+        .collect();
+    let mut absentes: BTreeMap<String, BTreeSet<i64>> = BTreeMap::new();
+    let mut fautes = Vec::new();
+    let mut controlees = BTreeSet::new();
+    for c in &classes {
+        let sorts = c.regles["spells"].as_array().unwrap();
+        let donnes: BTreeSet<&str> = sorts.iter().flat_map(gagnes_par).collect();
+        // Les compteurs de cible qui multiplient ses dommages : nom, pourcentage,
+        // tours après celui de la pose (`None`, sans fin).
+        let comptees: Vec<(&str, i64, Option<i64>)> = c.regles["resources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["scope"] == "target" && donnes.contains(r["id"].as_str().unwrap()))
+            .flat_map(|r| r["modifies_damage"].as_array().into_iter().flatten().map(move |m| (r, m)))
+            .filter(|(_, m)| m["kind"] == "final_multiplier")
+            .filter_map(|(r, m)| Some((r["id"].as_str()?, m["percent"].as_i64()?, r["duration"]["turns"].as_i64())))
+            .collect();
+        for sort in sorts {
+            let Some(id) = sort["dofusdb_id"].as_u64() else { continue };
+            let gagnes: BTreeSet<&str> = gagnes_par(sort).collect();
+            for (pourcentage, tours) in vulnerabilites(&c.arbre, id as u32) {
+                let attendu = (tours < 63).then_some(tours - 1);
+                let siennes: Vec<_> =
+                    comptees.iter().filter(|(r, p, _)| *p == pourcentage && gagnes.contains(r)).collect();
+                for (r, _, duree) in &siennes {
+                    controlees.insert(format!("{}/{r}", c.nom));
+                    if *duree != attendu {
+                        fautes.push(format!("{}/{r} : turns {duree:?}, le jeu dit {attendu:?}", c.nom));
+                    }
+                }
+                if siennes.is_empty() && !comptees.iter().any(|(_, p, d)| (*p, *d) == (pourcentage, attendu)) {
+                    let cle = format!("{}/{}", c.nom, sort["id"].as_str().unwrap());
+                    absentes.entry(cle).or_default().insert(pourcentage);
+                }
+            }
+        }
+    }
+    assert!(controlees.len() >= 12, "seulement {} vulnérabilités contrôlées : {controlees:?}", controlees.len());
+    assert!(fautes.is_empty(), "{}", fautes.join("\n"));
+    assert_eq!(absentes, assumees, "vulnérabilités du jeu que les règles ne comptent pas, contre celles assumées");
 }

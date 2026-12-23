@@ -202,9 +202,7 @@ resources:
     note: |
       « Augmente les dommages subis par les ennemis en zone » : +15 %. Le Bond ne
       frappe pas lui-même : il téléporte le lanceur et pose ce malus, pour le tour
-      du lancer seulement. La donnée porte une durée de 0 sur l'effet 1163,
-      « jusqu'au début du prochain tour du lanceur », comme les vulnérabilités du
-      Fer Rouge ou du Volcan.
+      du lancer seulement (un tour dans la donnée).
 
   - id: massacre
     scope: target
@@ -214,15 +212,15 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    # Deux tours dans la donnée : celui du lancer et le suivant.
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       - kind: final_multiplier
         percent: 115
     note: |
       « Augmente et renvoie une partie des dommages subis par l'ennemi ciblé » :
-      effet 1163 à 115, donc +15 %, pour le tour du lancer seulement (durée 0,
-      comme le Bond). Le renvoi aux ennemis en zone (effet 1223, 30 %) n'est pas
-      modélisé.
+      effet 1163 à 115, donc +15 %, ce tour et le suivant. Le renvoi aux ennemis
+      en zone (effet 1223, 30 %) n'est pas modélisé.
 
 states_outside_model:
   # Etats que lisent des conditions de lancement et qu'aucun compteur ne
@@ -355,7 +353,7 @@ spells:
       Augmente et renvoie une partie des dommages subis par l'ennemi ciblé aux ennemis en zone autour de lui.
     assumptions:
       - "Effet 792 : lance aussi « Massacre », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
-      - "Augmente de 15 % les dommages que la cible subit (effet 1163, paramètre 115)."
+      - "Augmente de 15 % les dommages que la cible subit pendant deux tours (effet 1163, paramètre 115)."
       - "Le renvoi d'une partie de ces dommages aux ennemis en zone (effet 1223, 30 %) n'est pas compté : ce solveur ne résout qu'une cible."
     lines: []
     effects:

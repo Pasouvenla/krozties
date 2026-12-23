@@ -107,10 +107,8 @@ resources:
     max: 2
     default: 0
     monotone: increasing
-    # Zéro tour veut dire « le tour de la pose, et lui seul » : la vulnérabilité
-    # tient jusqu'au début du prochain tour du lanceur, qui n'en profite que dans
-    # le même tour d'actions.
-    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    # Trois tours dans la donnée : celui de la pose et les deux suivants.
+    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1163, « Dommages subis x103 % » : un multiplicateur, donc tout a
       # la fin du pipeline.
@@ -118,8 +116,8 @@ resources:
         percent: 103
     note: |
       La vulnérabilité que Décimation pose sur sa cible, cumul 2 (`maxStack`) :
-      tout ce qui tombe ensuite sur elle dans le même tour est multiplié par 1,03
-      par cran.
+      tout ce qui tombe ensuite sur elle, ce tour et les deux suivants, est
+      multiplié par 1,03 par cran.
 
   - id: vie_restante
     scope: caster
@@ -323,7 +321,7 @@ spells:
       Occasionne des dommages Terre et augmente les dommages subis par les cibles en zone.
       N'affecte pas le lanceur.
     assumptions:
-      - "Effet 1163, « Dommages subis x103 % » sur la cible : elle tient de la pose jusqu'au début du prochain tour du lanceur, et un solveur solo n'en profite que sur les lancers qui suivent celui-ci dans le même tour."
+      - "Effet 1163, « Dommages subis x103 % » sur la cible, trois tours : les lancers qui suivent celui-ci en profitent, ce tour et les deux suivants."
     lines:
       - element: earth
         critical: unknown
