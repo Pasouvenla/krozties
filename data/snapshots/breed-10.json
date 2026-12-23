@@ -16266,6 +16266,30 @@
           "placed_critical_lines": [],
           "placed_effect_ids": []
         }
+      ],
+      "moves": [
+        {
+          "id": 792,
+          "target": "C",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "moves": [
+            {
+              "id": 950,
+              "target": "C",
+              "zone": {
+                "shape": "P",
+                "size": 1,
+                "size2": 0
+              },
+              "value": 6,
+              "duration": 1
+            }
+          ]
+        }
       ]
     },
     {

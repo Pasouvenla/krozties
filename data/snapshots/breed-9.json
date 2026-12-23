@@ -21059,6 +21059,19 @@
           "placed_trigger_zone": null,
           "placed_effects": []
         }
+      ],
+      "moves": [
+        {
+          "id": 950,
+          "target": "a,A",
+          "zone": {
+            "shape": "X",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 7,
+          "duration": 1
+        }
       ]
     },
     {

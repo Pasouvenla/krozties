@@ -14537,6 +14537,19 @@
             }
           ]
         }
+      ],
+      "moves": [
+        {
+          "id": 950,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 7,
+          "duration": 1
+        }
       ]
     },
     {
@@ -17078,6 +17091,19 @@
           "placed_effect_ids": [],
           "placed_trigger_zone": null,
           "placed_effects": []
+        }
+      ],
+      "moves": [
+        {
+          "id": 950,
+          "target": "a,e583",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "value": 7,
+          "duration": 1
         }
       ]
     },
