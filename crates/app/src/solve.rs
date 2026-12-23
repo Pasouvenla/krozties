@@ -2669,7 +2669,8 @@ fn zones_sans_plafond(
 pub fn classes_json() -> Result<String, String> {
     let mut classes = Vec::new();
     for (id, _, label) in CLASSES {
-        let ruleset = load_ruleset(*id)?;
+        let mut ruleset = load_ruleset(*id)?;
+        ruleset.pour_la_rotation();
         let snapshot = snapshot_for(*id)?;
         let variants: BTreeMap<u32, Option<u32>> = snapshot
             .spells
@@ -3064,8 +3065,8 @@ pub fn classes_json() -> Result<String, String> {
                 .map(|l| serde_json::json!({ "id": l.id, "nom": l.name.fr, "effet": l.summary.fr }))
                 .collect::<Vec<_>>(),
             // Les mécaniques coûteuses de cette classe, comptées d'office : la
-            // page n'en tire que la case du calcul exhaustif. Vide pour quinze
-            // classes sur dix-neuf.
+            // page n'en tire que la case du calcul exhaustif. Vide pour la
+            // plupart des classes.
             "couteuses": ruleset
                 .costly
                 .iter()
@@ -5116,8 +5117,8 @@ mod tests {
     }
 
     /// Le découpage en lots ne perd aucune table de dégâts : pour l'Iop et le Sram,
-    /// les tables en lots sont exactement celles d'un moteur par sort (les
-    /// dix-neuf classes prendraient une minute hors release).
+    /// les tables en lots sont exactement celles d'un moteur par sort (toutes
+    /// les classes prendraient une minute hors release).
     #[test]
     fn le_decoupage_en_lots_ne_perd_aucune_table() {
         for classe in [8u32, 4] {
@@ -5139,12 +5140,13 @@ mod tests {
     #[test]
     fn l_orientation_lit_les_vrais_elements_de_degats() {
         let catalogue: serde_json::Value = serde_json::from_str(&classes_json().unwrap()).unwrap();
-        let sram = catalogue["classes"].as_array().unwrap().iter().find(|c| c["id"] == 4).unwrap();
-        let o = |id: &str| {
-            sram["spells"].as_array().unwrap().iter().find(|s| s["id"] == id).unwrap_or_else(|| panic!("{id}"))
+        let classe = |id: u32| catalogue["classes"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap();
+        let de = |classe: &serde_json::Value, id: &str| {
+            classe["spells"].as_array().unwrap().iter().find(|s| s["id"] == id).unwrap_or_else(|| panic!("{id}"))
                 ["orientation"]
                 .clone()
         };
+        let o = |id: &str| de(classe(4), id);
         assert_eq!(o("piege_sournois")["elements"], serde_json::json!(["Fire"]));
         assert_eq!(o("piege_scelerat")["elements"], serde_json::json!(["Water"]));
         assert_eq!(o("calamite")["elements"], serde_json::json!(["Water"]));
@@ -5154,6 +5156,7 @@ mod tests {
         assert_eq!(o("concentration_de_chakra")["meilleur"], true);
         assert_eq!(o("peur")["agit"], false, "Peur ne fait rien dans le modèle");
         assert_eq!(o("pillage")["agit"], true);
+        assert_eq!(de(classe(21), "ouroboros")["agit"], false, "ce qu'un combat suit seul");
     }
 
     /// Les quatre sorts communs sont au deck de chaque classe, par paires de

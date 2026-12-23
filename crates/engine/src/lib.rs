@@ -6891,7 +6891,7 @@ impl Engine {
     /// Le multiplicateur est celui qu'`Engine::new` donne aux détentes : les
     /// modificateurs des tours impairs, et le contexte d'un lancer à la
     /// position habituelle du joueur, un état n'ayant pas de portée à lui. Un
-    /// test vérifie, sur les dix-neuf classes, que le montant que la rotation
+    /// test vérifie, sur toutes les classes, que le montant que la rotation
     /// compte à chaque coup tombe au milieu de la fourchette affichée.
     pub fn state_damage_table(&self, spell_id: &str) -> Vec<StateDamageRow> {
         let etats = self.hors_du_lancer(true);
@@ -7160,7 +7160,7 @@ mod coups_d_etat {
 
     /// Sans critique, le montant qu'une détente vaut dans la rotation tombe au
     /// milieu de la fourchette que la table donne, à un point près d'arrondi,
-    /// pour chaque sort des dix-neuf classes qui pose un état qui frappe. Le
+    /// pour chaque sort de toutes les classes qui pose un état qui frappe. Le
     /// build porte des dommages aux sorts, à distance et un multiplicateur :
     /// un chemin qui en oublierait un s'écarterait de plusieurs points.
     #[test]

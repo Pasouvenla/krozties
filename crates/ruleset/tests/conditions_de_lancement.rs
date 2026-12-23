@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use dofus_ruleset::{snapshot::Snapshot, Critere, Ruleset, Scope, SpellDef};
 
-const CLASSES: [(&str, u32); 19] = [
+const CLASSES: [(&str, u32); 20] = [
     ("feca", 1),
     ("osamodas", 2),
     ("enutrof", 3),
@@ -31,6 +31,7 @@ const CLASSES: [(&str, u32); 19] = [
     ("huppermage", 17),
     ("ouginak", 18),
     ("forgelance", 20),
+    ("bellaphone", 21),
 ];
 
 fn racine() -> String {
@@ -99,7 +100,7 @@ fn de_la_donnee(breed: u32) -> Vec<(u32, String, Critere)> {
     out
 }
 
-/// Les 132 sorts qui portent une condition dans la donnée : chacun de ceux que
+/// Les 159 sorts qui portent une condition dans la donnée : chacun de ceux que
 /// les rulesets modélisent la retrouve, lisible. La Téléportation et la Faille du
 /// Xélor, absentes de son ruleset, ne peuvent pas être proposées.
 #[test]
@@ -117,7 +118,7 @@ fn toutes_les_conditions_de_la_donnee_sont_importees() {
             }
         }
     }
-    assert_eq!(total, 132, "le decompte de la donnee a change");
+    assert_eq!(total, 159, "le decompte de la donnee a change");
     absents.sort();
     assert_eq!(absents, ["xelor : Faille", "xelor : Téléportation"]);
 }

@@ -19,6 +19,7 @@ const FINIES: &[(&str, u32)] = &[
     ("feca", 1),
     ("steamer", 15),
     ("forgelance", 20),
+    ("bellaphone", 21),
     ("sram", 4),
     ("sadida", 10),
     ("sacrieur", 11),
@@ -65,7 +66,7 @@ fn les_classes_annoncees_finies_le_sont() {
 /// Les classes que le pourcentage dit finies et que `classes_completes_verifiees.rs`
 /// refuse : un sort dont tous les dégâts passent par une pose au sol n'a aucune
 /// ligne dans l'instantané, et échappe au dénominateur. Les deux listes
-/// partitionnent les dix-neuf classes : une classe qui se termine fait tomber le
+/// partitionnent les vingt classes : une classe qui se termine fait tomber le
 /// test, et le maintenir revient à la déplacer.
 const COMPLETES_EN_APPARENCE: &[&str] = &[];
 
@@ -95,8 +96,8 @@ fn une_classe_en_chantier_en_est_vraiment_une() {
         "une classe est dans les deux listes a la fois"
     );
     assert_eq!(
-        combien, 19,
-        "les deux listes doivent couvrir les dix-neuf classes, comptees {combien}"
+        combien, 20,
+        "les deux listes doivent couvrir les vingt classes, comptees {combien}"
     );
     assert!(
         !EN_CHANTIER.is_empty(),

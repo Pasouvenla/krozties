@@ -551,7 +551,7 @@ mod tests {
         c.hors.iter().find(|h| h.raison == r.dire()).map(|h| h.sorts.clone()).unwrap_or_default()
     }
 
-    /// Chaque question des dix-neuf classes trouve sa règle : une nouvelle
+    /// Chaque question de chaque classe trouve sa règle : une nouvelle
     /// question sans règle ne disparaît pas de la page sans qu'on le décide.
     #[test]
     fn toute_question_trouve_sa_regle() {
