@@ -21201,6 +21201,42 @@
             }
           ]
         }
+      ],
+      "moves": [
+        {
+          "id": 400,
+          "target": "a,A",
+          "zone": {
+            "shape": "P",
+            "size": 1,
+            "size2": 0
+          },
+          "subspell": 32478,
+          "moves": [
+            {
+              "id": 2822,
+              "target": "A",
+              "zone": {
+                "shape": "X",
+                "size": 3,
+                "size2": 0
+              },
+              "dice_num": 16,
+              "dice_side": 18
+            },
+            {
+              "id": 6,
+              "target": "a,A",
+              "zone": {
+                "shape": "Q",
+                "size": 3,
+                "size2": 0
+              },
+              "dice_num": 3,
+              "dice_side": 0
+            }
+          ]
+        }
       ]
     },
     {

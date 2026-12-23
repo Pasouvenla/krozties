@@ -89,6 +89,13 @@ VISEE = (280, 281, 282, 288, 289, 294, 295, 297, 299, 314, 2905, 2906, 2914)
 # L'effet qui retire tout ce qu'un sort a pose ; `value` le nomme.
 DISSIPE = 406
 
+# L'effet qui pose un piege, et ce qu'un piege fait en plus de deplacer : ses degats,
+# le dernier au meilleur element, et ce qu'il s'ajoute de degats de base (`diceNum` le
+# nomme lui-meme).
+PIEGE = 400
+COUPS = (96, 97, 98, 99, 100, 2822)
+BASE_EN_PLUS = 293
+
 # Les sous-sorts dont ces changements durent autant qu'un etat que suit un compteur :
 # les regles les portent sur lui.
 TENUS_PAR_UN_ETAT = (13746, 23286, 23385, 24036)
@@ -280,18 +287,20 @@ def autres_effets(effets: list[dict], portee: int | None) -> list[dict]:
 
 
 def deplacements(jeu, niveau: dict, portee: int | None, etats: set[int], poseurs: set[int],
-                 vus: tuple = (), retard: int = 0) -> list[dict]:
+                 vus: tuple = (), retard: int = 0, piege: int | None = None) -> list[dict]:
     """Les deplacements qu'un sort impose sur le coup a son lanceur ou a un ennemi,
     dans l'ordre ou il les applique, ceux de ses sous-sorts ranges sous l'effet qui
     les lance, et les poses des `etats` que des deplacements lisent. S'y trouvent aussi
-    ce qu'il change des PM, de la Portee et de la visee, meme differe, et ce qu'il
-    retire de ce qu'un des `poseurs` a change. Un effet qu'un evenement declenche ou
-    reserve a une invocation n'y est pas."""
+    ce qu'il change des PM, de la Portee et de la visee, meme differe, ce qu'il
+    retire de ce qu'un des `poseurs` a change, et les pieges qu'il pose. Un effet qu'un
+    evenement declenche ou reserve a une invocation n'y est pas. `piege` : ces effets
+    sont les siens, et ses degats comptent, ceux d'une fin de tour a part."""
     out = []
     for e in tableau(niveau.get("effects")):
         masque = e.get("targetMask") or ""
         attend = retard + (e.get("delay") or 0)
-        if (infobulle(e) or (e.get("triggers") or "I") != "I"
+        poison = piege is not None and e["actionId"] in COUPS and e.get("triggers") == "TE"
+        if (infobulle(e) or ((e.get("triggers") or "I") != "I" and not poison)
                 or (attend and e["actionId"] not in PM_ET_PORTEE + VISEE + RELAIS)
                 or any(RESERVE.match(j) for j in masque.split(","))):
             continue
@@ -323,13 +332,23 @@ def deplacements(jeu, niveau: dict, portee: int | None, etats: set[int], poseurs
             effet["value"] = e["value"]
         elif e["actionId"] in ETATS and e.get("value") in etats:
             effet |= {"value": e["value"], "duration": e.get("duration")}
-        elif e["actionId"] in RELAIS:
+        elif piege is not None and e["actionId"] in COUPS:
+            effet |= {"dice_num": e.get("diceNum"), "dice_side": e.get("diceSide")}
+            if poison:
+                effet["turn_end"] = True
+        elif piege is not None and (e["actionId"], e.get("diceNum")) == (BASE_EN_PLUS, piege):
+            effet["value"] = e.get("value")
+        elif e["actionId"] in RELAIS or e["actionId"] == PIEGE:
             cle = (e.get("diceNum"), e.get("diceSide") or 1)
             sous_sort = jeu.par_grade.get(cle)
             if sous_sort is None or cle in vus:
                 continue
-            effet["moves"] = deplacements(jeu, sous_sort, portee, etats, poseurs, (*vus, cle), attend)
-            if not effet["moves"]:
+            pose = e["actionId"] == PIEGE
+            if pose:
+                effet["subspell"] = cle[0]
+            effet["moves"] = deplacements(jeu, sous_sort, portee, etats, poseurs, (*vus, cle), attend,
+                                          cle[0] if pose else piege)
+            if not effet["moves"] and not pose:
                 continue
         else:
             continue

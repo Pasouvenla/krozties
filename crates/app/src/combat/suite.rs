@@ -18,14 +18,16 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::Scope as Portee;
 use std::time::{Duration, Instant};
 
-use dofus_damage::Damage;
+use dofus_damage::{Damage, Element};
 use dofus_engine::combat::Moment;
 use dofus_engine::StateHash;
+use dofus_grid::deplacement::{direction, trajet, Arret};
+use dofus_grid::tir::ZonePosee;
 use dofus_ruleset::{Aim, AreaDef, Scope};
 
 use super::*;
 use crate::deplacement::entrave;
-use crate::grille::{a_plat, interdit};
+use crate::grille::interdit;
 
 /// Combien de débuts rester par nombre de PA, d'une passe à la suivante.
 const LARGEURS: [usize; 3] = [48, 192, 768];
@@ -48,6 +50,9 @@ const GESTES: usize = 30;
 
 /// Au-delà de cet éloignement, une zone se cherche sur tout le plateau.
 const ZONE_VASTE: i16 = 12;
+
+/// Combien de cases essayer pour poser un piège.
+const POSES: usize = 6;
 
 #[derive(Debug, Deserialize)]
 pub struct DemandeDeSuite {
@@ -108,7 +113,7 @@ fn empreinte(quoi: &impl Hash) -> u64 {
 /// Un geste d'une suite.
 #[derive(Clone, Copy, Debug)]
 enum Pas {
-    Marche { vers: Case, pas: usize },
+    Marche { vers: Case, pas: usize, degats: Damage },
     Lancer { sort: usize, case: Case, cout: u8, degats: Damage },
 }
 
@@ -130,13 +135,14 @@ struct Debut {
     faits: Damage,
     /// Le même, avec ce qui tombe d'ici au tour suivant.
     total: Damage,
+    /// Voir [`Recherche::offres`].
     offres: Arc<[Offre]>,
     /// Le total, avec ce que ses PA peuvent encore infliger dans cet état.
     promesse: Damage,
 }
 
-/// Ce qu'un sort inflige au mieux dans l'état du moment, combien de fois il peut partir,
-/// et ce qu'il coûte.
+/// Ce qu'un geste inflige au mieux dans l'état du moment, combien de fois il peut se
+/// jouer, et ce qu'il coûte.
 type Offre = (Damage, u8, u8);
 
 impl Debut {
@@ -167,6 +173,23 @@ struct Fiche {
     emmene: bool,
     /// Elles posent sur la case visée celui qu'il porte.
     pose: bool,
+    /// Il ne fait que poser un piège.
+    piege: Option<PiegeLu>,
+    /// Il ne part pas sur le centre d'un piège.
+    evite_les_pieges: bool,
+}
+
+/// Des cases autour d'une autre, par leur écart.
+type Autour = HashSet<(i16, i16), StateHash>;
+
+/// Un piège, tel que la recherche choisit où le poser.
+struct PiegeLu {
+    /// Où entrer pour qu'il parte.
+    declenche: Autour,
+    /// Qui chacun de ses coups frappe, et ce qu'il inflige au début de la recherche.
+    coups: Vec<(Autour, Damage)>,
+    /// Qui chacune de ses poussées éloigne, et de combien de cases.
+    poussees: Vec<(Autour, i32)>,
 }
 
 /// Une case d'où un sort part, et ce qu'il y atteint.
@@ -180,11 +203,19 @@ struct Visable {
     /// Les ennemis atteints, un bit chacun.
     touches: u64,
     butees: Vec<Butee>,
+    /// Où il fait entrer quelqu'un, quand un sort du deck pose des pièges.
+    entrees: Vec<(Qui, Case)>,
+    /// Il fait partir un piège.
+    declenche: bool,
 }
 
 /// Ce que chaque sort permet quand chacun se tient là, lu à la demande.
 struct Place {
     cle: u64,
+    /// La même, sans les pièges au sol, s'il y en a.
+    nue: Option<Arc<Place>>,
+    /// Où entrer pour en faire partir un.
+    piegees: HashSet<Case, StateHash>,
     /// Les cases d'où il part, une par résultat ; toutes, quand il déplace quelqu'un.
     visables: Vec<OnceLock<Vec<Visable>>>,
     /// Ses frappes différentes : l'empreinte de chacune, et le rang de sa case.
@@ -257,6 +288,12 @@ struct Recherche<'a, 'r> {
     trajets: HashMap<u64, Rc<Vec<Visable>>, StateHash>,
     /// Par où marcher entre deux lancers.
     marches: HashMap<u64, Rc<Vec<Vec<Case>>>, StateHash>,
+    /// Où poser chaque piège.
+    poses: HashMap<u64, Rc<Vec<Visable>>, StateHash>,
+    /// Où entrer autour de chaque piège du deck pour qu'il parte.
+    pieges: HashMap<u32, Autour, StateHash>,
+    /// Ce qu'inflige une poussée à qui un obstacle retire une case.
+    une_case: Damage,
     estimations: HashMap<u64, Damage, StateHash>,
 }
 
@@ -271,6 +308,53 @@ fn etendue(aire: Option<&AreaDef>) -> i16 {
         'F' => taille + 1,
         _ => taille,
     }
+}
+
+/// Les écarts que couvre une zone posée sur son centre.
+fn autour(zone: Option<&AreaDef>) -> Autour {
+    let Some(z) = zone else { return Autour::from_iter([(0, 0)]) };
+    let (r, centre) = (etendue(zone).min(ZONE_VASTE), Case::new(0, 0));
+    let posee = ZonePosee::poser(z.shape, u16::from(z.size.unwrap_or(0)), u16::from(z.size2), centre, centre);
+    let carre = (-r..=r).flat_map(|x| (-r..=r).map(move |y| (x, y)));
+    carre.filter(|&(x, y)| posee.as_ref().is_ok_and(|p| p.couvre(Case::new(x, y)))).collect()
+}
+
+/// Les étapes d'un sort, et celles des pièges qu'il pose.
+fn toutes_les_etapes(etapes: &[MoveDef]) -> Vec<&MoveDef> {
+    let mut out = Vec::new();
+    for e in a_plat(etapes) {
+        out.push(e);
+        if let MoveKind::Trap { moves, .. } = &e.kind {
+            out.extend(toutes_les_etapes(moves));
+        }
+    }
+    out
+}
+
+/// La zone et les étapes du piège d'un sort qui ne fait que le poser.
+fn seul_piege(def: &SpellDef) -> Option<(Option<&AreaDef>, &[MoveDef])> {
+    match &def.moves[..] {
+        [MoveDef { kind: MoveKind::Trap { moves, .. }, zone, .. }] if def.lines.is_empty() => {
+            Some((zone.as_ref(), moves))
+        }
+        _ => None,
+    }
+}
+
+/// `degats` : ce qu'inflige un coup de piège, de cet élément et de ces jets.
+fn piege_lu(def: &SpellDef, mut degats: impl FnMut(Option<Element>, (i32, i32)) -> Damage) -> Option<PiegeLu> {
+    let (zone, etapes) = seul_piege(def)?;
+    let (mut coups, mut poussees) = (Vec::new(), Vec::new());
+    for e in toutes_les_etapes(etapes) {
+        match e.kind {
+            MoveKind::Hit { element, low, high, .. } => {
+                coups.push((autour(e.zone.as_ref()), degats(element, (low, high))))
+            }
+            MoveKind::Push { cells, hurts: true, .. } => poussees.push((autour(e.zone.as_ref()), i32::from(cells))),
+            _ => {}
+        }
+    }
+    Some(PiegeLu { declenche: autour(zone), coups, poussees })
 }
 
 fn etendue_des_etapes(etapes: &[MoveDef]) -> i16 {
@@ -300,7 +384,8 @@ fn emmene_le_lanceur(e: &MoveDef) -> bool {
     }
 }
 
-fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32]) -> Fiche {
+/// `pieges` : un sort du deck en pose.
+fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32], pieges: bool) -> Fiche {
     let mut lignes: Vec<&LineDef> = def.lines.iter().collect();
     for e in &def.effects {
         if let Effect::Schedule { payload, .. } = e {
@@ -327,6 +412,7 @@ fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32]
         (e.mask.caster || e.mask.caster_in_zone)
             && matches!(e.kind, MoveKind::SetState { .. } | MoveKind::ClearState { .. })
     };
+    let bouge = !etapes.iter().all(|e| regle(e));
     Fiche {
         nom: def.name.fr.clone(),
         sur_soi: def.on_self,
@@ -342,12 +428,15 @@ fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32]
                 | Effect::Toggle { resource } => au_lanceur(resource),
                 _ => true,
             }),
-        bouge: !etapes.iter().all(|e| regle(e)),
-        a_jouer: etapes
-            .iter()
-            .any(|e| regle(e) || matches!(e.kind, MoveKind::Push { hurts: true, .. } | MoveKind::CasterBack { .. })),
+        bouge,
+        a_jouer: (pieges && bouge && seul_piege(def).is_none())
+            || etapes.iter().any(|e| {
+                regle(e) || matches!(e.kind, MoveKind::Push { hurts: true, .. } | MoveKind::CasterBack { .. })
+            }),
         emmene: etapes.iter().any(|e| emmene_le_lanceur(e)),
         pose: etapes.iter().any(|e| matches!(e.kind, MoveKind::Throw)),
+        piege: None,
+        evite_les_pieges: false,
     }
 }
 
@@ -380,8 +469,8 @@ fn les_plus_larges(eventails: &[Eventail]) -> Vec<usize> {
 impl<'a, 'r> Recherche<'a, 'r> {
     fn nouvelle(mut partie: Partie<'r>, places: &'a Places, demande: &DemandeDeSuite) -> Recherche<'a, 'r> {
         partie.combat.sans_fourchettes();
-        let sorts = partie.combat.sorts();
-        let etapes: Vec<&MoveDef> = sorts.iter().flat_map(|s| a_plat(&s.moves)).collect();
+        let sorts = partie.combat.sorts().to_vec();
+        let etapes: Vec<&MoveDef> = sorts.iter().flat_map(|s| toutes_les_etapes(&s.moves)).collect();
         let des_masques = etapes.iter().flat_map(|e| e.mask.caster_states.iter().chain(&e.mask.target_states));
         let mut etats_lus: Vec<u32> =
             sorts.iter().flat_map(|s| &s.aim_while).map(|a| a.state).chain(des_masques.map(|&(e, _)| e)).collect();
@@ -391,7 +480,33 @@ impl<'a, 'r> Recherche<'a, 'r> {
         }));
         etats_lus.sort_unstable();
         etats_lus.dedup();
-        let fiches = sorts.iter().map(|s| fiche(s, sorts, partie.regles, &etats_lus)).collect();
+        let pieges: HashMap<u32, Autour, StateHash> = etapes
+            .iter()
+            .filter_map(|e| match e.kind {
+                MoveKind::Trap { source, .. } => Some((source, autour(e.zone.as_ref()))),
+                _ => None,
+            })
+            .collect();
+        let mut fiches: Vec<Fiche> =
+            sorts.iter().map(|s| fiche(s, &sorts, partie.regles, &etats_lus, !pieges.is_empty())).collect();
+        for (f, s) in fiches.iter_mut().zip(&sorts) {
+            f.evite_les_pieges = partie.visee(s).1.needs_free_trap_cell;
+        }
+        // Un ennemi en vaut un autre : ils ont les mêmes résistances.
+        let present = (0..partie.combat.ennemis().len()).find(|&e| partie.scene.ennemi(e).is_some());
+        let mut une_case = Damage::ZERO;
+        if let Some(ennemi) = present.filter(|_| !pieges.is_empty()) {
+            let depart = partie.combat.moment();
+            let mut essai = |jouer: &mut dyn FnMut(&mut Combat) -> Result<Vec<Coup>, Refus>| -> Damage {
+                let coups = jouer(&mut partie.combat).unwrap_or_default();
+                partie.combat.revenir(&depart);
+                coups.iter().map(|c| c.degats).sum()
+            };
+            une_case = essai(&mut |c| c.pousser("", &[Butee { ennemi, cases: 1, rang: 0 }]));
+            for (f, s) in fiches.iter_mut().zip(&sorts) {
+                f.piege = piege_lu(s, |element, jets| essai(&mut |c| c.pieger("", element, jets, ennemi)));
+            }
+        }
         let ramene = etapes.iter().any(|e| matches!(e.kind, MoveKind::PreviousCell | MoveKind::TurnStartCell));
         Recherche {
             sol: partie.plateau.sol(),
@@ -405,6 +520,9 @@ impl<'a, 'r> Recherche<'a, 'r> {
             ramene,
             trajets: HashMap::default(),
             marches: HashMap::default(),
+            poses: HashMap::default(),
+            pieges,
+            une_case,
             estimations: HashMap::default(),
         }
     }
@@ -433,20 +551,58 @@ impl<'a, 'r> Recherche<'a, 'r> {
         if self.ramene {
             p.scene.hash(&mut h);
         }
-        let cle = h.finish();
+        let nue = self.commune(h.finish(), None);
+        let pieges = self.partie.scene.pieges();
+        if pieges.is_empty() {
+            return nue;
+        }
+        self.commune(empreinte(&(nue.cle, pieges)), Some(nue))
+    }
+
+    /// La place que tous les fils partagent sous cette clef.
+    fn commune(&mut self, cle: u64, nue: Option<Arc<Place>>) -> Arc<Place> {
+        if let Some(p) = self.vues.get(&cle) {
+            return Arc::clone(p);
+        }
+        let entree = |p: &Piege| {
+            let autour = self.pieges.get(&p.source).into_iter().flatten();
+            autour.map(|(x, y)| Case::new(p.centre.x + x, p.centre.y + y)).collect::<Vec<_>>()
+        };
         let sorts = self.fiches.len();
-        let commune = || {
-            let vierge = || {
-                Arc::new(Place { cle, visables: vec![OnceLock::new(); sorts], frappes: vec![OnceLock::new(); sorts] })
-            };
+        let vierge = || {
+            let piegees = nue.iter().flat_map(|_| self.partie.scene.pieges().iter().flat_map(entree)).collect();
+            let (visables, frappes) = (vec![OnceLock::new(); sorts], vec![OnceLock::new(); sorts]);
+            Arc::new(Place { cle, nue: nue.clone(), piegees, visables, frappes })
+        };
+        let place = {
             let mut places = self.places.lock().expect("aucun fil ne panique ici");
             Arc::clone(places.entry(cle).or_insert_with(vierge))
         };
-        Arc::clone(self.vues.entry(cle).or_insert_with(commune))
+        self.vues.insert(cle, Arc::clone(&place));
+        place
     }
 
+    /// Les pièges au sol n'y changent que les trajets qui passent par eux.
     fn visables<'p>(&mut self, i: usize, ici: &'p Place) -> &'p [Visable] {
-        ici.visables[i].get_or_init(|| self.viser(i))
+        match &ici.nue {
+            Some(nue) if !self.fiches[i].bouge => self.visables(i, nue),
+            Some(_) if self.fiches[i].evite_les_pieges => ici.visables[i].get_or_init(|| self.viser(i)),
+            Some(nue) => ici.visables[i].get_or_init(|| {
+                let mut vues = self.visables(i, nue).to_vec();
+                for v in &mut vues {
+                    if v.entrees.iter().any(|(_, c)| ici.piegees.contains(c)) {
+                        *v = self.visable(i, v.case, None);
+                    }
+                }
+                vues
+            }),
+            None => ici.visables[i].get_or_init(|| {
+                let pieges = std::mem::take(self.partie.scene.pieges_mut());
+                let vues = self.viser(i);
+                *self.partie.scene.pieges_mut() = pieges;
+                vues
+            }),
+        }
     }
 
     /// Une case où ce sort peut partir, `jete` étant celui qu'il jette.
@@ -463,9 +619,19 @@ impl<'a, 'r> Recherche<'a, 'r> {
         }
         let a = p.combat.atteinte(i, case);
         let ennemis = a.lignes.iter().flatten().map(|&(e, _)| e).chain(a.vise).chain(butees.iter().map(|b| b.ennemi));
-        let touches = ennemis.fold(0, |m, e| m | 1 << (e % 64));
-        let atteinte = empreinte(&(&a, &butees, &suites.reglages));
-        Visable { case, atteinte, vise: a.vise, pilote: a.pilote, touches, butees }
+        let touches = ennemis.chain(pieges_touchent(&suites)).fold(0, |m, e| m | 1 << (e % 64));
+        let atteinte = empreinte(&(&a, &butees, &suites.reglages, &suites.pieges));
+        let entrees = suites.deplacements.iter().filter(|_| !self.pieges.is_empty());
+        Visable {
+            case,
+            atteinte,
+            vise: a.vise,
+            pilote: a.pilote,
+            touches,
+            butees,
+            entrees: entrees.flat_map(|d| d.cases.iter().map(|&c| (d.qui, c))).collect(),
+            declenche: !suites.pieges.is_empty(),
+        }
     }
 
     fn viser(&mut self, i: usize) -> Vec<Visable> {
@@ -501,6 +667,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
         let (lanceur, corps) = (p.scene.lanceur(), p.corps());
         let part = |c: Case| {
             (c != lanceur || !f.soi_reserve)
+                && !(f.evite_les_pieges && p.scene.pieges().iter().any(|x| x.centre == c))
                 && interdit(regles, contraintes, &p.plateau, lanceur, c, &corps).is_none()
                 && match def.aim {
                     Some(Aim::EmptyCell) => !corps.contains(&c),
@@ -514,6 +681,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
         let ecart = |c: Case| corps.iter().map(|e| e.distance(c)).min().unwrap_or(0);
         let a_portee = |c: Case| {
             f.emmene
+                || f.piege.is_some()
                 || (f.pose && p.scene.porte().is_some())
                 || f.rayon > ZONE_VASTE
                 || corps.iter().any(|e| (e.x - c.x).abs() <= f.rayon && (e.y - c.y).abs() <= f.rayon)
@@ -529,6 +697,9 @@ impl<'a, 'r> Recherche<'a, 'r> {
     }
 
     fn frappes<'p>(&mut self, i: usize, ici: &'p Place) -> &'p [(u64, usize)] {
+        if let Some(nue) = ici.nue.as_ref().filter(|_| !self.fiches[i].bouge) {
+            return self.frappes(i, nue);
+        }
         ici.frappes[i].get_or_init(|| {
             let vues = self.visables(i, ici).iter().enumerate().filter(|(_, v)| v.touches != 0);
             let mut lues: Vec<(u64, usize)> =
@@ -561,6 +732,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
         if self.partie.bottes {
             let (_, suites) = self.partie.deplacer(&[poussee_au_contact(2)], self.partie.scene.lanceur());
             tout.extend(butees(&suites).iter().map(empreinte));
+            tout.extend(pieges_partis(&suites));
         }
         tout.sort_unstable();
         tout
@@ -611,6 +783,8 @@ impl<'a, 'r> Recherche<'a, 'r> {
         let (mut toutes, mut arrivees) = (Vec::new(), Vec::new());
         for v in self.visables(i, ici) {
             let (mut apres, _) = self.partie.deplacer(&self.partie.combat.sorts()[i].moves, v.case);
+            // Un piège posé en plus du reste ne distingue pas sa case.
+            apres.pieges_mut().retain(|p| retour.scene.pieges().contains(p));
             let sans_effet = v.touches == 0 && empreinte(&apres) == scene;
             if sans_effet && !self.fiches[i].sert_a_vide {
                 continue;
@@ -663,8 +837,14 @@ impl<'a, 'r> Recherche<'a, 'r> {
         chemins.insert(0, Vec::new());
         let mut eventails = Vec::new();
         for chemin in &chemins {
-            self.partie.marcher(chemin);
-            eventails.push(self.eventail(ensuite));
+            let (apres, suites) = self.partie.sur_une_copie(|scene, ctx| scene.marcher(chemin, ctx));
+            self.partie.scene = apres;
+            self.partie.pas += u8::try_from(chemin.len()).unwrap_or(u8::MAX);
+            self.partie.suivre_la_scene();
+            let mut eventail = self.eventail(ensuite);
+            eventail.extend(pieges_partis(&suites));
+            eventail.sort_unstable();
+            eventails.push(eventail);
             self.partie.reprendre(&retour);
         }
         let mut utiles = les_plus_larges(&eventails);
@@ -678,6 +858,70 @@ impl<'a, 'r> Recherche<'a, 'r> {
         let marches = Rc::new(utiles.into_iter().filter(|&k| k > 0).map(|k| chemins[k].clone()).collect::<Vec<_>>());
         self.marches.insert(cle, Rc::clone(&marches));
         marches
+    }
+
+    /// Où poser ce piège : d'abord là où `ensuite`, les sorts que les PA permettront
+    /// encore, ou une marche peuvent le faire partir sur le plus d'ennemis.
+    fn poses(&mut self, i: usize, ici: &Place, ensuite: u64) -> Rc<Vec<Visable>> {
+        let cle = empreinte(&(i, ici.cle, self.partie.pm_restants(), ensuite));
+        if let Some(p) = self.poses.get(&cle) {
+            return Rc::clone(p);
+        }
+        let mut entrees: Vec<(Qui, Case)> = Vec::new();
+        for k in (0..self.fiches.len()).filter(|k| ensuite & 1 << k != 0) {
+            entrees.extend(self.visables(k, ici).iter().flat_map(|v| &v.entrees));
+        }
+        if !self.sur_place {
+            for (vers, chemin) in self.partie.marche() {
+                entrees.push((Qui::Lanceur, vers));
+                if ici.piegees.contains(&vers) {
+                    let (_, suites) = self.partie.sur_une_copie(|scene, ctx| scene.marcher(&chemin, ctx));
+                    entrees.extend(suites.deplacements.iter().flat_map(|d| d.cases.iter().map(|&c| (d.qui, c))));
+                }
+            }
+        }
+        entrees.sort_unstable();
+        entrees.dedup();
+        let vues = self.visables(i, ici);
+        let (scene, plateau) = (&self.partie.scene, &self.partie.plateau);
+        let ennemis: Vec<(usize, Case)> =
+            (0..self.partie.combat.ennemis().len()).filter_map(|e| Some((e, scene.ennemi(e)?))).collect();
+        let Some(piege) = &self.fiches[i].piege else { return Rc::default() };
+        let ecart = |c: Case, de: Case| (c.x - de.x, c.y - de.y);
+        // Ce que le piège posé là inflige si `qui` y entre.
+        let vaut = |centre: Case, (qui, entree): (Qui, Case)| -> Damage {
+            let place = |q: Qui, c: Case| if q == qui { entree } else { c };
+            let places = || ennemis.iter().map(|&(e, c)| (e, place(Qui::Ennemi(e), c)));
+            let dedans = |zone: &Autour| {
+                let siens =
+                    places().filter(|(e, c)| self.ennemi.is_none_or(|x| x == *e) && zone.contains(&ecart(*c, centre)));
+                siens.map(|(_, c)| c).collect::<Vec<_>>()
+            };
+            let libre = |c: Case| {
+                plateau.est_sol(c) && c != place(Qui::Lanceur, scene.lanceur()) && places().all(|(_, x)| x != c)
+            };
+            let bute = |c: Case, distance: i32| {
+                let t = direction(centre, c).map(|pas| trajet(c, pas, distance, libre, |_| false));
+                let retirees = t.filter(|t| t.arret == Arret::Barre).map_or(0, |t| t.restantes);
+                (0..retirees).map(|_| self.une_case).sum::<Damage>()
+            };
+            let coups = piege.coups.iter().flat_map(|(zone, degats)| dedans(zone).into_iter().map(|_| *degats));
+            let poussees =
+                piege.poussees.iter().flat_map(|&(ref zone, d)| dedans(zone).into_iter().map(move |c| (c, d)));
+            coups.chain(poussees.map(|(c, d)| bute(c, d))).sum()
+        };
+        let mut notes: Vec<(Reverse<(Damage, usize)>, usize)> = Vec::new();
+        for (k, v) in vues.iter().enumerate() {
+            let la = entrees.iter().filter(|(_, c)| piege.declenche.contains(&ecart(*c, v.case)));
+            let valeurs: Vec<Damage> = la.map(|&e| vaut(v.case, e)).filter(|&x| x != Damage::ZERO).collect();
+            if let Some(&mieux) = valeurs.iter().max() {
+                notes.push((Reverse((mieux, valeurs.len())), k));
+            }
+        }
+        notes.sort_unstable();
+        let poses = Rc::new(notes.into_iter().take(POSES).map(|(_, k)| vues[k].clone()).collect::<Vec<_>>());
+        self.poses.insert(cle, Rc::clone(&poses));
+        poses
     }
 
     /// Combien de fois ce lancer peut encore partir, et ce qu'il coûte.
@@ -700,7 +944,11 @@ impl<'a, 'r> Recherche<'a, 'r> {
             if !self.fiches[i].bouge {
                 out.extend(vues.map(|v| (i, v.case)));
             } else if vues.count() > 0 {
-                let trajets = self.trajets(i, &ici, scene, payables(&couts, pa.saturating_sub(cout)));
+                let ensuite = payables(&couts, pa.saturating_sub(cout));
+                let trajets = match self.fiches[i].piege {
+                    Some(_) => self.poses(i, &ici, ensuite),
+                    None => self.trajets(i, &ici, scene, ensuite),
+                };
                 out.extend(trajets.iter().filter(|v| part(self, i, v)).map(|v| (i, v.case)));
             }
         }
@@ -718,9 +966,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
                 None => return out,
                 Some(Travail::Marche(chemin)) => {
                     self.partie.reprendre(ici);
-                    self.partie.marcher(chemin);
-                    let pas = |&vers| Arc::new(Lien { avant: None, pas: Pas::Marche { vers, pas: chemin.len() } });
-                    let vu = Vu { faits: Damage::ZERO, rang: (niveau.rang, k, 0), dernier: chemin.last().map(pas) };
+                    let vu = self.marcher(chemin, None, (niveau.rang, k, 0));
                     out.extend(self.debut(vu, None, &niveau.vus));
                 }
                 Some(Travail::Lancers(d)) => {
@@ -732,12 +978,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
                         _ => Rc::default(),
                     };
                     for (j, chemin) in marches.iter().enumerate() {
-                        self.partie.marcher(chemin);
-                        let pas = |&vers| {
-                            Arc::new(Lien { avant: d.dernier.clone(), pas: Pas::Marche { vers, pas: chemin.len() } })
-                        };
-                        let rang = (niveau.rang, k, lancers.len() + j);
-                        let vu = Vu { faits: d.faits, rang, dernier: chemin.last().map(pas) };
+                        let vu = self.marcher(chemin, Some(d), (niveau.rang, k, lancers.len() + j));
                         out.extend(self.debut(vu, Some(d), &niveau.vus));
                         self.partie.reprendre(&d.pause);
                     }
@@ -748,6 +989,20 @@ impl<'a, 'r> Recherche<'a, 'r> {
                 }
             }
         }
+    }
+
+    /// Marche à la suite de ce début, ou du départ.
+    fn marcher(&mut self, chemin: &[Case], avant: Option<&Debut>, rang: (usize, usize, usize)) -> Vu {
+        let fait = self.partie.marcher(chemin).unwrap_or_default();
+        let degats = self.somme(&fait.coups);
+        let (faits, dernier) = avant.map_or((Damage::ZERO, None), |d| (d.faits, d.dernier.clone()));
+        let dernier = match chemin.last() {
+            Some(&vers) => {
+                Some(Arc::new(Lien { avant: dernier, pas: Pas::Marche { vers, pas: chemin.len(), degats } }))
+            }
+            None => dernier,
+        };
+        Vu { faits: faits + degats, rang, dernier }
     }
 
     /// Le combat du moment, comme début de suite ; `None` si un autre chemin a déjà mené
@@ -788,8 +1043,9 @@ impl<'a, 'r> Recherche<'a, 'r> {
         self.debut(Vu { faits: d.faits + degats, rang, dernier: Some(Arc::new(lien)) }, Some(d), vus)
     }
 
-    /// Ce que chaque sort offre dans l'état du moment. Qui porte ne peut que jeter : les
-    /// autres sorts gardent ce qu'ils offraient avant.
+    /// Ce que chaque sort offre dans l'état du moment, ce que font les pièges au sol mis à
+    /// part : voir `declenchements`. Qui porte ne peut que jeter : les autres sorts gardent
+    /// ce qu'ils offraient avant.
     fn offres(&mut self, ici: &Place, avant: Option<&Debut>) -> Arc<[Offre]> {
         let pa = u8::try_from(self.partie.combat.pa()).unwrap_or(0);
         let porte = self.partie.scene.porte().is_some();
@@ -811,7 +1067,61 @@ impl<'a, 'r> Recherche<'a, 'r> {
             }
             mieux
         };
-        sorts.map(offre).collect()
+        let mut offres: Vec<Offre> = sorts.map(offre).collect();
+        if ici.nue.is_some() {
+            self.declenchements(ici, pa, &mut offres);
+        }
+        offres.into()
+    }
+
+    /// Ce que valent les gestes qui font partir les pièges au sol : le mieux de chaque
+    /// groupe de pièges, une seule fois, à la place d'un lancer ordinaire du même sort.
+    fn declenchements(&mut self, ici: &Place, pa: u8, offres: &mut Vec<Offre>) {
+        let retour = self.partie.pause();
+        let partis = |p: &Partie| {
+            let reste = |x: &Piege| p.scene.pieges().contains(x);
+            let poses = retour.scene.pieges().iter().zip(0..64);
+            poses.filter(|(x, _)| !reste(x)).fold(0u64, |m, (_, k)| m | 1 << k)
+        };
+        // Ce qu'infligent les pièges, le coût et l'offre du geste, son sort et les pièges
+        // partis.
+        let mut gestes: Vec<(Damage, Reverse<u8>, Damage, Option<usize>, u64)> = Vec::new();
+        for i in 0..self.fiches.len() {
+            let mut essayes = HashSet::with_hasher(StateHash);
+            for v in self.visables(i, ici).iter().filter(|v| v.declenche) {
+                let Some((_, cout)) = self.restants(i, v).filter(|&(_, cout)| cout <= pa) else { continue };
+                if !essayes.insert(v.atteinte) {
+                    continue;
+                }
+                if let Ok((_, fait)) = self.partie.lancer(&self.fiches[i].nom, v.case) {
+                    let (propre, des_pieges) = fait.coups.split_at(fait.du_sort);
+                    let des_pieges = self.somme(des_pieges);
+                    let tout = self.somme(propre) + des_pieges;
+                    gestes.push((des_pieges, Reverse(cout), tout, Some(i), partis(&self.partie)));
+                }
+                self.partie.reprendre(&retour);
+            }
+        }
+        if !self.sur_place {
+            let marche = self.partie.marche().into_iter();
+            for (_, chemin) in marche.filter(|(vers, _)| ici.piegees.contains(vers)) {
+                let fait = self.partie.marcher(&chemin).unwrap_or_default();
+                let degats = self.somme(&fait.coups);
+                gestes.push((degats, Reverse(0), degats, None, partis(&self.partie)));
+                self.partie.reprendre(&retour);
+            }
+        }
+        gestes.sort_by_key(|g| Reverse(*g));
+        let mut pris = 0;
+        for (des_pieges, Reverse(cout), tout, sort, partis) in gestes {
+            if des_pieges != Damage::ZERO && partis & pris == 0 {
+                pris |= partis;
+                if let Some(i) = sort {
+                    offres[i].1 = offres[i].1.saturating_sub(1);
+                }
+                offres.push((tout, 1, cout));
+            }
+        }
     }
 
     fn estimer(&mut self, i: usize, v: &Visable, ici: &Place) -> Damage {
@@ -836,6 +1146,20 @@ impl<'a, 'r> Recherche<'a, 'r> {
         self.estimations.insert(cle, d);
         d
     }
+}
+
+/// Les ennemis que blessent les pièges partis.
+fn pieges_touchent(suites: &Suites) -> impl Iterator<Item = usize> + '_ {
+    suites.pieges.iter().flat_map(|(_, _, eclat)| match eclat {
+        Eclat::Part => Vec::new(),
+        Eclat::Frappe { ennemi, .. } => vec![*ennemi],
+        Eclat::Bute(b) => b.blesses().map(|(e, _)| e).collect(),
+    })
+}
+
+/// Ce que font les pièges partis, pour un [`Eventail`].
+fn pieges_partis(suites: &Suites) -> Option<u64> {
+    (!suites.pieges.is_empty()).then(|| empreinte(&suites.pieges))
 }
 
 /// Les fils de la recherche, chacun avec sa propre partie.
@@ -1007,7 +1331,9 @@ fn suite(demande: &DemandeDeSuite, largeurs: &[usize], patience: Duration, fils:
     let mut lien = meilleur.dernier.as_deref();
     while let Some(Lien { avant, pas }) = lien {
         gestes.push(match *pas {
-            Pas::Marche { vers, pas } => json!({ "geste": "marcher", "case": paire(vers), "cout": pas }),
+            Pas::Marche { vers, pas, degats } => {
+                json!({ "geste": "marcher", "case": paire(vers), "cout": pas, "degats": degats.as_f64() })
+            }
             Pas::Lancer { sort, case, cout, degats } => {
                 let def = &partie.combat.sorts()[sort];
                 json!({
@@ -1037,7 +1363,6 @@ fn suite(demande: &DemandeDeSuite, largeurs: &[usize], patience: Duration, fils:
 
 #[cfg(test)]
 mod tests {
-    use dofus_grid::tir::ZonePosee;
     use dofus_ruleset::{CastAt, MaskDef};
 
     use super::super::tests::{demande, fin, sans_refus, BOTTES, CROCOBUR, MENALT, SYLVESTRE};
@@ -1131,7 +1456,7 @@ mod tests {
                 voir(&mut r);
                 let chemins: Vec<Vec<Case>> = r.partie.marche().into_values().collect();
                 if let Some(k) = tirer(3).filter(|&x| x == 0).and_then(|_| tirer(chemins.len())) {
-                    r.partie.marcher(&chemins[k]);
+                    r.partie.marcher(&chemins[k]).unwrap();
                     continue;
                 }
                 let possibles = r.possibles();
@@ -1155,10 +1480,10 @@ mod tests {
             let communes = std::mem::take(&mut *r.places.lock().unwrap());
             let siennes = std::mem::take(&mut r.vues);
             let (trajets, marches) = (std::mem::take(&mut r.trajets), std::mem::take(&mut r.marches));
-            let estimations = std::mem::take(&mut r.estimations);
+            let (poses, estimations) = (std::mem::take(&mut r.poses), std::mem::take(&mut r.estimations));
             assert_eq!(relu, lire(r));
             *r.places.lock().unwrap() = communes;
-            (r.vues, r.trajets, r.marches, r.estimations) = (siennes, trajets, marches, estimations);
+            (r.vues, r.trajets, r.marches, r.poses, r.estimations) = (siennes, trajets, marches, poses, estimations);
         };
         par_classe(24, 24, |classe, deck| {
             let objets = if classe % 3 == 0 { [MENALT, SYLVESTRE] } else { [BOTTES, CROCOBUR] };
@@ -1191,7 +1516,7 @@ mod tests {
         let depart = r.partie.pause();
         let [direct, detour] = [&[(1, 0)][..], &[(0, 1), (0, 0), (1, 0)]].map(|chemin| {
             r.partie.reprendre(&depart);
-            r.partie.marcher(&chemin.iter().map(|&(x, y)| Case::new(x, y)).collect::<Vec<_>>());
+            r.partie.marcher(&chemin.iter().map(|&(x, y)| Case::new(x, y)).collect::<Vec<_>>()).unwrap();
             r.possibles().len()
         });
         assert!(direct > detour, "{direct} et {detour}");
@@ -1220,12 +1545,13 @@ mod tests {
                     // Qui porte garde ce qu'offraient les sorts qui ne jettent pas.
                     let porte = r.partie.scene.porte().is_some();
                     let neuves = r.offres(&ici, None);
-                    let garde = |i: usize| porte && !r.fiches[i].jette;
+                    let garde = |i: usize| porte && r.fiches.get(i).is_some_and(|f| !f.jette);
                     offres = (0..neuves.len()).map(|i| if garde(i) { offres[i] } else { neuves[i] }).collect();
                     match k.checked_sub(1).map(|k| pas[k]) {
                         Some(Pas::Marche { vers, .. }) => {
                             let chemin = r.partie.marche()[&vers].clone();
-                            r.partie.marcher(&chemin);
+                            let fait = r.partie.marcher(&chemin).unwrap();
+                            faits += r.somme(&fait.coups);
                         }
                         Some(Pas::Lancer { sort, case, .. }) => {
                             let (_, fait) = r.partie.lancer(&r.fiches[sort].nom, case).unwrap();
@@ -1303,26 +1629,34 @@ mod tests {
     }
 
     /// Une offre vaut ce que le sort inflige au mieux en un lancer, avec ses poussées, les
-    /// états qui lui répondent et les frappes qu'il fait partir.
+    /// états qui lui répondent et les frappes qu'il fait partir. Ce que les pièges partis
+    /// ajoutent s'offre à part.
     #[test]
     fn une_offre_vaut_le_meilleur_lancer() {
+        let offertes = |r: &mut Recherche| {
+            let ici = r.place();
+            let offres = r.offres(&ici, None);
+            let retour = r.partie.pause();
+            let mut mieux = vec![Damage::ZERO; r.fiches.len()];
+            let mut avec_pieges = Damage::ZERO;
+            for (sort, case) in r.possibles() {
+                let (_, fait) = r.partie.lancer(&r.fiches[sort].nom, case).unwrap();
+                mieux[sort] = mieux[sort].max(r.somme(&fait.coups[..fait.du_sort]));
+                avec_pieges = avec_pieges.max(r.somme(&fait.coups[fait.du_sort..]));
+                r.partie.reprendre(&retour);
+            }
+            for ((offre, mieux), f) in offres.iter().zip(&mieux).zip(&r.fiches) {
+                assert_eq!(offre.0, *mieux, "{}", f.nom);
+            }
+            let en_plus = offres[r.fiches.len()..].iter().map(|o| o.0).max().unwrap_or_default();
+            assert!(en_plus >= avec_pieges, "{en_plus:?} et {avec_pieges:?}");
+        };
         par_classe(24, 24, |classe, deck| {
-            let d = demande(classe, &[], deck, (6, 0), &[(7, 0), (4, 1), (5, 2)]);
-            au_hasard(&d, 6, |r| {
-                let ici = r.place();
-                let offres: Vec<Damage> = r.offres(&ici, None).iter().map(|o| o.0).collect();
-                let retour = r.partie.pause();
-                let mut mieux = vec![Damage::ZERO; offres.len()];
-                for (sort, case) in r.possibles() {
-                    let (_, fait) = r.partie.lancer(&r.fiches[sort].nom, case).unwrap();
-                    mieux[sort] = mieux[sort].max(r.somme(&fait.coups));
-                    r.partie.reprendre(&retour);
-                }
-                for ((offre, mieux), f) in offres.iter().zip(&mieux).zip(&r.fiches) {
-                    assert_eq!(offre, mieux, "{classe}, {}", f.nom);
-                }
-            });
+            au_hasard(&demande(classe, &[], deck, (6, 0), &[(7, 0), (4, 1), (5, 2)]), 6, offertes);
         });
+        // Un même sort, deux voisins, et devant chacun un autre piège.
+        let deck = ["piege_fangeux", "piege_sournois", "peur"];
+        au_hasard(&demande(4, &[], &deck, (0, 0), &[(1, 0), (0, 1)]), 60, offertes);
     }
 
     /// Ce que trouve la recherche ne dépend pas du nombre de fils.
@@ -1407,6 +1741,7 @@ mod tests {
                     let mut coups = [Damage::ZERO; 3];
                     fait.iter().flat_map(|f| &f.coups).for_each(|c| coups[c.ennemi] += c.degats);
                     // L'arrivée de celui qui va où l'on vise se choisit.
+                    r.partie.scene.pieges_mut().retain(|p| retour.scene.pieges().contains(p));
                     let porte = retour.scene.porte().filter(|_| r.fiches[i].pose).map(Qui::Ennemi);
                     if let Some(qui) = porte.or(r.fiches[i].emmene.then_some(Qui::Lanceur)) {
                         r.partie.scene.placer(qui, Case::new(0, 0));
@@ -1417,7 +1752,11 @@ mod tests {
                     effet
                 };
                 let faits: HashSet<_> = essayes.iter().map(|&(i, c)| effet(r, i, Some(c))).collect();
+                // Un piège ne s'essaie que là où il peut servir : voir `poses`.
                 for i in 0..r.fiches.len() {
+                    if r.fiches[i].piege.is_some() {
+                        continue;
+                    }
                     let def = r.partie.combat.sorts()[i].clone();
                     let rien = effet(r, i, None);
                     // Sans effet là, il suffit de l'avoir lancé quelque part s'il en a un
@@ -1477,7 +1816,7 @@ mod tests {
         let rayon = |change: fn(&mut SpellDef)| {
             let mut s = sort.clone();
             change(&mut s);
-            fiche(&s, &[], &regles, &[]).rayon
+            fiche(&s, &[], &regles, &[], false).rayon
         };
         assert_eq!(rayon(|_| ()), 0);
         let partout: [fn(&mut SpellDef); 4] = [
@@ -1498,11 +1837,14 @@ mod tests {
     }
 
     /// Le mieux que donnent tous les lancers permis, sur toutes les cases, et toutes les
-    /// marches d'avant chacun.
+    /// marches d'avant chacun, celles qu'un piège a coupées comprises.
     fn exhaustif(demande: &Value) -> f64 {
         let d = lue(demande);
         let table = Table::dresser(&d.requete).unwrap();
         let (mut p, _) = table.ouvrir().unwrap();
+        for g in &d.gestes {
+            p.jouer(g).unwrap();
+        }
         p.combat.sans_fourchettes();
         let mut reste = vec![(p.pause(), Damage::ZERO, !d.sur_place)];
         let somme = |coups: &[Coup]| -> Damage {
@@ -1514,28 +1856,28 @@ mod tests {
         };
         let rien = tombe(&mut p);
         let sorts = p.combat.sorts().to_vec();
-        let mut vus: HashMap<u64, Damage> = HashMap::new();
+        let mut vus: HashMap<(u64, bool), Damage> = HashMap::new();
         let mut mieux = rien;
         while let Some((pause, faits, marche)) = reste.pop() {
             p.reprendre(&pause);
-            let chemins = p.marche().into_values().filter(|_| marche);
-            for chemin in chemins {
-                p.reprendre(&pause);
-                p.marcher(&chemin);
-                if vus.get(&p.empreinte()).is_none_or(|&v| v < faits) {
-                    vus.insert(p.empreinte(), faits);
-                    reste.push((p.pause(), faits, false));
+            let mut voir = |p: &Partie, faits: Damage, marche: bool| {
+                // Sans piège, deux marches de suite n'en valent qu'une.
+                let cle = (p.empreinte(), marche && !p.pieges.is_empty());
+                if vus.get(&cle).is_none_or(|&v| v < faits) {
+                    vus.insert(cle, faits);
+                    reste.push((p.pause(), faits, marche));
                 }
+            };
+            for chemin in p.marche().into_values().filter(|_| marche) {
+                p.reprendre(&pause);
+                let fait = p.marcher(&chemin).unwrap();
+                voir(&p, faits + somme(&fait.coups), !fait.pieges.is_empty());
             }
             for (def, case) in sorts.iter().flat_map(|s| table.plateau.sol().into_iter().map(move |c| (s, c))) {
                 p.reprendre(&pause);
-                if !permis(&p, def, case) {
-                    continue;
-                }
-                let faits = faits + somme(&p.lancer(&def.name.fr, case).unwrap().1.coups);
-                if vus.get(&p.empreinte()).is_none_or(|&v| v < faits) {
-                    vus.insert(p.empreinte(), faits);
-                    reste.push((p.pause(), faits, !d.sur_place));
+                if permis(&p, def, case) {
+                    let (_, fait) = p.lancer(&def.name.fr, case).unwrap();
+                    voir(&p, faits + somme(&fait.coups), !d.sur_place);
                 }
             }
             p.reprendre(&pause);
@@ -1548,16 +1890,29 @@ mod tests {
         suite["degats"].as_f64().unwrap() + suite["ensuite"].as_f64().unwrap()
     }
 
-    fn au_mieux(demande: &Value) {
+    fn au_mieux(demande: &Value) -> f64 {
         let (s, mieux) = (suite_de(demande, 100_000), exhaustif(demande));
         let deck = &demande["requete"]["deck"];
+        let faits = demande["gestes"].as_array().into_iter().chain(s["gestes"].as_array());
+        sans_refus(demande.clone(), &faits.flatten().cloned().collect::<Vec<_>>());
         assert!(pareils(total(&s), mieux), "{deck} : {} pour {mieux}\n{}", total(&s), s["gestes"]);
+        mieux
+    }
+
+    /// Un piège a trop de cases où se poser pour les essayer toutes sur un grand damier.
+    fn sans_piege(classe: u32, deck: &[&str]) -> bool {
+        let regles = crate::solve::load_ruleset(classe).unwrap();
+        let sorts = regles.spells.iter().filter(|s| deck.contains(&s.id.as_str()));
+        sorts.flat_map(|s| toutes_les_etapes(&s.moves)).all(|e| !matches!(e.kind, MoveKind::Trap { .. }))
     }
 
     /// Sur une petite barre, la suite vaut le mieux de tout ce qui peut se jouer.
     #[test]
     fn une_petite_barre_se_joue_au_mieux() {
         par_classe(2, 8, |classe, deck| {
+            if !sans_piege(classe, deck) {
+                return;
+            }
             let mut d = demande(classe, &[], deck, (0, 0), &[(2, 0), (3, 1)]);
             d["sur_place"] = json!(true);
             au_mieux(&d);
@@ -1568,6 +1923,9 @@ mod tests {
     #[test]
     fn une_marche_se_choisit_au_mieux() {
         par_classe(1, 7, |classe, deck| {
+            if !sans_piege(classe, deck) {
+                return;
+            }
             let mut d = demande(classe, &[], deck, (0, 0), &[(4, 0), (5, 2)]);
             d["requete"]["ajout"] = Value::Null;
             d["ennemi"] = if deck[0].len() % 2 == 0 { json!(1) } else { Value::Null };
@@ -1605,6 +1963,72 @@ mod tests {
             let mut d = demande(classe, &[], deck, lanceur, ennemis);
             d["requete"]["ajout"] = Value::Null;
             au_mieux(&d);
+        }
+    }
+
+    /// Où poser un piège, et par où le faire partir : un sort, une marche, un autre piège, et
+    /// ceux qui sont déjà au sol. On ne marche que sur le petit damier.
+    #[test]
+    fn les_pieges_se_posent_au_mieux() {
+        let contact = [(1, 0), (2, 1)];
+        let file = [(2, 0), (3, 1)];
+        let epars = [(2, -1), (-1, 3), (3, 3)];
+        let essai = |classe: u32, deck: &[&str], ennemis: &[(i16, i16)], poses: &[Value], damier: u8| {
+            let mut d = demande(classe, &[], deck, (0, 0), ennemis);
+            d["requete"]["ajout"] = Value::Null;
+            d["requete"]["placement"]["damier"] = json!(damier);
+            d["gestes"] = json!([poses, &[fin()][..]].concat());
+            d["sur_place"] = json!(damier > 7);
+            assert!(au_mieux(&d) > 0.0, "{deck:?} n'inflige rien");
+        };
+        let lancer = |sort: &str, x: i16, y: i16| json!({ "geste": "lancer", "sort": sort, "case": [x, y] });
+        std::thread::scope(|s| {
+            // Deux poussées qui se répondent, un voisin qui compte, un piège qui attire.
+            s.spawn(|| essai(4, &["piege_de_derive", "guet_apens"], &file, &[], 9));
+            s.spawn(|| essai(4, &["piege_de_derive", "guet_apens"], &epars, &[], 9));
+            s.spawn(|| essai(4, &["piege_funeste", "peur"], &contact, &[], 9));
+            s.spawn(|| essai(9, &["vendetta", "fleche_de_recul"], &file, &[], 9));
+            // Une marche qui en fait partir un, puis un second par ce qu'il déplace.
+            s.spawn(|| essai(4, &["piege_scelerat"], &epars, &[], 7));
+            s.spawn(|| essai(4, &["calamite"], &contact, &[], 7));
+            // Des pièges posés au tour d'avant.
+            let au_sol = [lancer("piege_repulsif", 4, 0), lancer("piege_repulsif", 1, 2)];
+            s.spawn(move || essai(4, &["peur", "piege_repulsif"], &contact, &au_sol, 9));
+        });
+    }
+
+    /// Un sort qui ne frappe pas se vise là où il fait partir le meilleur des pièges au sol.
+    #[test]
+    fn un_piege_au_sol_se_declenche() {
+        let mut d = demande(4, &[], &["piege_fangeux", "piege_sournois", "peur"], (0, 0), &[(1, 0), (0, 1)]);
+        d["requete"]["ajout"] = Value::Null;
+        d["sur_place"] = json!(true);
+        // Des 7 PA, il n'en reste que pour une Peur, vers l'un ou vers l'autre.
+        let pose = |sort: &str, x: i16, y: i16| json!({ "geste": "lancer", "sort": sort, "case": [x, y] });
+        d["gestes"] = json!([pose("piege_fangeux", 3, 0), pose("piege_sournois", 0, 3)]);
+        assert!(au_mieux(&d) > 0.0);
+    }
+
+    /// Un sort qui vaut partout pareil part à côté du piège qui tient la première case.
+    #[test]
+    fn une_case_piegee_en_laisse_d_autres() {
+        let mut d = demande(13, &[], &["piege_magnetique", "bombe_collante", "detonateur"], (0, 0), &[(7, 0)]);
+        d["sur_place"] = json!(true);
+        for case in [[-1, 0], [0, -1]] {
+            d["gestes"] = json!([{ "geste": "lancer", "sort": "piege_magnetique", "case": case }]);
+            assert!(au_mieux(&d) > 0.0);
+        }
+    }
+
+    /// Un piège qui reste au sol ne vaut rien, et celui qui ne blesse personne ne se pose pas.
+    #[test]
+    fn un_piege_sans_suite_ne_se_pose_pas() {
+        for deck in [&["piege_mortel"][..], &["piege_d_immobilisation", "peur"]] {
+            let mut d = demande(4, &[], deck, (0, 0), &[(1, 0), (4, 4)]);
+            d["sur_place"] = json!(true);
+            let s = suite_de(&d, 100);
+            let poses = s["gestes"].as_array().unwrap().iter().filter(|g| g["sort"] == deck[0]);
+            assert_eq!(poses.count(), 0, "{s}");
         }
     }
 
