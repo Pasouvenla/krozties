@@ -324,7 +324,17 @@ impl<'r> Partie<'r> {
         if !v.is_null() {
             return Some(v);
         }
-        self.combat.permis(&def.name.fr, visee).err().map(|r| motif(&r))
+        self.retient(def, visee).map(|r| motif(&r))
+    }
+
+    /// Ce qui retient ce sort sur cette case, où qu'elle soit.
+    fn retient(&self, def: &SpellDef, visee: Case) -> Option<Refus> {
+        self.combat.permis(&def.name.fr, visee).err().or_else(|| (!self.condition(def)).then_some(Refus::Condition))
+    }
+
+    /// La condition du sort tient-elle, avec les états que seule la scène suit ?
+    fn condition(&self, def: &SpellDef) -> bool {
+        def.cast_criterion.as_ref().is_none_or(|c| c.tient(&|etat| self.tient(Qui::Lanceur, etat)))
     }
 
     /// Les noms des façons de lancer ce sort qui partent sur cette case, ou pourquoi
@@ -511,10 +521,7 @@ impl<'r> Partie<'r> {
         let essais: Vec<Case> = self.corps().into_iter().chain([self.scene.lanceur()]).chain(vide).collect();
         for def in self.combat.sorts().iter().filter(|s| s.id == sort) {
             for &c in &essais {
-                let refus = match self.combat.permis(&def.name.fr, c) {
-                    Ok(_) => return None,
-                    Err(r) => r,
-                };
+                let refus = self.retient(def, c)?;
                 let rang = match refus {
                     Refus::Relance(_) => 0,
                     Refus::ParTour(_) => 1,
@@ -529,6 +536,21 @@ impl<'r> Partie<'r> {
             }
         }
         retenu.map(|(_, r)| motif(&r))
+    }
+
+    /// Les états de la scène qui retiennent cette pièce.
+    fn entraves_json(&self, qui: Qui) -> Vec<Value> {
+        let d_une = |(etat, tours): (u32, i32)| {
+            json!({
+                "id": format!("etat_{etat}"),
+                "nom": crate::effets_secondaires::etat(etat).map(|(nom, _)| nom),
+                "valeur": null,
+                "tours": (tours > 0).then_some(tours - 1),
+                "dofusdb_id": null,
+                "icone_objet": null,
+            })
+        };
+        self.scene.entraves(qui).into_iter().map(d_une).collect()
     }
 
     /// Ce que des sorts ont changé aux PM, à la Portée et à la visée, un par lancer
@@ -919,9 +941,14 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
         });
     }
 
+    let en_main = demande.en_main.as_deref().map(|sort| partie.en_main(sort));
     // Un sort qui tient plusieurs compteurs ne s'affiche qu'une fois, et ceux qui passent
     // de l'un à l'autre s'additionnent.
-    let etats = |portes: Vec<Porte>| -> Vec<Value> {
+    let etats = |qui: Qui| -> Vec<Value> {
+        let portes = match qui {
+            Qui::Lanceur => partie.combat.du_lanceur(),
+            Qui::Ennemi(e) => partie.combat.de_l_ennemi(e),
+        };
         let mut vus: Vec<(&ResourceDef, Porte, Etiquette)> = Vec::new();
         for p in portes {
             let Some(r) = ruleset.resource(&p.id) else { continue };
@@ -944,6 +971,7 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
                     "icone_objet": e.objet.and_then(crate::sorts_d_objets::icone_de_l_objet),
                 })
             })
+            .chain(partie.entraves_json(qui))
             .collect()
     };
     let vide = partie.plateau.sol().into_iter().find(|&c| partie.scene.occupant(c).is_none());
@@ -972,11 +1000,10 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
                 "case": partie.scene.ennemi(e).map(paire),
                 "porte": partie.scene.porte() == Some(e),
                 "degats": pris[e],
-                "etats": etats(partie.combat.de_l_ennemi(e)),
+                "etats": etats(Qui::Ennemi(e)),
             })
         })
         .collect();
-    let en_main = demande.en_main.as_deref().map(|sort| partie.en_main(sort));
     Ok(json!({
         "tour": partie.combat.tour(),
         "pa": { "reste": partie.combat.pa(), "tour": engine_build.base_ap },
@@ -984,7 +1011,7 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
         "vie": resolved.profile.life,
         "lanceur": {
             "case": paire(partie.scene.lanceur()),
-            "etats": etats(partie.combat.du_lanceur()),
+            "etats": etats(Qui::Lanceur),
             "effets": partie.effets_json(),
         },
         "ennemis": ennemis,
@@ -1617,6 +1644,37 @@ mod tests {
         assert_eq!((coups(&r["gestes"][2], 0).len(), coups(&r["gestes"][2], 1).len()), (1, 0));
         assert_eq!(coups(&r["gestes"][2], 0)[0].0, "objet_crocobur");
         assert_eq!(coups(&r["gestes"][2]["debut"], 0), []);
+    }
+
+    /// Un état qui retient se montre, arrête une poussée et ses dommages, et ferme les
+    /// sorts qui l'excluent, le temps du tour.
+    #[test]
+    fn un_etat_qui_retient_dure_le_tour() {
+        let joues = |classe: u32, gestes: &[&Value]| {
+            let deck = if classe == 11 { ["pilori", "hostilite"] } else { ["ataraxie", "transhumance"] };
+            let gestes: Vec<Value> = gestes.iter().map(|&g| g.clone()).collect();
+            joue(demande(classe, &[], &deck, (3, 0), &[(6, 0)]), &gestes)
+        };
+        let percute = |fait: &Value| coups(fait, 0).iter().any(|c| c.1 == "poussee");
+
+        let (retient, pousse) = (&lancer("pilori", 6, 0), &lancer("hostilite", 6, 0));
+        let libre = joues(11, &[pousse]);
+        assert_eq!((places(&libre)[1], percute(&libre["gestes"][0])), (&json!([7, 0]), true));
+        let retenu = joues(11, &[retient, pousse]);
+        assert_eq!((places(&retenu)[1], percute(&retenu["gestes"][1])), (&json!([6, 0]), false));
+        assert_eq!(noms(&retenu["ennemis"][0]), ["Indéplaçable"]);
+        assert_eq!(retenu["ennemis"][0]["etats"][0]["tours"], 0);
+        let ensuite = joues(11, &[retient, &fin(), pousse]);
+        assert_eq!((places(&ensuite)[1], noms(&ensuite["ennemis"][0]).len()), (&json!([7, 0]), 0));
+
+        let (alourdit, saute) = (&lancer("ataraxie", 3, 0), &lancer("transhumance", 3, 3));
+        let lourd = joues(1, &[alourdit]);
+        assert_eq!(noms(&lourd["lanceur"]).last().unwrap(), "Pesanteur");
+        assert_eq!(noms(&lourd["ennemis"][0]).len(), 0);
+        assert_eq!(refus_dans_la_barre(&lourd, "transhumance")["motif"], "condition");
+        assert_eq!(joues(1, &[alourdit, saute])["refus"]["motif"], "condition");
+        let ensuite = joues(1, &[alourdit, &fin(), saute]);
+        assert_eq!((&ensuite["refus"], places(&ensuite)[0]), (&Value::Null, &json!([3, 3])));
     }
 
     /// Des combats de quelques tours, dans un ordre qui change d'une partie à l'autre :

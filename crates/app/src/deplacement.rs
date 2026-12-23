@@ -77,6 +77,23 @@ const TAILLE_DE_L_AURA: u32 = 33276;
 /// L'état de qui porte quelqu'un.
 pub(crate) const PORTEUR: u32 = 3;
 
+/// Enraciné : ni poussée ni attirance, ni échange de places.
+const ENRACINE: u32 = 6;
+
+/// Pesanteur : ni échange de places, ni retour en arrière.
+const PESANTEUR: u32 = 7;
+
+/// Indéplaçable : rien ne le déplace ni ne le porte, pas même une téléportation.
+const INDEPLACABLE: u32 = 97;
+
+/// Inébranlable : ni poussée ni attirance.
+const INEBRANLABLE: u32 = 157;
+
+/// Vrai pour un état qui retient celui qui le porte.
+pub(crate) fn entrave(etat: u32) -> bool {
+    [ENRACINE, PESANTEUR, INDEPLACABLE, INEBRANLABLE].contains(&etat)
+}
+
 impl Contexte<'_> {
     fn dans_l_aura(&self, case: Case) -> bool {
         self.aura.is_some_and(|(centre, rayon)| centre.distance(case) <= u16::from(rayon))
@@ -363,6 +380,18 @@ impl Scene {
         (ctx.etat)(qui, etat).unwrap_or_else(|| self.etats.contains_key(&(qui, etat)))
     }
 
+    /// Les entraves de cette pièce, et les tours qui restent à chacune, celui-ci compris.
+    pub(crate) fn entraves(&self, qui: Qui) -> Vec<(u32, i32)> {
+        let a_elle = self.etats.iter().filter(|&(&(q, etat), _)| q == qui && entrave(etat));
+        let mut out: Vec<(u32, i32)> = a_elle.map(|(&(_, etat), &tours)| (etat, tours)).collect();
+        out.sort_unstable();
+        out
+    }
+
+    fn retenu(&self, qui: Qui, par: &[u32], l: &Lancer) -> bool {
+        par.iter().any(|&etat| l.tient(self, qui, etat))
+    }
+
     fn etape(&mut self, e: &MoveDef, qui: Qui, visee: Case, l: &mut Lancer) {
         let Some(piece) = self.piece(qui) else { return };
         let (lanceur, ici) = (self.lanceur.ici, piece.ici);
@@ -390,7 +419,8 @@ impl Scene {
                 self.glisser(Qui::Lanceur, direction(lanceur, ici), i32::from(*cells), false, l);
             }
             MoveKind::Teleport => {
-                if let Some(vers) = self.arrivee_libre(e.zone.as_ref(), visee, l.ctx.plateau) {
+                let vers = self.arrivee_libre(e.zone.as_ref(), visee, l.ctx.plateau);
+                if let Some(vers) = vers.filter(|_| !self.retenu(Qui::Lanceur, &[INDEPLACABLE], l)) {
                     self.sauter(Qui::Lanceur, vers, l);
                 }
             }
@@ -401,7 +431,7 @@ impl Scene {
             MoveKind::PreviousCell => self.changer(qui, piece.avant, l),
             MoveKind::TurnStartCell => self.changer(qui, piece.debut, l),
             MoveKind::Carry => {
-                if let (Qui::Ennemi(x), None) = (qui, self.porte) {
+                if let (Qui::Ennemi(x), None, false) = (qui, self.porte, self.retenu(qui, &[INDEPLACABLE], l)) {
                     self.sauter(qui, lanceur, l);
                     self.porte = Some(x);
                 }
@@ -433,9 +463,13 @@ impl Scene {
         }
     }
 
-    /// Fait glisser une pièce jusqu'au bout ou jusqu'à un obstacle.
+    /// Fait glisser une pièce jusqu'au bout ou jusqu'à un obstacle. Celle qu'un état
+    /// retient ne bouge pas, et ne se blesse pas non plus.
     fn glisser(&mut self, qui: Qui, pas: Option<Pas>, distance: i32, blesse: bool, l: &mut Lancer) {
         let (Some(pas), Some(Piece { ici, .. })) = (pas, self.piece(qui)) else { return };
+        if self.retenu(qui, &[ENRACINE, INDEPLACABLE, INEBRANLABLE], l) {
+            return;
+        }
         let t = trajet(ici, pas, distance, |c| self.libre(l.ctx.plateau, c), |_| false);
         let arrivee = t.arrivee(ici);
         if arrivee != ici {
@@ -457,11 +491,15 @@ impl Scene {
     }
 
     /// Envoie une pièce sur une case ; si quelqu'un l'occupe, ils échangent leurs
-    /// places. Rien hors du sol, ni quand l'un d'eux porte ou est porté.
+    /// places. Rien hors du sol, ni quand l'un d'eux porte, est porté ou ne peut pas
+    /// changer de place.
     fn changer(&mut self, qui: Qui, vers: Case, l: &mut Lancer) {
         let Some(Piece { ici, .. }) = self.piece(qui) else { return };
         let autre = self.occupant(vers);
-        let lie = |q: Qui| self.porte.is_some_and(|e| q == Qui::Lanceur || q == Qui::Ennemi(e));
+        let lie = |q: Qui| {
+            self.porte.is_some_and(|e| q == Qui::Lanceur || q == Qui::Ennemi(e))
+                || self.retenu(q, &[ENRACINE, PESANTEUR, INDEPLACABLE], l)
+        };
         if vers == ici || !l.ctx.plateau.est_sol(vers) || lie(qui) || autre.is_some_and(lie) {
             return;
         }
@@ -544,6 +582,48 @@ mod tests {
         let friction = jouer(&mut s, 8, "Friction", c(2, 0));
         assert_eq!(places(&s).1, vec![c(1, 0)]);
         assert_eq!(friction.butees, vec![], "une attirance ne blesse pas");
+    }
+
+    /// Un état peut empêcher de glisser, d'échanger sa place, de se téléporter ou d'être
+    /// porté. Qui ne glisse pas ne percute rien.
+    #[test]
+    fn un_etat_retient_celui_qui_le_porte() {
+        let (lui, moi) = (Qui::Ennemi(0), Qui::Lanceur);
+        let bouge = |qui: Qui, etat: u32, classe: u32, sort: &str, ennemi: Case, visee: Case| {
+            let mut s = Scene::nouvelle(c(4, 0), &[ennemi]);
+            s.etats.insert((qui, etat), 1);
+            let avant = places(&s);
+            let suites = jouer(&mut s, classe, sort, visee);
+            assert_eq!(suites.deplacements.is_empty(), places(&s) == avant, "{sort}, {etat}");
+            assert!(suites.butees.is_empty() || !suites.deplacements.is_empty(), "{sort}, {etat}");
+            places(&s) != avant
+        };
+        let cas = [
+            (ENRACINE, (false, false, true, true)),
+            (PESANTEUR, (true, false, true, true)),
+            (INDEPLACABLE, (false, false, false, false)),
+            (INEBRANLABLE, (false, true, true, true)),
+            (PORTEUR + 1, (true, true, true, true)),
+        ];
+        for (etat, (glisse, echange, saute, porte)) in cas {
+            assert_eq!(entrave(etat), !(glisse && echange && saute && porte), "{etat}");
+            // Poussé contre le bord, attiré, et le lanceur qui recule, puis avance.
+            for (qui, classe, sort, case) in [
+                (lui, 8, "Intimidation", c(6, 0)),
+                (lui, 8, "Friction", c(7, 0)),
+                (moi, 1, "Escapade", c(2, 0)),
+                (moi, 8, "Déferlement", c(1, 0)),
+            ] {
+                assert_eq!(bouge(qui, etat, classe, sort, case, case), glisse, "{sort}, {etat}");
+            }
+            // Les deux doivent pouvoir changer de place.
+            for qui in [lui, moi] {
+                assert_eq!(bouge(qui, etat, 11, "Transposition", c(6, 0), c(6, 0)), echange, "{qui:?}, {etat}");
+            }
+            assert_eq!(bouge(moi, etat, 11, "Projection", c(5, 0), c(5, 0)), echange, "{etat}");
+            assert_eq!(bouge(moi, etat, 8, "Bond", c(7, 7), c(6, 2)), saute, "{etat}");
+            assert_eq!(bouge(lui, etat, 12, "Karcham", c(5, 0), c(5, 0)), porte, "{etat}");
+        }
     }
 
     /// Le décor, le lanceur et les autres ennemis barrent le passage ; la file

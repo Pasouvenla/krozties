@@ -148,8 +148,12 @@ def test_deplacements() -> None:
         avec(effet(4, 0, 0, cible="C"), random=50),
         effet(1160, 901, 2, forme=ord("C"), p1=2), effet(1160, 902, 1)]}}
     jeu = FauxJeu([sous, {"spellId": 902, "grade": 1, "effects": {"Array": [effet(99, 1, 2)]}}])
-    trouves = m.deplacements_des_sorts(jeu, {900: [{"grade": 0, "effects": {"Array": []}}, brut], 903: []})
-    assert list(trouves) == [900]
+    retient = {"spellId": 904, "grade": 1, "effects": {"Array": [
+        avec(effet(950, 0, 0), value=97, duration=1), avec(effet(950, 0, 0), value=88)]}}
+    niveaux = {900: [{"grade": 0, "effects": {"Array": []}}, brut], 903: [], 904: [retient]}
+    trouves = m.deplacements_des_sorts(jeu, niveaux)
+    assert list(trouves) == [900, 904]
+    assert [(e["id"], e["value"]) for e in trouves[904]] == [(950, 97)], "un etat qui retient compte sans etre lu"
     un_a_un = [(e["id"], e["target"], e.get("dice_num"), e.get("random")) for e in trouves[900]]
     assert un_a_un == [(6, "a,A,*E12", 1, None), (4, "C", 0, 50), (1160, "A", None, None)], \
         "ni infobulle, ni delai, ni declencheur, ni effet reserve, ni sous-sort qui ne deplace pas"
