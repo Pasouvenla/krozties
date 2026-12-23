@@ -221,6 +221,9 @@ const MECANIQUE: &[u32] = &[
 /// ses effets, sans leurs valeurs.
 const SOUS_SORTS: &[u32] = &[792, 1019, 1160, 1406, 2160, 2794, 2795, 2960];
 
+/// Les déplacements : ils se font d'un coup, même déclenchés plus tard.
+const DEPLACEMENTS: &[u32] = &[5, 6, 8, 50, 51, 783, 1041, 1042, 1099, 1100, 1103, 1104, 1105, 1106];
+
 /// Les effets qui ne jouent qu'une animation, tout de suite (3792) ou au tour
 /// suivant (3793) : leur valeur désigne un script d'affichage du sort
 /// lui-même. Ce que le sort fait au tour suivant, ses autres effets le portent.
@@ -392,9 +395,16 @@ fn pluriel(n: i32, mot: &str) -> String {
     format!("{n} {mot}{}", if n.abs() > 1 { "s" } else { "" })
 }
 
-/// « , pendant 2 tours », « , dans 1 tour ».
+/// « , pendant 2 tours », « , dans 1 tour ». Un effet déclenché dure ce que dure
+/// l'attente de son événement : les dommages subis en plus, à chaque coup reçu.
 fn duree(e: &PlacedEffect) -> String {
-    let mut s = match e.duration.unwrap_or(0) {
+    let tours = match (e.duration.unwrap_or(0), e.trigger_duration) {
+        (0, Some(_)) if DEPLACEMENTS.contains(&e.id) => 0,
+        (0, Some(63)) => -1,
+        (0, Some(d)) => d,
+        (d, _) => d,
+    };
+    let mut s = match tours {
         d if d > 0 => format!(", pendant {}", pluriel(d, "tour")),
         d if d < 0 => ", sans limite de durée".to_string(),
         _ => String::new(),
@@ -515,6 +525,7 @@ fn manque_du_sous_sort(id: u32, grade: usize, sort: &str, deja: &[u32], profonde
                 dice_num: None,
                 dice_side: None,
                 duration: None,
+                trigger_duration: None,
                 delay: None,
                 target: None,
                 zone: None,
@@ -859,6 +870,20 @@ mod tests {
         let p = phrases(18, "Cerbère");
         let attendue = "Lanceur sans Forme Bestiale\u{a0}: applique un bouclier au lanceur, pendant 1 tour";
         assert!(p.iter().any(|x| x == attendue), "{p:?}");
+    }
+
+    /// Un effet déclenché dure ce que dure l'attente de son événement ; un déplacement
+    /// se fait d'un coup.
+    #[test]
+    fn un_effet_declenche_dit_combien_de_tours_il_attend() {
+        let dit = |classe, nom, attendue: &str| {
+            let p = phrases(classe, nom);
+            assert!(p.iter().any(|x| x == attendue), "{nom} : {p:?}");
+        };
+        dit(8, "Massacre", "Augmente de 15 % les dommages subis par la cible, pendant 2 tours");
+        dit(8, "Bond", "Augmente de 15 % les dommages subis par les ennemis en zone, pendant 1 tour");
+        dit(18, "Gibier", "Augmente de 7 % les dommages subis par la cible, sans limite de durée");
+        dit(7, "Mot Turbulent", "Repousse les cibles en zone de 1 case");
     }
 
     /// Un effet au sens inconnu ne s'écrit pas : il va dans les manques.

@@ -9070,6 +9070,7 @@
               "dice_num": 75,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "g,A",
               "zone": {
@@ -9089,6 +9090,7 @@
               "dice_num": 75,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "g,A",
               "zone": {
@@ -14361,6 +14363,7 @@
               "dice_num": 20,
               "dice_side": 0,
               "duration": 2,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "A,*E98",
               "zone": {
@@ -14379,6 +14382,7 @@
               "dice_num": 10,
               "dice_side": 0,
               "duration": 2,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "A,*E100",
               "zone": {
@@ -14397,6 +14401,7 @@
               "dice_num": 10,
               "dice_side": 0,
               "duration": 2,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "A,*E99",
               "zone": {

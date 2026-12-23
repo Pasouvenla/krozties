@@ -50,10 +50,8 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    # Zéro tour veut dire « le tour de la pose, et lui seul » : la vulnérabilité
-    # tient jusqu'au début du prochain tour du lanceur, qui n'en profite que dans
-    # le même tour d'actions.
-    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    # Deux tours dans la donnée : celui de la pose et le suivant.
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1163, « Dommages subis x107 % » : un multiplicateur, donc tout a
       # la fin du pipeline.
@@ -61,7 +59,7 @@ resources:
         percent: 107
     note: |
       La vulnerabilite que Fer Rouge pose sur sa cible. Tout ce qui tombe ensuite
-      sur elle dans le meme tour est multiplie par 1.07.
+      sur elle, ce tour et le suivant, est multiplie par 1.07.
 
   - id: prelude_au_fer_puissance
     scope: caster
@@ -1060,7 +1058,7 @@ spells:
       
       Le sort ne peut se lancer que sur la Lance si le lanceur est Désarmé.
     assumptions:
-      - "Effet 1163, « Dommages subis x107 % » sur la cible : elle tient de la pose jusqu'au début du prochain tour du lanceur, et un solveur solo n'en profite que sur les lancers qui suivent celui-ci dans le même tour."
+      - "Effet 1163, « Dommages subis x107 % » sur la cible, deux tours : les lancers qui suivent celui-ci en profitent, ce tour et le suivant."
       - "\"Effets 792/1160/2960 : ce sort a deux modes de lancer, autour du lanceur ou depuis la Lance, « Fer Rouge » sur « a,A,*E3360 » : Feu 30-34; « Fer Rouge » sur « a,P,F7139,*E3361,*e3589 » : Feu 30-34. Ils ne se cumulent pas : « les dommages de zone ne sont appliqués qu'une seule fois par lancer », et lancer sur la Lance ne frappe jamais autour du lanceur. Confirmé en jeu. Une seule ligne est donc comptée, celle du mode le plus fort.\""
       - "Effets 792/1160/2960 : lance aussi « Invoque la Lance Immortelle », « Reprise de Volée », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Ce sort n'est jamais interdit, il change de cible : armé, il frappe autour du lanceur (état 3360) ; désarmé, depuis la Lance (état 3361, cible « a,P,F7139 »), avec les mêmes fourchettes. Le chiffre affiché est donc juste dans les deux cas. À distance, le mode armé frappe autour d'un lanceur que personne n'entoure, et il exige donc la Lance plantée ; ce que ce calculateur ne tient pas, c'est où la Lance se trouve, donc si l'ennemi est dans son axe."

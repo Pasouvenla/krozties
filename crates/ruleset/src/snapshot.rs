@@ -216,6 +216,10 @@ pub struct PlacedEffect {
     pub dice_side: Option<i32>,
     #[serde(default)]
     pub duration: Option<i32>,
+    /// Combien de tours un effet déclenché attend son événement, 63 sans limite : la
+    /// durée d'un poison ou de dommages subis en plus, dont `duration` vaut 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_duration: Option<i32>,
     /// Le nombre de tours avant que l'effet ne s'applique : 0, tout de suite.
     #[serde(default)]
     pub delay: Option<i32>,

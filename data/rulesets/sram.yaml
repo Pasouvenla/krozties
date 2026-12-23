@@ -100,9 +100,8 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    # Meme lecture que pour Coupe-gorge : zero tour veut dire « le tour de la
-    # pose, et lui seul ».
-    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    # Deux tours dans la donnée : celui de la pose et le suivant.
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1163, « Dommages subis x102 % ». Le sort en porte cinq paliers, 102 à
       # 110 %, gouvernés par le nombre de pièges déclenchés du lanceur (états 1407 à
@@ -112,7 +111,7 @@ resources:
         percent: 102
     note: |
       La vulnerabilite que la Marque Mortuaire pose sur sa cible. Tout ce qui
-      tombe ensuite sur elle dans le meme tour est multiplie par 1.02, et
+      tombe ensuite sur elle, ce tour et le suivant, est multiplie par 1.02, et
       jusqu'a 1.10 pour qui joue ses pieges.
 
   - id: vulnerabilite_coupe_gorge
@@ -123,9 +122,7 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    # Zéro tour veut dire « le tour de la pose, et lui seul » : la vulnérabilité
-    # tient jusqu'au début du prochain tour du lanceur, qui n'en profite que dans
-    # le même tour d'actions.
+    # Un tour dans la donnée : celui de la pose.
     duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1163, « Dommages subis x110 % » : un multiplicateur, donc tout a
@@ -1073,7 +1070,7 @@ spells:
         critical: unknown
         normal: unknown
     assumptions:
-      - "Effet 1163 : le sort pose une vulnérabilité sur sa cible, comptée à 102 %. Le jeu en donne cinq paliers, de 102 à 110 %, selon le nombre de pièges déclenchés du lanceur ; les pièges ne sont pas modélisés ici, donc c'est le palier sans piège qui s'applique. Un Sram qui joue ses pièges vaut davantage que ce qui s'affiche."
+      - "Effet 1163 : le sort pose une vulnérabilité sur sa cible, comptée à 102 % ce tour et le suivant. Le jeu en donne cinq paliers, de 102 à 110 %, selon le nombre de pièges déclenchés du lanceur ; les pièges ne sont pas modélisés ici, donc c'est le palier sans piège qui s'applique. Un Sram qui joue ses pièges vaut davantage que ce qui s'affiche."
       - "Effet 776, l'érosion de la cible : elle abaisse ses points de vie maximum, pas les dégâts qu'elle prend. Aucun chiffre n'en dépend."
       - "Effet 406 : le sort retire ses propres effets (sort 14319) sur le lanceur, ce qui remet à zéro le compteur de pièges déclenchés. C'est de la comptabilité interne, et elle porte sur des pièges non modélisés."
     effects:

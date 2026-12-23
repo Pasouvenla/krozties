@@ -32,7 +32,10 @@
             "« Inclure les dommages de poussée » ne compte plus une poussée qui attend un autre événement : celles de Mot Turbulent (Eniripsa), Rémission (Roublard), Grimace (Zobal), Manifestation (Huppermage), Parade (Forgelance) et Aubade (Bellaphone). Aéropique (Osamodas) et Répulsion Runique (Huppermage) n'en comptent plus qu'une. Celle de Charge Héroïque (Forgelance) dépend de la distance : elle se calcule avec un placement.",
             "Avec un placement, le Dofus Cauchemar ne s'arme que sur une poussée qui bute contre un obstacle.",
             "La décharge de Flèche Tyrannique (Crâ) part dès qu'une de vos poussées bute contre un obstacle.",
-            "L'Ouginak ne frappe plus avec son arme sous Forme Bestiale : le jeu l'interdit, la Rotation le proposait."
+            "L'Ouginak ne frappe plus avec son arme sous Forme Bestiale : le jeu l'interdit, la Rotation le proposait.",
+            "Les sorts qui augmentent les dommages subis tiennent leur vraie durée, un tour de plus qu'avant pour Massacre (Iop), Fer Rouge (Forgelance), Marque Mortuaire (Sram), Morsure du Serpent (Osamodas) et Vendetta (Crâ), deux de plus pour Décimation (Sacrieur). Gibier (Ouginak) reste actif tant que la cible est votre Proie.",
+            "Brassage (Pandawa), lancé Sobre, augmente de 10 % les dommages subis pendant deux tours : la Rotation l'ignorait.",
+            "La fiche d'un sort dit combien de tours durent les dommages subis, les soins reçus et les renvois."
           ]
         }
       ]

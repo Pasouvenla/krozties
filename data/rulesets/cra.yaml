@@ -270,13 +270,14 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    # Deux tours dans la donnée : celui où le piège part et le suivant.
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       - { kind: final_multiplier, percent: 110 }
     note: |
-      En 3.7, le piège de Vendetta « récupère l'augmentation de dommages subis de
-      Représailles : x110 % (1 tour) », cumul maximal 1. Posé quand le piège part,
-      après ses dégâts : il sert aux coups qui suivent dans le tour.
+      Le piège de Vendetta augmente de 10 % les dommages subis, cumul maximal 1.
+      Posé quand le piège part, après ses dégâts : il sert aux coups qui suivent,
+      ce tour et le suivant.
 
   - id: sentinelle_distance
     scope: caster

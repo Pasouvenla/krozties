@@ -176,6 +176,23 @@ resources:
       de façon à ce que la zone touche la cible. Porter son Tonneau rend 1 PA et le
       jeter rend Saoul : ni l'un ni l'autre n'est compté.
 
+  - id: vulnerabilite_brassage
+    scope: target
+    # Posé sur une seule cible (effet 1163, zone d'une case) : la première
+    # cible d'un coup de zone le porte, pas les autres.
+    une_cible: true
+    max: 1
+    default: 0
+    monotone: increasing
+    # Deux tours dans la donnée : celui du lancer et le suivant.
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - kind: final_multiplier
+        percent: 110
+    note: |
+      « Sobre : augmente les dommages subis par la cible » : +10 %, ce tour et le
+      suivant. Saoul, le sort ne pose que des états.
+
   - id: varappe
     scope: caster
     max: 1
@@ -1052,10 +1069,13 @@ spells:
     assumptions:
       - "Effets 950/951 : ce sort applique « Pesanteur » (7) ; applique « Brassage » (4072) ; applique « Brassage II » (6108) ; applique « Brassage I » (4073). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 792 : lance aussi « <color=#e6893d>État Saoul :</color> », « <color=#e6893d>État Sobre :</color> », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Sobre, augmente de 10 % les dommages que la cible subit pendant deux tours (effet 1163, paramètre 110)."
     lines: []
-    open_questions:
-      - "Effet 1163 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-    effects: []
+    effects:
+      # Le masque de la donnée exige Sobre (3531).
+      - effect: gain
+        resource: vulnerabilite_brassage
+        requires: { kind: exactly, resource: saoul, amount: 0 }
 
   - id: prohibition
     dofusdb_id: 12817

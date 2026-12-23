@@ -3140,10 +3140,7 @@ impl Engine {
             let expire = if outcome.applied & (1 << i) != 0 {
                 // Une durée de zéro veut dire « le tour de la pose, et lui
                 // seul » : l'état sert aux lancers qui suivent dans le même
-                // tour, puis disparaît avant le suivant. Les vulnérabilités en
-                // sont (Fer Rouge, Décimation, Coupe-gorge, Volcan : « jusqu'au
-                // début du prochain tour du lanceur ») : pour un solveur solo,
-                // ce tour-ci et pas le suivant.
+                // tour, puis disparaît avant le suivant (Coupe-gorge, Volcan).
                 //
                 // `turns: 1` ne dit pas cela : les durées se décomptent en fin
                 // de tour, et un état posé au tour N avec `turns: 1` vit encore
