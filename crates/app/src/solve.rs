@@ -4340,7 +4340,7 @@ mod tests {
         assert!(petit.steady.gave_up.is_none() && !dit(&petit));
         let large = joue(&[
             "fleche_d_expiation", "fleche_de_barrage", "fleche_devorante", "fleche_punitive", "tirs_eloignes",
-            "tirs_puissants", "acuite_absolue", "invocation_de_l_arakne", "invocation_de_chaferfu",
+            "tirs_puissants", "acuite_absolue", "invocation_de_l_arakne", "invocation_de_chaferfu", "sentinelle",
         ]);
         assert!(large.steady.gave_up.is_none(), "{:?}", large.steady.gave_up);
         assert!(dit(&large), "sans quoi le deck entier tenait, et le test ne prouve rien");
@@ -6493,7 +6493,51 @@ mod tests {
         assert_eq!(brasier(8), brasier(10), "ses propres cumuls avant ses dommages");
     }
 
-    /// L'élagage des fins de tour dominées ne change aucun total. Il repose sur
+    /// La même demande résolue avec l'élagage, puis sans.
+    fn avec_et_sans_elagage(r: &Request) -> [dofus_engine::Solution; 2] {
+        let r = &*r.telle_que_jouee().unwrap();
+        let (_, resolved, ruleset, scenario, _) = preparer(r).unwrap_or_else(|e| panic!("{e}"));
+        let build = to_engine_build(r, &resolved);
+        [true, false].map(|dominance| {
+            let scenario = Scenario { dominance, prune_spells: false, ..scenario.clone() };
+            Engine::new(&ruleset, build.clone(), scenario).unwrap_or_else(|e| panic!("{e}")).solve()
+        })
+    }
+
+    fn lancers(s: &dofus_engine::Solution) -> usize {
+        s.turns.iter().map(|t| t.casts.len()).sum()
+    }
+
+    /// Une fin de tour moins forte se garde quand le tour suivant y gagne : la glyphe que
+    /// le Gousset arme, l'Épée du Jugement encore libre, le mur de bombes qui frappera en
+    /// se formant. Et à dégâts égaux, aucun lancer de trop : la bombe que rien ne fera
+    /// frapper d'ici la fin du combat, le Rouage de plus.
+    #[test]
+    fn l_elagage_garde_la_meilleure_suite_et_la_plus_courte() {
+        let cas: [(u32, &[&str], &str, u8, u32, i32); 6] = [
+            (5, &["permutation", "gousset"], "strength", 2, 1, 0),
+            (8, &["couperet", "sentence", "epee_du_jugement"], "chance", 2, 1, 3),
+            (13, &["explobombe", "tromblon"], "intelligence", 2, 3, 0),
+            (13, &["sismobombe", "extraction"], "intelligence", 2, 2, 1),
+            (13, &["tornabombe", "espingole"], "chance", 1, 2, 1),
+            (5, &["fuite_du_temps", "rouage"], "strength", 1, 1, 0),
+        ];
+        let mut fautes = Vec::new();
+        for (classe, deck, element, tours, cibles, pa) in cas {
+            let r = serde_json::from_value(serde_json::json!({
+                "class": classe, "level": 200, "items": [], "invested": { element: 400 }, "deck": deck,
+                "horizon": tours, "targets": cibles, "ajout": { "stat": "pa", "montant": pa },
+            }))
+            .unwrap();
+            let [avec, sans] = avec_et_sans_elagage(&r).map(|s| (s.total.as_f64(), lancers(&s)));
+            if avec != sans {
+                fautes.push(format!("{deck:?} : {avec:?} avec l'élagage, {sans:?} sans"));
+            }
+        }
+        assert!(fautes.is_empty(), "{}", fautes.join("\n"));
+    }
+
+    /// L'élagage ne change ni le total ni le nombre de lancers. Il repose sur
     /// les compteurs déclarés croissants ou décroissants : une déclaration fausse
     /// lui ferait écarter la meilleure fin de tour. Pour chaque compteur déclaré
     /// de chaque classe, un deck réunit des sorts qui le modifient, des sorts qui
@@ -6571,20 +6615,10 @@ mod tests {
                     "deck": deck,
                 }))
                 .unwrap();
-                let r = &*r.telle_que_jouee().unwrap();
-                let (build, resolved, ruleset, scenario, _) = preparer(r).unwrap_or_else(|e| panic!("{e}"));
-                let mut engine_build = to_engine_build(r, &resolved);
-                engine_build.name = format!("classe {}", build.class);
-                let total = |dominance: bool| {
-                    let mut sc = scenario.clone();
-                    sc.dominance = dominance;
-                    sc.prune_spells = false;
-                    Engine::new(&ruleset, engine_build.clone(), sc).unwrap_or_else(|e| panic!("{e}")).solve().total
-                };
-                let (avec, sans) = (total(true), total(false));
+                let [avec, sans] = avec_et_sans_elagage(&r).map(|s| (s.total.as_f64(), lancers(&s)));
                 resolus += 1;
                 if avec != sans {
-                    fautes.push(format!("classe {classe}, compteur {id}, deck {deck:?} : {} avec l'élagage, {} sans", avec.as_f64(), sans.as_f64()));
+                    fautes.push(format!("classe {classe}, compteur {id}, deck {deck:?} : {avec:?} avec l'élagage, {sans:?} sans"));
                 }
             }
         }

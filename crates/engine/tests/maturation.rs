@@ -251,7 +251,7 @@ fn le_mot_secret_ne_murit_que_quand_ca_paie() {
         "sous réduction plate le solveur doit sauter des tours, {plate:?} contre {nue:?}"
     );
     let nu = plate[0].1;
-    let gros = plate.last().unwrap().1;
+    let gros = plate.iter().map(|(_, degats)| *degats).fold(0.0, f64::max);
     assert!(
         gros > nu * 2.0,
         "et le lancer mûri doit valoir plusieurs fois le lancer nu, mesuré {plate:?}"

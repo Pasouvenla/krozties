@@ -92,9 +92,10 @@ pub enum Scope {
     Target,
 }
 
-/// Whether more of a resource is ever worse. `Increasing` lets the search discard
-/// a state that is componentwise no better than another; it is validated against
-/// a prune-free search.
+/// Whether more of a resource, or more turns of it, is ever worse. `Increasing` lets
+/// the search discard a state that is componentwise no better than another; loading
+/// refuses it where the rule itself says otherwise, and a prune-free search checks
+/// the rest.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Monotone {
@@ -1833,6 +1834,49 @@ impl Ruleset {
         self.resources.iter().find(|r| r.id == id)
     }
 
+    /// Ce qui fait qu'un compteur plus haut, ou qui dure plus, peut valoir moins.
+    fn dementis_de_l_ordre(&self, r: &ResourceDef) -> Vec<&'static str> {
+        let est_r = |id: &Option<String>| id.as_ref() == Some(&r.id);
+        let mut bout = r;
+        for _ in &self.resources {
+            let suivant = self.resources.iter().find(|x| Some(&x.id) == bout.shifts_into.as_ref());
+            bout = suivant.unwrap_or(bout);
+        }
+        let effets = || self.spells.iter().flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
+        let monte_sans_sort = r.gain_per_turn.is_some()
+            || r.gain_at_turn_end.is_some()
+            || self.resources.iter().any(|x| est_r(&x.shifts_into) || est_r(&x.ages_in));
+        let duree = r.duration.as_ref();
+        [
+            (r.cyclique, "starts over past its maximum"),
+            (
+                duree.is_some_and(|d| d.then_gain.is_some() || !d.then_reset_cooldowns.is_empty()),
+                "gives something when it ends",
+            ),
+            (duree.is_some() && monte_sans_sort, "rises without renewing its duration"),
+            (duree.is_some_and(|d| d.turns > 0) && r.monotone == Monotone::Decreasing, "has a duration to outlast"),
+            (bout.drains.is_some(), "drains another as it ends"),
+            (
+                self.resources.iter().any(|x| est_r(&x.reset_at_turn_start_while) || est_r(&x.lose_at_turn_start_while)),
+                "costs another its stacks",
+            ),
+            (
+                effets().any(|e| matches!(e, Effect::Toggle { resource, .. } if *resource == r.id)),
+                "is switched off by casting again",
+            ),
+            (
+                effets().any(|e| {
+                    matches!(e, Effect::Gain { resource, at_cap: AtCap::Skip, ap_bonus, .. }
+                        if *resource == r.id && (duree.is_some() || ap_bonus.is_some()))
+                }),
+                "refuses at its maximum a gain that brings more",
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(dement, raison)| dement.then_some(raison))
+        .collect()
+    }
+
     /// Structural problems: duplicate ids, dangling references, impossible
     /// domains. These make a ruleset unloadable, as opposed to incomplete.
     pub fn problems(&self) -> Vec<String> {
@@ -1987,6 +2031,11 @@ impl Ruleset {
             if let Some(l) = r.lineage {
                 if !self.lineages.iter().any(|x| x.id == l) {
                     out.push(format!("resource `{}` belongs to unknown lineage {l}", r.id));
+                }
+            }
+            if r.monotone != Monotone::None {
+                for raison in self.dementis_de_l_ordre(r) {
+                    out.push(format!("resource `{}` is declared {:?}, but it {raison}", r.id, r.monotone));
                 }
             }
             if r.une_cible && r.scope != Scope::Target {

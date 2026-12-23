@@ -8,7 +8,7 @@
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
 use dofus_engine::*;
-use dofus_ruleset::{snapshot::Snapshot, Ruleset};
+use dofus_ruleset::{snapshot::Snapshot, Ruleset, SpellDef};
 
 fn charger(nom: &str, breed: u32) -> Ruleset {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -177,4 +177,41 @@ fn spells_with_effects_are_never_dropped() {
         "a spell that gains, spends or schedules must never be dropped on a \
          damage comparison alone"
     );
+}
+
+/// Neither is a spell whose tag makes a state strike: each AP removal sets off the mark
+/// of Monnaie Sonnante, whatever the spell itself deals.
+#[test]
+fn a_spell_that_sets_off_a_state_is_never_dropped() {
+    let rs = charger("enutrof", 3);
+    for (state, trigger, others) in [
+        ("monnaie_sonnante", "beche_des_anciens", ["gisement", "pelle_des_anciens", "banqueroute"]),
+        ("eboulement", "remblai", ["tamisage", "roulage_de_pelle", "gisement"]),
+    ] {
+        let mut deck = vec![state, trigger];
+        deck.extend(others);
+        let (reduced, _, _) = run(&rs, &deck, true);
+        let (exhaustive, _, _) = run(&rs, &deck, false);
+        assert_eq!(reduced, exhaustive, "{deck:?}");
+        deck.remove(1);
+        let (without, _, _) = run(&rs, &deck, false);
+        assert!(without < exhaustive, "{trigger} is worth nothing here, the case proves nothing");
+    }
+}
+
+/// Two spells beat Espingole and fill the turn on their own, but not while a delay or a
+/// state forbids them.
+#[test]
+fn a_spell_one_cannot_always_cast_replaces_no_other() {
+    let delayed = |s: &mut SpellDef| s.initial_cooldown = 1;
+    let blocked = |s: &mut SpellDef| s.blocked_by = Some("detonations".into());
+    for (why, hinder) in [("delayed", delayed as fn(&mut SpellDef)), ("blocked", blocked)] {
+        let mut rs = charger("roublard", 13);
+        rs.resources.iter_mut().find(|r| r.id == "detonations").unwrap().default = 1;
+        for id in ["extraction", "pulsar"] {
+            hinder(rs.spells.iter_mut().find(|s| s.id == id).unwrap());
+        }
+        let deck = &["espingole", "extraction", "pulsar"];
+        assert_eq!(run(&rs, deck, true).0, run(&rs, deck, false).0, "{why}");
+    }
 }

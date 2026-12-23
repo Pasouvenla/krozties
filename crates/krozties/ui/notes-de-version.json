@@ -19,7 +19,7 @@
             "KrozZone chiffre les frappes qui tombent aux tours suivants, comme celles du Sablier (Xélor) ou de la Pluie de Flèches (Crâ), et dit quand elles tombent.",
             "La fiche d'un sort au meilleur élément, d'un piège ou d'une invocation donne son élément : elle affichait « Sans élément ».",
             "Transfusion et Châtiment (Sacrieur) et Mascarade (Zobal), qui frappent en pourcentage de vie, affichent leurs dégâts dans KrozZone et dans leur fiche. KrozZone disait que ces sorts ne frappaient pas.",
-            "Le calcul est plus rapide avec un deck complet, surtout pour le Huppermage et l'Ecaflip. Celui du Huppermage reçoit plus souvent sa rotation exacte.",
+            "Le calcul est plus rapide avec un deck complet, surtout pour le Huppermage, l'Ecaflip, l'Enutrof et le Crâ. Celui du Huppermage reçoit plus souvent sa rotation exacte.",
             "La moyenne sur la durée se calcule aussi pour un deck complet du Crâ, de l'Ecaflip, du Huppermage, de l'Osamodas ou de l'Ouginak : elle manquait.",
             "Les sorts en anneau ou à zone percée frappent à plein leurs cases les plus proches : Rouage (Xélor), Mot Rituel (Eniripsa), Ronda (Zobal), Tornade de Plumes (Osamodas), Flèche Détonante (Crâ) et une vingtaine d'autres perdaient des dégâts dès la première case.",
             "Une zone en ligne compte toutes ses cases, celle visée comprise : il en manquait une à dix-sept sorts, dont Zénith et Couperet (Iop), Flèches Enflammées (Crâ), Feulement (Ecaflip) et Souffle Alcoolisé (Pandawa). Ces zones suivent aussi un tir en diagonale.",
@@ -35,7 +35,10 @@
             "L'Ouginak ne frappe plus avec son arme sous Forme Bestiale : le jeu l'interdit, la Rotation le proposait.",
             "Les sorts qui augmentent les dommages subis tiennent leur vraie durée, un tour de plus qu'avant pour Massacre (Iop), Fer Rouge (Forgelance), Marque Mortuaire (Sram), Morsure du Serpent (Osamodas) et Vendetta (Crâ), deux de plus pour Décimation (Sacrieur). Gibier (Ouginak) reste actif tant que la cible est votre Proie.",
             "Brassage (Pandawa), lancé Sobre, augmente de 10 % les dommages subis pendant deux tours : la Rotation l'ignorait.",
-            "La fiche d'un sort dit combien de tours durent les dommages subis, les soins reçus et les renvois."
+            "La fiche d'un sort dit combien de tours durent les dommages subis, les soins reçus et les renvois.",
+            "La Rotation trouve des enchaînements sur deux tours qu'elle manquait : la glyphe du Gousset (Xélor), le mur de bombes (Roublard) et l'Épée du Jugement (Iop) gardée pour le bon moment. Avec un petit deck, le Xélor perdait jusqu'à 30 % de ses dégâts.",
+            "La Rotation de l'Enutrof garde les sorts qui déclenchent Monnaie Sonnante, Éboulement et Orpaillage : elle les retirait du deck quand un autre sort frappait plus fort.",
+            "À dégâts égaux, la Rotation donne la suite qui demande le moins de lancers : elle ajoutait parfois un sort qui ne rapportait rien."
           ]
         }
       ]

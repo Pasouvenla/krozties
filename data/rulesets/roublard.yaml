@@ -29,7 +29,8 @@ resources:
     scope: caster
     max: 3
     default: 0
-    monotone: increasing
+    # Une bombe de plus n'est pas toujours mieux : le mur frappe quand il se forme.
+    monotone: none
     note: |
       Les Bombes du lanceur bien placées autour de la cible. Deux suffisent à
       tendre le mur que Plombage, lancé sur une Bombe, redéclenche : c'est la
