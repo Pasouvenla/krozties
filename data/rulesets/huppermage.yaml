@@ -166,8 +166,7 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    # Le tour de la combinaison seulement : effet 1163 a duree 0 (sous-sort
-    # 23876), « la cible subit les effets suivants pendant 1 tour » dans l'aide.
+    # Un tour dans la donnée (sous-sort 23876) : celui de la combinaison.
     duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1163 a 115 : les dommages subis par la cible sont multiplies par
@@ -423,9 +422,7 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    # Zéro tour veut dire « le tour de la pose, et lui seul » : la vulnérabilité
-    # tient jusqu'au début du prochain tour du lanceur, qui n'en profite que dans
-    # le même tour d'actions.
+    # Un tour dans la donnée : celui de la pose.
     duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1163, « Dommages subis x104 % » : un multiplicateur, donc tout a

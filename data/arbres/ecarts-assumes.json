@@ -1,5 +1,5 @@
 {
-  "_lire": "Les écarts assumés entre le jeu et les règles, que tests/effets_reels.rs contrôle. « effets_non_comptes » : ce qu'un sort donne au lanceur (identifiants d'effet du jeu) et que ses règles ne comptent pas. « infobulles » : les sorts dont une ligne d'infobulle n'a pas ses chiffres parmi les effets réels. « etats » : les états dont une fourchette écrite à la main n'existe pas parmi les effets réels de la classe. Une entrée nouvelle ou périmée fait échouer le test : la liste ne peut que maigrir.",
+  "_lire": "Les écarts assumés entre le jeu et les règles, que tests/effets_reels.rs contrôle. « effets_non_comptes » : ce qu'un sort donne au lanceur (identifiants d'effet du jeu) et que ses règles ne comptent pas. « infobulles » : les sorts dont une ligne d'infobulle n'a pas ses chiffres parmi les effets réels. « etats » : les états dont une fourchette écrite à la main n'existe pas parmi les effets réels de la classe. « vulnerabilites » : les « dommages subis » qu'un sort pose sur un ennemi et que ses règles ne comptent pas. Une entrée nouvelle ou périmée fait échouer le test : la liste ne peut que maigrir.",
   "effets_non_comptes": {
     "cra/balise_tactique": {
       "effets": [
@@ -1032,6 +1032,29 @@
   "etats": {
     "sadida/malediction_vaudou": {
       "raison": "Les 14-16 viennent du sous-sort 29638, grade 5, que le jeu lance à la mort d'une Poupée : l'arbre ne le rattache à aucun sort de la classe."
+    }
+  },
+  "vulnerabilites": {
+    "cra/tir_percant": {
+      "pourcentages": [
+        115
+      ],
+      "raison": "Ne sert qu'au premier coup reçu : aucun compteur ne s'use encore au coup suivant. À trier."
+    },
+    "ecaflip/tarot_d_ecaflip": {
+      "pourcentages": [
+        115
+      ],
+      "raison": "Selon la carte tirée (la Justice), que la rotation ne choisit pas : à trier."
+    },
+    "sram/marque_mortuaire": {
+      "pourcentages": [
+        104,
+        106,
+        108,
+        110
+      ],
+      "raison": "Un palier par piège déclenché, que la rotation ne suit pas : elle compte le premier, 102 %."
     }
   }
 }

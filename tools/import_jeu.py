@@ -241,6 +241,14 @@ def lignes(effets: list[dict], portee: int | None, zone_de=zone_de_ligne) -> lis
     return out
 
 
+def attente(e: dict) -> dict:
+    """Combien de tours un effet attend l'evenement qui le declenche, 63 sans
+    limite : un poison ou des dommages subis en plus tiennent autant. Rien pour un
+    effet immediat."""
+    tours = e.get("effectTriggerDuration") or 0
+    return {"trigger_duration": tours} if tours and (e.get("triggers") or "I") != "I" else {}
+
+
 def autres_effets(effets: list[dict], portee: int | None) -> list[dict]:
     """Les effets qui ne sont pas des lignes, valeurs comprises, et leur zone
     quand ils en ont une."""
@@ -254,6 +262,7 @@ def autres_effets(effets: list[dict], portee: int | None) -> list[dict]:
             "dice_num": e.get("diceNum"),
             "dice_side": e.get("diceSide"),
             "duration": e.get("duration"),
+            **attente(e),
             "delay": e.get("delay"),
             "target": e.get("targetMask"),
         }
@@ -363,6 +372,7 @@ def effets_reels(effets: list[dict]) -> list[dict]:
         "dice_num": e.get("diceNum"),
         "dice_side": e.get("diceSide"),
         "duration": e.get("duration"),
+        **attente(e),
         "delay": e.get("delay"),
         "target": e.get("targetMask"),
         "triggers": e.get("triggers"),
@@ -477,6 +487,7 @@ def detail_des_poses(jeu: Jeu, brut: dict) -> tuple[dict | None, list[dict]]:
             "dice_num": x.get("diceNum"),
             "dice_side": x.get("diceSide"),
             "duration": x.get("duration"),
+            **attente(x),
             "target": x.get("targetMask"),
             "zone": zone(x),
         } for x in tableau(niveau.get("effects")))

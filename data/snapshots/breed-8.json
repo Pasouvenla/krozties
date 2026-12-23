@@ -573,6 +573,7 @@
               "dice_num": 110,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -645,6 +646,7 @@
               "dice_num": 112,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -717,6 +719,7 @@
               "dice_num": 115,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -2006,6 +2009,7 @@
               "dice_num": 115,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -2023,6 +2027,7 @@
               "dice_num": 13127,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -2040,6 +2045,7 @@
               "dice_num": 30,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -2109,6 +2115,7 @@
               "dice_num": 13128,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -2126,6 +2133,7 @@
               "dice_num": 13128,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a",
               "zone": {
@@ -2177,6 +2185,7 @@
               "dice_num": 2,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -2234,6 +2243,7 @@
               "dice_num": 13128,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -2251,6 +2261,7 @@
               "dice_num": 13128,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a",
               "zone": {
@@ -2302,6 +2313,7 @@
               "dice_num": 2,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -2359,6 +2371,7 @@
               "dice_num": 13128,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -2376,6 +2389,7 @@
               "dice_num": 13128,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a",
               "zone": {
@@ -2427,6 +2441,7 @@
               "dice_num": 2,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -9550,6 +9565,7 @@
               "dice_num": 13152,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "C",
               "zone": {
@@ -9567,6 +9583,7 @@
               "dice_num": 13152,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a",
               "zone": {
@@ -10459,6 +10476,7 @@
               "dice_num": 15,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a",
               "zone": {
@@ -10567,6 +10585,7 @@
               "dice_num": 20,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a",
               "zone": {
@@ -11032,6 +11051,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "C",
               "zone": {
@@ -11068,6 +11088,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "C",
               "zone": {
@@ -11228,6 +11249,7 @@
               "dice_num": 13155,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -11264,6 +11286,7 @@
               "dice_num": 13155,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -11412,6 +11435,7 @@
               "dice_num": 13155,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -11448,6 +11472,7 @@
               "dice_num": 13155,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {

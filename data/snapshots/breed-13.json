@@ -3153,6 +3153,7 @@
               "dice_num": 20676,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "g,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -3283,6 +3284,7 @@
               "dice_num": 20676,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "g,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -3413,6 +3415,7 @@
               "dice_num": 20676,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "g,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -4846,6 +4849,7 @@
               "dice_num": 23538,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -4864,6 +4868,7 @@
               "dice_num": 20497,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -4881,6 +4886,7 @@
               "dice_num": 20497,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -4898,6 +4904,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -5042,6 +5049,7 @@
               "dice_num": 23538,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -5060,6 +5068,7 @@
               "dice_num": 20497,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -5077,6 +5086,7 @@
               "dice_num": 20497,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -5094,6 +5104,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 2,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -6473,6 +6484,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -6490,6 +6502,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -6507,6 +6520,7 @@
               "dice_num": 13430,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -6524,6 +6538,7 @@
               "dice_num": 13430,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -6592,6 +6607,7 @@
               "dice_num": 4,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -6610,6 +6626,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 3,
+              "trigger_duration": 3,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161,F5162,F5163",
               "zone": {
@@ -6629,6 +6646,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -6646,6 +6664,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -6663,6 +6682,7 @@
               "dice_num": 13430,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -6680,6 +6700,7 @@
               "dice_num": 13430,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -6748,6 +6769,7 @@
               "dice_num": 4,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -6766,6 +6788,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 3,
+              "trigger_duration": 3,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161,F5162,F5163",
               "zone": {
@@ -6824,6 +6847,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -6841,6 +6865,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -6858,6 +6883,7 @@
               "dice_num": 13430,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -6875,6 +6901,7 @@
               "dice_num": 13430,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -6943,6 +6970,7 @@
               "dice_num": 5,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -6961,6 +6989,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 3,
+              "trigger_duration": 3,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161,F5162,F5163",
               "zone": {
@@ -6980,6 +7009,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -6997,6 +7027,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -7014,6 +7045,7 @@
               "dice_num": 13430,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -7031,6 +7063,7 @@
               "dice_num": 13430,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -7099,6 +7132,7 @@
               "dice_num": 5,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -7117,6 +7151,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 3,
+              "trigger_duration": 3,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161,F5162,F5163",
               "zone": {
@@ -7175,6 +7210,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -7192,6 +7228,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -7209,6 +7246,7 @@
               "dice_num": 13430,
               "dice_side": 3,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -7226,6 +7264,7 @@
               "dice_num": 13430,
               "dice_side": 3,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -7294,6 +7333,7 @@
               "dice_num": 6,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -7312,6 +7352,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 3,
+              "trigger_duration": 3,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161,F5162,F5163",
               "zone": {
@@ -7331,6 +7372,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -7348,6 +7390,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 1,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -7365,6 +7408,7 @@
               "dice_num": 13430,
               "dice_side": 3,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A",
               "zone": {
@@ -7382,6 +7426,7 @@
               "dice_num": 13430,
               "dice_side": 3,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,f3112,f3113,f3114,f5161,f5162,f5163",
               "zone": {
@@ -7450,6 +7495,7 @@
               "dice_num": 6,
               "dice_side": 0,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,A",
               "zone": {
@@ -7468,6 +7514,7 @@
               "dice_num": 0,
               "dice_side": 0,
               "duration": 3,
+              "trigger_duration": 3,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161,F5162,F5163",
               "zone": {
@@ -10632,6 +10679,7 @@
               "dice_num": 25580,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161,F5163,F5162,e6,e7,e97",
               "zone": {
@@ -11530,6 +11578,7 @@
               "dice_num": 13507,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 63,
               "target": "a,f3112,f3113,f3114,f5161",
               "zone": {
                 "shape": "P",
@@ -11546,6 +11595,7 @@
               "dice_num": 13507,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 63,
               "target": "A",
               "zone": {
                 "shape": "P",
@@ -11691,6 +11741,7 @@
               "dice_num": 20677,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "g,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -11708,6 +11759,7 @@
               "dice_num": 20677,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "g,P,F3112,F3113,F3114,F5161",
               "zone": {
@@ -13046,6 +13098,7 @@
               "dice_num": 20673,
               "dice_side": 1,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,P,F3112,F3113,F3114,F5161,e6,e7,*e6,*e7,e97,*e97",
               "zone": {
@@ -13063,6 +13116,7 @@
               "dice_num": 20673,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,p,e6,e7,*e6,*e7,e97,*e97",
               "zone": {
@@ -13080,6 +13134,7 @@
               "dice_num": 20673,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "a,P,f3112,f3113,f3114,f5161,e6,e7,*e6,*e7,e97,*e97",
               "zone": {
@@ -13097,6 +13152,7 @@
               "dice_num": 20673,
               "dice_side": 2,
               "duration": 0,
+              "trigger_duration": 1,
               "delay": 0,
               "target": "A,e6,e7,*e6,*e7,e97,*e97",
               "zone": {

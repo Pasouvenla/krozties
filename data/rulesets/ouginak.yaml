@@ -82,8 +82,7 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    # Le tour du lancer seulement : effet 1163 à durée 0, comme le Bond du Iop.
-    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    # Sans limite de durée dans la donnée : elle part avec la Proie.
     modifies_damage:
       # Effet 1163, parametre 107 : les dommages subis par la cible sont
       # multiplies par 1,07. Meme etage qu'un bonus de Dofus.
@@ -102,7 +101,7 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    # Le tour du lancer seulement : effet 1163 à durée 0, comme le Bond du Iop.
+    # Un tour dans la donnée : celui du lancer.
     duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1163, parametre 115, sur la cible en etat 516.
@@ -808,7 +807,7 @@ spells:
     lines: []
     assumptions:
       - "Effet 1160 : lance aussi « Gibier », « Proie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
-      - "Pose l'état Proie ET augmente de 7 % les dommages que la cible subit (effet 1163, paramètre 107). C'est ce qui la distingue de Proie, sa variante, à coût et relance identiques."
+      - "Pose l'état Proie ET augmente de 7 % les dommages que la cible subit, sans limite de durée (effet 1163, paramètre 107). C'est ce qui la distingue de Proie, sa variante, à coût et relance identiques."
       - "Le passage de la relance à 0 quand la Proie est achevée n'est pas modélisé : rien ici ne tue la cible."
     open_questions:
       - "Effets 950/951 : ce sort applique « Proie » (516), lu par Aboi, Acharnement, Appel de la Meute, Calcanéus, Carcasse, Chasse et 12 autre(s). Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."

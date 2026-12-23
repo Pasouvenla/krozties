@@ -117,6 +117,7 @@ mod tests {
             dice_num: Some(dice_num),
             dice_side: Some(dice_side),
             duration: Some(0),
+            trigger_duration: None,
             delay: Some(0),
             target: Some(target.into()),
             zone: None,

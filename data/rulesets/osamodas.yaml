@@ -164,8 +164,7 @@ resources:
       « Augmente les dommages subis par la cible et lui applique un poison Eau de
       début de tour. » Le sort ne frappe pas au lancer : sa seule ligne est celle
       du poison, « Début de tour », durée 2, et ses 19-21 sont ceux du poison. Le
-      malus de dommages subis est à part, dans `morsure_du_serpent_vulnerabilite` :
-      la donnée le pose pour le seul tour du lancer, le poison pour deux.
+      malus de dommages subis est à part, dans `morsure_du_serpent_vulnerabilite`.
 
   - id: morsure_du_serpent_vulnerabilite
     scope: target
@@ -175,8 +174,8 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    # Effet 1163 à durée 0 : le tour du lancer seulement, comme le Bond du Iop.
-    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    # Deux tours dans la donnée : celui du lancer et le suivant.
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1163 a 104 : les dommages subis par la cible sont multiplies par
       # 1,04.
@@ -184,7 +183,7 @@ resources:
         percent: 104
     note: |
       Le malus de dommages subis de la Morsure du Serpent, séparé de son poison :
-      leurs durées diffèrent dans la donnée.
+      il ne touche que la première cible.
 
   - id: cri_de_l_ours
     scope: caster
@@ -287,7 +286,7 @@ spells:
       Augmente les dommages subis par la cible et lui applique un poison Eau de début de tour.
     assumptions:
       - "Ce sort n'inflige aucun dégât immédiat : il pose un poison Eau de 19-21 qui tombe au début du tour de la cible, deux fois."
-      - "Il augmente aussi de 4 % les dommages que la cible subit (effet 1163, paramètre 104), ce qui est compté."
+      - "Il augmente aussi de 4 % les dommages que la cible subit pendant deux tours (effet 1163, paramètre 104), ce qui est compté."
     lines: []
     effects:
       - effect: gain
