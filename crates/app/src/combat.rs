@@ -1757,6 +1757,32 @@ mod tests {
         assert_eq!(coups(&r["gestes"][2]["debut"], 0), []);
     }
 
+    /// Éteinte, étendue ou donnée, la Bellaura le montre et ferme les sorts qui
+    /// l'excluent, le temps du tour.
+    #[test]
+    fn la_bellaura_ferme_des_sorts() {
+        let deck =
+            ["ouroboros", "extension_du_territoire", "concorde", "ovation", "poing_du_dragon", "ziggourat", "horion"];
+        let suivie = |gestes: &[Value]| {
+            let gestes = [&[fin()], gestes].concat();
+            let r = sans_refus(demande(21, &[], &deck, (0, 0), &[(5, 0)]), &gestes);
+            let fermes = deck.into_iter().filter(|s| refus_dans_la_barre(&r, s)["motif"] == "condition");
+            (noms(&r["lanceur"]).join(", "), fermes.collect::<Vec<_>>())
+        };
+        for (geste, etat, fermes) in [
+            (
+                lancer("ouroboros", 0, 0),
+                "Ouroboros",
+                &["extension_du_territoire", "concorde", "ovation", "ziggourat"][..],
+            ),
+            (lancer("extension_du_territoire", 0, 0), "Extension du Territoire", &["ziggourat"]),
+            (lancer("concorde", 5, 0), "Bellaura détachée", &["ovation", "poing_du_dragon"]),
+        ] {
+            assert_eq!(suivie(&[geste.clone()]), (etat.to_string(), fermes.to_vec()));
+            assert_eq!(suivie(&[geste, fin()]), (String::new(), Vec::new()));
+        }
+    }
+
     /// Un état qui retient se montre, arrête une poussée et ses dommages, et ferme les
     /// sorts qui l'excluent, le temps du tour.
     #[test]

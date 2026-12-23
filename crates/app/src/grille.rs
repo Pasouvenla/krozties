@@ -1862,8 +1862,8 @@ mod tests {
         assert_eq!((&d[1]["quand"], &d[1]["etat"]), (&serde_json::json!("perte"), &serde_json::json!("Téléfrag")), "{d}");
     }
 
-    /// Aucun sort qui frappe par un état ne reste sans chiffre : sur les
-    /// dix-neuf classes, chaque état qui frappe se chiffre sur les ennemis
+    /// Aucun sort qui frappe par un état ne reste sans chiffre : sur
+    /// toutes les classes, chaque état qui frappe se chiffre sur les ennemis
     /// posés dans sa zone, et chacune de ses détentes se dit.
     #[test]
     fn tout_etat_qui_frappe_se_chiffre() {

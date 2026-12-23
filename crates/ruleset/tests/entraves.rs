@@ -16,7 +16,7 @@ fn entravants(breed: u32) -> Vec<u32> {
 #[test]
 fn deux_sorts_entravent_leur_lanceur() {
     let mut tous = Vec::new();
-    for breed in (1..=18).chain([20]) {
+    for breed in (1..=18).chain([20, 21]) {
         for sort in entravants(breed) {
             tous.push((breed, sort));
         }
