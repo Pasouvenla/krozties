@@ -19,7 +19,7 @@
             "KrozZone chiffre les frappes qui tombent aux tours suivants, comme celles du Sablier (Xélor) ou de la Pluie de Flèches (Crâ), et dit quand elles tombent.",
             "La fiche d'un sort au meilleur élément, d'un piège ou d'une invocation donne son élément : elle affichait « Sans élément ».",
             "Transfusion et Châtiment (Sacrieur) et Mascarade (Zobal), qui frappent en pourcentage de vie, affichent leurs dégâts dans KrozZone et dans leur fiche. KrozZone disait que ces sorts ne frappaient pas.",
-            "Le calcul est plus rapide avec un deck complet, surtout pour le Huppermage, l'Ecaflip, l'Enutrof et le Crâ. Celui du Huppermage reçoit plus souvent sa rotation exacte.",
+            "Le calcul d'un deck complet est bien plus rapide : moins d'une seconde pour la plupart des classes, quelques secondes pour le Xélor et le Huppermage. Avec les plus gros decks, la rotation rendue peut être un peu en dessous de la meilleure : « Calcul exhaustif » la cherche jusqu'au bout.",
             "La moyenne sur la durée se calcule aussi pour un deck complet du Crâ, de l'Ecaflip, du Huppermage, de l'Osamodas ou de l'Ouginak : elle manquait.",
             "Les sorts en anneau ou à zone percée frappent à plein leurs cases les plus proches : Rouage (Xélor), Mot Rituel (Eniripsa), Ronda (Zobal), Tornade de Plumes (Osamodas), Flèche Détonante (Crâ) et une vingtaine d'autres perdaient des dégâts dès la première case.",
             "Une zone en ligne compte toutes ses cases, celle visée comprise : il en manquait une à dix-sept sorts, dont Zénith et Couperet (Iop), Flèches Enflammées (Crâ), Feulement (Ecaflip) et Souffle Alcoolisé (Pandawa). Ces zones suivent aussi un tir en diagonale.",

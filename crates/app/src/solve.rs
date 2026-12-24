@@ -580,10 +580,15 @@ pub fn demander_arret() {
     dofus_engine::ARRET.demander();
 }
 
-/// Le budget, en nœuds visités, sous lequel une demande dont une mécanique
-/// coûteuse est cochée se résout exactement : une à trois secondes de
-/// recherche. Le Xélor en demande 27 millions sur vingt sorts et sept tours.
+/// Le budget, en lancers essayés, sous lequel une demande dont une mécanique
+/// coûteuse est cochée se résout exactement : deux secondes de recherche sur un
+/// seul cœur. La seconde passe a [`SECONDE_PASSE`] fois ce budget.
 const BUDGET_EXACT: u64 = 40_000_000;
+const SECONDE_PASSE: u64 = 5;
+
+/// Les états que chaque passe garde par tour, quand elle s'en tient à une bonne
+/// rotation. La première ne sert qu'à choisir des sorts.
+const LARGEURS: [usize; 2] = [1_000, 4_000];
 
 /// Une demande dont une mécanique coûteuse est cochée. La première passe
 /// cherche sans ces mécaniques : elle dit quels sorts portent la rotation, et
@@ -593,8 +598,9 @@ const BUDGET_EXACT: u64 = 40_000_000;
 /// que la première a joués, plus ceux que les mécaniques font vivre : sans ces
 /// derniers, un deck réduit à ce que la première a joué n'aurait aucune rune à
 /// déclencher. Elle peut manquer un sort que la première a écarté, comme un sort
-/// à 3 PA qui complète un tour une fois les runes comptées. Rend aussi les sorts
-/// que la première passe a joués.
+/// à 3 PA qui complète un tour une fois les runes comptées. Une passe qui sort de
+/// son budget rend une bonne rotation plutôt que la meilleure. Rend aussi les
+/// sorts que la première passe a joués.
 fn exacte_ou_deux_passes(
     ruleset: &Ruleset,
     build: Build,
@@ -604,11 +610,9 @@ fn exacte_ou_deux_passes(
 ) -> Result<(Engine, Solution, std::collections::BTreeSet<String>), String> {
     let pauvre = ruleset.sans_mecaniques_couteuses();
     let moteur = Engine::new(&pauvre, build.clone(), scenario.clone()).map_err(|e| e.to_string())?;
-    let Some(premiere) = moteur.solve_annulable() else {
-        return Err(ANNULE.to_string());
-    };
+    let (premiere, courte) = exacte_ou_approchee(&moteur.sous_budget(budget), LARGEURS[0])?;
     let de_la_premiere = sorts_joues(&premiere);
-    if moteur.stats().nodes <= budget {
+    if courte {
         let exacte = Engine::new(ruleset, build.clone(), scenario.clone())
             .map_err(|e| e.to_string())?
             .sous_budget(budget);
@@ -624,11 +628,25 @@ fn exacte_ou_deux_passes(
     retenus.extend(sorts_nourris(ruleset, mecaniques));
     let mut reduit = build;
     reduit.deck.retain(|s| retenus.contains(s));
-    let engine = Engine::new(ruleset, reduit, scenario).map_err(|e| e.to_string())?;
-    let Some(solution) = engine.solve_annulable() else {
-        return Err(ANNULE.to_string());
-    };
+    let engine = Engine::new(ruleset, reduit, scenario)
+        .map_err(|e| e.to_string())?
+        .sous_budget(SECONDE_PASSE * budget);
+    let (solution, _) = exacte_ou_approchee(&engine, LARGEURS[1])?;
     Ok((engine, solution, de_la_premiere))
+}
+
+/// La meilleure rotation si elle tient dans le budget de ce moteur, une bonne sinon, et si
+/// c'est la meilleure. Le budget est levé ensuite.
+fn exacte_ou_approchee(moteur: &Engine, largeur: usize) -> Result<(Solution, bool), String> {
+    let exacte = moteur.solve_annulable();
+    // Un arrêt demandé s'oublie au départ de la recherche suivante.
+    if exacte.is_none() && dofus_engine::ARRET.demande() {
+        return Err(ANNULE.to_string());
+    }
+    moteur.sans_budget();
+    let tenait = exacte.is_some();
+    let trouvee = exacte.or_else(|| moteur.solve_approchee(largeur)).ok_or(ANNULE)?;
+    Ok((trouvee, tenait))
 }
 
 /// Les sorts que cette rotation joue, par leur identifiant.
@@ -2509,9 +2527,9 @@ fn run_sous(request: &Request, budget: u64) -> Result<Outcome, String> {
     // la recherche, et le placement s'y relit pour dire ce qu'il a ignoré.
     let (mut build_joue, scenario_joue) = (engine_build.clone(), scenario.clone());
     let started = std::time::Instant::now();
-    // ⚠️ LE CHEMIN ANNULABLE, et pas `solve()`. Dix tours de Huppermage passent
-    // les six minutes : le joueur doit pouvoir reprendre la main, et il le fait
-    // par le bouton qui appelle `demander_arret`.
+    // ⚠️ LE CHEMIN ANNULABLE, et pas `solve()` : un calcul exhaustif peut durer des
+    // minutes, et le joueur doit pouvoir reprendre la main par le bouton qui
+    // appelle `demander_arret`.
     let (engine, solution, de_la_premiere) = if !mecaniques.is_empty() && !request.exhaustif {
         exacte_ou_deux_passes(&ruleset, engine_build, scenario, &mecaniques, budget)?
     } else {
@@ -4303,6 +4321,28 @@ mod tests {
         let deux = total(run_sous(&requete(false), 0).unwrap_or_else(|e| panic!("{e}")));
         assert_eq!(defaut, exhaustif, "sous le budget, la recherche rendue d'office est l'exacte");
         assert!(deux < exhaustif * 0.95, "les deux passes perdent ici : {deux:.1} contre {exhaustif:.1}");
+    }
+
+    /// Hors budget, la demande rend quand même une rotation, à un centième au plus de la
+    /// meilleure.
+    #[test]
+    fn hors_budget_la_rotation_reste_bonne() {
+        let huppermage = ["runification", "empreinte", "stalagmite", "volcan", "lance_solaire", "lame_astrale"];
+        let sram = ["fourberie", "arnaque", "pillage", "sournoiserie", "attaque_mortelle", "coupe_gorge"];
+        for (classe, deck) in [(17, huppermage), (4, sram)] {
+            let total = |exhaustif: bool| {
+                let r: Request = serde_json::from_value(serde_json::json!({
+                    "class": classe, "level": 200, "horizon": 5, "targets": 2,
+                    "invested": { "strength": 400, "intelligence": 400, "chance": 400, "agility": 400 },
+                    "deck": deck, "exhaustif": exhaustif,
+                }))
+                .unwrap();
+                run_sous(&r, 0).unwrap_or_else(|e| panic!("{e}")).solution.total.as_f64()
+            };
+            let (trouvee, meilleure) = (total(false), total(true));
+            assert!(trouvee <= meilleure + 0.01, "{trouvee:.1} contre {meilleure:.1}");
+            assert!(trouvee >= meilleure * 0.99, "{trouvee:.1} contre {meilleure:.1}");
+        }
     }
 
     /// Au-delà de son budget, la recherche exacte renonce sans rendre de
