@@ -1211,9 +1211,11 @@ fn avec_les_invocations(
         }
         r
     };
+    // Moins il y en a, mieux c'est : une place prise peut manquer à une meilleure invocation.
+    // Sans ordre quand Piqûre Motivante en demande une.
     let mut en_jeu = serde_json::json!({
         "id": "invocations_en_jeu", "scope": "caster", "max": en_jeu_au_plus, "default": 0,
-        "monotone": "increasing",
+        "monotone": if piqure { "none" } else { "decreasing" },
     });
     // Une invocation que son sort retire rend sa place au début du tour qui
     // suit son dernier : une place par invocation partie.
@@ -1300,8 +1302,10 @@ fn avec_les_invocations(
             None => en_clair(&j.tour),
             Some((_, _, _, tour_autre)) => format!("{} ou {}", en_clair(&j.tour), en_clair(tour_autre)),
         };
+        // Celle que son sort retire empêche jusque-là de la relancer : sans ordre.
         let mut compteur = serde_json::json!({
-            "id": id, "scope": "caster", "max": en_jeu_au_plus, "default": 0, "monotone": "increasing",
+            "id": id, "scope": "caster", "max": en_jeu_au_plus, "default": 0,
+            "monotone": if j.vie.is_some() { "none" } else { "increasing" },
             "while_present": if lignes.is_empty() {
                 serde_json::json!([])
             } else {
@@ -4321,6 +4325,42 @@ mod tests {
         let deux = total(run_sous(&requete(false), 0).unwrap_or_else(|e| panic!("{e}")));
         assert_eq!(defaut, exhaustif, "sous le budget, la recherche rendue d'office est l'exacte");
         assert!(deux < exhaustif * 0.95, "les deux passes perdent ici : {deux:.1} contre {exhaustif:.1}");
+    }
+
+    /// Les règles que le moteur reçoit, avec les compteurs des invocations et des tourelles,
+    /// passent le contrôle du chargement.
+    #[test]
+    fn les_regles_completees_se_tiennent() {
+        let v: serde_json::Value = serde_json::from_str(&classes_json().unwrap()).unwrap();
+        for c in v["classes"].as_array().unwrap() {
+            let sorts: Vec<&str> = c["spells"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+            for deck in sorts.chunks(16) {
+                let r: Request = serde_json::from_value(serde_json::json!({
+                    "class": c["id"], "level": 200, "horizon": 2, "targets": 2, "deck": deck,
+                }))
+                .unwrap();
+                let (_, _, ruleset, _, _) = preparer(&r.telle_que_jouee().unwrap()).unwrap_or_else(|e| panic!("{e}"));
+                assert_eq!(ruleset.problems(), Vec::<String>::new(), "{} {deck:?}", c["id"]);
+            }
+        }
+    }
+
+    /// Une invocation prend la place d'une autre : la recherche garde l'état d'où la meilleure
+    /// peut encore venir.
+    #[test]
+    fn une_place_libre_n_est_jamais_ecartee() {
+        let r: Request = serde_json::from_value(serde_json::json!({
+            "class": 2, "level": 200, "horizon": 4, "targets": 1, "invested": { "strength": 400 },
+            "deck": ["martinet", "invocation_de_chaferfu_lancier", "tofu"],
+        }))
+        .unwrap();
+        let r = &*r.telle_que_jouee().unwrap();
+        let (_, resolved, ruleset, scenario, _) = preparer(r).unwrap_or_else(|e| panic!("{e}"));
+        let total = |dominance: bool| {
+            let scenario = dofus_engine::Scenario { dominance, ..scenario.clone() };
+            Engine::new(&ruleset, to_engine_build(r, &resolved), scenario).unwrap().solve().total
+        };
+        assert_eq!(total(true), total(false));
     }
 
     /// Hors budget, la demande rend quand même une rotation, à un centième au plus de la
