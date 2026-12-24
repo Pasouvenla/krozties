@@ -893,10 +893,17 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
         let rang = ["I", "II", "III"].get(usize::from(valeur).saturating_sub(1)).copied().unwrap_or_default();
         return Some(Etiquette { nom: format!("{}, Évolution {rang}", s.name.fr), cumuls: false, ..du_sort(s) });
     }
+    // Les pièges partis qui renforcent un sort.
+    if let Some(s) = r.id.strip_prefix("pieges_").and_then(par_son_id) {
+        return Some(du_sort(s)).filter(|_| deck.iter().any(|d| d.id == s.id));
+    }
 
+    // Ce qu'un autre compteur a pris au tour précédent garde son nom.
+    let precedent = regles.resources.iter().find(|x| x.shifts_into.as_deref() == Some(&r.id));
     let donne = |s: &SpellDef| {
         let effets = s.effects.iter().chain(&s.trap_effects).chain(s.modes.iter().flat_map(|m| &m.effects));
-        effets.into_iter().any(|e| matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } if *resource == r.id))
+        let sien = |id: &str| id == r.id || precedent.is_some_and(|p| p.id == id);
+        effets.into_iter().any(|e| matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } if sien(resource)))
     };
     let lu = |s: &SpellDef| s.alternatives().iter().any(|a| lit(a, &r.id));
     let sien = par_son_id(&r.id).or_else(|| seul(sorts.iter().filter(|s| donne(s))));
@@ -918,16 +925,14 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
         || !r.while_present.is_empty()
         || r.grants_ap.is_some_and(|n| n > 0)
         || deck.iter().any(|s| lu(s));
-    // Donné par plusieurs sorts, ou par les pièges partis, et lu par un seul, il renforce
-    // celui-là.
-    let donne_ailleurs =
-        r.gain_per_trap.is_some() || regles.resources.iter().any(|x| x.shifts_into.as_deref() == Some(&r.id));
+    // Donné par plusieurs sorts et lu par un seul, il renforce celui-là.
     let renforce = seul(sorts.iter().filter(|s| lu(s)));
     let sort = sien.or_else(|| match renforce {
-        Some(s) => Some(s).filter(|s| deck.iter().any(|d| d.id == s.id) && (donne_ailleurs || sorts.iter().any(donne))),
+        Some(s) => Some(s).filter(|s| deck.iter().any(|d| d.id == s.id) && sorts.iter().any(donne)),
         None => du_deck,
     });
-    sort.filter(|_| agit).map(du_sort)
+    // Un palier n'est pas un nombre de cumuls.
+    sort.filter(|_| agit).map(|s| Etiquette { cumuls: r.paliers.is_empty(), ..du_sort(s) })
 }
 
 /// Ce que la requête fixe avant le premier geste.
@@ -1989,6 +1994,41 @@ mod tests {
         let r = sans_refus(demande(4, &[], &deck, (0, 0), &[(6, 6)]), &gestes);
         assert_eq!(r["gestes"][6]["pieges"].as_array().unwrap().len(), 6);
         assert_eq!(r["lanceur"]["etats"][0]["valeur"], json!(5));
+    }
+
+    /// Chaque sort garde les siens jusqu'à son lancer : la Perfidie coûte un PA de moins, la
+    /// Marque Mortuaire et les Toxines montent d'un palier.
+    #[test]
+    fn chaque_sort_garde_ses_pieges_partis() {
+        let deck = ["piege_fangeux", "peur", "perfidie", "marque_mortuaire", "toxines"];
+        let joue = |gestes: &[Value]| sans_refus(demande(4, &[], &deck, (0, 0), &[(1, 0)]), gestes);
+        let cout = |r: &Value| r["sorts"][2]["cout"].clone();
+        let etats = |r: &Value| -> Vec<(String, Value, Value)> {
+            let e = r["ennemis"][0]["etats"].as_array().unwrap().iter();
+            e.map(|e| (e["nom"].as_str().unwrap().to_string(), e["valeur"].clone(), e["tours"].clone())).collect()
+        };
+        let piege = [lancer("piege_fangeux", 3, 0), lancer("peur", 3, 0)];
+        let suite = |fin: &[Value]| joue(&[&piege[..], fin].concat());
+        let parti = suite(&[]);
+        assert_eq!((noms(&parti["lanceur"]), cout(&parti)), (vec!["Perfidie".into(), "Marque Mortuaire".into()], json!(5)));
+
+        let marque = suite(&[marcher(2, 0), lancer("marque_mortuaire", 3, 0)]);
+        assert_eq!((noms(&marque["lanceur"]), cout(&marque)), (vec!["Perfidie".into()], json!(5)));
+        assert_eq!(etats(&marque), [("Marque Mortuaire".into(), Value::Null, json!(1))]);
+        let frappee = suite(&[marcher(2, 0), lancer("marque_mortuaire", 3, 0), lancer("perfidie", 3, 0), fin()]);
+        assert_eq!((noms(&frappee["lanceur"]), cout(&frappee)), (vec![], json!(6)));
+        // La marque du tour précédent garde son nom et son sort.
+        assert_eq!(etats(&frappee), [("Marque Mortuaire".into(), Value::Null, json!(0))]);
+        assert_eq!(frappee["ennemis"][0]["etats"][0]["dofusdb_id"], 14313);
+
+        // 104 % après un piège, 102 % sans.
+        let base = |r: &Value, geste: usize| coups(&r["gestes"][geste], 0)[0].2 as f64;
+        let sans = joue(&[lancer("marque_mortuaire", 1, 0), lancer("perfidie", 1, 0)]);
+        let rapport = base(&frappee, 4) / base(&sans, 1);
+        assert!((rapport - 1.04 / 1.02).abs() < 0.004, "{rapport}");
+
+        let toxines = joue(&[lancer("toxines", 1, 0), piege[0].clone(), piege[1].clone()]);
+        assert_eq!(etats(&toxines), [("Toxines".into(), json!(2), json!(1))]);
     }
 
     /// Le coup d'un piège est de mêlée ou à distance selon les places du moment où il tombe,

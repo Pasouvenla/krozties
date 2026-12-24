@@ -403,6 +403,25 @@ fn vulnerabilites(arbre: &Arbre, sort: u32) -> BTreeSet<(i64, i64)> {
     out
 }
 
+/// Ce qu'un compteur change aux dégâts, à chacun de ses paliers.
+fn modificateurs(r: &Value) -> impl Iterator<Item = &Value> {
+    let paliers = r["paliers"].as_array().into_iter().flatten().flat_map(|p| p.as_array().into_iter().flatten());
+    r["modifies_damage"].as_array().into_iter().flatten().chain(paliers)
+}
+
+/// Combien de tours ce compteur tient après celui de la pose, en passant s'il le faut
+/// d'un compteur à l'autre : `None`, sans fin.
+fn tours_de(r: &Value, regles: &Value) -> Option<i64> {
+    let suivant = |r: &Value| {
+        let id = r["shifts_into"].as_str()?;
+        regles["resources"].as_array()?.iter().find(|x| x["id"] == id)
+    };
+    match suivant(r) {
+        Some(s) => Some(std::iter::successors(Some(s), |r| suivant(r)).count() as i64),
+        None => r["duration"]["turns"].as_i64(),
+    }
+}
+
 /// Les compteurs que ce sort donne, son piège compris.
 fn gagnes_par(sort: &Value) -> impl Iterator<Item = &str> {
     effets_du_sort(sort)
@@ -436,9 +455,9 @@ fn chaque_vulnerabilite_dure_ce_que_dit_le_jeu() {
             .unwrap()
             .iter()
             .filter(|r| r["scope"] == "target" && donnes.contains(r["id"].as_str().unwrap()))
-            .flat_map(|r| r["modifies_damage"].as_array().into_iter().flatten().map(move |m| (r, m)))
+            .flat_map(|r| modificateurs(r).map(move |m| (r, m)))
             .filter(|(_, m)| m["kind"] == "final_multiplier")
-            .filter_map(|(r, m)| Some((r["id"].as_str()?, m["percent"].as_i64()?, r["duration"]["turns"].as_i64())))
+            .filter_map(|(r, m)| Some((r["id"].as_str()?, m["percent"].as_i64()?, tours_de(r, &c.regles))))
             .collect();
         for sort in sorts {
             let Some(id) = sort["dofusdb_id"].as_u64() else { continue };

@@ -200,7 +200,7 @@ pub struct ResourceDef {
     #[serde(default)]
     pub gain_once_per_turn: bool,
     /// Ce que le compteur gagne à chaque piège du lanceur qui part. Un combat les
-    /// compte ; dans la rotation, c'est le joueur qui le déclare.
+    /// compte ; dans la rotation, le joueur déclare combien il en part par tour.
     #[serde(default)]
     pub gain_per_trap: Option<u8>,
     /// Ce compteur est renseigné par le joueur, pas gagné en combat : une quantité
@@ -599,7 +599,12 @@ pub enum StateTrigger {
     /// Quand un piège du lanceur blesse le porteur, poison à part : la Concentration de
     /// Chakra du Sram. Un combat le voit ; dans la rotation, ces lignes s'ajoutent à
     /// celles des pièges que le joueur déclare.
-    TrapDamage,
+    TrapDamage {
+        /// Crans que l'état prend à chaque déclenchement, sa durée renouvelée : le
+        /// poison des Toxines.
+        #[serde(default)]
+        gains: u8,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

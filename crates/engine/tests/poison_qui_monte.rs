@@ -1,10 +1,9 @@
-//! Un poison dont le montant monte avec le nombre de tours qu'il a tenu.
+//! Un poison dont le montant suit le palier de son compteur.
 //!
-//! Les Toxines du Sram sont le seul sort du parc dans ce cas : six paliers,
-//! « Ennemi - Fin de tour » à 7-9 puis « 1 tour avec cible sous poison » à
-//! 13-15, et ainsi jusqu'à 37-39. Les dégâts d'un état se tabulent sur le
-//! domaine de son compteur et se lisent à l'exécution : calculés une fois à
-//! compteurs nuls, une ligne sous `active_at` n'y serait jamais active.
+//! Les Toxines du Sram sont le seul sort du parc dans ce cas : six paliers, de 7-9 à
+//! 37-39, qu'un dégât de piège monte un à un. Les dégâts d'un état se tabulent sur le
+//! domaine de son compteur et se lisent à l'exécution : calculés une fois à compteurs
+//! nuls, une ligne sous `active_at` n'y serait jamais active.
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
 use dofus_engine::*;
@@ -19,11 +18,8 @@ fn sram() -> Ruleset {
     rs
 }
 
-/// Ce que le poison des Toxines vaut à l'ouverture de chaque tour.
-///
-/// Un deck réduit aux Toxines : le sort ne frappe pas au lancer, donc tout ce
-/// qui sort ici vient de l'état, et rien d'autre ne peut expliquer un écart.
-fn tics() -> Vec<f64> {
+/// Ce que le poison vaut à l'ouverture de chaque tour, sur un deck réduit aux Toxines.
+fn tics(palier: Option<u8>, tours: &[&[&str]]) -> Vec<f64> {
     let build = Build {
         name: "Sram".into(),
         profile: DamageProfile {
@@ -43,11 +39,11 @@ fn tics() -> Vec<f64> {
     };
     let sc = Scenario {
         poussees_bloquees: false,
-        horizon: 7,
+        horizon: tours.len() as u8,
         pm_depenses: 0,
         etalement: 0,
         placement: None,
-        etats_declares: vec![],
+        etats_declares: palier.map(|p| ("toxines".to_string(), p)).into_iter().collect(),
         targets: 1,
         starting_turn_is_odd: true,
         resistance: Resistance::NONE,
@@ -57,41 +53,26 @@ fn tics() -> Vec<f64> {
         mode: Mode::Expected,
         reach: Reach::Ranged,
     };
-    Engine::new(&sram(), build, sc)
-        .unwrap_or_else(|e| panic!("{e}"))
-        .solve()
-        .turns
-        .iter()
-        .map(|t| {
-            t.opening_sources
-                .iter()
-                .filter(|(src, _)| src == "toxines")
-                .map(|(_, d)| d.as_f64())
-                .sum::<f64>()
-        })
-        .collect()
+    let tours: Vec<Vec<String>> = tours.iter().map(|t| t.iter().map(|s| s.to_string()).collect()).collect();
+    let s = Engine::new(&sram(), build, sc).unwrap_or_else(|e| panic!("{e}")).replay(&tours).unwrap_or_else(|e| panic!("{e}"));
+    s.turns.iter().map(|t| t.opening_damage.as_f64()).collect()
 }
 
+/// Six de base par palier, sur 7-9 : fois neuf pour 800 de caractéristique, plus 56.
 #[test]
-fn les_paliers_du_poison_montent_tour_apres_tour() {
-    let v = tics();
-    let ticks: Vec<f64> = v.iter().copied().filter(|d| *d > 0.0).collect();
-    assert!(
-        ticks.len() >= 5,
-        "cinq tics au moins sur sept tours, mesuré {v:?}"
-    );
-    for f in ticks.windows(2) {
-        assert!(
-            f[1] > f[0],
-            "chaque tic doit battre le précédent, mesuré {ticks:?}"
-        );
+fn chaque_palier_frappe_a_sa_valeur() {
+    for palier in 1..=6u8 {
+        let base = 8.0 + 6.0 * f64::from(palier - 1);
+        assert_eq!(tics(Some(palier), &[&[]]), [base * 9.0 + 56.0], "palier {palier}");
     }
-    // 7-9 contre 37-39 sur le jet de base : l'AMPLEUR compte autant que le
-    // sens, une assertion seulement directionnelle passant avec un seul palier
-    // de plus au lieu de cinq.
-    let rapport = ticks[ticks.len() - 1] / ticks[0];
-    assert!(
-        rapport > 2.5,
-        "le dernier palier doit valoir plusieurs fois le premier, mesuré {rapport:.2} sur {ticks:?}"
-    );
+}
+
+/// Relancer les Toxines ne les monte pas : le poison repart de son premier palier, pour
+/// deux tours.
+#[test]
+fn sans_piege_le_poison_reste_a_son_premier_palier() {
+    let premier = 8.0 * 9.0 + 56.0;
+    let lancer: &[&str] = &["toxines"];
+    let joues = tics(None, &[lancer, lancer, lancer, &[], &[], &[]]);
+    assert_eq!(joues, [0.0, premier, premier, premier, premier, 0.0]);
 }

@@ -701,7 +701,7 @@ fn declencheur(
             "quand": "poussee",
             "porteur": porteur(etat.scope),
         }),
-        D::TrapDamage => serde_json::json!({ "quand": "piege", "porteur": porteur(etat.scope) }),
+        D::TrapDamage { .. } => serde_json::json!({ "quand": "piege", "porteur": porteur(etat.scope) }),
         D::ResourceConsumed { resource } => {
             let perdu = ruleset.resources.iter().find(|r| &r.id == resource);
             serde_json::json!({

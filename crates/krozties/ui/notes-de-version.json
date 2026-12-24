@@ -8,7 +8,8 @@
           "lignes": [
             "Chœur Cristallin (Bellaphone) gagne 6 dommages de base par allié dans la Bellaura : le Bellaphone, et ses quatre Piliers de la Terre quand il les pose le même tour, soit 30 en tout. Vos autres alliés ne sont pas comptés.",
             "Les Piliers de la Terre comptent aussi pour Brasier, 120 de Puissance à quatre, et pour Ovation, qui rend ses 4 PA dès le premier ennemi.",
-            "L'explosion des Piliers au tour suivant se règle dans la Rotation, sous « Votre combat » : dites combien touchent encore chaque ennemi. Au niveau 200, chacun inflige 472 dommages Terre."
+            "L'explosion des Piliers au tour suivant se règle dans la Rotation, sous « Votre combat » : dites combien touchent encore chaque ennemi. Au niveau 200, chacun inflige 472 dommages Terre.",
+            "Les pièges que vous déclarez renforcent Perfidie, Chausse-trappe et Marque Mortuaire (Sram) d'un tour à l'autre. Par piège parti : 1 PA de moins pour Perfidie, quatre au plus ; 8 dommages de base pour Chausse-trappe, cinq fois au plus ; un palier pour Marque Mortuaire, de 102 à 110 %. Chaque sort dépense les siens quand il part."
           ]
         },
         {
@@ -39,7 +40,9 @@
             "La Rotation trouve des enchaînements sur deux tours qu'elle manquait : la glyphe du Gousset (Xélor), le mur de bombes (Roublard) et l'Épée du Jugement (Iop) gardée pour le bon moment. Avec un petit deck, le Xélor perdait jusqu'à 30 % de ses dégâts.",
             "La Rotation de l'Enutrof garde les sorts qui déclenchent Monnaie Sonnante, Éboulement et Orpaillage : elle les retirait du deck quand un autre sort frappait plus fort.",
             "La Rotation garde une place pour votre meilleure invocation : elle la donnait parfois à une plus faible, lancée plus tôt.",
-            "À dégâts égaux, la Rotation donne la suite qui demande le moins de lancers : elle ajoutait parfois un sort qui ne rapportait rien."
+            "À dégâts égaux, la Rotation donne la suite qui demande le moins de lancers : elle ajoutait parfois un sort qui ne rapportait rien.",
+            "Le poison de Toxines (Sram) monte d'un palier par tour où la cible subit un piège, et repart du premier quand vous relancez le sort : la Rotation le faisait monter à chaque lancer.",
+            "Marque Mortuaire (Sram) lancée deux tours de suite agit deux fois : celle du tour précédent tient encore."
           ]
         }
       ]

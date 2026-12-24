@@ -479,6 +479,9 @@ struct Resource {
     /// Le compteur ou passe cette valeur a la fin du tour. Voir
     /// [`dofus_ruleset::ResourceDef::shifts_into`].
     glisse_vers: Option<usize>,
+    /// Les détentes qui font monter ce compteur, en masque : remis à zéro, il peut
+    /// remonter dans le même tour.
+    remontees: u32,
     /// L'etat que l'expiration de celui-ci pose pour le tour qui suit. Voir
     /// [`dofus_ruleset::DurationDef::then_gain`].
     puis: Option<usize>,
@@ -796,6 +799,8 @@ struct StateTrigger {
     /// Charges de l'état dépensées à chaque déclenchement. Zéro pour une
     /// détente qui ne s'use pas, comme le poison de début de tour.
     spends: u8,
+    /// Crans que l'état prend à chaque déclenchement, sa durée renouvelée.
+    gains: u8,
     once_per_turn: bool,
     /// La condition sans laquelle la détente ne part pas. Voir
     /// `StateEffect::requires`.
@@ -1409,6 +1414,7 @@ impl Engine {
                 // déclaré plus bas, et les relances, des sorts pas encore
                 // compilés.
                 glisse_vers: None,
+                remontees: 0,
                 puis: None,
                 remis_sous: None,
                 perd_sous: None,
@@ -1746,11 +1752,15 @@ impl Engine {
                     StateTriggerDef::PushDamage { .. } => {
                         (TriggerKind::Poussee, format!("{} (poussée)", def.id))
                     }
-                    StateTriggerDef::TrapDamage => (TriggerKind::Piege, format!("{} (piège)", def.id)),
+                    StateTriggerDef::TrapDamage { .. } => (TriggerKind::Piege, format!("{} (piège)", def.id)),
                 };
                 let spends = match &effect.trigger {
                     StateTriggerDef::SpellTagged { spends, .. }
                     | StateTriggerDef::PushDamage { spends } => *spends,
+                    _ => 0,
+                };
+                let gains = match &effect.trigger {
+                    StateTriggerDef::TrapDamage { gains } => *gains,
                     _ => 0,
                 };
                 let mut missing = Vec::new();
@@ -1862,6 +1872,9 @@ impl Engine {
                         lancer_ambiant,
                     ));
                 }
+                if gains > 0 {
+                    resources[i].remontees |= 1 << state_triggers.len();
+                }
                 state_triggers.push(StateTrigger {
                     effect: effect_index,
                     lines,
@@ -1871,6 +1884,7 @@ impl Engine {
                         .as_ref()
                         .map(|c| compile_condition(c, &res_index)),
                     spends,
+                    gains,
                     source: source.clone(),
                     palier,
                     damage_odd,
@@ -3105,6 +3119,7 @@ impl Engine {
                 Eff::Reset { resource, requires } => {
                     if condition_met(requires, &next.res) {
                         next.res[*resource] = self.resources[*resource].default;
+                        next.state_proc &= !self.resources[*resource].remontees;
                     }
                 }
                 // Un seul cran : le chargement du fichier le vérifie. Rendu à
@@ -3263,6 +3278,11 @@ impl Engine {
             degats += du_proc;
             next.state_proc |= 1 << ti;
             next.res[trigger.state] = next.res[trigger.state].saturating_sub(trigger.spends);
+            if trigger.gains > 0 {
+                let monte = next.res[trigger.state].saturating_add(trigger.gains);
+                next.res[trigger.state] = monte.min(self.resources[trigger.state].max);
+                next.applied |= 1 << trigger.state;
+            }
             dire(trigger, du_proc);
         }
         degats
@@ -7049,7 +7069,8 @@ impl Engine {
     /// Les coups des états que ce sort pose, détente par détente, au palier de
     /// base : l'état tout juste posé, à un cran. Un poison, un glyphe, une
     /// Sentence : le sort qui les pose n'a souvent aucune ligne à lui, et sa
-    /// [`Engine::damage_table`] est vide.
+    /// [`Engine::damage_table`] est vide. Une détente qui ne fait que monter son état
+    /// n'est pas un coup.
     ///
     /// Le multiplicateur est celui qu'`Engine::new` donne aux détentes : les
     /// modificateurs des tours impairs, et le contexte d'un lancer à la
@@ -7060,7 +7081,7 @@ impl Engine {
         let etats = self.hors_du_lancer(true);
         self.state_triggers
             .iter()
-            .filter(|t| t.source == spell_id)
+            .filter(|t| t.source == spell_id && !t.lines.is_empty())
             .map(|t| {
                 // Un réglage du joueur que ses lignes lisent garde sa valeur, comme
                 // dans la rotation : les Piliers de la Terre restés intacts.

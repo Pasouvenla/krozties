@@ -1637,16 +1637,21 @@ impl<'r> Combat<'r> {
             .map(|(i, r)| Porte {
                 id: r.id.clone(),
                 valeur: s.noeud.res[i],
-                tours: r.duration.as_ref().map(|d| {
-                    if s.noeud.applied & (1 << i) != 0 {
-                        d.turns
-                    } else {
-                        s.etat.timer[i].saturating_sub(1)
-                    }
-                }),
+                tours: match &r.duration {
+                    Some(d) if s.noeud.applied & (1 << i) != 0 => Some(d.turns),
+                    Some(_) => Some(s.etat.timer[i].saturating_sub(1)),
+                    None => self.reste_a_glisser(r),
+                },
             })
             .filter(|p| p.valeur > 0)
             .collect()
+    }
+
+    /// Un compteur qui passe de l'un à l'autre tient un tour de plus par compteur qui suit.
+    fn reste_a_glisser(&self, r: &dofus_ruleset::ResourceDef) -> Option<u8> {
+        let suivant = |r: &dofus_ruleset::ResourceDef| self.regles.resource(r.shifts_into.as_ref()?);
+        let recoit = self.regles.resources.iter().any(|x| x.shifts_into.as_deref() == Some(&r.id));
+        (recoit || r.shifts_into.is_some()).then(|| std::iter::successors(suivant(r), |r| suivant(r)).count() as u8)
     }
 
     /// Ce que le lanceur porte.

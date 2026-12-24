@@ -1557,8 +1557,9 @@ fn avec_les_invocations(
 /// règles, qui pose des dégâts au sol.
 ///
 /// La Concentration de Chakra frappe à chaque piège déclenché tant qu'elle tient ; un
-/// poison de piège tombe au début du tour suivant. Les chaînes de plusieurs pièges
-/// restent à KrozTrap.
+/// poison de piège tombe au début du tour suivant. Ce que chaque piège parti renforce
+/// monte d'autant au début de chaque tour, qu'un piège soit au deck ou non. Les chaînes
+/// de plusieurs pièges restent à KrozTrap.
 ///
 /// Un combat pose ses pièges sur le plateau et compte ceux qui partent : il n'attend
 /// d'ici que leurs poisons.
@@ -1571,16 +1572,29 @@ fn avec_les_pieges(
     let Some(compteur) = ruleset.resource("pieges_declenches") else {
         return Ok((ruleset, notes));
     };
-    let sur_le_plateau = request.geste_par_geste && compteur.gain_per_trap.is_some();
+    let sur_le_plateau = request.geste_par_geste && ruleset.resources.iter().any(|r| r.gain_per_trap.is_some());
     let n = request.etats_declares.get("pieges_declenches").copied().unwrap_or(0).min(compteur.max);
     // La Rotation ne joue aucun piège : ce qui leur répond devient des lignes de ceux que le
-    // joueur déclare.
+    // joueur déclare, ou un gain au début de chaque tour.
     let mut repondent = Vec::new();
     for r in ruleset.resources.iter_mut().filter(|_| !sur_le_plateau) {
-        let au_piege = |w: &dofus_ruleset::StateTrigger| matches!(w, dofus_ruleset::StateTrigger::TrapDamage);
-        let (partent, restent) = std::mem::take(&mut r.while_present).into_iter().partition(|w| au_piege(&w.trigger));
+        if let Some(par_piege) = r.gain_per_trap.filter(|_| n > 0 && !r.declared_by_player) {
+            r.gain_per_turn = Some(par_piege.saturating_mul(n));
+        }
+        let mut restent = Vec::new();
+        for w in std::mem::take(&mut r.while_present) {
+            let dofus_ruleset::StateTrigger::TrapDamage { gains } = w.trigger else {
+                restent.push(w);
+                continue;
+            };
+            if gains > 0 && n > 0 {
+                r.gain_per_turn = Some(if w.once_per_turn { gains } else { gains.saturating_mul(n) });
+                r.gain_per_turn_while = Some(r.id.clone());
+                r.duration = None;
+            }
+            repondent.extend(w.lines.into_iter().map(|l| (r.id.clone(), l)));
+        }
         r.while_present = restent;
-        repondent.extend(Vec::into_iter(partent).flat_map(|w| w.lines).map(|l| (r.id.clone(), l)));
     }
     if n == 0 && !sur_le_plateau {
         return Ok((ruleset, notes));
@@ -2238,10 +2252,6 @@ pub(crate) fn preparer(
         etats_declares: request
             .etats_declares
             .iter()
-            // Ce que le combat compte lui-même ne se déclare pas.
-            .filter(|(k, _)| {
-                !request.geste_par_geste || ruleset.resource(k).is_none_or(|r| r.gain_per_trap.is_none())
-            })
             .map(|(k, v)| (k.clone(), *v))
             .chain(compteur_de_lignee(request, &ruleset))
             .collect(),
@@ -6194,6 +6204,56 @@ mod tests {
         assert!(p.turns[1].opening_damage.as_f64() > 0.0, "le poison du piège");
     }
 
+    /// Ce que renforcent les pièges déclarés, qu'il y en ait un au deck ou non : ils
+    /// s'ajoutent d'un tour à l'autre, jusqu'au plafond de chaque sort et jusqu'au lancer
+    /// qui les retire.
+    #[test]
+    fn les_pieges_declares_renforcent_quatre_sorts() {
+        let joue = |deck: &[&str], n: u8, t: &[&[&str]]| {
+            let mut r = classe_nue(4, deck, serde_json::json!({ "pieges_declenches": n }));
+            r.ajout = serde_json::from_value(serde_json::json!({ "stat": "pa", "montant": 5 })).unwrap();
+            rejouer(&r, &tours(t)).unwrap_or_else(|e| panic!("{n} pièges : {e}"))
+        };
+
+        // La Perfidie coûte un PA de moins par piège, quatre au plus, sur douze.
+        let p: &[&str] = &["perfidie"];
+        let reste = |n: u8, t: &[&[&str]]| joue(p, n, t).turns.last().unwrap().ap_left;
+        assert_eq!([0, 1, 2, 4, 5].map(|n| reste(n, &[p])), [6, 7, 8, 10, 10]);
+        assert_eq!([reste(1, &[&[], &[], p]), reste(1, &[&[], p, p]), reste(2, &[&["perfidie", "perfidie"]])], [9, 7, 2]);
+
+        // La Chausse-trappe prend 8 de base par piège, cinq au plus.
+        let c: &[&str] = &["chausse_trappe"];
+        let chausse = |n: u8, t: &[&[&str]]| degats_du_sort(&joue(c, n, t), t.len() - 1, "chausse_trappe");
+        let (nue, un) = (chausse(0, &[c]), chausse(1, &[c]));
+        let piege = un - nue;
+        assert!(piege > 8.0);
+        let vus = [chausse(5, &[c]), chausse(1, &[&[], &[], c]), chausse(3, &[&[], c]), chausse(2, &[&["chausse_trappe", "chausse_trappe"]])];
+        for (vu, attendu) in vus.into_iter().zip([nue + 5.0 * piege, nue + 3.0 * piege, nue + 5.0 * piege, 2.0 * nue + 2.0 * piege]) {
+            assert!((vu - attendu).abs() < 1.0, "{vu} pour {attendu}");
+        }
+
+        // La Marque Mortuaire monte d'un palier par piège, quatre au plus.
+        let m: &[&str] = &["marque_mortuaire", "sournoiserie"];
+        let marque = |n: u8, t: &[&[&str]]| degats_du_sort(&joue(m, n, t), t.len() - 1, "sournoiserie");
+        let seule = marque(0, &[&["sournoiserie"]]);
+        for (vu, facteur) in [(marque(0, &[m]), 1.02), (marque(2, &[m]), 1.06), (marque(2, &[&[], &[], m]), 1.10)] {
+            // Chaque borne s'arrondit à l'entier inférieur.
+            assert!((vu - seule * facteur).abs() < 1.5, "{vu} pour {seule} x {facteur}");
+        }
+
+        // Les Toxines montent d'un palier par tour, combien qu'il parte de pièges, et ne
+        // s'éteignent plus.
+        let tics = |n: u8| -> Vec<f64> {
+            let s = joue(&["toxines"], n, &[&["toxines"], &[], &[], &[], &[], &[], &[]]);
+            s.turns.iter().map(|t| t.opening_damage.as_f64()).collect()
+        };
+        let sans = tics(0);
+        assert!(sans[1] > 0.0 && sans[1] == sans[2] && sans[3..].iter().all(|&d| d == 0.0), "{sans:?}");
+        let avec = tics(1);
+        assert!(avec[0] == 0.0 && avec[1] > sans[1] && avec[1..6].windows(2).all(|d| d[0] < d[1]) && avec[5] == avec[6], "{avec:?}");
+        assert_eq!(tics(3), avec);
+    }
+
     /// Un combat pose ses pièges sur le plateau : aucun ne frappe au lancer, même déclaré,
     /// et lui seul garde l'état qui attend un piège.
     #[test]
@@ -6207,7 +6267,7 @@ mod tests {
                 let frappe = regles.spells.iter().any(|s| s.id == piege && !s.lines.is_empty());
                 assert_eq!(frappe, !combat && declares > 0, "{piege}, {declares}");
                 let attend =
-                    |w: &dofus_ruleset::StateEffect| matches!(w.trigger, dofus_ruleset::StateTrigger::TrapDamage);
+                    |w: &dofus_ruleset::StateEffect| matches!(w.trigger, dofus_ruleset::StateTrigger::TrapDamage { .. });
                 assert_eq!(regles.resources.iter().flat_map(|r| &r.while_present).any(attend), combat && classe == 4);
             }
         }
