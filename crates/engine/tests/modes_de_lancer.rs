@@ -224,7 +224,6 @@ resources:
     scope: target
     max: 1
     default: 0
-    monotone: increasing
 spells:
   - id: frappe
     name: { fr: "Frappe", en: "Strike" }

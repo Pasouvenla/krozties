@@ -389,6 +389,14 @@ impl Critere {
         }
     }
 
+    /// Demande-t-il de ne pas porter l'un de ces états ?
+    fn exclut(&self, etats: &[u32]) -> bool {
+        match self {
+            Critere::Etat { etat, present } => !*present && etats.contains(etat),
+            Critere::Et(t) | Critere::Ou(t) => t.iter().any(|c| c.exclut(etats)),
+        }
+    }
+
     /// La formule tient-elle, sachant quels états le lanceur porte ?
     pub fn tient(&self, porte: &dyn Fn(u32) -> bool) -> bool {
         match self {
@@ -1876,10 +1884,57 @@ impl Ruleset {
                 }),
                 "refuses at its maximum a gain that brings more",
             ),
+            (r.monotone == Monotone::Increasing && self.ferme_un_sort(r, true), "keeps a spell from being cast as it rises"),
+            (r.monotone == Monotone::Decreasing && self.ferme_un_sort(r, false), "keeps a spell from being cast as it falls"),
         ]
         .into_iter()
         .filter_map(|(dement, raison)| dement.then_some(raison))
         .collect()
+    }
+
+    /// Un sort que ce compteur ferme ou renchérit en montant, ou en descendant. Celui qui ne
+    /// servait qu'à le faire monter pour de bon n'y perd rien, ni celui dont une autre façon
+    /// s'ouvre à mesure.
+    fn ferme_un_sort(&self, r: &ResourceDef, en_montant: bool) -> bool {
+        fn cesse(c: &Condition, id: &str, en_montant: bool) -> bool {
+            match c {
+                Condition::TargetHas { resource }
+                | Condition::CasterHas { resource }
+                | Condition::AtLeast { resource, .. } => resource == id && !en_montant,
+                Condition::Exactly { resource, amount } => resource == id && (en_montant || *amount > 0),
+                Condition::AtMost { resource, .. } => resource == id && en_montant,
+                Condition::NoneOf { none_of } => en_montant && none_of.iter().any(|x| x == id),
+                Condition::All { all } => all.iter().any(|c| cesse(c, id, en_montant)),
+            }
+        }
+        let est_r = |id: &Option<String>| id.as_ref() == Some(&r.id);
+        let (portes, perdus) = if en_montant {
+            (&r.game_states, &r.game_states_when_zero)
+        } else {
+            (&r.game_states_when_zero, &r.game_states)
+        };
+        self.spells.iter().any(|s| {
+            let facons = s.alternatives();
+            let s_ouvre = facons.iter().any(|f| f.requires_more_than.as_ref().is_some_and(|x| x.resource == r.id));
+            let exige = |f: &SpellDef| f.requires.as_ref().is_some_and(|c| cesse(c, &r.id, en_montant));
+            if s.cast_criterion.as_ref().is_some_and(|c| c.exclut(portes) || c.exige_un_de(perdus)) {
+                return true;
+            }
+            if !en_montant {
+                return s_ouvre
+                    || s.ap_cost.reduced_by.as_ref().is_some_and(|c| c.resource == r.id)
+                    || s.extra_casts.as_ref().is_some_and(|c| c.resource == r.id)
+                    || facons.iter().any(exige);
+            }
+            s.ap_cost.increased_by.as_ref().is_some_and(|c| c.resource == r.id)
+                || facons.iter().any(|f| {
+                    let monte = |e: &Effect| matches!(e, Effect::Gain { resource, .. } if *resource == r.id);
+                    let le_monte = r.duration.is_none() && f.lines.is_empty() && f.effects.iter().any(monte);
+                    ((est_r(&f.blocked_by) || exige(f)) && !le_monte)
+                        || (est_r(&f.blocked_at_max) && !s_ouvre)
+                        || f.requires_more_than.as_ref().is_some_and(|x| x.than == r.id)
+                })
+        })
     }
 
     /// Structural problems: duplicate ids, dangling references, impossible

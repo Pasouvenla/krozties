@@ -17,6 +17,8 @@
 pub mod combat;
 mod howard;
 mod table;
+#[cfg(test)]
+mod un_tour;
 mod vagues;
 
 use std::collections::HashMap;
@@ -91,6 +93,8 @@ type Map<K, V> = HashMap<K, V, StateHash>;
 pub const MAX_RESOURCES: usize = 32;
 /// Spells per engine; the masks alongside it are u32, which is the hard ceiling.
 pub const MAX_SPELLS: usize = 32;
+/// A la place des lancers d'un sort que plus rien ne fera partir de ce tour.
+const FERME: u8 = u8::MAX;
 pub const MAX_BUDGETS: usize = 4;
 pub const MAX_SCHEDULES: usize = 4;
 pub const MAX_STATE_TRIGGERS: usize = 16;
@@ -887,6 +891,8 @@ struct Spell {
     /// comparison can rank, so the only ones the reduction may drop. They also commute,
     /// but walking a single ordering of them was measured to buy nothing more.
     inert: bool,
+    /// Ne frappe pas, ne laisse rien et ne déclenche rien : la recherche s'en passe.
+    vain: bool,
     requires: Option<Exigence>,
     /// La condition de lancement de la donnée : Porteur pour le Pandawa, un
     /// masque pour le Zobal, la Lance en main pour le Forgelance.
@@ -941,7 +947,7 @@ pub struct State {
 }
 
 /// A node partway through a turn.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct Node {
     ap: i16,
     res: [u8; MAX_RESOURCES],
@@ -970,9 +976,50 @@ struct Node {
     remises: u32,
 }
 
+impl std::hash::Hash for Node {
+    /// Le nœud entier d'un seul trait : la recherche d'un tour ne fait presque que ça.
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, etat: &mut H) {
+        let [r0, r1, r2, r3] = mots(&self.res);
+        let [u0, u1, u2, u3] = mots(&self.used);
+        let paire = |bas: u32, haut: u32| u64::from(bas) | u64::from(haut) << 32;
+        etat.write_u64(brasser([
+            [r0, r1],
+            [r2, r3],
+            [u0, u1],
+            [u2, u3],
+            [
+                paire(u32::from(self.ap as u16) | u32::from(self.carry) << 16, u32::from_le_bytes(self.budget_used)),
+                paire(u32::from_le_bytes(self.pending), self.ap_bonus_claimed),
+            ],
+            [paire(self.applied, self.fired), paire(self.arming, self.state_proc)],
+            [paire(self.gain_proc, self.remises), 0],
+        ]));
+    }
+}
+
+fn mots(octets: &[u8; 32]) -> [u64; 4] {
+    std::array::from_fn(|i| u64::from_le_bytes(octets[8 * i..8 * i + 8].try_into().expect("huit octets")))
+}
+
+/// Une somme de produits, dont les deux moitiés se replient : chaque bit lu pèse sur tout
+/// le résultat.
+fn brasser<const N: usize>(paires: [[u64; 2]; N]) -> u64 {
+    let mut cle = 0x9E37_79B9_7F4A_7C15u64;
+    let mut suivante = || {
+        cle = cle.wrapping_mul(0xD134_2543_DE82_EF95).wrapping_add(0x9E37_79B9_7F4A_7C15);
+        cle
+    };
+    let somme = paires.iter().fold(0u128, |somme, [a, b]| {
+        let (a, b) = (a.wrapping_add(suivante()), b.wrapping_add(suivante()));
+        somme.wrapping_add(u128::from(a) * u128::from(b))
+    });
+    somme as u64 ^ (somme >> 64) as u64
+}
+
 /// The part of a turn's outcome that the next turn can tell apart. Everything
 /// else is collapsed, which is what stops cast orderings multiplying.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 struct Outcome {
     res: [u8; MAX_RESOURCES],
     carry: u8,
@@ -1144,15 +1191,15 @@ impl std::error::Error for EngineError {}
 /// Counters, so that optimisation work is aimed rather than guessed.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Stats {
-    /// Nodes visited inside turn searches.
+    /// Casts tried inside turn searches.
     pub nodes: u64,
-    /// Turn searches run. One per kept (turn, state) pair, plus one per turn
-    /// again when the winning plan is rebuilt.
+    /// Turn searches run: one per distinct start of turn.
     pub turn_searches: u64,
     /// Distinct end-of-turn outcomes kept across all turn searches.
     pub outcomes: u64,
-    /// Nodes cut because an identical node had already been reached with at
-    /// least as much damage.
+    /// States the turns led to, counted once per state and end of turn they came from.
+    pub reached: u64,
+    /// Casts that led to a node already reached with at least as much damage.
     pub revisits: u64,
     /// End-of-turn outcomes dropped because another was at least as good on
     /// every dimension that survives the turn.
@@ -1166,14 +1213,20 @@ struct Counters {
     nodes: std::sync::atomic::AtomicU64,
     turn_searches: std::sync::atomic::AtomicU64,
     outcomes: std::sync::atomic::AtomicU64,
+    reached: std::sync::atomic::AtomicU64,
     revisits: std::sync::atomic::AtomicU64,
     dominated: std::sync::atomic::AtomicU64,
 }
 
 impl Counters {
-    #[inline]
-    fn add(champ: &std::sync::atomic::AtomicU64, n: u64) {
-        champ.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
+    fn ajouter(&self, s: &Stats) {
+        use std::sync::atomic::Ordering::Relaxed;
+        self.nodes.fetch_add(s.nodes, Relaxed);
+        self.turn_searches.fetch_add(s.turn_searches, Relaxed);
+        self.outcomes.fetch_add(s.outcomes, Relaxed);
+        self.reached.fetch_add(s.reached, Relaxed);
+        self.revisits.fetch_add(s.revisits, Relaxed);
+        self.dominated.fetch_add(s.dominated, Relaxed);
     }
     fn snapshot(&self) -> Stats {
         use std::sync::atomic::Ordering::Relaxed;
@@ -1181,6 +1234,7 @@ impl Counters {
             nodes: self.nodes.load(Relaxed),
             turn_searches: self.turn_searches.load(Relaxed),
             outcomes: self.outcomes.load(Relaxed),
+            reached: self.reached.load(Relaxed),
             revisits: self.revisits.load(Relaxed),
             dominated: self.dominated.load(Relaxed),
         }
@@ -1213,6 +1267,14 @@ pub struct Engine {
     /// Les ressources qui portent un tick de debut de tour.
     ticking: u32,
     cooldown_mask: u32,
+    /// Les sorts que la recherche essaie.
+    cherches: Vec<usize>,
+    /// Voir [`sorts_fermes`].
+    fermes: Vec<[u8; MAX_SPELLS]>,
+    /// Voir [`Spell::lancers_au_plus`].
+    au_plus: [u8; MAX_SPELLS],
+    /// Les sorts qui rendent des PA, combien, et si c'est une seule fois par tour.
+    rendus: Vec<(usize, i16, bool)>,
     /// Les états dont un sort du deck fait une condition de lancer : seuls ceux-là
     /// sont annotés dans la rotation, car eux seuls expliquent pourquoi un sort
     /// passe avant un autre.
@@ -1990,8 +2052,9 @@ impl Engine {
         // inutilement quand elle n'est pas au deck. Leurs écritures sont retirées,
         // sous le même drapeau que les autres réductions : `dominance: false` garde
         // tout, et un test compare.
-        if scenario.dominance {
-            let lus = compteurs_lus(&spells, &resources, &schedules, &state_triggers);
+        while scenario.dominance {
+            let cherches = spells.iter().filter(|s| !(s.vain && scenario.prune_spells));
+            let lus = compteurs_lus(cherches, &resources, &schedules, &state_triggers);
             for spell in &mut spells {
                 spell.effects.retain(|e| match e {
                     // Un gain qui donne des PA ou use un budget compte, lu ou non.
@@ -2019,6 +2082,15 @@ impl Engine {
                     s.grants = None;
                 }
             }
+            // Un sort sans effet n'est plus un lecteur : ce que lui seul lisait part à son tour.
+            let mut trouves = 0;
+            for spell in spells.iter_mut().filter(|s| !s.vain) {
+                spell.vain = spell.ne_fait_rien(&state_triggers);
+                trouves += u32::from(spell.vain);
+            }
+            if trouves == 0 {
+                break;
+            }
         }
 
         // Sous le même drapeau que l'élagage de fin de tour : `dominance: false`
@@ -2026,7 +2098,7 @@ impl Engine {
         // sort « inerte » ne lit ni n'écrit aucune ressource, et ses dégâts n'en
         // dépendent d'aucune.
         for spell in spells.iter_mut() {
-            spell.inert = spell.effects.iter().all(|e| matches!(e, Eff::Damage))
+            spell.inert = spell.ne_laisse_rien(&state_triggers)
                 && spell.requires.is_none()
                 && spell.critere.is_none()
                 && spell.poussees.is_empty()
@@ -2046,12 +2118,7 @@ impl Engine {
                 && spell.groupe.count_ones() == 1
                 // Un sort qu'on ne peut pas toujours lancer ne remplace pas son voisin.
                 && spell.blocked_by.is_none()
-                && spell.initial_cooldown == 0
-                // Un retrait de PA fait frapper la marque de Monnaie Sonnante : ses
-                // propres dégâts ne disent pas ce qu'il vaut.
-                && !state_triggers.iter().any(|t| {
-                    matches!(t.kind, TriggerKind::Tagged(tag) if spell.tags & tag != 0)
-                });
+                && spell.initial_cooldown == 0;
         }
 
         let pruned = if scenario.dominance && scenario.prune_spells {
@@ -2088,6 +2155,18 @@ impl Engine {
             .fold(0u32, |m, t| m | (1 << t.state));
 
         Ok(Engine {
+            cherches: (0..spells.len()).filter(|&i| spells[i].se_cherche()).collect(),
+            fermes: sorts_fermes(&spells),
+            au_plus: std::array::from_fn(|i| spells.get(i).map_or(0, Spell::lancers_au_plus)),
+            rendus: spells
+                .iter()
+                .enumerate()
+                .flat_map(|(i, s)| s.effects.iter().map(move |e| (i, e)))
+                .filter_map(|(i, e)| match e {
+                    Eff::Gain { ap_bonus: Some((pa, une_fois)), .. } => Some((i, i16::from(*pa), *une_fois)),
+                    _ => None,
+                })
+                .collect(),
             pruned,
             resources,
             spells,
@@ -2484,60 +2563,80 @@ impl Engine {
     ///
     /// La clé oublie les minuteurs : le tour ne les lit jamais (seuls `turn_start`
     /// et `advance` s'en servent), donc deux états qui ne diffèrent que par eux ont
-    /// les mêmes fins de tour. Les fins dominées sont écartées : triées par dégâts
-    /// d'abord, une fin ne peut être dominée que par une fin déjà gardée.
-    fn turn_outcomes(&self, state: &State, odd: bool) -> std::sync::Arc<Vec<(Damage, Outcome, u8)>> {
+    /// les mêmes fins de tour. D'une relance, il lit seulement si elle court. Les fins
+    /// dominées sont écartées : triées par dégâts d'abord, une fin ne peut être dominée
+    /// que par une fin déjà gardée.
+    fn turn_outcomes(&self, state: &State, odd: bool) -> Fins {
+        self.fins_du_tour(state, odd, false)
+    }
+
+    /// [`Self::turn_outcomes`], ou au dernier tour du combat sa seule meilleure fin : ce
+    /// qu'elle laisse ne sert plus.
+    fn fins_du_tour(&self, state: &State, odd: bool, dernier: bool) -> Fins {
+        self.fins_deja_cherchees(state, odd, dernier, true).expect("un tour attendu se trouve")
+    }
+
+    /// Les fins de ce tour, cherchées si elles ne l'ont pas été. `None` si un autre fil s'en
+    /// charge et qu'on ne l'attend pas.
+    fn fins_deja_cherchees(&self, state: &State, odd: bool, dernier: bool, attendre: bool) -> Option<Fins> {
         let cle = (
             State {
                 timer: [0; MAX_RESOURCES],
+                cooldown: state.cooldown.map(|c| c.min(1)),
                 ..*state
             },
             odd,
+            dernier,
         );
-        // Le verrou n'est tenu que le temps de lire ou d'écrire un pointeur.
-        if let Some(deja) = self.outcomes_cache.lock().expect("cache lock").get(&cle) {
-            return std::sync::Arc::clone(deja);
-        }
+        // Le verrou n'est tenu que le temps de lire ou de prendre une place.
+        let place = match self.outcomes_cache.lock().expect("cache lock").entry(cle) {
+            std::collections::hash_map::Entry::Vacant(libre) => std::sync::Arc::clone(libre.insert(Default::default())),
+            std::collections::hash_map::Entry::Occupied(prise) if attendre || prise.get().get().is_some() => {
+                std::sync::Arc::clone(prise.get())
+            }
+            std::collections::hash_map::Entry::Occupied(_) => return None,
+        };
         // Calculé sur la clé et non sur l'état reçu : quel que soit celui des
-        // variantes qui remplit le cache en premier, le résultat est le même.
-        let calcule = std::sync::Arc::new(self.compute_turn_outcomes(&cle.0, odd));
-        self.outcomes_cache
-            .lock()
-            .expect("cache lock")
-            .insert(cle, std::sync::Arc::clone(&calcule));
-        calcule
+        // variantes qui remplit la place en premier, le résultat est le même.
+        let fins = place.get_or_init(|| {
+            let (fins, compte) = self.compute_turn_outcomes(&cle.0, odd, dernier);
+            self.stats.ajouter(&compte);
+            std::sync::Arc::new(fins)
+        });
+        Some(std::sync::Arc::clone(fins))
     }
 
     /// Les issues du tour, chacune avec ses dégâts et le nombre de lancers qui
-    /// y mènent.
-    fn compute_turn_outcomes(&self, state: &State, odd: bool) -> Vec<(Damage, Outcome, u8)> {
-        // Bloc-notes local : partagé, il empêcherait deux états d'être traités
-        // en parallèle.
-        let mut scratch = Search {
-            best: Map::default(),
-            plans: None,
-            seen: Map::default(),
-            script: None,
-            reprise: None,
-            fin: None,
-            atteint: 0,
-        };
-        let mut found: Vec<(Damage, Outcome, u8)> = {
-            let start = self.start_node(state);
-            let mut seq = Vec::new();
-            self.walk(start, Damage::ZERO, &mut seq, state, odd, &mut scratch);
+    /// y mènent, puis ce que les chercher a coûté.
+    fn compute_turn_outcomes(
+        &self,
+        state: &State,
+        odd: bool,
+        dernier: bool,
+    ) -> (Vec<(Damage, Outcome, u8)>, Stats) {
+        let tour = Tour { ouvert: state, odd, dernier };
+        self.retenir(self.explorer(&tour, self.start_node(state), (Damage::ZERO, 0), None))
+    }
 
-            Counters::add(&self.stats.turn_searches, 1);
-            Counters::add(&self.stats.outcomes, scratch.best.len() as u64);
-
-            scratch.best.iter().map(|(o, (d, l))| (*d, *o, *l)).collect()
+    /// Les fins d'une exploration, de la meilleure à la moins bonne, sans celles qu'une autre
+    /// vaut partout.
+    fn retenir(&self, exploration: Exploration) -> (Vec<(Damage, Outcome, u8)>, Stats) {
+        let mut found: Vec<(Damage, Outcome, u8)> =
+            exploration.fins.into_iter().map(|(o, (d, l))| (d, o, l)).collect();
+        let mut compte = Stats {
+            nodes: exploration.visites,
+            turn_searches: 1,
+            outcomes: found.len() as u64,
+            reached: 0,
+            revisits: exploration.revus,
+            dominated: 0,
         };
-        if !self.scenario.dominance {
-            return found;
-        }
         // À dégâts égaux, la fin de tour la plus courte d'abord : une plus longue ne
         // l'écarte pas.
-        found.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.2.cmp(&b.2)));
+        found.sort_unstable_by(|a, b| (b.0, a.2, &a.1).cmp(&(a.0, b.2, &b.1)));
+        if !self.scenario.dominance {
+            return (found, compte);
+        }
 
         let before = found.len();
         let mut kept: Vec<(Damage, Outcome, u8)> = Vec::with_capacity(found.len());
@@ -2546,186 +2645,231 @@ impl Engine {
                 kept.push((damage, outcome, lancers));
             }
         }
-        Counters::add(&self.stats.dominated, (before - kept.len()) as u64);
-        kept
+        compte.dominated = (before - kept.len()) as u64;
+        (kept, compte)
+    }
+
+    /// Tout ce que le tour peut faire depuis ce nœud, déjà atteint par ces dégâts et ces
+    /// lancers.
+    ///
+    /// Les nœuds s'ouvrent du plus haut niveau au plus bas. Un lancer n'en remonte pas, donc
+    /// un nœud ne s'ouvre qu'une fois connue la meilleure façon d'y arriver, puis s'oublie.
+    /// `ouverts` les garde.
+    fn explorer(
+        &self,
+        tour: &Tour,
+        mut depart: Node,
+        acquis: Acquis,
+        mut ouverts: Option<&mut Map<Node, Acquis>>,
+    ) -> Exploration {
+        let mut exploration = Exploration::default();
+        self.simplifier(&mut depart, tour.dernier);
+        let mut niveaux: Vec<Map<Node, Acquis>> = Vec::new();
+        noter(&mut niveaux, self.niveau(&depart), depart, acquis);
+        while let Some(noeuds) = niveaux.iter_mut().rfind(|n| !n.is_empty()).map(std::mem::take) {
+            for (node, acquis) in noeuds {
+                if let Some(ouverts) = &mut ouverts {
+                    garder(ouverts, node, acquis);
+                }
+                garder(&mut exploration.fins, self.fin(tour, &node), acquis);
+                for &i in &self.cherches {
+                    let Some(cost) = self.peut_partir(i, &node, tour.ouvert) else {
+                        continue;
+                    };
+                    let Lancer { mut next, degats, .. } =
+                        self.appliquer(&Tables, i, &node, cost, tour.odd, false);
+                    let acquis = (acquis.0 + degats, acquis.1.saturating_add(1));
+                    exploration.visites += 1;
+                    let neuf = if self.simplifier(&mut next, tour.dernier) {
+                        garder(&mut exploration.fins, self.fin(tour, &next), acquis)
+                    } else {
+                        noter(&mut niveaux, self.niveau(&next), next, acquis)
+                    };
+                    exploration.revus += u64::from(!neuf);
+                }
+            }
+        }
+        exploration
+    }
+
+    /// Les PA qui restent, et tous ceux que des lancers peuvent encore rendre : un lancer n'en
+    /// ajoute pas.
+    #[inline(always)]
+    fn niveau(&self, node: &Node) -> usize {
+        let a_rendre = |&(i, pa, une_fois): &(usize, i16, bool)| {
+            let fois = if une_fois {
+                u8::from(node.ap_bonus_claimed & (1 << i) == 0)
+            } else {
+                self.au_plus[i].saturating_sub(node.used[i])
+            };
+            pa * i16::from(fois)
+        };
+        usize::try_from(node.ap + self.rendus.iter().map(a_rendre).sum::<i16>()).unwrap_or(0)
+    }
+
+    /// Les PA que coûte ce sort s'il peut partir de ce nœud.
+    #[inline(always)]
+    fn peut_partir(&self, i: usize, node: &Node, incoming: &State) -> Option<u8> {
+        let spell = &self.spells[i];
+        if node.used[i] >= self.cap_of(spell, &node.res) {
+            return None;
+        }
+        // Les modes d'un même sort puisent dans les mêmes lancers.
+        if spell.groupe.count_ones() > 1 {
+            let mut freres = spell.groupe;
+            let mut lances = 0u8;
+            while freres != 0 {
+                lances = lances.saturating_add(node.used[freres.trailing_zeros() as usize]);
+                freres &= freres - 1;
+            }
+            let quota = match spell.extra_casts {
+                Some((r, per_stack, cap)) => spell
+                    .quota
+                    .saturating_add(node.res[r].saturating_mul(per_stack).min(cap)),
+                None => spell.quota,
+            };
+            if lances >= quota {
+                return None;
+            }
+        }
+        // Deux blocages distincts sur le même compteur : le délai initial
+        // interdit le sort tant qu'il court, l'intervalle interdit en plus
+        // de le relancer dans le tour où il vient de partir. L'un comme
+        // l'autre valent pour tous les modes du sort.
+        // Une relance remise à zéro dans le tour ne bloque plus.
+        if incoming.cooldown[i] > 0 && node.remises & (1 << i) == 0 {
+            return None;
+        }
+        if spell.cooldown > 0 && node.fired & spell.groupe != 0 {
+            return None;
+        }
+        // One pending payload at a time: recasting while one is in flight
+        // would either overwrite it or need a second state dimension.
+        if spell.schedule.is_some_and(|s| node.pending[s] > 0) {
+            return None;
+        }
+        if !self.conditions_tiennent(spell, &node.res) {
+            return None;
+        }
+        let cost = self.cost_of(spell, &node.res);
+        (i16::from(cost) <= node.ap).then_some(cost)
+    }
+
+    /// Joue ces lancers dans l'ordre depuis ce nœud : où ils mènent, leurs dégâts et le récit
+    /// de chacun. L'erreur est le rang de celui qui ne peut pas partir.
+    fn jouer(
+        &self,
+        tour: &Tour,
+        mut node: Node,
+        lancers: &[usize],
+    ) -> Result<(Node, Damage, Vec<Cast>), usize> {
+        let mut total = Damage::ZERO;
+        let mut casts = Vec::with_capacity(lancers.len());
+        for (rang, &i) in lancers.iter().enumerate() {
+            let cost = self.peut_partir(i, &node, tour.ouvert).ok_or(rang)?;
+            let Lancer { next, degats, notes, procs } =
+                self.appliquer(&Tables, i, &node, cost, tour.odd, true);
+            casts.push(Cast {
+                id: self.spells[i].id.clone(),
+                procs,
+                spell: self.spells[i].name.clone(),
+                ap_cost: cost,
+                ap_left: next.ap,
+                damage: degats,
+                notes,
+            });
+            total += degats;
+            node = next;
+        }
+        Ok((node, total, casts))
+    }
+
+    /// Les lancers qui mènent de ce nœud à cette fin par sa meilleure façon, les premiers dans
+    /// l'ordre du deck quand plusieurs se valent.
+    fn retrouver(&self, tour: &Tour, node: Node, acquis: Acquis, wanted: &Outcome) -> Vec<usize> {
+        let mut ouverts = Map::default();
+        let exploration = self.explorer(tour, node, acquis, Some(&mut ouverts));
+        let mut lancers = Vec::new();
+        let voulu = (*wanted, exploration.fins[wanted]);
+        assert!(self.descendre(tour, node, acquis, &mut ouverts, &voulu, &mut lancers), "une fin se retrouve");
+        lancers
+    }
+
+    /// Ajoute à `lancers` ceux qui mènent de ce nœud à la fin voulue, s'il y en a. Un chemin
+    /// qui la vaut passe par chaque nœud de sa meilleure façon, et n'y repasse pas.
+    fn descendre(
+        &self,
+        tour: &Tour,
+        mut node: Node,
+        acquis: Acquis,
+        ouverts: &mut Map<Node, Acquis>,
+        voulu: &(Outcome, Acquis),
+        lancers: &mut Vec<usize>,
+    ) -> bool {
+        self.simplifier(&mut node, tour.dernier);
+        if (self.fin(tour, &node), acquis) == *voulu {
+            return true;
+        }
+        if ouverts.get(&node) != Some(&acquis) {
+            return false;
+        }
+        ouverts.remove(&node);
+        for &i in &self.cherches {
+            let Some(cost) = self.peut_partir(i, &node, tour.ouvert) else {
+                continue;
+            };
+            let Lancer { next, degats, .. } = self.appliquer(&Tables, i, &node, cost, tour.odd, false);
+            lancers.push(i);
+            let acquis = (acquis.0 + degats, acquis.1.saturating_add(1));
+            if self.descendre(tour, next, acquis, ouverts, voulu, lancers) {
+                return true;
+            }
+            lancers.pop();
+        }
+        false
     }
 
     /// Rebuild one turn's cast sequence. Runs once per turn on the winning
-    /// path, so it allocates freely rather than sharing the scratch tables.
-    fn turn_plan(&self, state: &State, odd: bool, wanted: &Outcome) -> (Damage, Vec<Cast>, i16) {
-        let mut search = Search {
-            best: Map::default(),
-            plans: Some(Map::default()),
-            seen: Map::default(),
-            script: None,
-            reprise: None,
-            fin: None,
-            atteint: 0,
-        };
-        let mut seq = Vec::new();
-        self.walk(
-            self.start_node(state),
-            Damage::ZERO,
-            &mut seq,
-            state,
-            odd,
-            &mut search,
-        );
-        let damage = search.best[wanted].0;
-        let (casts, ap_left) = search.plans.expect("recording was requested")[wanted].clone();
-        (damage, casts, ap_left)
+    /// path, so it searches that turn again rather than sharing the cached one.
+    fn turn_plan(
+        &self,
+        state: &State,
+        odd: bool,
+        dernier: bool,
+        wanted: &Outcome,
+    ) -> (Damage, Vec<Cast>, i16) {
+        let tour = Tour { ouvert: state, odd, dernier };
+        let depart = self.start_node(state);
+        let lancers = self.retrouver(&tour, depart, (Damage::ZERO, 0), wanted);
+        let (node, damage, casts) = self.jouer(&tour, depart, &lancers).expect("un tour trouvé se rejoue");
+        (damage, casts, node.ap)
     }
 
-    fn walk(
-        &self,
-        mut node: Node,
-        damage: Damage,
-        seq: &mut Vec<Cast>,
-        incoming: &State,
-        odd: bool,
-        search: &mut Search,
-    ) {
-        // Collapse cast orderings that arrive at the same node. Without this the
-        // enumeration is factorial in the number of casts per turn.
-        Counters::add(&self.stats.nodes, 1);
-
-        match search.seen.get(&node) {
-            Some(&previous) if previous >= damage => {
-                Counters::add(&self.stats.revisits, 1);
-                return;
-            }
-            _ => {
-                search.seen.insert(node, damage);
-            }
+    /// Oublie de ce nœud ce que la suite du tour ne lira pas : les lancers d'un sort qui ne
+    /// peut plus partir, les poses sans durée, les départs sans relance, et au dernier tour
+    /// ce qui ne servirait qu'au suivant. Vrai quand plus aucun sort ne peut partir.
+    #[inline(always)]
+    fn simplifier(&self, node: &mut Node, dernier: bool) -> bool {
+        let reste = usize::try_from(node.ap).unwrap_or(0).min(self.fermes.len() - 1);
+        let mut tous = FERME;
+        for ((lances, ferme), au_plus) in node.used.iter_mut().zip(&self.fermes[reste]).zip(&self.au_plus) {
+            *lances |= if *lances >= *au_plus { FERME } else { *ferme };
+            tous &= *lances;
         }
-
-        // Un tour imposé n'a pas de fin tant que ses lancers ne sont pas tous
-        // passés. Passés, un rejeu s'arrête ; une reprise applique ce qui a
-        // changé, et la recherche continue librement.
-        let mut fin = false;
-        if let Some(longueur) = search.script.as_ref().map(Vec::len) {
-            search.atteint = search.atteint.max(seq.len());
-            if seq.len() == longueur {
-                match search.reprise.take() {
-                    Some(reprise) => {
-                        search.script = None;
-                        node.ap = (node.ap - reprise.pa_en_moins).max(0);
-                        for (r, v) in reprise.compteurs {
-                            node.res[r] = v;
-                        }
-                    }
-                    None => fin = true,
-                }
-            }
+        node.applied &= self.duration_mask;
+        node.fired &= self.cooldown_mask;
+        if dernier {
+            node.carry = 0;
+            node.applied = 0;
+            node.arming = 0;
         }
-        let outcome = self.issue(&node);
-        if fin {
-            search.fin = Some((outcome, damage, seq.clone(), node.ap));
-            return;
-        }
-        // Le lancer imposé à ce nœud, lu avant de descendre : la reprise lève le
-        // script plus bas dans l'arbre, et ce nœud ne doit pas s'ouvrir pour
-        // autant aux autres sorts.
-        let impose = search.script.as_ref().and_then(|s| s.get(seq.len()).copied());
-        let lancers = node.used.iter().fold(0u8, |n, &u| n.saturating_add(u));
-        let improves = impose.is_none()
-            && match search.best.get(&outcome) {
-                Some(&(d, l)) => damage > d || (damage == d && lancers < l),
-                None => true,
-            };
-        if improves {
-            search.best.insert(outcome, (damage, lancers));
-            if let Some(plans) = &mut search.plans {
-                plans.insert(outcome, (seq.clone(), node.ap));
-            }
-        }
+        tous == FERME
+    }
 
-        let recording = search.plans.is_some();
-
-        for (i, spell) in self.spells.iter().enumerate() {
-            // Un tour rejoué ne lance que le lancer imposé, élagué ou non.
-            match impose {
-                Some(j) => {
-                    if i != j {
-                        continue;
-                    }
-                }
-                None => {
-                    if spell.dominated_by.is_some() {
-                        continue;
-                    }
-                }
-            }
-            if node.used[i] >= self.cap_of(spell, &node.res) {
-                continue;
-            }
-            // Les modes d'un même sort puisent dans les mêmes lancers.
-            if spell.groupe.count_ones() > 1 {
-                let mut freres = spell.groupe;
-                let mut lances = 0u8;
-                while freres != 0 {
-                    lances = lances.saturating_add(node.used[freres.trailing_zeros() as usize]);
-                    freres &= freres - 1;
-                }
-                let quota = match spell.extra_casts {
-                    Some((r, per_stack, cap)) => spell
-                        .quota
-                        .saturating_add(node.res[r].saturating_mul(per_stack).min(cap)),
-                    None => spell.quota,
-                };
-                if lances >= quota {
-                    continue;
-                }
-            }
-            // Deux blocages distincts sur le même compteur : le délai initial
-            // interdit le sort tant qu'il court, l'intervalle interdit en plus
-            // de le relancer dans le tour où il vient de partir. L'un comme
-            // l'autre valent pour tous les modes du sort.
-            // Une relance remise à zéro dans le tour ne bloque plus.
-            if incoming.cooldown[i] > 0 && node.remises & (1 << i) == 0 {
-                continue;
-            }
-            if spell.cooldown > 0 && node.fired & spell.groupe != 0 {
-                continue;
-            }
-            // One pending payload at a time: recasting while one is in flight
-            // would either overwrite it or need a second state dimension.
-            if let Some(s) = spell.schedule {
-                if node.pending[s] > 0 {
-                    continue;
-                }
-            }
-            if !self.conditions_tiennent(spell, &node.res) {
-                continue;
-            }
-            let cost = self.cost_of(spell, &node.res);
-            if i16::from(cost) > node.ap {
-                continue;
-            }
-
-            let Lancer {
-                next,
-                degats: cast_damage,
-                notes,
-                procs,
-            } = self.appliquer(&Tables, i, &node, cost, odd, recording);
-
-            if recording {
-                seq.push(Cast {
-                    id: spell.id.clone(),
-                    procs,
-                    spell: spell.name.clone(),
-                    ap_cost: cost,
-                    ap_left: next.ap,
-                    damage: cast_damage,
-                    notes,
-                });
-            }
-            self.walk(next, damage + cast_damage, seq, incoming, odd, search);
-            if recording {
-                seq.pop();
-            }
-        }
+    /// [`Self::issue`], ou rien au dernier tour : ce qu'il laisse ne sert plus.
+    #[inline(always)]
+    fn fin(&self, tour: &Tour, node: &Node) -> Outcome {
+        if tour.dernier { Outcome::default() } else { self.issue(node) }
     }
 
     /// Ce qu'un tour arrêté à ce nœud laisse au suivant.
@@ -3352,15 +3496,19 @@ impl Engine {
         self.resoudre(true)
     }
 
-    /// Une recherche qui renonce au-delà de `noeuds` nœuds visités : sous ce
-    /// budget, [`Self::solve_annulable`] rend la rotation exacte, au-delà elle
-    /// rend `None` comme pour un arrêt, et [`ARRET`] dit lequel des deux. Le
-    /// compte est celui des recherches de tour, que rien ne fait varier d'une
-    /// machine à l'autre : la même demande aboutit ou renonce partout.
-    pub fn sous_budget(self, noeuds: u64) -> Self {
-        self.budget.store(noeuds, std::sync::atomic::Ordering::Relaxed);
+    /// Une recherche qui renonce au-delà de ce travail : un par lancer essayé, et
+    /// [`Self::ARRIVEE`] par état atteint d'un tour à l'autre. Sous ce budget,
+    /// [`Self::solve_annulable`] rend la rotation exacte, au-delà elle rend `None`
+    /// comme pour un arrêt, et [`ARRET`] dit lequel des deux. Rien ne fait varier
+    /// ce compte d'une machine à l'autre : la même demande aboutit ou renonce
+    /// partout.
+    pub fn sous_budget(self, travail: u64) -> Self {
+        self.budget.store(travail, std::sync::atomic::Ordering::Relaxed);
         self
     }
+
+    /// Ce que coûte un état atteint, en lancers essayés.
+    const ARRIVEE: u64 = 8;
 
     /// Retire le budget, pour ce qui se calcule après la recherche.
     pub fn sans_budget(&self) {
@@ -3368,8 +3516,8 @@ impl Engine {
     }
 
     fn hors_budget(&self) -> bool {
-        use std::sync::atomic::Ordering::Relaxed;
-        self.stats.nodes.load(Relaxed) > self.budget.load(Relaxed)
+        let fait = self.stats();
+        fait.nodes + Self::ARRIVEE * fait.reached > self.budget.load(Ordering::Relaxed)
     }
 
     /// Un arrêt demandé, ou le budget dépassé.
@@ -3384,10 +3532,21 @@ impl Engine {
             .expect("une résolution non annulable rend toujours un résultat")
     }
 
+    /// Une bonne rotation, vite, quand la meilleure coûterait trop : au plus `largeur`
+    /// états se gardent par tour. `None` comme [`Self::solve_annulable`].
+    pub fn solve_approchee(&self, largeur: usize) -> Option<Solution> {
+        self.suivre(|depart| self.approcher(depart, true, largeur))
+    }
+
     fn resoudre(&self, annulable: bool) -> Option<Solution> {
+        self.suivre(|depart| self.derouler(0, depart, annulable, true))
+    }
+
+    /// La rotation que cette recherche trouve depuis le début du combat.
+    fn suivre(&self, recherche: impl FnOnce(Vec<vagues::Depart>) -> Option<vagues::Chemin>) -> Option<Solution> {
         ARRET.oublier();
         AVANCEMENT.demarre(u32::from(self.scenario.horizon));
-        let chemin = self.derouler(0, vec![(self.initial_state(), Damage::ZERO, 0)], annulable, true);
+        let chemin = recherche(vec![(self.initial_state(), Damage::ZERO, 0)]);
         AVANCEMENT.termine();
         let chemin = chemin?;
         Some(Solution {
@@ -3405,7 +3564,8 @@ impl Engine {
             .map(|(turn, (state, outcome))| {
                 let odd = self.turn_is_odd(turn);
                 let (opening_damage, opened) = self.turn_start(state, odd);
-                let (damage, casts, ap_left) = self.turn_plan(&opened, odd, outcome);
+                let dernier = turn + 1 == self.scenario.horizon;
+                let (damage, casts, ap_left) = self.turn_plan(&opened, odd, dernier, outcome);
                 TurnPlan {
                     turn: turn + 1,
                     odd,
@@ -3450,27 +3610,17 @@ impl Engine {
             .collect()
     }
 
-    /// Un tour rejoué jusqu'au dernier lancer imposé : son issue, ses dégâts,
-    /// ses lancers et les PA qui restent.
+    /// Un tour rejoué jusqu'au dernier lancer imposé : où il mène, ses dégâts et ses lancers.
     fn rejouer_le_tour(
         &self,
         t: usize,
         lancers: &[String],
         opened: &State,
         odd: bool,
-    ) -> Result<(Outcome, Damage, Vec<Cast>, i16), String> {
-        let mut search = Search {
-            best: Map::default(),
-            plans: Some(Map::default()),
-            seen: Map::default(),
-            script: Some(self.indices(t, lancers)?),
-            reprise: None,
-            fin: None,
-            atteint: 0,
-        };
-        let mut seq = Vec::new();
-        self.walk(self.start_node(opened), Damage::ZERO, &mut seq, opened, odd, &mut search);
-        search.fin.ok_or_else(|| ne_peut_pas_partir(t, search.atteint, lancers))
+    ) -> Result<(Node, Damage, Vec<Cast>), String> {
+        let tour = Tour { ouvert: opened, odd, dernier: false };
+        self.jouer(&tour, self.start_node(opened), &self.indices(t, lancers)?)
+            .map_err(|rang| ne_peut_pas_partir(t, rang, lancers))
     }
 
     /// Le rejeu, et l'état du combat au début du tour qui suit.
@@ -3484,7 +3634,7 @@ impl Engine {
             let (opening_damage, opened) = self.turn_start(&state, odd);
             let opening = self.turn_start_notes(&state, odd);
             let opening_sources = self.turn_start_sources(&state, odd);
-            let (outcome, damage, casts, ap_left) = self.rejouer_le_tour(t, lancers, &opened, odd)?;
+            let (node, damage, casts) = self.rejouer_le_tour(t, lancers, &opened, odd)?;
             total += opening_damage + damage;
             turns.push(TurnPlan {
                 turn: turn + 1,
@@ -3494,9 +3644,9 @@ impl Engine {
                 opening,
                 damage,
                 casts,
-                ap_left,
+                ap_left: node.ap,
             });
-            state = self.advance(&opened, &outcome);
+            state = self.advance(&opened, &self.issue(&node));
         }
         let solution = Solution {
             total,
@@ -3514,8 +3664,8 @@ impl Engine {
         let turn = u8::try_from(passes.len()).map_err(|_| "trop de tours à rejouer".to_string())?;
         let odd = self.turn_is_odd(turn);
         let (_, opened) = self.turn_start(&state, odd);
-        let (issue, ..) = self.rejouer_le_tour(passes.len(), ce_tour, &opened, odd)?;
-        Ok(self.resources.iter().zip(issue.res).map(|(r, v)| (r.label.clone(), v)).collect())
+        let (node, ..) = self.rejouer_le_tour(passes.len(), ce_tour, &opened, odd)?;
+        Ok(self.resources.iter().zip(node.res).map(|(r, v)| (r.label.clone(), v)).collect())
     }
 
     /// Reprend un combat qui a dévié : les tours passés rejoués tels qu'ils
@@ -3548,45 +3698,25 @@ impl Engine {
         let (opening_damage, opened) = self.turn_start(&state, odd);
         let opening = self.turn_start_notes(&state, odd);
         let opening_sources = self.turn_start_sources(&state, odd);
-        let mut search = Search {
-            best: Map::default(),
-            plans: Some(Map::default()),
-            seen: Map::default(),
-            script: Some(self.indices(passes.len(), ce_tour)?),
-            reprise: Some(Reprise { pa_en_moins, compteurs }),
-            fin: None,
-            atteint: 0,
-        };
-        let mut seq = Vec::new();
-        self.walk(self.start_node(&opened), Damage::ZERO, &mut seq, &opened, odd, &mut search);
-        if search.best.is_empty() {
-            return Err(ne_peut_pas_partir(passes.len(), search.atteint, ce_tour));
+        let (mut node, mut damage, mut casts) = self.rejouer_le_tour(passes.len(), ce_tour, &opened, odd)?;
+        node.ap = (node.ap - pa_en_moins).max(0);
+        for (r, v) in compteurs {
+            node.res[r] = v;
         }
-        let plans = search.plans.unwrap_or_default();
-        // Chaque fin possible du tour, dans l'ordre de ses lancers, pour qu'une même
-        // reprise rende toujours la même suite.
-        let mut issues: Vec<(String, Outcome)> = search
-            .best
-            .keys()
-            .map(|issue| {
-                let ordre = plans.get(issue).map(|(c, _)| c.iter().map(|c| c.id.as_str()).collect::<Vec<_>>().join(","));
-                (ordre.unwrap_or_default(), *issue)
-            })
-            .collect();
-        issues.sort_by(|a, b| a.0.cmp(&b.0));
+        let tour = Tour { ouvert: &opened, odd, dernier: false };
+        let faits = (damage, u8::try_from(casts.len()).unwrap_or(u8::MAX));
+        let (issues, _) = self.retenir(self.explorer(&tour, node, faits, None));
         let departs = issues
             .iter()
-            .map(|(_, issue)| {
-                let (damage, lancers) = search.best[issue];
-                (self.advance(&opened, issue), damage, u16::from(lancers))
-            })
+            .map(|(damage, issue, lancers)| (self.advance(&opened, issue), *damage, u16::from(*lancers)))
             .collect();
         let suite = self
             .derouler(turn + 1, departs, false, false)
             .expect("une suite non annulable rend toujours un résultat");
-        let issue = issues[suite.depart].1;
-        let damage = search.best[&issue].0;
-        let (casts, ap_left) = plans.get(&issue).cloned().unwrap_or_default();
+        let lancers = self.retrouver(&tour, node, faits, &issues[suite.depart].1);
+        let (node, encore, suivants) = self.jouer(&tour, node, &lancers).expect("un tour trouvé se rejoue");
+        damage += encore;
+        casts.extend(suivants);
         solution.total += opening_damage + damage;
         solution.turns.push(TurnPlan {
             turn: turn + 1,
@@ -3596,7 +3726,7 @@ impl Engine {
             opening,
             damage,
             casts,
-            ap_left,
+            ap_left: node.ap,
         });
         let ensuite = self.raconter(turn + 1, &suite.tours);
         for tour in &ensuite {
@@ -3643,14 +3773,6 @@ impl Engine {
     }
 }
 
-/// Ce qu'un combat qui a dévié change au tour en cours : des PA perdus, et
-/// des compteurs que le joueur corrige, par leur indice.
-#[derive(Clone, Debug, Default)]
-struct Reprise {
-    pa_en_moins: i16,
-    compteurs: Vec<(usize, u8)>,
-}
-
 fn ne_peut_pas_partir(t: usize, k: usize, lancers: &[String]) -> String {
     format!(
         "tour {}, lancer {} : « {} » ne peut pas partir à cet instant (PA, relance, lancers par tour ou condition)",
@@ -3660,24 +3782,54 @@ fn ne_peut_pas_partir(t: usize, k: usize, lancers: &[String]) -> String {
     )
 }
 
-struct Search {
-    /// Pour chaque issue, ses meilleurs dégâts et le nombre de lancers qui y
-    /// mènent : à dégâts égaux, le plus court l'emporte.
-    best: Map<Outcome, (Damage, u8)>,
-    plans: Option<Map<Outcome, (Vec<Cast>, i16)>>,
-    seen: Map<Node, Damage>,
-    /// Les lancers imposés, dans l'ordre, pour rejouer un tour donné (voir
-    /// [`Engine::replay`]). `None` pour une recherche.
-    script: Option<Vec<usize>>,
-    /// Une reprise : une fois les lancers imposés passés, ce qui a changé
-    /// s'applique et la recherche continue librement (voir
-    /// [`Engine::reprendre`]). `None` pour un rejeu ou une recherche.
-    reprise: Option<Reprise>,
-    /// Le tour rejoué jusqu'au bout : son issue, ses dégâts, ses lancers et
-    /// les PA qui restent.
-    fin: Option<(Outcome, Damage, Vec<Cast>, i16)>,
-    /// Combien de lancers imposés ont pu partir, pour dire lequel bloque.
-    atteint: usize,
+/// Un tour à jouer : l'état où il s'est ouvert, sa parité, et si le combat finit avec lui.
+struct Tour<'a> {
+    ouvert: &'a State,
+    odd: bool,
+    dernier: bool,
+}
+
+/// Les dégâts et les lancers qui ont mené quelque part dans un tour.
+type Acquis = (Damage, u8);
+
+/// Ce qu'un tour peut faire.
+#[derive(Default)]
+struct Exploration {
+    /// Chaque fin, par sa meilleure façon d'y arriver.
+    fins: Map<Outcome, Acquis>,
+    /// Les lancers essayés, et ceux qui menaient où l'on savait déjà aller aussi bien.
+    visites: u64,
+    revus: u64,
+}
+
+/// Garde cette façon d'arriver là si c'est la meilleure connue.
+fn garder<K: std::hash::Hash + Eq>(connues: &mut Map<K, Acquis>, ou: K, acquis: Acquis) -> bool {
+    match connues.entry(ou) {
+        std::collections::hash_map::Entry::Vacant(place) => {
+            place.insert(acquis);
+            true
+        }
+        std::collections::hash_map::Entry::Occupied(mut place) => {
+            let mieux = bat(acquis, *place.get());
+            if mieux {
+                place.insert(acquis);
+            }
+            mieux
+        }
+    }
+}
+
+/// [`garder`], parmi les nœuds de ce niveau.
+fn noter(niveaux: &mut Vec<Map<Node, Acquis>>, niveau: usize, node: Node, acquis: Acquis) -> bool {
+    if niveaux.len() <= niveau {
+        niveaux.resize_with(niveau + 1, Map::default);
+    }
+    garder(&mut niveaux[niveau], node, acquis)
+}
+
+/// Plus de dégâts, ou autant en moins de lancers.
+fn bat(a: Acquis, b: Acquis) -> bool {
+    a.0 > b.0 || (a.0 == b.0 && a.1 < b.1)
 }
 
 /// Ce qu'un lancer ou un gain exige : un compteur, un seuil, et s'il faut
@@ -3723,7 +3875,7 @@ impl Exigence {
     fn tient(self, res: &[u8; MAX_RESOURCES]) -> bool {
         self.cmp.tient(res[self.res], self.seuil)
             && self.et.iter().flatten().all(|&(r, seuil, cmp)| cmp.tient(res[r], seuil))
-            && (0..MAX_RESOURCES).all(|r| self.aucun & (1 << r) == 0 || res[r] == 0)
+            && (self.aucun == 0 || (0..MAX_RESOURCES).all(|r| self.aucun & (1 << r) == 0 || res[r] == 0))
     }
 
     /// Les compteurs que la condition lit, la première clause en tête.
@@ -4242,6 +4394,7 @@ fn compile_spell(
         range: def.range,
         dominated_by: None,
         inert: false,
+        vain: false,
         // Une exigence marquee `requires_only_at_range` tombe au corps a
         // corps : le sort y touche dans ses DEUX modes, et l'exiger quand
         // meme interdisait des rotations parfaitement jouables.
@@ -5033,8 +5186,8 @@ impl Paliers {
 ///
 /// Tout le reste n'est qu'écrit, et ses écritures ne font que multiplier les
 /// états de la recherche.
-fn compteurs_lus(
-    spells: &[Spell],
+fn compteurs_lus<'a>(
+    spells: impl Iterator<Item = &'a Spell>,
     resources: &[Resource],
     schedules: &[Schedule],
     triggers: &[StateTrigger],
@@ -5575,6 +5728,86 @@ impl fmt::Display for Solution {
     }
 }
 
+impl Spell {
+    /// Ses dégâts mis à part, un lancer ne change ni compteur ni charge, et ne fait frapper
+    /// aucun état.
+    fn ne_laisse_rien(&self, triggers: &[StateTrigger]) -> bool {
+        // Un retrait de PA fait frapper la marque de Monnaie Sonnante : ses propres dégâts ne
+        // disent pas ce qu'il vaut.
+        let declenche = |t: &StateTrigger| matches!(t.kind, TriggerKind::Tagged(tag) if self.tags & tag != 0);
+        self.effects.iter().all(|e| matches!(e, Eff::Damage)) && !triggers.iter().any(declenche)
+    }
+
+    /// Le lancer ne coûte que ses PA.
+    fn ne_fait_rien(&self, triggers: &[StateTrigger]) -> bool {
+        self.lines.is_empty() && self.poussees.is_empty() && self.ne_laisse_rien(triggers)
+    }
+
+    /// La recherche essaie-t-elle ce sort ?
+    fn se_cherche(&self) -> bool {
+        self.dominated_by.is_none() && !self.vain
+    }
+
+    /// Le plus de lancers que ce sort fasse dans un tour. Sans borne pour un mode : ses
+    /// lancers comptent aussi pour les autres modes du sort.
+    fn lancers_au_plus(&self) -> u8 {
+        if self.groupe.count_ones() > 1 {
+            return u8::MAX;
+        }
+        self.cast_cap.saturating_add(self.extra_casts.map_or(0, |(_, _, plafond)| plafond))
+    }
+
+    /// Le moins de PA que ce sort puisse coûter.
+    fn cout_au_moins(&self) -> i32 {
+        i32::from(self.cost_reduction.map_or(self.ap_base, |(_, _, plancher)| plancher.min(self.ap_base)))
+    }
+
+    /// Le plus de PA que ce sort puisse faire gagner dans un tour, son coût déduit.
+    fn pa_gagnes_au_plus(&self) -> i32 {
+        let (mut une_fois, mut a_chaque_lancer) = (0, -self.cout_au_moins());
+        for effet in &self.effects {
+            match effet {
+                Eff::Gain { ap_bonus: Some((bonus, true)), .. } => une_fois += i32::from(*bonus),
+                Eff::Gain { ap_bonus: Some((bonus, false)), .. } => a_chaque_lancer += i32::from(*bonus),
+                Eff::StealAp { amount, .. } if AP_THEFT_LANDS => a_chaque_lancer += i32::from(*amount),
+                _ => {}
+            }
+        }
+        let suivants = i32::from(self.lancers_au_plus()) - 1;
+        (une_fois + a_chaque_lancer + suivants * a_chaque_lancer.max(0)).max(0)
+    }
+}
+
+/// Selon les PA qui restent, les sorts qui ne partiront plus du tour, à [`FERME`] : ceux
+/// que la recherche écarte, et les trop chers, même au plus bas de leur coût et avec tous
+/// les PA que d'autres font gagner. La dernière ligne vaut pour tout reste plus grand.
+fn sorts_fermes(spells: &[Spell]) -> Vec<[u8; MAX_SPELLS]> {
+    let joues = || spells.iter().filter(|s| s.se_cherche());
+    let plus_cher = joues().map(Spell::cout_au_moins).max().unwrap_or(0);
+    (0..=plus_cher)
+        .map(|reste| {
+            // Les PA que gagnent les sorts à portée en mettent d'autres à portée.
+            let mut pa = reste;
+            loop {
+                let gagnes: i32 =
+                    joues().filter(|s| s.cout_au_moins() <= pa).map(Spell::pa_gagnes_au_plus).sum();
+                if reste + gagnes <= pa {
+                    break;
+                }
+                pa = reste + gagnes;
+            }
+            let a_portee = |s: &Spell| s.se_cherche() && s.cout_au_moins() <= pa;
+            std::array::from_fn(|i| {
+                // Un mode ne se ferme qu'avec tous les autres : ils se partagent leurs lancers.
+                let ouvert = spells.get(i).is_some_and(|s| {
+                    spells.iter().enumerate().any(|(j, autre)| s.groupe & (1 << j) != 0 && a_portee(autre))
+                });
+                if ouvert { 0 } else { FERME }
+            })
+        })
+        .collect()
+}
+
 /// Drop spells that can be proved never worth casting.
 ///
 /// A spell is a candidate only when it does nothing besides damage: no resource
@@ -5694,7 +5927,12 @@ pub struct LoopNode {
 /// Les fins de tour déjà calculées, indexées par l'état de départ et la
 /// parité, derrière un `Arc` : lues bien plus souvent qu'écrites, elles se
 /// partagent sans recopie sous le verrou.
-type OutcomeCache = Map<(State, bool), std::sync::Arc<Vec<(Damage, Outcome, u8)>>>;
+/// Les fins d'un tour, de la meilleure à la moins bonne : leurs dégâts, ce qu'elles laissent et
+/// leurs lancers.
+type Fins = std::sync::Arc<Vec<(Damage, Outcome, u8)>>;
+
+/// Les tours déjà cherchés. Une place vide est celle d'un tour qu'un fil cherche.
+type OutcomeCache = Map<(State, bool, bool), std::sync::Arc<std::sync::OnceLock<Fins>>>;
 
 /// A walk through the between-turn graph: each step is the state it starts from
 /// and the end-of-turn outcome chosen there.
@@ -6220,7 +6458,7 @@ impl Engine {
                 let (opening_damage, opened) = self.turn_start(&node.state, node.odd);
                 let opening = self.turn_start_notes(&node.state, node.odd);
                 let opening_sources = self.turn_start_sources(&node.state, node.odd);
-                let (damage, casts, ap_left) = self.turn_plan(&opened, node.odd, outcome);
+                let (damage, casts, ap_left) = self.turn_plan(&opened, node.odd, false, outcome);
                 TurnPlan {
                     turn: (i + 1) as u8,
                     odd: node.odd,
@@ -6374,8 +6612,7 @@ impl Engine {
                 if travail.len() == lot {
                     lot = lot.saturating_mul(2);
                 }
-                self.chercher_les_tours(travail, fils, false, false);
-                if self.interrompre(false) {
+                if self.chercher_les_tours(travail, false, fils, false, false).is_none() {
                     return false;
                 }
                 for (etat, odd) in travail {
@@ -6398,37 +6635,75 @@ impl Engine {
         true
     }
 
-    /// Les tours possibles depuis chacun de ces états, laissés au cache.
-    ///
-    /// Une file partagée plutôt qu'un découpage par fil. Deux recherches
-    /// intra-tour n'ont aucune raison de coûter pareil : découper le travail à
-    /// l'avance donnait à un fil la part contenant la plus lourde, et les quinze
-    /// autres l'attendaient. Chaque fil prend l'état suivant quand il a fini le
-    /// précédent.
-    fn chercher_les_tours(&self, travail: &[(State, bool)], fils: usize, annulable: bool, suivi: bool) {
-        let curseur = std::sync::atomic::AtomicUsize::new(0);
-        std::thread::scope(|portee| {
-            for _ in 0..fils.min(travail.len()) {
-                let curseur = &curseur;
-                portee.spawn(move || loop {
-                    let i = curseur.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((etat, odd)) = travail.get(i) else {
-                        break;
-                    };
-                    // L'arrêt se lit ici, et pas seulement entre les vagues :
-                    // une vague porte des milliers d'états.
-                    if self.interrompre(annulable) {
-                        break;
-                    }
-                    let (_, ouvert) = self.turn_start(etat, *odd);
-                    let _ = self.turn_outcomes(&ouvert, *odd);
-                    if suivi {
-                        AVANCEMENT.un_de_plus();
-                    }
-                });
-            }
-        });
+    /// Les tours possibles depuis chacun de ces états, laissés au cache. `None` si on
+    /// l'interrompt. `dernier` : voir [`Self::fins_du_tour`].
+    fn chercher_les_tours(
+        &self,
+        travail: &[(State, bool)],
+        dernier: bool,
+        fils: usize,
+        annulable: bool,
+        suivi: bool,
+    ) -> Option<()> {
+        // Un tour qu'un autre fil cherche passe après ceux que personne ne cherche.
+        let mut reste = travail.to_vec();
+        for attendre in [false, true] {
+            let faits = partager(reste.len(), fils, |i, _| {
+                // L'arrêt se lit ici, et pas seulement entre les vagues : une vague porte
+                // des milliers d'états.
+                if self.interrompre(annulable) {
+                    return None;
+                }
+                let (etat, odd) = reste[i];
+                let (_, ouvert) = self.turn_start(&etat, odd);
+                let fait = self.fins_deja_cherchees(&ouvert, odd, dernier, attendre).is_some();
+                if fait && suivi {
+                    AVANCEMENT.un_de_plus();
+                }
+                Some(fait)
+            })?;
+            let mut faits = faits.into_iter();
+            reste.retain(|_| faits.next() == Some(false));
+        }
+        Some(())
     }
+}
+
+/// Fait ces calculs sur plusieurs fils et rend leurs résultats dans l'ordre, ou `None` si
+/// l'un d'eux rend `None`. Chacun reçoit son rang, et les fils qu'il peut occuper à son tour.
+///
+/// Une file partagée plutôt qu'un découpage par fil : deux recherches n'ont aucune raison de
+/// coûter pareil, et celui qui reçoit la part contenant la plus lourde ferait attendre les
+/// autres. Chaque fil prend le calcul suivant quand il a fini le précédent.
+fn partager<T: Send>(
+    combien: usize,
+    fils: usize,
+    calcul: impl Fn(usize, usize) -> Option<T> + Sync,
+) -> Option<Vec<T>> {
+    if fils <= 1 || combien <= 1 {
+        return (0..combien).map(|i| calcul(i, fils)).collect();
+    }
+    let chacun = (fils / combien).max(1);
+    let curseur = std::sync::atomic::AtomicUsize::new(0);
+    let ouvrier = || {
+        let mut faits = Vec::new();
+        loop {
+            let i = curseur.fetch_add(1, Ordering::Relaxed);
+            if i >= combien {
+                return Some(faits);
+            }
+            faits.push((i, calcul(i, chacun)?));
+        }
+    };
+    std::thread::scope(|portee| {
+        let ouvriers: Vec<_> = (0..fils.min(combien)).map(|_| portee.spawn(&ouvrier)).collect();
+        let mut faits = Vec::with_capacity(combien);
+        for fil in ouvriers {
+            faits.extend(fil.join().expect("un fil de recherche s'est interrompu")?);
+        }
+        faits.sort_unstable_by_key(|(i, _)| *i);
+        Some(faits.into_iter().map(|(_, fait)| fait).collect())
+    })
 }
 
 #[cfg(test)]

@@ -17,7 +17,7 @@ resources:
     scope: caster
     max: 1
     default: 0
-    monotone: increasing
+    monotone: decreasing
     # « Dans le même tour », dit le texte : `turns: 0` fait vivre l'état le tour
     # de la pose et lui seul. La donnée écrit `duration: 1` sur l'effet 950, mais
     # le texte du sort tranche.
