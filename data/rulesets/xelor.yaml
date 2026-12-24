@@ -50,12 +50,8 @@ resources:
     monotone: increasing
     duration:
       turns: 2
-      refresh: on_apply
+      refresh: per_stack
       on_expire: reset_to_default
-      note: |
-        UNVERIFIED: whether all stacks drop together or one falls off per turn.
-        The tooltip says "cumulable 2 fois" and states neither the reduction nor
-        the decay. Modelled all-at-once, matching the prototypes.
 
   - id: position_precedente
     scope: target
@@ -124,7 +120,7 @@ resources:
     max: 3
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     note: |
       « Les dommages sont augmentés après chaque lancer si la cible est
       Téléfrag » : effet 293, valeur 6, durée 3, sur le lanceur. Le bonus se

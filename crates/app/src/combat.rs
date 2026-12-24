@@ -860,6 +860,15 @@ fn lit(sort: &SpellDef, compteur: &str) -> bool {
     })
 }
 
+/// Ce compteur, puis ceux dont il a pris la valeur aux tours précédents.
+fn lignee<'a>(r: &'a ResourceDef, regles: &'a Ruleset) -> impl Iterator<Item = &'a str> {
+    let avant = |id: &&str| {
+        let precedent = regles.resources.iter().find(|x| x.shifts_into.as_deref() == Some(*id));
+        precedent.map(|x| x.id.as_str())
+    };
+    std::iter::successors(Some(r.id.as_str()), avant).take(regles.resources.len())
+}
+
 /// Le seul élément d'une suite, s'il est seul.
 fn seul<T>(mut suite: impl Iterator<Item = T>) -> Option<T> {
     suite.next().filter(|_| suite.next().is_none())
@@ -898,11 +907,11 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
         return Some(du_sort(s)).filter(|_| deck.iter().any(|d| d.id == s.id));
     }
 
-    // Ce qu'un autre compteur a pris au tour précédent garde son nom.
-    let precedent = regles.resources.iter().find(|x| x.shifts_into.as_deref() == Some(&r.id));
+    // Ce qu'un autre compteur a pris à un tour précédent garde son nom.
+    let lignee: Vec<&str> = lignee(r, regles).collect();
     let donne = |s: &SpellDef| {
         let effets = s.effects.iter().chain(&s.trap_effects).chain(s.modes.iter().flat_map(|m| &m.effects));
-        let sien = |id: &str| id == r.id || precedent.is_some_and(|p| p.id == id);
+        let sien = |id: &str| lignee.contains(&id);
         effets.into_iter().any(|e| matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } if sien(resource)))
     };
     let lu = |s: &SpellDef| s.alternatives().iter().any(|a| lit(a, &r.id));
@@ -1069,8 +1078,8 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
             let Some(r) = ruleset.resource(&p.id) else { continue };
             let Some(e) = etiquette(r, p.valeur, ruleset, &deck) else { continue };
             let meme = |vu: &Etiquette| vu.nom == e.nom || vu.sort.is_some_and(|s| e.sort.is_some_and(|t| s.id == t.id));
-            match vus.iter_mut().find(|(_, _, vu)| meme(vu)) {
-                Some((vu, porte, _)) if vu.shifts_into.as_deref() == Some(&r.id) => porte.valeur += p.valeur,
+            match vus.iter_mut().find(|(autre, _, vu)| autre.id != r.id && meme(vu)) {
+                Some((vu, porte, _)) if lignee(r, ruleset).any(|id| id == vu.id) => porte.valeur += p.valeur,
                 Some(_) => {}
                 None => vus.push((r, p, e)),
             }
@@ -1749,6 +1758,43 @@ mod tests {
         assert_eq!(etat(&r, "Surcharge Runique"), Some(json!(3)));
         let r = sans_refus(demande(8, &[THANATENA], &["pression"], (0, 0), &[(1, 0)]), &[]);
         assert_eq!(r["lanceur"]["etats"], json!([]));
+    }
+
+    /// La valeur de chaque état du lanceur, et les tours qui lui restent.
+    fn cumuls_et_tours(r: &Value) -> Vec<(u64, Option<u64>)> {
+        let etats = r["lanceur"]["etats"].as_array().unwrap().iter();
+        etats.map(|e| (e["valeur"].as_u64().unwrap(), e["tours"].as_u64())).collect()
+    }
+
+    /// Les cumuls d'un sort qui ne partent pas ensemble s'affichent à part, chacun avec les
+    /// tours qui lui restent. Au plafond, le plus ancien laisse sa place.
+    #[test]
+    fn chaque_cumul_affiche_ses_tours() {
+        let depart = || demande(11, &[], &["furie"], (0, 0), &[(6, 0), (1, 0)]);
+        let etats = |gestes: &[Value]| cumuls_et_tours(&sans_refus(depart(), gestes));
+        let furie = || lancer("furie", 1, 0);
+        assert_eq!(etats(&[furie(), furie()]), [(2, Some(2))]);
+        let deux = [(1, Some(1)), (1, Some(2))];
+        assert_eq!(etats(&[furie(), fin(), furie()]), deux);
+        assert_eq!(etats(&[furie(), fin(), furie(), fin(), furie()]), deux);
+        assert_eq!(etats(&[furie(), fin(), furie(), fin(), fin()]), [(1, Some(0))]);
+    }
+
+    /// Un bonus qui attend son tour ne s'affiche qu'aux tours où il vaut, une charge par
+    /// lancer qui en donne un.
+    #[test]
+    fn un_bonus_attendu_s_affiche_a_son_tour() {
+        // Lancé au premier et au troisième tour : ce que montre l'ouverture de chaque tour.
+        let etats = |sort: &str| -> Vec<Vec<(u64, Option<u64>)>> {
+            let lance = lancer(sort, 6, 0);
+            let suite = [lance.clone(), fin(), fin(), lance, fin(), fin(), fin(), fin()];
+            let ouvertures = (0..=suite.len()).filter(|&n| n > 0 && suite[n - 1]["geste"] == "fin_de_tour");
+            let jouer = |n: usize| sans_refus(demande(9, &[], &[sort], (0, 0), &[(6, 0)]), &suite[..n]);
+            ouvertures.map(|n| cumuls_et_tours(&jouer(n))).collect()
+        };
+        let un = |tours: u64| vec![(1, Some(tours))];
+        assert_eq!(etats("fleche_punitive"), [un(1), un(0), un(1), un(0), vec![], vec![]]);
+        assert_eq!(etats("fleche_d_expiation"), [vec![], un(0), vec![], vec![(2, Some(0))], vec![], un(0)]);
     }
 
     /// Le Crocobur vole à la fin du tour ce qui est au contact à ce moment.

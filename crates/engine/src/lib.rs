@@ -98,6 +98,8 @@ const FERME: u8 = u8::MAX;
 pub const MAX_BUDGETS: usize = 4;
 pub const MAX_SCHEDULES: usize = 4;
 pub const MAX_STATE_TRIGGERS: usize = 16;
+/// Les compteurs dont chaque cumul tient sa propre durée : un quartet chacun dans [`Frais`].
+pub const MAX_CUMULS: usize = 8;
 
 /// Whether stealing AP from the target is assumed to work. It is not: a steal
 /// is opposed by the target's AP-removal resistance, and endgame monsters carry
@@ -451,7 +453,10 @@ struct Resource {
     /// Declared in the ruleset. Licenses Pareto pruning, and is checked
     /// against a prune-free search rather than trusted.
     monotone: Monotone,
-    duration: Option<(u8, Refresh, OnExpire)>,
+    duration: Option<(u8, OnExpire)>,
+    /// Chaque cumul tient sa propre durée ([`Refresh::PerStack`]) : son rang dans
+    /// [`Frais`].
+    cumuls: Option<usize>,
     modifiers: Vec<Modifier>,
     /// Voir `ResourceDef::paliers` : les bonus de la valeur `v` sont
     /// `paliers[v - 1]`, appliqués une fois.
@@ -946,11 +951,69 @@ pub struct State {
     expiring: u32,
 }
 
+/// Ce que chaque compteur à durée par cumul a pris ce tour-ci, un quartet chacun.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+struct Frais(u32);
+
+impl Frais {
+    fn de(self, rang: usize) -> u8 {
+        (self.0 >> (4 * rang)) as u8 & 15
+    }
+
+    fn poser(&mut self, rang: usize, cumuls: u8) {
+        self.0 = self.0 & !(15 << (4 * rang)) | u32::from(cumuls) << (4 * rang);
+    }
+}
+
+/// Les cumuls d'un compteur par tours qui leur restent, celui qui s'ouvre compris ; en
+/// tête, ceux qui n'attendent que leur dernier tic.
+type Ages = [u8; AGES];
+const AGES: usize = dofus_ruleset::TOURS_PAR_CUMUL as usize + 1;
+
+/// Lus dans le total d'un compteur et dans son minuteur.
+fn ages(max: u8, total: u8, minuteur: u8) -> Ages {
+    let mut ages = Ages::default();
+    let mut reste = minuteur;
+    for cumuls in &mut ages[1..] {
+        *cumuls = reste % (max + 1);
+        reste /= max + 1;
+    }
+    ages[0] = total - ages.iter().sum::<u8>();
+    ages
+}
+
+/// L'inverse de [`ages`] : un chiffre par tour restant, en base `max + 1`.
+fn minuteur(max: u8, ages: &Ages) -> u8 {
+    ages[1..].iter().rev().fold(0, |n, cumuls| n * (max + 1) + cumuls)
+}
+
+/// Au tour suivant : les cumuls posés ce tour pour toute leur durée, et les plus récents
+/// des autres jusqu'au total, avec un tour de moins.
+fn vieillir(turns: u8, avant: Ages, total: u8, poses: u8) -> Ages {
+    let mut ages = Ages::default();
+    ages[usize::from(turns)] = poses;
+    let mut place = total - poses;
+    for k in (1..AGES).rev() {
+        let gardes = avant[k].min(place);
+        ages[k - 1] += gardes;
+        place -= gardes;
+    }
+    ages
+}
+
+/// La place dans [`Frais`] de chaque compteur dont les cumuls ont leur propre durée.
+fn rangs_des_cumuls(ruleset: &Ruleset) -> impl Iterator<Item = Option<usize>> + '_ {
+    let mut rangs = 0..;
+    let par_cumul = |r: &dofus_ruleset::ResourceDef| r.duration.as_ref().is_some_and(|d| d.refresh == Refresh::PerStack);
+    ruleset.resources.iter().map(move |r| if par_cumul(r) { rangs.next() } else { None })
+}
+
 /// A node partway through a turn.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Node {
     ap: i16,
     res: [u8; MAX_RESOURCES],
+    frais: Frais,
     used: [u8; MAX_SPELLS],
     ap_bonus_claimed: u32,
     budget_used: [u8; MAX_BUDGETS],
@@ -993,7 +1056,7 @@ impl std::hash::Hash for Node {
                 paire(u32::from_le_bytes(self.pending), self.ap_bonus_claimed),
             ],
             [paire(self.applied, self.fired), paire(self.arming, self.state_proc)],
-            [paire(self.gain_proc, self.remises), 0],
+            [paire(self.gain_proc, self.remises), u64::from(self.frais.0)],
         ]));
     }
 }
@@ -1022,6 +1085,7 @@ fn brasser<const N: usize>(paires: [[u64; 2]; N]) -> u64 {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 struct Outcome {
     res: [u8; MAX_RESOURCES],
+    frais: Frais,
     carry: u8,
     applied: u32,
     fired: u32,
@@ -1401,10 +1465,8 @@ impl Engine {
                 },
                 default: r.default,
                 monotone: r.monotone,
-                duration: r
-                    .duration
-                    .as_ref()
-                    .map(|d| (d.turns, d.refresh, d.on_expire)),
+                duration: r.duration.as_ref().map(|d| (d.turns, d.on_expire)),
+                cumuls: None,
                 gain_per_turn: r.gain_per_turn.unwrap_or(0),
                 gain_per_turn_while: r.gain_per_turn_while.as_ref().map(|g| res_index[g]),
                 gain_at_turn_end: r.gain_at_turn_end.unwrap_or(0),
@@ -1447,6 +1509,14 @@ impl Engine {
             resources[i].vide = r.drains.as_ref().map(|t| res_index[t]);
             resources[i].vieillit_dans = r.ages_in.as_ref().map(|t| res_index[t]);
             resources[i].tirage_parmi = r.random_among.iter().map(|t| res_index[t]).collect();
+        }
+        for (r, rang) in resources.iter_mut().zip(rangs_des_cumuls(ruleset)) {
+            r.cumuls = rang;
+        }
+        if resources.iter().filter(|r| r.cumuls.is_some()).count() > MAX_CUMULS {
+            return Err(EngineError::TooMany(format!(
+                "ruleset has more than {MAX_CUMULS} counters whose stacks keep their own duration"
+            )));
         }
         let glissement_cibles = resources
             .iter()
@@ -1650,7 +1720,7 @@ impl Engine {
         let duration_mask = resources
             .iter()
             .enumerate()
-            .filter(|(_, r)| r.duration.is_some())
+            .filter(|(_, r)| r.duration.is_some() && r.cumuls.is_none())
             .fold(0u32, |m, (i, _)| m | (1 << i));
         let cooldown_mask = spells
             .iter()
@@ -2344,7 +2414,7 @@ impl Engine {
                     // Un gain differe vit a partir du tour ou il arrive : sans
                     // ce minuteur, la Puissance de l'Age d'Or, qui arrive au
                     // tour suivant, ne serait jamais repartie.
-                    if let Some((turns, _, _)) = self.resources[r].duration {
+                    if let Some((turns, _)) = self.resources[r].duration {
                         opened.timer[r] = turns + 1;
                     }
                 }
@@ -2393,7 +2463,9 @@ impl Engine {
             let i = partants.trailing_zeros() as usize;
             partants &= partants - 1;
             let r = &self.resources[i];
-            if let Some((_, _, on_expire)) = r.duration {
+            if r.cumuls.is_some() {
+                opened.res[i] -= ages(r.max, opened.res[i], opened.timer[i])[0];
+            } else if let Some((_, on_expire)) = r.duration {
                 opened.res[i] = match on_expire {
                     OnExpire::ResetToDefault => r.default,
                     OnExpire::DecrementOne => opened.res[i].saturating_sub(1),
@@ -2544,6 +2616,7 @@ impl Engine {
                     .map(|(i, r)| r.pa(state.res[i]))
                     .sum::<i16>(),
             res: state.res,
+            frais: Frais::default(),
             used: [0; MAX_SPELLS],
             ap_bonus_claimed: 0,
             budget_used: [0; MAX_BUDGETS],
@@ -2859,6 +2932,7 @@ impl Engine {
         node.applied &= self.duration_mask;
         node.fired &= self.cooldown_mask;
         if dernier {
+            node.frais = Frais::default();
             node.carry = 0;
             node.applied = 0;
             node.arming = 0;
@@ -2877,6 +2951,7 @@ impl Engine {
     fn issue(&self, node: &Node) -> Outcome {
         Outcome {
             res: node.res,
+            frais: node.frais,
             carry: node.carry,
             applied: node.applied & self.duration_mask,
             fired: node.fired & self.cooldown_mask,
@@ -3006,6 +3081,10 @@ impl Engine {
                     };
                     next.res[*resource] = monte.min(self.resources[*resource].max);
                     next.applied |= 1 << resource;
+                    if let Some(rang) = self.resources[*resource].cumuls {
+                        let poses = next.frais.de(rang).saturating_add(*amount);
+                        next.frais.poser(rang, poses.min(self.resources[*resource].max));
+                    }
                     // Ce que le total a pris, et seulement cela, entre dans la
                     // chaine qui le fait vieillir.
                     if let Some(h) = self.resources[*resource].vieillit_dans {
@@ -3120,6 +3199,9 @@ impl Engine {
                     if condition_met(requires, &next.res) {
                         next.res[*resource] = self.resources[*resource].default;
                         next.state_proc &= !self.resources[*resource].remontees;
+                        if let Some(rang) = self.resources[*resource].cumuls {
+                            next.frais.poser(rang, 0);
+                        }
                     }
                 }
                 // Un seul cran : le chargement du fichier le vérifie. Rendu à
@@ -3309,9 +3391,21 @@ impl Engine {
         // relances du tour posees.
         let mut relances_remises: u32 = 0;
         for (i, r) in self.resources.iter().enumerate() {
-            let Some((turns, _refresh, on_expire)) = r.duration else {
+            let Some((turns, on_expire)) = r.duration else {
                 continue;
             };
+            if let Some(rang) = r.cumuls {
+                let avant = ages(r.max, previous.res[i], previous.timer[i]);
+                let mut apres = vieillir(turns, avant, outcome.res[i], outcome.frais.de(rang));
+                // Un poison frappe une dernière fois avant de partir, comme plus bas.
+                if self.ticking & (1 << i) == 0 {
+                    apres[0] = 0;
+                }
+                s.res[i] = apres.iter().sum();
+                s.timer[i] = minuteur(r.max, &apres);
+                s.expiring |= u32::from(apres[0] > 0) << i;
+                continue;
+            }
             let expire = if outcome.applied & (1 << i) != 0 {
                 // Une durée de zéro veut dire « le tour de la pose, et lui
                 // seul » : l'état sert aux lancers qui suivent dans le même
@@ -3365,7 +3459,7 @@ impl Engine {
             s.res[t] = s.res[t].saturating_add(n).min(r.max);
             // Pose pour le tour qui s'ouvre : il vit ce tour-la et ceux que
             // sa propre duree ajoute.
-            if let Some((turns, _, _)) = r.duration {
+            if let Some((turns, _)) = r.duration {
                 s.timer[t] = turns + 1;
             }
         }
@@ -3468,6 +3562,15 @@ impl Engine {
             let bit = 1 << i;
             let (x, y) = (a.res[i], b.res[i]);
             let (chez_a, chez_b) = (a.applied & bit != 0, b.applied & bit != 0);
+            // As many stacks, and as many of them new: none leaves earlier than in `b`.
+            if let Some(rang) = r.cumuls {
+                let (m, n) = (a.frais.de(rang), b.frais.de(rang));
+                return match r.monotone {
+                    Monotone::Increasing => x >= y && m >= n,
+                    Monotone::Decreasing => x <= y && m <= n,
+                    Monotone::None => x == y && m == n,
+                };
+            }
             // Refreshing a duration is never worse for a counter one wants more of,
             // and a duration means nothing at the default.
             match r.monotone {
@@ -7186,7 +7289,7 @@ impl Engine {
         // `while_resource` compte au même titre que les deux autres : le
         // Carnavalo du Zobal a deux lignes, 24-28 « Lanceur sans
         // Psychopathe » et 39-43 « Lanceur sous Psychopathe ».
-        let propre = spell
+        let lus: Vec<usize> = spell
             .lines
             .iter()
             .flat_map(|l| {
@@ -7199,7 +7302,13 @@ impl Engine {
                     .chain(l.plafond_cibles.iter().copied())
                     .chain(l.active_at.iter().flat_map(|(rs, _)| rs.iter().copied()))
             })
-            .next();
+            .collect();
+        let propre = lus.first().copied();
+        // Un lancer qui passe d'un compteur à l'autre vaut une charge à chaque tour où le
+        // sort le lit.
+        let suite = std::iter::successors(propre, |&r| self.resources[r].glisse_vers).take(self.resources.len());
+        let maillons: Vec<usize> = suite.filter(|r| lus.contains(r)).collect();
+        let par_maillon = maillons.len() > 1 && maillons.iter().all(|&r| self.resources[r].max == 1);
 
         let odd = self.turn_is_odd(0);
         let lancer = CastContext {
@@ -7230,11 +7339,13 @@ impl Engine {
             lancer,
         );
 
-        let max_charges = propre.map_or(0, |r| self.resources[r].max);
+        let max_charges = if par_maillon { maillons.len() as u8 } else { propre.map_or(0, |r| self.resources[r].max) };
         (0..=max_charges)
             .map(|charges| {
                 let mut res = depart;
-                if let Some(r) = propre {
+                if par_maillon {
+                    maillons.iter().take(charges.into()).for_each(|&r| res[r] = 1);
+                } else if let Some(r) = propre {
                     res[r] = charges;
                 }
                 let (normal, critical, by_element) =

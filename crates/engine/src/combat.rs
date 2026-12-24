@@ -123,7 +123,8 @@ impl From<EngineError> for Refus {
 }
 
 /// Un compteur porté, et combien de tours il tient après celui-ci : `None` s'il
-/// reste jusqu'à ce qu'un lancer le retire.
+/// reste jusqu'à ce qu'un lancer le retire. Des cumuls qui ne partent pas ensemble en
+/// font autant d'entrées.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Porte {
     pub id: String,
@@ -909,9 +910,13 @@ impl<'r> Combat<'r> {
             return;
         };
         let valeur = valeur.min(self.regles.resources[r].max);
+        let rang = rangs_des_cumuls(&self.regles).nth(r).flatten();
         for suivi in &mut self.suivis {
             suivi.noeud.res[r] = valeur;
             suivi.noeud.applied |= u32::from(valeur > 0) << r;
+            if let Some(rang) = rang {
+                suivi.noeud.frais.poser(rang, valeur);
+            }
         }
     }
 
@@ -1281,6 +1286,9 @@ impl<'r> Combat<'r> {
         for r in 0..self.regles.resources.len() {
             if self.a_la_cible & (1 << r) == 0 {
                 vers.res[r] = de.res[r];
+                if let Some(rang) = moteur.resources[r].cumuls {
+                    vers.frais.poser(rang, de.frais.de(rang));
+                }
             }
         }
         let cible = self.a_la_cible;
@@ -1628,30 +1636,39 @@ impl<'r> Combat<'r> {
     // -- lire l'état -----------------------------------------------------------
 
     fn portes(&self, suivi: usize, masque: u32) -> Vec<Porte> {
-        let s = &self.suivis[suivi];
-        self.regles
-            .resources
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| masque & (1 << i) != 0)
-            .map(|(i, r)| Porte {
-                id: r.id.clone(),
-                valeur: s.noeud.res[i],
-                tours: match &r.duration {
-                    Some(d) if s.noeud.applied & (1 << i) != 0 => Some(d.turns),
-                    Some(_) => Some(s.etat.timer[i].saturating_sub(1)),
-                    None => self.reste_a_glisser(r),
-                },
-            })
-            .filter(|p| p.valeur > 0)
-            .collect()
+        let Suivi { etat, noeud, .. } = &self.suivis[suivi];
+        let mut portes = Vec::new();
+        for ((i, r), rang) in self.regles.resources.iter().enumerate().zip(rangs_des_cumuls(&self.regles)) {
+            if masque & (1 << i) == 0 || noeud.res[i] == 0 {
+                continue;
+            }
+            let mut porte = |valeur, tours| portes.push(Porte { id: r.id.clone(), valeur, tours });
+            match (&r.duration, rang) {
+                (Some(d), Some(rang)) => {
+                    let avant = ages(r.max, etat.res[i], etat.timer[i]);
+                    let restent = vieillir(d.turns, avant, noeud.res[i], noeud.frais.de(rang));
+                    for (tours, cumuls) in (0u8..).zip(restent).filter(|(_, cumuls)| *cumuls > 0) {
+                        porte(cumuls, Some(tours));
+                    }
+                }
+                (Some(d), None) if noeud.applied & (1 << i) != 0 => porte(noeud.res[i], Some(d.turns)),
+                (Some(_), None) => porte(noeud.res[i], Some(etat.timer[i].saturating_sub(1))),
+                (None, _) => porte(noeud.res[i], self.reste_a_glisser(i)),
+            }
+        }
+        portes
     }
 
-    /// Un compteur qui passe de l'un à l'autre tient un tour de plus par compteur qui suit.
-    fn reste_a_glisser(&self, r: &dofus_ruleset::ResourceDef) -> Option<u8> {
-        let suivant = |r: &dofus_ruleset::ResourceDef| self.regles.resource(r.shifts_into.as_ref()?);
-        let recoit = self.regles.resources.iter().any(|x| x.shifts_into.as_deref() == Some(&r.id));
-        (recoit || r.shifts_into.is_some()).then(|| std::iter::successors(suivant(r), |r| suivant(r)).count() as u8)
+    /// Un compteur qui passe de l'un à l'autre tient un tour de plus par compteur qui suit,
+    /// tant qu'ils agissent.
+    fn reste_a_glisser(&self, i: usize) -> Option<u8> {
+        let compteurs = &self.regles.resources;
+        let suivant = |i: &usize| {
+            let id = compteurs[*i].shifts_into.as_ref()?;
+            compteurs.iter().position(|x| x.id == *id).filter(|s| self.lus.iter().any(|lus| lus.contains(s)))
+        };
+        let recoit = compteurs.iter().any(|x| x.shifts_into.as_ref() == Some(&compteurs[i].id));
+        (recoit || compteurs[i].shifts_into.is_some()).then(|| std::iter::successors(suivant(&i), suivant).count() as u8)
     }
 
     /// Ce que le lanceur porte.

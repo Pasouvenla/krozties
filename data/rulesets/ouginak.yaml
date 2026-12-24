@@ -148,7 +148,7 @@ resources:
     max: 2
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     modifies_damage:
       # Effet 138, parametre 100, duree 3 : de la Puissance, qui entre dans
       # l'arrondi caracteristique comme celle du stuff.
@@ -164,7 +164,7 @@ resources:
     max: 4
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     note: |
       « Les dommages du sort sont augmentés après chaque lancer si la cible est la
       Proie » : effet 293, valeur 6, durée 3, sur le lanceur. Plafond de quatre :
@@ -175,7 +175,7 @@ resources:
     max: 2
     default: 0
     monotone: increasing
-    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 1, refresh: per_stack, on_expire: reset_to_default }
     while_present:
       - trigger: turn_start
         lines:
@@ -193,8 +193,7 @@ resources:
     note: |
       Cumul 2 : deux Vertèbres font deux poisons qui tombent chacun, la ligne du
       poison se répétant une fois par cran ; un seul lancer par cible, à relancer
-      chaque tour pour cumuler. Approximation déclarée : un seul compte à rebours
-      pour les deux poisons, que la relance remet à deux tours.
+      chaque tour pour cumuler. Chacun tient ses deux tours.
 
       « Applique un poison Eau de début de tour sur l'ennemi ciblé. » Le sort ne
       frappe pas immédiatement : ses 32-36 sont ceux du poison, « Début de tour »,
@@ -205,7 +204,7 @@ resources:
     max: 4
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     note: |
       Plafond de quatre : 9-11, 15-17, 21-23, 27-29, 33-35, six de plus à chaque
       cran.

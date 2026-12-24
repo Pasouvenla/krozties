@@ -543,6 +543,9 @@ pub fn sorts_changes_depuis_le_releve(manifeste: &str) -> BTreeSet<u32> {
 /// are weighted by the actual rate.
 pub const CRITICAL_EFFECT_THRESHOLD: i32 = 78;
 
+/// Les tours qu'un cumul peut tenir après sa pose, quand chacun a sa durée.
+pub const TOURS_PAR_CUMUL: u8 = 3;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StateEffect {
     #[serde(flatten)]
@@ -647,12 +650,11 @@ pub enum RequiresAt {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Refresh {
-    /// Every application resets the timer, INCLUDING one that changes nothing
-    /// because the resource is already at its cap. Casting a cost-reduction
-    /// spell at 2 of 2 stacks still buys three more turns of the discount.
+    /// Every application resets the timer of the whole counter, even at its cap.
     #[default]
     OnApply,
-    Never,
+    /// Each stack keeps its own timer. At the cap, a new one replaces the oldest.
+    PerStack,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1892,6 +1894,72 @@ impl Ruleset {
         .collect()
     }
 
+    /// Pourquoi ce compteur ne peut pas suivre la durée de chacun de ses cumuls. Ils
+    /// viennent d'un lancer, et partent à leur terme, remplacés, ou tous ensemble.
+    fn refus_d_une_duree_par_cumul(&self, r: &ResourceDef, duree: &DurationDef) -> Vec<&'static str> {
+        let est_r = |id: &Option<String>| id.as_ref() == Some(&r.id);
+        let combinaisons = (0..duree.turns).try_fold(1u16, |n, _| n.checked_mul(u16::from(r.max) + 1));
+        let effets = || self.spells.iter().flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
+        [
+            (
+                r.max > 15 || duree.turns > TOURS_PAR_CUMUL || combinaisons.is_none_or(|n| n > 256),
+                "has too many stacks or turns to follow",
+            ),
+            (r.default > 0 || r.declared_by_player || r.cyclique, "holds stacks that no cast gave"),
+            (r.capped_by_targets, "has a maximum that follows the targets"),
+            (
+                r.gain_per_turn.is_some()
+                    || r.gain_at_turn_end.is_some()
+                    || r.gain_per_trap.is_some()
+                    || self.spells.iter().flat_map(|s| &s.trap_effects).any(|e| {
+                        matches!(e, Effect::Gain { resource, .. } if *resource == r.id)
+                    }),
+                "rises without a cast",
+            ),
+            (
+                duree.on_expire != OnExpire::ResetToDefault
+                    || duree.then_gain.is_some()
+                    || !duree.then_reset_cooldowns.is_empty(),
+                "does more than leave when it ends",
+            ),
+            (
+                r.shifts_into.is_some()
+                    || r.drains.is_some()
+                    || r.ages_in.is_some()
+                    || self.resources.iter().any(|x| {
+                        est_r(&x.shifts_into)
+                            || est_r(&x.drains)
+                            || est_r(&x.ages_in)
+                            || est_r(&x.reset_at_turn_start_while)
+                            || est_r(&x.lose_at_turn_start_while)
+                            || x.duration.as_ref().is_some_and(|d| est_r(&d.then_gain))
+                    })
+                    || r.reset_at_turn_start_while.is_some()
+                    || r.lose_at_turn_start_while.is_some(),
+                "is tied to another counter from turn to turn",
+            ),
+            (
+                effets().any(|e| match e {
+                    Effect::Consume { resource, .. } | Effect::Toggle { resource, .. } => *resource == r.id,
+                    Effect::ScheduleGain { resource, .. } => *resource == r.id,
+                    Effect::ConsumeAcross { resources, .. } => resources.contains(&r.id),
+                    Effect::Gain { resource, up_to_zone, at_cap, .. } => {
+                        *resource == r.id && (*up_to_zone || *at_cap == AtCap::Skip)
+                    }
+                    _ => false,
+                }) || r.while_present.iter().any(|e| match e.trigger {
+                    StateTrigger::SpellTagged { spends, .. } | StateTrigger::PushDamage { spends } => spends > 0,
+                    StateTrigger::TrapDamage { gains } => gains > 0,
+                    _ => false,
+                }),
+                "gains or loses stacks otherwise than one cast at a time",
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(refus, raison)| refus.then_some(raison))
+        .collect()
+    }
+
     /// Un sort que ce compteur ferme ou renchérit en montant, ou en descendant. Celui qui ne
     /// servait qu'à le faire monter pour de bon n'y perd rien, ni celui dont une autre façon
     /// s'ouvre à mesure.
@@ -2096,6 +2164,11 @@ impl Ruleset {
             if r.monotone != Monotone::None {
                 for raison in self.dementis_de_l_ordre(r) {
                     out.push(format!("resource `{}` is declared {:?}, but it {raison}", r.id, r.monotone));
+                }
+            }
+            if let Some(duree) = r.duration.as_ref().filter(|d| d.refresh == Refresh::PerStack) {
+                for raison in self.refus_d_une_duree_par_cumul(r, duree) {
+                    out.push(format!("resource `{}` times each of its stacks, but it {raison}", r.id));
                 }
             }
             if r.une_cible && r.scope != Scope::Target {
