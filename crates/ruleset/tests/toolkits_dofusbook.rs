@@ -162,7 +162,7 @@ fn un_plafond_ne_depasse_pas_les_paliers_de_la_source() {
                         BaseBonus::PerExtraTarget { .. } | BaseBonus::PerMpUsed { .. } => None,
                         // La ressource n'est ici qu'un drapeau de présence : son `cap`
                         // compte des ennemis, pas des paliers de charge.
-                        BaseBonus::PerExtraTargetWhile { .. } => None,
+                        BaseBonus::PerExtraTargetWhile { .. } | BaseBonus::WhileAll { .. } => None,
                     })
                     .collect();
                 // Les compteurs qu'un même lancer traverse portent chacun leur palier.
@@ -411,7 +411,7 @@ fn aucune_fourchette_ecrite_ne_manque_a_dofusbook() {
             }
             for l in &s.lines {
                 if let Maybe::Known(r) = &l.normal {
-                    controler(&s.id, id, nom_element(l), *r);
+                    controler(&s.id, id, nom_element(l), l.fourchette_affichee(*r));
                 }
             }
         }

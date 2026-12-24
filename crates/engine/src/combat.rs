@@ -382,8 +382,8 @@ impl<'r> Combat<'r> {
             charges,
             a_la_cible: masque(&|r| r.scope == Scope::Target),
             denombre: masque(&|r| r.capped_by_targets),
-            etats_du_lanceur: porteurs_d_etats(regles, Scope::Caster),
-            etats_d_un_ennemi: porteurs_d_etats(regles, Scope::Target),
+            etats_du_lanceur: Map::default(),
+            etats_d_un_ennemi: porteurs_d_etats(regles, Scope::Target, None),
             par_ennemi,
             par_frappe,
             lus: Vec::new(),
@@ -406,6 +406,7 @@ impl<'r> Combat<'r> {
         debug_assert_eq!(moteur.spells.len(), combat.sorts.len());
         debug_assert!(moteur.spells.iter().zip(&combat.sorts).all(|(s, def)| s.effects.len() == def.effects.len()));
         debug_assert_eq!(moteur.schedules.len(), combat.charges.len());
+        combat.etats_du_lanceur = porteurs_d_etats(regles, Scope::Caster, moteur.poker.as_ref());
         combat.lus = moteur.spells.iter().map(|s| compteurs_lus(s, regles)).collect();
         // Un piège part après le lancer, pas pendant.
         let au_lancer = |t: &StateTrigger| !matches!(t.kind, TriggerKind::TurnStart | TriggerKind::Piege);
@@ -1035,7 +1036,7 @@ impl<'r> Combat<'r> {
         let rangs: HashMap<String, usize> =
             self.regles.resources.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
         let vie = Vie::du_combat(self.regles, &self.build, &self.scenario);
-        let mut paliers = Paliers::default();
+        let moteur = self.moteur(atteints.len(), Reach::Ranged)?;
         let compilees: Vec<Line> = lignes
             .iter()
             .zip(tirages(lignes))
@@ -1043,7 +1044,7 @@ impl<'r> Combat<'r> {
                 let mut ligne = compile_line(
                     l,
                     &rangs,
-                    &mut paliers,
+                    moteur.poker.as_ref(),
                     l.critical.known().copied(),
                     l.normal.known().copied(),
                     taux,
@@ -1057,7 +1058,6 @@ impl<'r> Combat<'r> {
                 ligne
             })
             .collect();
-        let moteur = self.moteur(atteints.len(), Reach::Ranged)?;
         let coup = |(rang, &(e, part)): (usize, &(usize, u32))| {
             let frappe = Frappe {
                 lignes: &compilees,
@@ -1315,6 +1315,7 @@ impl<'r> Combat<'r> {
         vers.carry = de.carry;
         vers.fired = de.fired;
         vers.remises = de.remises;
+        vers.main = de.main;
     }
 
     /// Sur soi, un compteur d'ennemis se lit au nombre de ceux qui le portent.
@@ -1427,16 +1428,12 @@ impl<'r> Combat<'r> {
             &compteurs,
             contexte,
         );
-        let gagnants = paliers_gagnants(frappe.lignes, &frappe.res);
         let mut montant = Montant::default();
         // Les fourchettes se lisent par taux : les lignes d'un même tirage restent
         // ensemble.
         let mut par_taux: Vec<(u32, Vec<Line>)> = Vec::new();
         for (ligne, taux) in frappe.lignes.iter().zip(frappe.taux) {
             let Some((rang, taux)) = *taux else { continue };
-            if !ligne_active(ligne, &frappe.res, &gagnants) {
-                continue;
-            }
             let plafond = ligne.plafond_cibles.iter().map(|r| usize::from(frappe.res[*r])).sum::<usize>();
             if !ligne.plafond_cibles.is_empty() && rang >= plafond {
                 continue;
@@ -1445,8 +1442,9 @@ impl<'r> Combat<'r> {
             if fois == 0 {
                 continue;
             }
-            let Some(une) = une_cible_de_la_ligne(ligne, &frappe.res, taux_critique, &etats, self.scenario.mode)
-            else {
+            let mode = self.scenario.mode;
+            let une = |r: &[u8; MAX_RESOURCES]| une_cible_de_la_ligne(ligne, r, taux_critique, &etats, mode);
+            let Some(une) = en_moyenne(ligne, &frappe.res, &compteurs, une) else {
                 continue;
             };
             montant.attendu += Damage(une.0 * i64::from(taux) / 100 * fois);
@@ -1464,18 +1462,33 @@ impl<'r> Combat<'r> {
         }
         // Une attaque d'invocation a son propre taux.
         let peut = par_taux.iter().flat_map(|(_, l)| l).any(|l| l.crit.unwrap_or(taux_critique) != CritRate::NEVER);
-        let mut critique = peut.then_some((0, 0));
-        for (taux, lignes) in &par_taux {
-            let part = |(a, b): (i64, i64)| (a * i64::from(*taux) / 100, b * i64::from(*taux) / 100);
-            let (n, c, _) = moteur.fourchettes(lignes, peut, &etats, &frappe.res);
-            let n = part(n);
-            montant.normal = (montant.normal.0 + n.0, montant.normal.1 + n.1);
-            critique = match (critique, c.map(part)) {
-                (Some(a), Some(b)) => Some((a.0 + b.0, a.1 + b.1)),
-                _ => None,
-            };
-        }
-        montant.critique = critique;
+        let sous = |res: &[u8; MAX_RESOURCES]| {
+            let mut normal = (0, 0);
+            let mut critique = peut.then_some((0, 0));
+            for (taux, lignes) in &par_taux {
+                let part = |(a, b): (i64, i64)| (a * i64::from(*taux) / 100, b * i64::from(*taux) / 100);
+                let (n, c, _) = moteur.fourchettes(lignes, peut, &etats, res);
+                let n = part(n);
+                normal = (normal.0 + n.0, normal.1 + n.1);
+                critique = match (critique, c.map(part)) {
+                    (Some(a), Some(b)) => Some((a.0 + b.0, a.1 + b.1)),
+                    _ => None,
+                };
+            }
+            (normal, critique)
+        };
+        // Des cartes encore inconnues : de ce qu'elles donnent de moins à ce qu'elles donnent de plus.
+        let attente = EnAttente::dans(&compteurs, &frappe.res).filter(|_| !par_taux.is_empty());
+        let etendue = |a: (i64, i64), b: (i64, i64)| (a.0.min(b.0), a.1.max(b.1));
+        (montant.normal, montant.critique) = match attente {
+            None => sous(&frappe.res),
+            Some(cartes) => cartes
+                .issues(par_taux.iter().flat_map(|(_, l)| l), &frappe.res)
+                .iter()
+                .map(|(res, _)| sous(res))
+                .reduce(|(n, c), (n2, c2)| (etendue(n, n2), c.zip(c2).map(|(a, b)| etendue(a, b))))
+                .unwrap_or_default(),
+        };
         montant
     }
 
@@ -1676,6 +1689,14 @@ impl<'r> Combat<'r> {
         self.portes(self.personne(), !self.a_la_cible)
     }
 
+    /// Les combinaisons des Mains jouées qui comptent encore, et les tours qui leur restent.
+    pub fn mains_jouees(&self) -> Vec<(String, u8)> {
+        let Ok(moteur) = self.moteur(1, Reach::Ranged) else { return Vec::new() };
+        let Suivi { etat, noeud, .. } = &self.suivis[self.personne()];
+        let comptees = moteur.poker.iter().flat_map(|p| p.comptees(&etat.jouees, &noeud.main));
+        comptees.map(|(id, tours)| (id.to_string(), tours)).collect()
+    }
+
     /// Ce qu'un ennemi porte.
     pub fn de_l_ennemi(&self, ennemi: usize) -> Vec<Porte> {
         self.portes(ennemi, self.a_la_cible)
@@ -1794,11 +1815,12 @@ fn ligne_seche(element: Element, jets: (i32, i32)) -> Line {
         per_resource_gated: Vec::new(),
         steps: Vec::new(),
         while_resource: Vec::new(),
+        while_all: Vec::new(),
         repeats_per: Vec::new(),
         par_cible: vec![100],
         plafond_cibles: Vec::new(),
         active_at: Vec::new(),
-        groupe: None,
+        combinaison: None,
         brut: None,
         tirage: None,
     }

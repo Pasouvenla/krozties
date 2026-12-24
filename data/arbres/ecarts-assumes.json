@@ -8,278 +8,90 @@
       "donne": "Puissance",
       "raison": "Les 40 Puissance dépendent de ce que subit la Balise invoquée : les invocations ne sont pas simulées."
     },
-    "ecaflip/baraka": {
-      "effets": [
-        115,
-        123,
-        293
-      ],
-      "donne": "critique, Chance, dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/belote": {
-      "effets": [
-        118,
-        293
-      ],
-      "donne": "Force, dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/blakjak": {
-      "effets": [
-        126,
-        293
-      ],
-      "donne": "Intelligence, dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
     "ecaflip/bluff": {
       "effets": [
-        115,
-        118,
-        119,
         120,
-        123,
-        126,
-        138,
-        293,
         1171
       ],
-      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "PA rendus, dommages finaux",
+      "raison": "Une carte tirée au hasard et déjà en main rend 1 PA : la Main se compte en moyenne, ce PA non. Le reste : seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "ecaflip/bonne_etoile": {
       "effets": [
-        120,
-        293
+        120
       ],
-      "donne": "PA rendus, dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "PA rendus",
+      "raison": "Une carte tirée au hasard et déjà en main rend 1 PA : la Main se compte en moyenne, ce PA non."
     },
     "ecaflip/bonne_pioche": {
       "effets": [
-        115,
-        118,
-        119,
-        123,
-        126,
-        138,
-        293,
         1171
       ],
-      "donne": "critique, Force, Agilité, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "dommages finaux",
+      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "ecaflip/chateau_de_cartes": {
       "effets": [
-        115,
-        118,
-        119,
         120,
-        123,
-        126,
-        138,
         293,
         1171
       ],
-      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/coussinets": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/destin_d_ecaflip": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/esprit_felin": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/felintion": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/feulement": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/griffe_de_ceangal": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/griffe_joueuse": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/infortune": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/jass": {
-      "effets": [
-        119,
-        293
-      ],
-      "donne": "Agilité, dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/kraps": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/langue_rapeuse": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/lapement": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/mesaventure": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "PA rendus, dégâts de base d'un sort, dommages finaux",
+      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "ecaflip/neuf_vies": {
       "effets": [
-        120,
-        293
+        120
       ],
-      "donne": "PA rendus, dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "PA rendus",
+      "raison": "Une carte tirée au hasard et déjà en main rend 1 PA : la Main se compte en moyenne, ce PA non."
     },
     "ecaflip/odorat": {
       "effets": [
-        115,
-        118,
-        119,
         120,
-        123,
-        126,
-        138,
         293,
         1171
       ],
-      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/pelotage": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/peril": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "PA rendus, dégâts de base d'un sort, dommages finaux",
+      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "ecaflip/pile_ou_face": {
       "effets": [
         111,
-        120,
-        293
+        120
       ],
-      "donne": "PA, PA rendus, dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "PA, PA rendus",
+      "raison": "Lancé sur soi seulement : 1 PA rendu, et 1 de plus sous Pile, tiré au hasard. La rotation le lance sur un ennemi."
     },
     "ecaflip/redistribution": {
       "effets": [
-        115,
-        118,
-        119,
-        123,
-        126,
-        138,
-        293,
         1171
       ],
-      "donne": "critique, Force, Agilité, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/reflexes": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "dommages finaux",
+      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "ecaflip/roue_de_la_fortune": {
       "effets": [
-        115,
-        118,
-        119,
         120,
-        123,
-        126,
-        138,
-        293,
         1171
       ],
-      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "PA rendus, dommages finaux",
+      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "ecaflip/roulette": {
       "effets": [
         120
       ],
       "donne": "PA rendus",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "raison": "Il rembourse le lancer, qui ne donne qu'un effet au hasard, à tout le monde."
     },
     "ecaflip/seconde_chance": {
       "effets": [
-        115,
-        118,
-        119,
         120,
-        123,
-        126,
-        138,
-        293,
         1171
       ],
-      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages finaux",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "PA rendus, dommages finaux",
+      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "ecaflip/tarot_d_ecaflip": {
       "effets": [
@@ -295,51 +107,16 @@
         1171
       ],
       "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, coût en PA réduit, dégâts de base d'un sort, dommages finaux",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/topkaj": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/toupet": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/tout_ou_rien": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "raison": "Selon l'arcane tiré au hasard, que la rotation ne choisit pas."
     },
     "ecaflip/tromperie": {
       "effets": [
-        115,
-        118,
-        119,
         120,
-        123,
-        126,
-        138,
         285,
-        293,
         1171
       ],
-      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, coût en PA réduit, dégâts de base d'un sort, dommages finaux",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
-    },
-    "ecaflip/yams": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "Selon un tirage (dés, cartes, roulette) que la rotation ne choisit pas : à trier."
+      "donne": "PA rendus, coût en PA réduit, dommages finaux",
+      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "eliotrope/entraide": {
       "effets": [
@@ -1045,7 +822,7 @@
       "pourcentages": [
         115
       ],
-      "raison": "Selon la carte tirée (la Justice), que la rotation ne choisit pas : à trier."
+      "raison": "Selon l'arcane tiré au hasard (la Justice), que la rotation ne choisit pas."
     }
   }
 }

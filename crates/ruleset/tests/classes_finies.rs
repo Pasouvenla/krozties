@@ -1,7 +1,7 @@
 //! Les classes annoncées finies le sont, et le restent : chaque sort qui frappe
 //! a ses chiffres et sa mécanique. Le test tient aussi dans l'autre sens, une
-//! classe en chantier doit l'être pour de bon : une liste qui n'exclurait
-//! personne ne prouverait rien.
+//! classe en chantier doit l'être pour de bon. `coverage.rs` garde la preuve que
+//! le contrôle sait dire non.
 
 use dofus_ruleset::{snapshot::Snapshot, Ruleset};
 
@@ -26,14 +26,11 @@ const FINIES: &[(&str, u32)] = &[
     ("zobal", 14),
     ("cra", 9),
     ("eniripsa", 7),
-];
-
-/// Les classes en chantier, avec ce qu'il leur reste. Presentes ici pour que le
-/// test au-dessus ne puisse pas passer en declarant tout le monde fini.
-const EN_CHANTIER: &[(&str, u32)] = &[
-    // Des effets restent non modélisés : questions ouvertes de son fichier.
     ("ecaflip", 6),
 ];
+
+/// Les classes en chantier, avec ce qu'il leur reste.
+const EN_CHANTIER: &[(&str, u32)] = &[];
 
 fn couverture(nom: &str, breed: u32) -> dofus_ruleset::snapshot::Coverage {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -98,10 +95,6 @@ fn une_classe_en_chantier_en_est_vraiment_une() {
     assert_eq!(
         combien, 20,
         "les deux listes doivent couvrir les vingt classes, comptees {combien}"
-    );
-    assert!(
-        !EN_CHANTIER.is_empty(),
-        "aucune classe en chantier : verifier que ce n'est pas la liste qui a ete videe"
     );
 }
 

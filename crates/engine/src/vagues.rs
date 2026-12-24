@@ -34,10 +34,12 @@ impl Etape {
 
 /// De la meilleure étape à la moins bonne, et à égalité dans l'ordre de celles d'où elles
 /// viennent.
+fn comparer(a: &Etape, b: &Etape) -> std::cmp::Ordering {
+    (b.degats, a.lancers, a.vient_de, &a.issue).cmp(&(a.degats, b.lancers, b.vient_de, &b.issue))
+}
+
 fn trier(vague: &mut [Etape]) {
-    vague.sort_unstable_by(|a, b| {
-        (b.degats, a.lancers, a.vient_de, &a.issue).cmp(&(a.degats, b.lancers, b.vient_de, &b.issue))
-    });
+    vague.sort_unstable_by(comparer);
 }
 
 /// Des étapes, une seule par état : la meilleure, et la première venue à égalité.
@@ -74,14 +76,50 @@ pub(super) struct Chemin {
     pub depart: usize,
     /// L'état où chaque tour s'ouvre, et la fin qu'il choisit.
     pub tours: Vec<(State, Outcome)>,
-    /// Les états gardés, toutes vagues comprises.
+    /// Les états gardés, tour par tour.
+    vagues: Vec<Vec<Etape>>,
+}
+
+impl Chemin {
+    pub fn etats(&self) -> usize {
+        self.vagues.iter().map(Vec::len).sum()
+    }
+}
+
+/// Le chemin qui passe par cette étape et cette fin de la dernière de ces vagues, et le départ
+/// d'où il vient.
+fn remonter(vagues: &[Vec<Etape>], mut place: usize, mut issue: Outcome) -> (usize, Vec<(State, Outcome)>) {
+    let mut tours = Vec::with_capacity(vagues.len());
+    for vague in vagues.iter().rev() {
+        let e = &vague[place];
+        tours.push((e.etat, issue));
+        place = e.vient_de;
+        let Some(avant) = e.issue else { break };
+        issue = avant;
+    }
+    tours.reverse();
+    (place, tours)
+}
+
+/// Une suite qui se rejoue sans fin. Voir [`Engine::boucler`].
+pub(super) struct Boucle {
+    pub degats: Damage,
+    /// Les tours qui y mènent, puis les siens, comme [`Chemin::tours`].
+    pub ouverture: Vec<(State, Outcome)>,
+    pub cycle: Vec<(State, Outcome)>,
     pub etats: usize,
 }
 
 /// Ce qui se compare d'un état à l'autre : au moins autant partout, et il le surpasse.
-/// Les compteurs d'abord, puis leurs durées, les relances et les PA reportés.
 #[derive(Clone, Copy)]
-struct Profil([u8; PROFIL]);
+struct Profil {
+    /// Les compteurs d'abord, puis leurs durées, les relances, les PA reportés, et ce que les
+    /// Mains jouées vaudront encore au tour suivant.
+    octets: [u8; PROFIL],
+    /// Voir [`Jouees::combinaisons`]. Les rejouer n'ajoute rien : mieux vaut les avoir en
+    /// moins, à Puissance égale.
+    jouees: [u32; 2],
+}
 
 const DUREES: usize = MAX_RESOURCES;
 const RELANCES: usize = DUREES + MAX_RESOURCES;
@@ -89,17 +127,51 @@ const RELANCES: usize = DUREES + MAX_RESOURCES;
 /// sa durée.
 const CUMULS: usize = RELANCES + MAX_SPELLS;
 const REPORT: usize = CUMULS + MAX_CUMULS * TOURS;
-const PROFIL: usize = REPORT + 1;
+const ENSUITE: usize = REPORT + 1;
+const PROFIL: usize = ENSUITE + 1;
 
 impl Profil {
-    /// Sans sortie anticipée : le compilateur compare alors plusieurs octets à la fois.
-    fn surpasse(&self, autre: &Profil) -> bool {
-        self.0.iter().zip(&autre.0).fold(true, |tient, (a, b)| tient & (a >= b))
+    fn surpasse(&self, autre: &Profil, poker: Option<&Poker>) -> bool {
+        // Sans sortie anticipée : le compilateur compare alors plusieurs octets à la fois.
+        self.octets.iter().zip(&autre.octets).fold(true, |tient, (a, b)| tient & (a >= b))
+            && poker.is_none_or(|p| {
+                let avance = |d: usize| self.octets[d] - autre.octets[d];
+                // Ce que l'autre y gagnerait en les jouant à son tour.
+                let rattrape = |t: usize| p.crans(self.jouees[t] & !autre.jouees[t]);
+                avance(p.puissance) >= rattrape(0) && avance(ENSUITE) >= rattrape(1)
+            })
     }
 
     /// Le plus modeste des profils qui surpassent les deux.
     fn reunir(&self, autre: &Profil) -> Profil {
-        Profil(std::array::from_fn(|d| self.0[d].max(autre.0[d])))
+        Profil {
+            octets: std::array::from_fn(|d| self.octets[d].max(autre.octets[d])),
+            jouees: std::array::from_fn(|t| self.jouees[t] & autre.jouees[t]),
+        }
+    }
+}
+
+/// Le moins et le plus que porte un groupe de profils.
+#[derive(Clone, Copy)]
+struct Etendue {
+    bas: [u8; PROFIL],
+    haut: Profil,
+}
+
+impl Etendue {
+    fn de(profils: impl Iterator<Item = Profil>) -> Option<Etendue> {
+        profils.map(|p| Etendue { bas: p.octets, haut: p }).reduce(|a, b| a.reunir(&b))
+    }
+
+    fn reunir(&self, autre: &Etendue) -> Etendue {
+        Etendue {
+            bas: std::array::from_fn(|d| self.bas[d].min(autre.bas[d])),
+            haut: self.haut.reunir(&autre.haut),
+        }
+    }
+
+    fn varie(&self, d: usize) -> bool {
+        self.bas[d] < self.haut.octets[d]
     }
 }
 
@@ -111,19 +183,39 @@ const SANS_FIN: u8 = u8::MAX;
 const S_ACHEVE: u8 = 1;
 
 /// Ce que vaut, en dégâts, de passer de `bas` à `haut` sur une dimension du profil.
+#[derive(Clone)]
 struct Poids {
     dimension: usize,
     bas: u8,
     haut: u8,
-    vaut: i64,
+    /// Au dernier tour, et sur les deux derniers.
+    vaut: [i64; 2],
+    /// Un compteur sans durée sert encore à chacun des tours d'avant.
+    dure: bool,
 }
 
 impl Poids {
-    /// La part qu'en a ce profil.
-    fn part(&self, profil: &Profil) -> i64 {
-        let ecart = |v: u8| i64::from(v.clamp(self.bas, self.haut) - self.bas);
-        self.vaut * ecart(profil.0[self.dimension]) / ecart(self.haut)
+    /// La part qu'en a ce profil, quand il reste ces tours à jouer. Un compteur monte souvent
+    /// plus haut aux tours suivants, et y vaut d'autant plus.
+    fn part(&self, profil: &Profil, restent: u8) -> i64 {
+        let [dernier, deux] = self.vaut;
+        let vaut = match restent {
+            0 | 1 => dernier,
+            _ if self.dure => deux + (deux - dernier).max(0) * i64::from(restent - 2),
+            _ => deux,
+        };
+        let compteur = self.dimension < DUREES || self.dimension == ENSUITE;
+        let sommet = if compteur { u8::MAX } else { self.haut };
+        let ecart = |v: u8| i64::from(v.clamp(self.bas, sommet) - self.bas);
+        vaut * ecart(profil.octets[self.dimension]) / ecart(self.haut)
     }
+}
+
+/// Un calcul par morceau de la vague, sur plusieurs fils, dans l'ordre.
+fn par_morceaux<R: Send>(vague: &[Etape], fils: usize, calcul: impl Fn(&[Etape]) -> R + Sync) -> Vec<R> {
+    let taille = vague.len().div_ceil(4 * fils.max(1)).max(1_024);
+    let morceaux: Vec<&[Etape]> = vague.chunks(taille).collect();
+    partager(morceaux.len(), fils, |m, _| Some(calcul(morceaux[m]))).unwrap_or_default()
 }
 
 /// Ce que partagent une recherche et celles qui la bornent.
@@ -131,12 +223,20 @@ struct Recherche {
     annulable: bool,
     /// Compte-t-elle dans [`AVANCEMENT`] ?
     suivie: bool,
+    /// Les tours du combat.
+    horizon: u8,
     /// Au-delà de tant d'états, une vague vaut d'être triée de près.
     a_borner: usize,
     /// Les états qu'une première suite garde par tour.
     tete: usize,
     /// Plutôt que la borner, elle n'en garde que ces états-là.
     approchee: bool,
+    /// Voir [`Tour::noeuds`].
+    noeuds: usize,
+    /// Le travail d'une recherche approchée, comme [`Engine::sous_budget`] le compte : elle
+    /// garde moins d'états quand chacun coûte cher, sans descendre sous `au_moins`.
+    travail: u64,
+    au_moins: usize,
     /// Un paquet se coupe au-delà de ce nombre d'états par tour à venir.
     mince: usize,
     /// Ce que chaque état frappe au mieux d'un tour à l'horizon. `None` si on l'interrompt.
@@ -145,13 +245,17 @@ struct Recherche {
 }
 
 impl Recherche {
-    fn new(annulable: bool, a_borner: usize, tete: usize, mince: usize) -> Self {
+    fn new(horizon: u8, annulable: bool, a_borner: usize, tete: usize, mince: usize) -> Self {
         Self {
             annulable,
             suivie: false,
+            horizon,
             a_borner,
             tete,
             approchee: false,
+            noeuds: TOUS,
+            travail: u64::MAX,
+            au_moins: 1,
             mince,
             valeurs: Default::default(),
             poids: Default::default(),
@@ -163,6 +267,16 @@ impl Engine {
     /// Ce qu'un élagage compare au plus : au-delà, chaque état ne se compare qu'aux premiers
     /// gardés. En laisser passer ne change aucun résultat.
     const COMPARAISONS: usize = 16_000_000;
+    /// Les états qu'une pesée garde par tour, et les nœuds par niveau de PA.
+    const ESSAYES: usize = 16;
+    const NOEUDS_ESSAYES: usize = 10;
+    /// Les états qu'une recherche approchée garde par tour, et les nœuds par niveau de PA.
+    const LARGEURS: [usize; 2] = [100, 1_000];
+    pub(super) const NOEUDS: usize = 2_000;
+    /// Les tours d'un combat où chercher une boucle, les états qu'il garde et les nœuds.
+    const TOURS_DE_BOUCLE: u8 = 15;
+    const LARGEURS_DE_BOUCLE: [usize; 2] = [100, 300];
+    pub(super) const NOEUDS_DE_BOUCLE: usize = 500;
     /// Les étapes d'une vague qu'un fil réunit à la fois.
     const MORCEAU: usize = if cfg!(test) { 2 } else { 512 };
 
@@ -175,15 +289,69 @@ impl Engine {
         annulable: bool,
         suivie: bool,
     ) -> Option<Chemin> {
-        let recherche = Recherche { suivie, ..Recherche::new(annulable, 1_000, 256, 600) };
+        let recherche = Recherche { suivie, ..Recherche::new(self.scenario.horizon, annulable, 1_000, 256, 600) };
         self.avancer(&recherche, depuis, departs, self.fils(), true)
     }
 
     /// Une bonne suite plutôt que la meilleure : à chaque tour, seuls les états les plus
-    /// prometteurs avancent, jusqu'à `largeur`.
-    pub(super) fn approcher(&self, departs: Vec<Depart>, annulable: bool, largeur: usize) -> Option<Chemin> {
-        let recherche = Recherche { suivie: true, approchee: true, ..Recherche::new(annulable, largeur, largeur, 0) };
+    /// prometteurs avancent, autant que ce travail en laisse chercher.
+    pub(super) fn approcher(&self, departs: Vec<Depart>, annulable: bool, travail: u64) -> Option<Chemin> {
+        // Ce qu'une recherche interrompue a laissé dépend des fils : le travail compté aussi.
+        self.outcomes_cache.lock().expect("cache lock").clear();
+        let [au_moins, tete] = Self::LARGEURS;
+        let recherche = Recherche {
+            suivie: true,
+            approchee: true,
+            noeuds: Self::NOEUDS,
+            travail,
+            au_moins,
+            ..Recherche::new(self.scenario.horizon, annulable, tete, tete, 0)
+        };
         self.avancer(&recherche, 0, departs, self.fils(), true)
+    }
+
+    /// Une bonne boucle, prise dans les suites d'un long combat : un état y revient, ou un qui
+    /// le surpasse, donc ce qui les sépare se rejoue sans fin et frappe au moins autant à
+    /// chaque fois. `None` si rien n'y revient.
+    pub(super) fn boucler(&self, travail: u64) -> Option<Boucle> {
+        self.outcomes_cache.lock().expect("cache lock").clear();
+        let [au_moins, tete] = Self::LARGEURS_DE_BOUCLE;
+        let recherche = Recherche {
+            approchee: true,
+            noeuds: Self::NOEUDS_DE_BOUCLE,
+            travail,
+            au_moins,
+            ..Recherche::new(Self::TOURS_DE_BOUCLE, false, tete, tete, 0)
+        };
+        let depart = vec![(self.initial_state(), Damage::ZERO, 0)];
+        let vagues = self.avancer(&recherche, 0, depart, self.fils(), true)?.vagues;
+        let situes: Vec<Vec<(State, Profil)>> =
+            vagues.iter().map(|vague| vague.iter().map(|e| self.situer(&e.etat)).collect()).collect();
+        // Les dégâts, les tours, où elle finit et par quelle étape.
+        let mut meilleure: Option<(Damage, i64, usize, usize)> = None;
+        for (fin, vague) in vagues.iter().enumerate() {
+            for (place, e) in vague.iter().enumerate() {
+                let (groupe, profil) = &situes[fin][place];
+                let mut la = e.vient_de;
+                for debut in (0..fin).rev() {
+                    let (avant, (de_groupe, de_profil)) = (&vagues[debut][la], &situes[debut][la]);
+                    let tours = fin - debut;
+                    // Une boucle revient au même état à la même parité.
+                    if tours % 2 == 0 && groupe == de_groupe && profil.surpasse(de_profil, self.poker.as_deref()) {
+                        let (degats, tours) = (Damage(e.degats.0 - avant.degats.0), tours as i64);
+                        if meilleure.is_none_or(|(d, t, ..)| degats.0 * t > d.0 * tours) {
+                            meilleure = Some((degats, tours, fin, place));
+                        }
+                    }
+                    la = avant.vient_de;
+                }
+            }
+        }
+        let (degats, tours, fin, place) = meilleure?;
+        let e = &vagues[fin][place];
+        let (_, mut ouverture) = remonter(&vagues[..fin], e.vient_de, e.issue?);
+        let cycle = ouverture.split_off(fin - tours as usize);
+        Some(Boucle { degats, ouverture, cycle, etats: vagues.iter().map(Vec::len).sum() })
     }
 
     /// `principale` pour la recherche demandée, faux pour celles qui la bornent.
@@ -203,16 +371,28 @@ impl Engine {
             .collect();
         trier(&mut vague);
         let mut atteint = Damage::ZERO;
-        let mut passees: Vec<Vec<Etape>> = Vec::new();
-        for tour in depuis..self.scenario.horizon {
-            self.elaguer(&mut vague);
-            if self.scenario.dominance && vague.len() > recherche.a_borner {
-                if recherche.approchee {
-                    let (situes, paquets) = self.grouper(&vague);
-                    let poids = self.poids(recherche, tour, &situes, &paquets, fils)?;
-                    let par_groupe = recherche.tete.div_ceil(paquets.len());
-                    self.garder_les_prometteurs(&mut vague, recherche.tete, par_groupe, poids);
-                } else {
+        let mut poids: Vec<Poids> = recherche.poids.get().cloned().unwrap_or_default();
+        let mut vagues: Vec<Vec<Etape>> = Vec::new();
+        let debut = self.travail();
+        let mut deja_fait = debut;
+        for tour in depuis..recherche.horizon {
+            if recherche.approchee {
+                let mut combien = recherche.tete;
+                if principale {
+                    // Autant que le reste du travail le permet, au prix de chacun au tour d'avant.
+                    let fait = self.travail();
+                    let chacun = (fait - deja_fait) / vagues.last().map_or(1, Vec::len) as u64;
+                    let restent = u64::from(recherche.horizon - tour);
+                    let par_tour = recherche.travail.saturating_sub(fait - debut) / restent;
+                    combien = usize::try_from(par_tour / chacun.max(1)).unwrap_or(combien);
+                    combien = combien.clamp(recherche.au_moins, recherche.tete);
+                    deja_fait = fait;
+                }
+                self.choisir(recherche, tour, &mut vague, combien, &mut poids, fils, principale)?;
+            } else {
+                trier(&mut vague);
+                self.elaguer(&mut vague);
+                if self.scenario.dominance && vague.len() > recherche.a_borner {
                     atteint = self.borner(recherche, tour, &mut vague, atteint, fils, principale)?;
                     self.elaguer(&mut vague);
                 }
@@ -221,7 +401,7 @@ impl Engine {
                 AVANCEMENT.vague(u32::from(tour - depuis), vague.len());
             }
             let suivante = self.vague_suivante(recherche, tour, &vague, fils, suivi)?;
-            passees.push(std::mem::replace(&mut vague, suivante));
+            vagues.push(std::mem::replace(&mut vague, suivante));
         }
         // Le travail compté ne dépend des fils qu'en cours de route : lu à la fin, il dit
         // partout la même chose.
@@ -229,21 +409,48 @@ impl Engine {
             return None;
         }
 
-        // La vague est triée : sa première étape est la meilleure.
+        // Le dernier tour ne laisse qu'une étape, et la vague de départ est triée.
         let arrivee = vague.first()?;
-        let (total, mut depart, mut issue) = (arrivee.degats, arrivee.vient_de, arrivee.issue);
-        let mut tours = Vec::with_capacity(passees.len());
-        for etapes in passees.iter().rev() {
-            let e = &etapes[depart];
-            tours.push((e.etat, issue?));
-            (depart, issue) = (e.vient_de, e.issue);
-        }
-        tours.reverse();
-        Some(Chemin { total, depart, tours, etats: passees.iter().map(Vec::len).sum() })
+        let (depart, tours) = match arrivee.issue {
+            Some(issue) => remonter(&vagues, arrivee.vient_de, issue),
+            None => (arrivee.vient_de, Vec::new()),
+        };
+        Some(Chemin { total: arrivee.degats, depart, tours, vagues })
     }
 
-    /// Les états où mènent les tours de cette vague, triés, chacun par sa meilleure façon d'y
-    /// arriver.
+    /// Ne garde de la vague que les étapes qui promettent le plus, sans celles qu'une autre
+    /// surpasse.
+    #[allow(clippy::too_many_arguments)]
+    fn choisir(
+        &self,
+        recherche: &Recherche,
+        tour: u8,
+        vague: &mut Vec<Etape>,
+        combien: usize,
+        poids: &mut Vec<Poids>,
+        fils: usize,
+        principale: bool,
+    ) -> Option<()> {
+        let restent = recherche.horizon - tour;
+        let mut a_part = Map::default();
+        if principale && vague.len() > combien {
+            // Ce qui ne varie qu'à partir de cette vague n'a pas encore été pesé.
+            let etendues = par_morceaux(vague, fils, |m| Etendue::de(m.iter().map(|e| self.situer(&e.etat).1)));
+            let etendue = etendues.into_iter().flatten().reduce(|a, b| a.reunir(&b))?;
+            let (groupe, _) = self.situer(&vague.iter().min_by(|a, b| comparer(a, b))?.etat);
+            poids.extend(self.peser(recherche, restent.min(2), &groupe, &etendue, poids, fils)?);
+            a_part = self.a_part(recherche, vague, fils)?;
+        }
+        // Comparer entre elles toutes les étapes coûterait plus que chercher leurs tours.
+        self.garder_les_prometteurs(vague, combien.saturating_mul(4), principale, restent, poids, &a_part, fils);
+        trier(vague);
+        self.elaguer(vague);
+        self.garder_les_prometteurs(vague, combien, principale, restent, poids, &a_part, fils);
+        trier(vague);
+        Some(())
+    }
+
+    /// Les états où mènent les tours de cette vague, chacun par sa meilleure façon d'y arriver.
     fn vague_suivante(
         &self,
         recherche: &Recherche,
@@ -253,9 +460,9 @@ impl Engine {
         suivi: bool,
     ) -> Option<Vec<Etape>> {
         let odd = self.turn_is_odd(tour);
-        let dernier = tour + 1 == self.scenario.horizon;
+        let dernier = tour + 1 == recherche.horizon;
         let travail: Vec<(State, bool)> = vague.iter().map(|e| (e.etat, odd)).collect();
-        self.chercher_les_tours(&travail, dernier, fils, recherche.annulable, suivi)?;
+        self.chercher_les_tours(&travail, dernier, recherche.noeuds, fils, recherche.annulable, suivi)?;
         // Ce que ces étapes de la vague atteignent, chaque état dans la part de son empreinte.
         let atteindre = |parts: &mut [Reunion], etapes: std::ops::Range<usize>| {
             let mut atteints = 0;
@@ -265,7 +472,7 @@ impl Engine {
                 }
                 let e = &vague[vient_de];
                 let (ouverture, ouvert) = self.turn_start(&e.etat, odd);
-                let fins = self.fins_du_tour(&ouvert, odd, dernier);
+                let fins = self.fins_du_tour(&ouvert, odd, dernier, recherche.noeuds);
                 atteints += fins.len() as u64;
                 for &(degats, issue, lancers) in fins.iter() {
                     // Après le dernier tour, seuls les dégâts comptent.
@@ -306,9 +513,7 @@ impl Engine {
                 })?;
             }
         }
-        let mut suivante: Vec<Etape> = parts.into_iter().flat_map(|part| part.etapes).collect();
-        trier(&mut suivante);
-        Some(suivante)
+        Some(parts.into_iter().flat_map(|part| part.etapes).collect())
     }
 
     /// Retire d'une vague triée les étapes qu'une meilleure surpasse.
@@ -321,7 +526,7 @@ impl Engine {
         vague.retain(|e| {
             let (groupe, profil) = self.situer(&e.etat);
             let deja = gardes.entry(groupe).or_default();
-            if deja.iter().take(compares).any(|g| g.surpasse(&profil)) {
+            if deja.iter().take(compares).any(|g| g.surpasse(&profil, self.poker.as_deref())) {
                 return false;
             }
             deja.push(profil);
@@ -346,8 +551,8 @@ impl Engine {
         let poids = self.poids(recherche, tour, &situes, &paquets, fils)?;
         let atteint = atteint.max(self.premiere_suite(recherche, tour, vague, poids, fils)?);
 
-        let mince = recherche.mince * usize::from(self.scenario.horizon - tour - 1);
-        let lire = |i: usize, d: usize| situes[i].1.0[d];
+        let mince = recherche.mince * usize::from(recherche.horizon - tour - 1);
+        let lire = |i: usize, d: usize| situes[i].1.octets[d];
         let mut garde = vec![false; vague.len()];
         let trop = self.stats().turn_searches + vague.len() as u64;
         while !paquets.is_empty() {
@@ -407,8 +612,9 @@ impl Engine {
     ) -> Option<&'a [Poids]> {
         if recherche.poids.get().is_none() {
             let fourni = paquets.iter().max_by_key(|p| p.len())?;
-            let profils: Vec<Profil> = fourni.iter().map(|&i| situes[i].1).collect();
-            let poids = self.peser(recherche, tour, &situes[fourni[0]].0, &profils, fils)?;
+            let etendue = Etendue::de(fourni.iter().map(|&i| situes[i].1))?;
+            let tours = (recherche.horizon - tour).min(2);
+            let poids = self.peser(recherche, tours, &situes[fourni[0]].0, &etendue, &[], fils)?;
             let _ = recherche.poids.set(poids);
         }
         recherche.poids.get().map(Vec::as_slice)
@@ -433,83 +639,133 @@ impl Engine {
     ) -> Option<Damage> {
         let combien = (vague.len() / 16).clamp(1, recherche.tete);
         let mut etapes = vague.to_vec();
-        for t in tour..self.scenario.horizon {
-            self.garder_les_prometteurs(&mut etapes, 2 * combien, usize::MAX, poids);
+        for t in tour..recherche.horizon {
+            let restent = recherche.horizon - t;
+            self.garder_les_prometteurs(&mut etapes, 2 * combien, false, restent, poids, &Map::default(), fils);
+            trier(&mut etapes);
             self.elaguer(&mut etapes);
-            self.garder_les_prometteurs(&mut etapes, combien, usize::MAX, poids);
+            self.garder_les_prometteurs(&mut etapes, combien, false, restent, poids, &Map::default(), fils);
             etapes = self.vague_suivante(recherche, t, &etapes, fils, false)?;
         }
         etapes.first().map(|e| e.degats)
     }
 
-    /// Les étapes qui promettent le plus : leurs dégâts, et la moitié de ce que pèse leur
-    /// profil. Un compteur ne rend tout ce qu'il vaut que s'il reste des tours pour en jouer.
+    /// Les compteurs sans ordre de cet état, et le reste à son point de départ.
+    fn sans_ordre(&self, etat: &State) -> State {
+        let mut seuls = State { cooldown: [0; MAX_SPELLS], ..self.initial_state() };
+        for i in (0..self.resources.len()).filter(|&i| self.resources[i].monotone == Monotone::None) {
+            seuls.res[i] = etat.res[i];
+        }
+        seuls
+    }
+
+    /// Ce que les compteurs sans ordre de chaque état font frapper au dernier tour : aucun
+    /// poids ne dit ce que vaut une Main.
+    fn a_part(&self, recherche: &Recherche, vague: &[Etape], fils: usize) -> Option<Map<State, i64>> {
+        let odd = self.turn_is_odd(recherche.horizon - 1);
+        let seuls = |m: &[Etape]| m.iter().map(|e| (self.sans_ordre(&e.etat), 0)).collect::<Map<State, i64>>();
+        let mut valeurs: Map<State, i64> = par_morceaux(vague, fils, seuls).into_iter().flatten().collect();
+        if valeurs.len() < 2 {
+            return Some(Map::default());
+        }
+        let travail: Vec<(State, bool)> = valeurs.keys().map(|&seuls| (seuls, odd)).collect();
+        self.chercher_les_tours(&travail, true, Self::NOEUDS_ESSAYES, fils, recherche.annulable, false)?;
+        for (seuls, vaut) in &mut valeurs {
+            let (ouverture, ouvert) = self.turn_start(seuls, odd);
+            let fins = self.fins_du_tour(&ouvert, odd, true, Self::NOEUDS_ESSAYES);
+            *vaut = fins.first().map_or(0, |fin| (ouverture + fin.0).0);
+        }
+        Some(valeurs)
+    }
+
+    /// Les étapes qui promettent le plus : leurs dégâts, ce que valent leurs compteurs sans
+    /// ordre, et une bonne part de ce que pèse leur profil. Un compteur ne rend tout ce qu'il
+    /// vaut que s'il reste des tours pour en jouer.
+    #[allow(clippy::too_many_arguments)]
     fn garder_les_prometteurs(
         &self,
         vague: &mut Vec<Etape>,
         combien: usize,
-        par_groupe: usize,
+        par_groupe: bool,
+        restent: u8,
         poids: &[Poids],
+        a_part: &Map<State, i64>,
+        fils: usize,
     ) {
         if vague.len() <= combien {
             return;
         }
-        vague.sort_by_cached_key(|e| {
-            let (_, profil) = self.situer(&e.etat);
-            std::cmp::Reverse(e.degats.0 + poids.iter().map(|p| p.part(&profil)).sum::<i64>() / 2)
+        let promettre = |e: &Etape| {
+            let (groupe, profil) = self.situer(&e.etat);
+            let seuls = if a_part.is_empty() { 0 } else { a_part[&self.sans_ordre(&e.etat)] };
+            let pesent: i64 = poids.iter().map(|p| p.part(&profil, restent)).sum();
+            (std::cmp::Reverse(e.degats.0 + seuls + pesent * 3 / 4), StateHash.hash_one(groupe))
+        };
+        let promesses = par_morceaux(vague, fils, |m| m.iter().map(promettre).collect::<Vec<_>>()).concat();
+        let mut rangs: Vec<usize> = (0..vague.len()).collect();
+        rangs.sort_unstable_by(|&a, &b| {
+            promesses[a].0.cmp(&promesses[b].0).then_with(|| comparer(&vague[a], &vague[b]))
         });
-        if par_groupe < combien {
-            let mut gardes: Map<State, usize> = Map::default();
-            vague.retain(|e| {
-                let deja = gardes.entry(self.situer(&e.etat).0).or_default();
-                *deja += 1;
-                *deja <= par_groupe
-            });
+        if par_groupe {
+            repartir(&mut rangs, combien, |&i| promesses[i].1);
         }
-        vague.truncate(combien);
-        trier(vague);
+        rangs.truncate(combien);
+        *vague = rangs.into_iter().map(|i| vague[i]).collect();
     }
 
     /// Ce que pèse chaque dimension d'un groupe d'états, de la plus lourde à la plus légère :
-    /// ce que perd le mieux loti, sur les deux derniers tours, quand elle seule tombe au plus
-    /// bas. Celles qui n'y perdent rien n'y sont pas.
+    /// ce que perd le mieux loti, sur ces derniers tours, quand elle seule tombe au plus bas.
+    /// Celles qui n'y perdent rien n'y sont pas, ni celles qu'on a `deja` pesées. D'un tour à
+    /// l'autre, seuls les états les plus prometteurs avancent, selon ce que chaque dimension
+    /// pèse sur les tours d'après.
     fn peser(
         &self,
         recherche: &Recherche,
-        tour: u8,
+        tours: u8,
         groupe: &State,
-        profils: &[Profil],
+        etendue: &Etendue,
+        deja: &[Poids],
         fils: usize,
     ) -> Option<Vec<Poids>> {
-        let extreme = |d: usize| {
-            let valeurs = || profils.iter().map(|p| p.0[d]);
-            (valeurs().min().unwrap_or(0), valeurs().max().unwrap_or(0))
+        let varient: Vec<usize> =
+            (0..PROFIL).filter(|&d| etendue.varie(d) && deja.iter().all(|p| p.dimension != d)).collect();
+        if varient.is_empty() {
+            return Some(Vec::new());
+        }
+        let seule = Recherche {
+            approchee: true,
+            noeuds: Self::NOEUDS_ESSAYES,
+            ..Recherche::new(recherche.horizon, recherche.annulable, Self::ESSAYES, Self::ESSAYES, 0)
         };
-        let extremes: [(u8, u8); PROFIL] = std::array::from_fn(extreme);
-        let varient: Vec<usize> = (0..PROFIL).filter(|&d| extremes[d].0 < extremes[d].1).collect();
-        let sommet = Profil(extremes.map(|(_, haut)| haut));
-        let seule = Recherche::new(recherche.annulable, usize::MAX, 1, 0);
-        let depuis = tour.max(self.scenario.horizon.saturating_sub(2));
+        if tours > 1 {
+            let _ = seule.poids.set(self.peser(recherche, tours - 1, groupe, etendue, &[], fils)?);
+        }
+        let depuis = recherche.horizon - tours;
         // Le premier garde tout, chacun des suivants perd une dimension.
         let totaux = partager(varient.len() + 1, fils, |i, fils| {
-            let mut profil = sommet;
+            let mut profil = etendue.haut;
             if let Some(&d) = i.checked_sub(1).and_then(|i| varient.get(i)) {
-                profil.0[d] = extremes[d].0;
+                profil.octets[d] = etendue.bas[d];
             }
             self.plafond(&seule, depuis, self.du_profil(groupe, &profil), fils)
         })?;
+        let au_dernier = |d: usize| seule.poids.get()?.iter().find(|p| p.dimension == d).map(|p| p.vaut[0]);
         let mut poids: Vec<Poids> = varient
             .iter()
             .zip(&totaux[1..])
-            .map(|(&dimension, moindre)| Poids {
-                dimension,
-                bas: extremes[dimension].0,
-                haut: extremes[dimension].1,
-                vaut: totaux[0].0 - moindre.0,
+            .map(|(&dimension, moindre)| {
+                let vaut = totaux[0].0 - moindre.0;
+                Poids {
+                    dimension,
+                    bas: etendue.bas[dimension],
+                    haut: etendue.haut.octets[dimension],
+                    vaut: [if tours > 1 { au_dernier(dimension).unwrap_or(0) } else { vaut }, vaut],
+                    dure: self.resources.get(dimension).is_some_and(|r| r.duration.is_none()),
+                }
             })
-            .filter(|p| p.vaut > 0)
+            .filter(|p| p.vaut[1] > 0)
             .collect();
-        poids.sort_by_key(|p| std::cmp::Reverse(p.vaut));
+        poids.sort_by_key(|p| std::cmp::Reverse(p.vaut[1]));
         Some(poids)
     }
 
@@ -517,14 +773,22 @@ impl Engine {
     /// et son profil parmi eux.
     fn situer(&self, etat: &State) -> (State, Profil) {
         let mut groupe = State { carry: 0, cooldown: [0; MAX_SPELLS], ..*etat };
-        let mut profil = Profil([0; PROFIL]);
+        let mut profil = Profil { octets: [0; PROFIL], jouees: [0; 2] };
+        let octets = &mut profil.octets;
         for (d, relance) in etat.cooldown.iter().enumerate() {
-            profil.0[RELANCES + d] = u8::MAX - relance;
+            octets[RELANCES + d] = u8::MAX - relance;
         }
-        profil.0[REPORT] = etat.carry;
+        octets[REPORT] = etat.carry;
+        if let Some(poker) = &self.poker {
+            // Les suites d'une couleur ne se comparent pas entre elles.
+            groupe.jouees.combinaisons = etat.jouees.combinaisons.map(|c| poker.suites(c));
+            groupe.jouees.ensuite = 0;
+            profil.jouees = std::array::from_fn(|t| etat.jouees.combinaisons[t] ^ groupe.jouees.combinaisons[t]);
+            octets[ENSUITE] = etat.jouees.ensuite;
+        }
         for (i, r) in self.resources.iter().enumerate() {
             let (valeur, reste, bit) = (etat.res[i], etat.timer[i], 1 << i);
-            profil.0[i] = match r.monotone {
+            octets[i] = match r.monotone {
                 Monotone::Increasing => valeur,
                 Monotone::Decreasing => u8::MAX - valeur,
                 Monotone::None => continue,
@@ -536,11 +800,11 @@ impl Engine {
                 let mut tiennent = 0;
                 for (k, cumuls) in ages(r.max, valeur, reste).into_iter().enumerate().skip(1).rev() {
                     tiennent += cumuls;
-                    profil.0[CUMULS + rang * TOURS + k - 1] = tiennent;
+                    octets[CUMULS + rang * TOURS + k - 1] = tiennent;
                 }
                 continue;
             }
-            profil.0[DUREES + i] = if r.duration.is_none() || valeur <= r.default {
+            octets[DUREES + i] = if r.duration.is_none() || valeur <= r.default {
                 0
             } else if etat.expiring & bit != 0 {
                 S_ACHEVE
@@ -555,22 +819,27 @@ impl Engine {
 
     /// L'état de ce groupe qui a ce profil : l'inverse de [`Self::situer`].
     fn du_profil(&self, groupe: &State, profil: &Profil) -> State {
+        let octets = &profil.octets;
         let mut etat = State {
-            carry: profil.0[REPORT],
-            cooldown: std::array::from_fn(|i| u8::MAX - profil.0[RELANCES + i]),
+            carry: octets[REPORT],
+            cooldown: std::array::from_fn(|i| u8::MAX - octets[RELANCES + i]),
             ..*groupe
         };
+        etat.jouees.ensuite = octets[ENSUITE];
+        for (toutes, sans_suite) in etat.jouees.combinaisons.iter_mut().zip(profil.jouees) {
+            *toutes |= sans_suite;
+        }
         for (i, r) in self.resources.iter().enumerate() {
             etat.res[i] = match r.monotone {
-                Monotone::Increasing => profil.0[i],
-                Monotone::Decreasing => u8::MAX - profil.0[i],
+                Monotone::Increasing => octets[i],
+                Monotone::Decreasing => u8::MAX - octets[i],
                 Monotone::None => continue,
             };
             if let Some(rang) = r.cumuls {
                 // Il n'en tient jamais plus un tour plus tard.
                 let mut restent = Ages::default();
                 let mut tiennent = etat.res[i];
-                for (k, &encore) in profil.0[CUMULS + rang * TOURS..][..TOURS].iter().enumerate() {
+                for (k, &encore) in octets[CUMULS + rang * TOURS..][..TOURS].iter().enumerate() {
                     restent[k] = tiennent.saturating_sub(encore);
                     tiennent = tiennent.min(encore);
                 }
@@ -579,7 +848,7 @@ impl Engine {
                 etat.expiring |= u32::from(restent[0] > 0) << i;
                 continue;
             }
-            match profil.0[DUREES + i] {
+            match octets[DUREES + i] {
                 0 | SANS_FIN => {}
                 S_ACHEVE => etat.expiring |= 1 << i,
                 duree => etat.timer[i] = duree - S_ACHEVE,
@@ -638,59 +907,69 @@ pub(crate) mod tests {
         }
     }
 
+    /// Une recherche sur tout le combat de ce moteur.
+    fn recherche(moteur: &Engine, a_borner: usize, tete: usize, mince: usize) -> Recherche {
+        Recherche::new(moteur.scenario.horizon, false, a_borner, tete, mince)
+    }
+
     /// Le chemin de cette recherche sur tout le combat, et ses lancers. `None` au-delà du
     /// budget du moteur.
     fn chemin(moteur: &Engine, recherche: &Recherche, fils: usize, principale: bool) -> Option<(Chemin, usize)> {
         let depart = vec![(moteur.initial_state(), Damage::ZERO, 0)];
         let chemin = moteur.avancer(recherche, 0, depart, fils, principale)?;
-        let tours = moteur.raconter(0, &chemin.tours);
+        let tours = moteur.raconter(0, &chemin.tours, recherche.noeuds);
         let frappe = |t: &TurnPlan| t.casts.iter().fold(t.opening_damage, |somme, c| somme + c.damage);
         let joue = tours.iter().map(frappe).fold(Damage::ZERO, |somme, d| somme + d);
         assert_eq!(joue, chemin.total, "la rotation racontée frappe ce que la recherche annonce");
         Some((chemin, tours.iter().map(|t| t.casts.len()).sum()))
     }
 
-    /// Une durée, un report de PA, une charge en vol, un état sans ordre et une glyphe armée :
-    /// chacun change la suite d'un de ces decks.
+    /// Une durée, un report de PA, une charge en vol, un état sans ordre, une glyphe armée, et
+    /// ce que les Mains jouées vaudront encore : chacun change la suite d'un de ces decks.
     const CHOISIS: &[(&str, &[&str])] = &[
         ("iop", &["epee_destructrice", "epee_divine", "fureur"]),
         ("xelor", &["clepsydre", "gelure", "poussiere", "rayon_obscur"]),
         ("xelor", &["distorsion", "gelure", "rouage", "sablier"]),
         ("pandawa", &["absinthe", "brassage", "karcham", "pandikulation"]),
         ("xelor", &["gelure", "gousset", "horloge", "permutation"]),
+        ("ecaflip", &["blakjak", "langue_rapeuse", "pelotage", "peril", "rekop", "topkaj"]),
+        ("ecaflip", &["blakjak", "griffe_de_ceangal", "pile_ou_face", "seconde_chance", "yams"]),
+        ("ecaflip", &["jass", "redistribution", "reflexes", "topkaj", "yams"]),
     ];
 
     /// Même bornée dès deux états, par une suite d'un seul et jusqu'à des paquets d'un seul,
     /// la recherche trouve ce que trouve celle qui n'écarte rien : les mêmes dégâts, en autant
     /// de lancers. L'approchée n'en trouve jamais plus, presque autant avec cinq états par
-    /// tour, et autant quand rien ne l'arrête.
+    /// tour ou dix nœuds par niveau de PA, et autant quand rien ne l'arrête.
     #[test]
     fn rien_de_meilleur_n_est_ecarte() {
         let (mut fautes, mut bornees, mut moindres) = (Vec::new(), 0, 0);
-        let (mut meilleures, mut a_cinq) = (0.0, 0.0);
+        let (mut meilleures, mut a_cinq, mut a_dix_noeuds) = (0.0, 0.0, 0.0);
         chaque_deck(CHOISIS, 8, 6, |classe, rs, deck| {
             // Sans rien écarter, certains combats seraient trop longs.
             let complete = moteur(rs, deck, false).sous_budget(300_000);
-            let sans_borne = || Recherche::new(false, usize::MAX, 1, 0);
-            let Some((attendu, lancers)) = chemin(&complete, &sans_borne(), 1, false) else {
+            let sans_borne = recherche(&complete, usize::MAX, 1, 0);
+            let Some((attendu, lancers)) = chemin(&complete, &sans_borne, 1, false) else {
                 return;
             };
             let moteur = moteur(rs, deck, true);
-            let bornee = Recherche::new(false, 2, 1, 0);
+            let bornee = recherche(&moteur, 2, 1, 0);
             let trouve = chemin(&moteur, &bornee, 1, false).map(|(c, lancers)| (c.total, lancers));
             bornees += usize::from(!bornee.valeurs.lock().unwrap().is_empty());
             if trouve != Some((attendu.total, lancers)) {
                 fautes.push(format!("{classe} {deck:?} : {trouve:?} au lieu de {:?}", (attendu.total, lancers)));
             }
-            for largeur in [2, 5, usize::MAX] {
-                let approchee = Recherche { approchee: true, ..Recherche::new(false, largeur, largeur, 0) };
-                let total = chemin(&moteur, &approchee, 1, true).map(|(c, _)| c.total);
-                moindres += usize::from(total < Some(attendu.total));
-                if largeur == 5 {
-                    meilleures += attendu.total.as_f64();
-                    a_cinq += total.map_or(0.0, |t| t.as_f64());
+            meilleures += attendu.total.as_f64();
+            for (largeur, noeuds) in [(2, TOUS), (5, TOUS), (100, 10), (usize::MAX, TOUS)] {
+                let approchee = Recherche { approchee: true, noeuds, ..recherche(&moteur, largeur, largeur, 0) };
+                let total = chemin(&moteur, &approchee, 1, true).expect("rien ne l'arrête").0.total;
+                moindres += usize::from(total < attendu.total);
+                match largeur {
+                    5 => a_cinq += total.as_f64(),
+                    100 => a_dix_noeuds += total.as_f64(),
+                    _ => {}
                 }
-                if total > Some(attendu.total) || (largeur == usize::MAX && total != Some(attendu.total)) {
+                if total > attendu.total || (largeur == usize::MAX && total != attendu.total) {
                     fautes.push(format!("{classe} {deck:?}, à {largeur} : {total:?} pour {:?}", attendu.total));
                 }
             }
@@ -698,7 +977,166 @@ pub(crate) mod tests {
         assert!(fautes.is_empty(), "{}", fautes.join("\n"));
         assert!(bornees >= 40, "{bornees} recherches bornées seulement");
         assert!(moindres > 0, "l'approchée n'a rien écarté");
-        assert!(a_cinq > 0.995 * meilleures, "{a_cinq:.0} pour {meilleures:.0}");
+        assert!(a_cinq > 0.995 * meilleures, "à cinq états : {a_cinq:.0} pour {meilleures:.0}");
+        assert!(a_dix_noeuds > 0.98 * meilleures, "à dix nœuds : {a_dix_noeuds:.0} pour {meilleures:.0}");
+    }
+
+    /// Avec très peu d'états, ou de nœuds, l'approchée trouve encore la meilleure rotation ou
+    /// presque : elle ouvre d'abord les meilleurs nœuds, donne sa valeur à une Main, pèse les
+    /// compteurs qui n'apparaissent qu'en cours de combat, davantage ceux qui n'ont pas de
+    /// durée, et garde de chaque groupe. Il faut chacun de ces choix à l'un de ces decks.
+    #[test]
+    fn l_approchee_garde_ce_qui_promet() {
+        let decks: [(&str, &[&str], u8, usize, usize); 6] = [
+            ("pandawa", &["absinthe", "bombance", "ethylo", "pandatak", "picole", "ribote"], 4, 100, 10),
+            ("ecaflip", &["baraka", "esprit_felin", "langue_rapeuse", "lapement", "rekop", "toupet", "yams"], 8, 5, TOUS),
+            ("xelor", &["compte_goutte", "gelure", "glas", "ralentissement", "refraction", "souvenir"], 4, 5, TOUS),
+            ("huppermage", &["propagation", "rafale", "stalactite", "surcharge_runique", "tribut", "volcan"], 4, 5, TOUS),
+            ("iop", &["accumulation", "colere_de_iop", "emprise", "epee_de_iop", "friction", "massacre"], 6, 10, TOUS),
+            ("forgelance", &["charge_heroique", "eclipse", "jormun", "lance_pierre", "noa", "renommee", "vajra"], 4, 5, TOUS),
+        ];
+        for (classe, deck, tours, largeur, noeuds) in decks {
+            let rs = regles(classe);
+            let deck: Vec<String> = deck.iter().map(|s| s.to_string()).collect();
+            let moteur = banc(&rs, &deck, tours, true).unwrap_or_else(|e| panic!("{deck:?} : {e}"));
+            let exacte = moteur.solve().total;
+            let approchee = Recherche { approchee: true, noeuds, ..recherche(&moteur, largeur, largeur, 0) };
+            let total = chemin(&moteur, &approchee, 1, true).expect("rien ne l'arrête").0.total;
+            assert!(total.as_f64() > 0.985 * exacte.as_f64(), "{classe} {deck:?} : {total:?} pour {exacte:?}");
+        }
+    }
+
+    /// Une recherche approchée garde d'autant moins d'états que son travail est court, jamais
+    /// moins que son plancher, et ne le dépasse guère.
+    #[test]
+    fn l_approchee_tient_dans_son_travail() {
+        let rs = regles("cra");
+        let deck: Vec<&str> =
+            rs.spells.iter().filter(|s| s.outside_rotation.is_none()).map(|s| s.id.as_str()).take(16).collect();
+        let suivre = |travail: u64| {
+            let moteur = moteur(&rs, &deck, true);
+            let approchee =
+                Recherche { approchee: true, travail, au_moins: 3, ..recherche(&moteur, 1_000, 1_000, 0) };
+            let (chemin, _) = chemin(&moteur, &approchee, 1, true).unwrap();
+            (chemin.vagues[1..].iter().map(Vec::len).collect::<Vec<_>>(), moteur.travail())
+        };
+        let ((peu, fait), (plus, _)) = (suivre(400_000), suivre(800_000));
+        assert!(peu.iter().zip(&plus).all(|(peu, plus)| 3 < *peu && peu < plus), "{peu:?} puis {plus:?}");
+        assert!(fait < 480_000, "{fait}");
+        assert_eq!(suivre(0).0, [3, 3, 3]);
+    }
+
+    /// Une boucle approchée se rejoue sans fin, frappe à chaque fois ce qu'elle annonce, et ne
+    /// dépasse pas la meilleure.
+    #[test]
+    fn une_boucle_approchee_se_rejoue_sans_fin() {
+        let (mut comparees, mut meilleures, mut trouvees) = (0, 0.0, 0.0);
+        chaque_deck(CHOISIS, 4, 6, |classe, rs, deck| {
+            let exacte = moteur(rs, deck, true).steady_state_sous(300_000);
+            if exacte.gave_up.is_some() {
+                return;
+            }
+            let moteur = moteur(rs, deck, true);
+            let boucle = moteur.boucle_approchee(100_000);
+            assert_eq!(boucle.gave_up, None, "{classe} {deck:?}");
+            let (vaut, meilleure) = (boucle.per_turn_value(), exacte.per_turn_value());
+            assert!(vaut < meilleure + 0.001, "{classe} {deck:?} : {vaut} pour {meilleure}");
+            comparees += 1;
+            meilleures += meilleure;
+            trouvees += vaut;
+
+            let frappent = |tours: &[TurnPlan]| -> i64 { tours.iter().map(|t| (t.opening_damage + t.damage).0).sum() };
+            assert_eq!(frappent(&boucle.cycle), boucle.per_turn.0, "{classe} {deck:?}");
+            let noms = |tours: &[TurnPlan]| -> Vec<Vec<String>> {
+                tours.iter().map(|t| t.casts.iter().map(|c| c.spell.clone()).collect()).collect()
+            };
+            let mut tours = noms(&boucle.opener);
+            for _ in 0..3 {
+                tours.extend(noms(&boucle.cycle));
+            }
+            let rejeu = moteur.replay(&tours).unwrap_or_else(|e| panic!("{classe} {deck:?} : {e}"));
+            for fois in rejeu.turns[boucle.opener.len()..].chunks(boucle.cycle.len()) {
+                assert!(frappent(fois) >= boucle.per_turn.0, "{classe} {deck:?} : {} pour {:?}", frappent(fois), boucle.per_turn);
+            }
+        });
+        assert!(comparees >= 60, "{comparees} boucles comparées seulement");
+        assert!(trouvees > 0.995 * meilleures, "{trouvees:.0} pour {meilleures:.0}");
+    }
+
+    /// La meilleure boucle renonce au-delà de son travail, et le moteur reste sans limite.
+    #[test]
+    fn la_meilleure_boucle_renonce_au_dela_de_son_travail() {
+        let rs = regles("iop");
+        let moteur = moteur(&rs, &["epee_destructrice", "epee_divine", "fureur"], true);
+        assert_eq!(moteur.steady_state_sous(0).gave_up, Some(GaveUp::TooMuchWork));
+        assert_eq!(moteur.steady_state().gave_up, None);
+    }
+
+    /// Un compteur vaut sa pente, au-delà de ce qu'on a pesé compris, et sans durée un cran de
+    /// plus par tour d'avant. Une durée n'a rien au-delà.
+    #[test]
+    fn un_poids_suit_sa_pente_et_les_tours_qui_restent() {
+        let part = |dimension: usize, dure: bool, vaut: u8, restent: u8| {
+            let mut octets = [0; PROFIL];
+            octets[dimension] = vaut;
+            let poids = Poids { dimension, bas: 2, haut: 4, vaut: [100, 300], dure };
+            poids.part(&Profil { octets, jouees: [0; 2] }, restent)
+        };
+        assert_eq!([0, 2, 3, 4, 6].map(|vaut| part(0, false, vaut, 1)), [0, 0, 50, 100, 200]);
+        assert_eq!([1, 2, 3, 5].map(|restent| part(0, false, 4, restent)), [100, 300, 300, 300]);
+        assert_eq!([1, 2, 3, 5].map(|restent| part(0, true, 4, restent)), [100, 300, 500, 900]);
+        assert_eq!([3, 4, 6].map(|vaut| part(DUREES, false, vaut, 1)), [50, 100, 100]);
+    }
+
+    /// Une combinaison qui compte déjà ne se gagne plus : l'état qui l'a ne surpasse celui qui
+    /// ne l'a pas qu'en valant autant de plus, ce tour et le suivant.
+    #[test]
+    fn une_combinaison_a_gagner_vaut_son_avance() {
+        let moteur = moteur(&regles("ecaflip"), &["pile_ou_face", "rekop", "odorat"], true);
+        let poker = moteur.poker.as_ref().unwrap();
+        // La Puissance de ce tour et du suivant, et les Mains qui la donnent.
+        let etat = |crans: [u8; 2], mains: [&str; 2]| {
+            let mut etat = moteur.initial_state();
+            etat.res[poker.puissance] = crans[0];
+            etat.jouees.ensuite = crans[1];
+            etat.jouees.combinaisons = mains.map(|id| poker.rang(id).map_or(0, |k| 1 << k));
+            etat
+        };
+        let surpasse = |a: &State, b: &State| {
+            let ((groupe, profil), (autre, en_face)) = (moteur.situer(a), moteur.situer(b));
+            groupe == autre && profil.surpasse(&en_face, moteur.poker.as_deref())
+        };
+        let rien = etat([0, 0], ["", ""]);
+        let dames = etat([24, 24], ["carre_dame"; 2]);
+        let valets = etat([16, 16], ["carre_valet"; 2]);
+        assert!(surpasse(&dames, &rien) && surpasse(&dames, &dames));
+        assert!(!surpasse(&dames, &valets), "rejouées, les Dames s'y ajouteraient");
+        assert!(surpasse(&etat([40, 40], ["carre_dame"; 2]), &valets));
+        assert!(!surpasse(&etat([40, 39], ["carre_dame"; 2]), &valets));
+        assert!(!surpasse(&etat([39, 40], ["carre_dame"; 2]), &valets));
+        // Donnée par une Main tirée au hasard, cette Puissance laisse tout à gagner.
+        assert!(surpasse(&etat([16, 16], ["", ""]), &valets));
+        // Les suites de deux couleurs ne se comparent pas.
+        let suite = |id| etat([0, 0], [id; 2]);
+        assert!(!surpasse(&suite("suite_royale_pique"), &suite("suite_royale_coeur")));
+
+        // Le sommet de deux états les surpasse tous les deux.
+        let profils = [&dames, &valets].map(|e| moteur.situer(e).1);
+        let sommet = profils[0].reunir(&profils[1]);
+        assert!(profils.iter().all(|p| sommet.surpasse(p, moteur.poker.as_deref())));
+    }
+
+    /// Une moitié va au seul mérite ; de l'autre, chaque groupe garde ses premiers.
+    #[test]
+    fn une_moitie_va_au_merite_l_autre_aux_groupes() {
+        let garder = |combien: usize| {
+            let mut tries: Vec<(char, usize)> = "aaaaaabbc".chars().zip(0..).collect();
+            repartir(&mut tries, combien, |e| e.0);
+            tries.into_iter().map(|e| e.1).collect::<Vec<_>>()
+        };
+        assert_eq!(garder(6), [0, 1, 2, 6, 7, 8]);
+        assert_eq!(garder(3), [0, 6, 8]);
+        assert_eq!(garder(2), [0, 6]);
     }
 
     /// Le dernier tour réunit toutes ses fins en une étape : la meilleure façon de finir.
@@ -707,7 +1145,7 @@ pub(crate) mod tests {
         let rs = regles("sram");
         let moteur = moteur(&rs, &["fourberie", "arnaque", "larcin"], true);
         let depart = Etape { etat: moteur.initial_state(), degats: Damage::ZERO, lancers: 0, vient_de: 0, issue: None };
-        let recherche = Recherche::new(false, 2, 1, 0);
+        let recherche = recherche(&moteur, 2, 1, 0);
         let mener = |tour: u8, vague: &[Etape]| moteur.vague_suivante(&recherche, tour, vague, 1, false).unwrap();
         let vague = mener(moteur.scenario.horizon - 2, &[depart]);
         let fins = mener(moteur.scenario.horizon - 1, &vague);
@@ -717,21 +1155,29 @@ pub(crate) mod tests {
     }
 
     /// Le nombre de fils ne change ni la rotation, ni les états gardés, ni le travail compté,
-    /// donc pas non plus le budget où une recherche renonce.
+    /// donc pas non plus le budget où une recherche renonce, ni ce qu'une approchée garde.
     #[test]
     fn le_nombre_de_fils_ne_change_rien() {
         let mut compares = 0;
         chaque_deck(CHOISIS, 3, 8, |classe, rs, deck| {
-            let suivre = |fils: usize| {
+            let suivre = |fils: usize, approchee: bool| {
                 let moteur = moteur(rs, deck, true).sous_budget(1_000_000);
-                let (chemin, _) = chemin(&moteur, &Recherche::new(false, 20, 4, 3), fils, true)?;
+                let recherche = if approchee {
+                    Recherche { approchee, noeuds: 50, travail: 100_000, ..recherche(&moteur, 20, 20, 0) }
+                } else {
+                    recherche(&moteur, 20, 4, 3)
+                };
+                let (chemin, _) = chemin(&moteur, &recherche, fils, true)?;
                 let s = moteur.stats();
-                Some((chemin.tours, chemin.etats, [s.nodes, s.turn_searches, s.outcomes, s.reached, s.revisits, s.dominated]))
+                let travail = [s.nodes, s.turn_searches, s.outcomes, s.reached, s.revisits, s.dominated];
+                Some((chemin.etats(), chemin.tours, travail))
             };
-            let seul = suivre(1);
-            compares += usize::from(seul.is_some());
-            for fils in [2, 5] {
-                assert!(suivre(fils) == seul, "{classe} {deck:?}, à {fils} fils");
+            for approchee in [false, true] {
+                let seul = suivre(1, approchee);
+                compares += usize::from(seul.is_some() && !approchee);
+                for fils in [2, 5] {
+                    assert!(suivre(fils, approchee) == seul, "{classe} {deck:?}, à {fils} fils, approchée : {approchee}");
+                }
             }
         });
         assert!(compares >= 40, "{compares} recherches comparées seulement");
@@ -744,7 +1190,7 @@ pub(crate) mod tests {
         chaque_deck(CHOISIS, 2, 6, |classe, rs, deck| {
             let suivre = |budget: u64, fils: usize| {
                 let moteur = moteur(rs, deck, true).sous_budget(budget);
-                let aboutit = chemin(&moteur, &Recherche::new(false, 20, 4, 3), fils, true).is_some();
+                let aboutit = chemin(&moteur, &recherche(&moteur, 20, 4, 3), fils, true).is_some();
                 let s = moteur.stats();
                 (aboutit, s.nodes + 8 * s.reached)
             };
@@ -835,7 +1281,7 @@ pub(crate) mod tests {
                 let ((groupe, de_a), (_, de_b)) = (moteur.situer(&etat(a)), moteur.situer(&etat(b)));
                 let (gardes_a, gardes_b) = (tiennent(a), tiennent(b));
                 let autant = gardes_a.iter().zip(&gardes_b).all(|(x, y)| x >= y);
-                assert_eq!(de_a.surpasse(&de_b), autant, "{a:?} contre {b:?}");
+                assert_eq!(de_a.surpasse(&de_b, None), autant, "{a:?} contre {b:?}");
                 let sommet = moteur.du_profil(&groupe, &de_a.reunir(&de_b));
                 let lus = ages(max, sommet.res[i], sommet.timer[i]);
                 let attendu: Ages = std::array::from_fn(|k| gardes_a[k].max(gardes_b[k]));
@@ -867,8 +1313,8 @@ pub(crate) mod tests {
             for (moindre, courte) in durees[..=rang].iter().copied().enumerate() {
                 let (groupe, dure) = moteur.situer(&etat(1, longue));
                 let (_, passe) = moteur.situer(&etat(1, courte));
-                assert!(dure.surpasse(&passe), "{longue} contre {courte}");
-                assert_eq!(passe.surpasse(&dure), rang == moindre, "{courte} contre {longue}");
+                assert!(dure.surpasse(&passe, None), "{longue} contre {courte}");
+                assert_eq!(passe.surpasse(&dure, None), rang == moindre, "{courte} contre {longue}");
 
                 let (_, haute) = moteur.situer(&etat(2, courte));
                 let sommet = moteur.du_profil(&groupe, &dure.reunir(&haute));

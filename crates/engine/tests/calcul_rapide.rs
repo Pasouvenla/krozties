@@ -1,6 +1,4 @@
-//! Écarter une mécanique coûteuse, ce que fait la case « calcul rapide » : le
-//! total est plus bas, jamais plus haut. Le joueur échange de l'exactitude
-//! contre du temps, et doit savoir de quel côté penche l'erreur.
+//! Écarter une mécanique coûteuse rend un total plus bas, jamais plus haut.
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
 use dofus_engine::*;
@@ -93,7 +91,7 @@ fn ecarter_une_mecanique_couteuse_ne_fait_jamais_monter_le_total() {
             .as_f64();
         assert!(
             allege <= complet + 0.01,
-            "{nom} : le calcul rapide rend {allege:.2}, au-dessus des {complet:.2} du calcul complet"
+            "{nom} : {allege:.2} sans la mécanique, au-dessus des {complet:.2} avec"
         );
     }
 }

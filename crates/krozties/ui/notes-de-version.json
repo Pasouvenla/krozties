@@ -9,7 +9,8 @@
             "Chœur Cristallin (Bellaphone) gagne 6 dommages de base par allié dans la Bellaura : le Bellaphone, et ses quatre Piliers de la Terre quand il les pose le même tour, soit 30 en tout. Vos autres alliés ne sont pas comptés.",
             "Les Piliers de la Terre comptent aussi pour Brasier, 120 de Puissance à quatre, et pour Ovation, qui rend ses 4 PA dès le premier ennemi.",
             "L'explosion des Piliers au tour suivant se règle dans la Rotation, sous « Votre combat » : dites combien touchent encore chaque ennemi. Au niveau 200, chacun inflige 472 dommages Terre.",
-            "Les pièges que vous déclarez renforcent Perfidie, Chausse-trappe et Marque Mortuaire (Sram) d'un tour à l'autre. Par piège parti : 1 PA de moins pour Perfidie, quatre au plus ; 8 dommages de base pour Chausse-trappe, cinq fois au plus ; un palier pour Marque Mortuaire, de 102 à 110 %. Chaque sort dépense les siens quand il part."
+            "Les pièges que vous déclarez renforcent Perfidie, Chausse-trappe et Marque Mortuaire (Sram) d'un tour à l'autre. Par piège parti : 1 PA de moins pour Perfidie, quatre au plus ; 8 dommages de base pour Chausse-trappe, cinq fois au plus ; un palier pour Marque Mortuaire, de 102 à 110 %. Chaque sort dépense les siens quand il part.",
+            "La Rotation de l'Ecaflip joue les Mains : elle compte chaque combinaison jouée et les Cartes laissées sur la Table, pour le tour et les deux suivants, et les bonus des Cartes encore en Main. Chaque lancer dit la combinaison ou la Couleur qu'il joue."
           ]
         },
         {
@@ -20,8 +21,9 @@
             "KrozZone chiffre les frappes qui tombent aux tours suivants, comme celles du Sablier (Xélor) ou de la Pluie de Flèches (Crâ), et dit quand elles tombent.",
             "La fiche d'un sort au meilleur élément, d'un piège ou d'une invocation donne son élément : elle affichait « Sans élément ».",
             "Transfusion et Châtiment (Sacrieur) et Mascarade (Zobal), qui frappent en pourcentage de vie, affichent leurs dégâts dans KrozZone et dans leur fiche. KrozZone disait que ces sorts ne frappaient pas.",
-            "Le calcul d'un deck complet est bien plus rapide : moins d'une seconde pour la plupart des classes, quelques secondes pour le Xélor et le Huppermage. Avec les plus gros decks, la rotation rendue peut être un peu en dessous de la meilleure : « Calcul exhaustif » la cherche jusqu'au bout.",
-            "La moyenne sur la durée se calcule aussi pour un deck complet du Crâ, de l'Ecaflip, du Huppermage, de l'Osamodas ou de l'Ouginak : elle manquait.",
+            "Le calcul d'un deck complet est bien plus rapide : moins d'une seconde pour la plupart des classes, quelques secondes pour l'Ecaflip, le Huppermage et le Xélor. Avec les plus gros decks, la rotation rendue peut être un peu en dessous de la meilleure : « Calcul exhaustif » la cherche jusqu'au bout.",
+            "La moyenne sur la durée se calcule pour tous les decks : elle manquait avec un deck complet du Crâ, de l'Ecaflip, du Huppermage, de l'Osamodas ou de l'Ouginak.",
+            "Un Huppermage qui porte plusieurs Dofus à effet garde ses invocations dans la Rotation : l'Ocre, le Vulbis, le Cauchemar et le Sylvestre prenaient leur place.",
             "Les sorts en anneau ou à zone percée frappent à plein leurs cases les plus proches : Rouage (Xélor), Mot Rituel (Eniripsa), Ronda (Zobal), Tornade de Plumes (Osamodas), Flèche Détonante (Crâ) et une vingtaine d'autres perdaient des dégâts dès la première case.",
             "Une zone en ligne compte toutes ses cases, celle visée comprise : il en manquait une à dix-sept sorts, dont Zénith et Couperet (Iop), Flèches Enflammées (Crâ), Feulement (Ecaflip) et Souffle Alcoolisé (Pandawa). Ces zones suivent aussi un tir en diagonale.",
             "La zone d'Espingole (Roublard) est perpendiculaire au tir.",
@@ -44,7 +46,11 @@
             "Le poison de Toxines (Sram) monte d'un palier par tour où la cible subit un piège, et repart du premier quand vous relancez le sort : la Rotation le faisait monter à chaque lancer.",
             "Marque Mortuaire (Sram) lancée deux tours de suite agit deux fois : celle du tour précédent tient encore.",
             "Chaque cumul d'un bonus tient la durée de son propre lancer : relancer le sort ne prolonge plus ceux des tours précédents, et la Rotation en comptait parfois un de trop. Sram : Arnaque, Extorsion, Fourberie, Pillage, Truanderie et Manigance. Ouginak : Arcanin, Carcasse, Os à Moelle et Vertèbre. Sacrieur : Décimation, Douleur Cuisante, Furie et Nervosité. Crâ : Flèche Glacée et Flèche d'Immobilisation. Xélor : Flétrissement et Pétrification. Enutrof : Opportunité.",
-            "Flèche Punitive (Crâ) gagne ses dommages de base aux deux tours qui suivent un lancer, Flèche d'Expiation deux et quatre tours après un lancer, et à ces tours-là seulement : la Rotation gardait le bonus quand la flèche attendait."
+            "Flèche Punitive (Crâ) gagne ses dommages de base aux deux tours qui suivent un lancer, Flèche d'Expiation deux et quatre tours après un lancer, et à ces tours-là seulement : la Rotation gardait le bonus quand la flèche attendait.",
+            "Bluff (Ecaflip) frappe une fois par Couleur présente dans la Main, selon ses Cartes : la Rotation lui comptait 4 à 56 dommages dans chaque élément, quelle que soit la Main.",
+            "Une combinaison de Rekop (Ecaflip) demande quatre Cartes dans la Main : la Rotation jouait un Brelan avec trois.",
+            "La fiche de Rekop et de Bluff (Ecaflip), KrozZone et KrozPortal disent que leurs dégâts dépendent des Cartes dans la Main. Rekop affichait « 0 - 0 », Bluff un montant qu'aucune Main ne fait.",
+            "La fiche de Surcharge Runique (Huppermage) n'affiche plus de lignes « 0 - 0 »."
           ]
         }
       ]

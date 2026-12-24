@@ -2,10 +2,10 @@
 //!
 //! La donnée donne la condition de chaque sort (`statesCriterion`, `HS=3` : « le
 //! lanceur est Porteur »), que le moteur lit sur les compteurs des états du jeu.
-//! Chaque état cité est représenté par un compteur (`game_states`,
-//! `game_states_when_zero`, `tier_states`), ou déclaré hors modèle avec sa
-//! raison (`states_outside_model`) : un état nouveau fait tomber le test au lieu
-//! de passer en silence.
+//! Chaque état cité est représenté par un compteur ou par la Main (`game_states`,
+//! `game_states_when_zero`), ou déclaré hors modèle avec sa raison
+//! (`states_outside_model`) : un état nouveau fait tomber le test au lieu de
+//! passer en silence.
 
 use std::collections::BTreeSet;
 
@@ -58,7 +58,7 @@ fn representes(rs: &Ruleset) -> BTreeSet<u32> {
         .iter()
         .filter(|r| r.scope == Scope::Caster)
         .flat_map(|r| r.game_states.iter().chain(&r.game_states_when_zero))
-        .chain(rs.tier_states.iter().flat_map(|t| &t.game_states))
+        .chain(rs.hand.iter().flat_map(|m| &m.game_states))
         .copied()
         .collect()
 }

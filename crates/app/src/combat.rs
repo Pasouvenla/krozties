@@ -621,6 +621,16 @@ impl<'r> Partie<'r> {
         retenu.map(|(_, r)| motif(&r))
     }
 
+    /// Les combinaisons des Mains que le lanceur a jouées, tant qu'elles comptent.
+    fn mains_json(&self, qui: Qui) -> Vec<Value> {
+        let Some(main) = self.regles.hand.as_ref().filter(|_| qui == Qui::Lanceur) else { return Vec::new() };
+        let d_une = |(id, tours): (String, u8)| {
+            let nom = &main.combination(&id)?.name.fr;
+            Some(json!({ "id": id, "nom": nom, "valeur": null, "tours": tours, "dofusdb_id": null, "icone_objet": null }))
+        };
+        self.combat.mains_jouees().into_iter().filter_map(d_une).collect()
+    }
+
     /// Les états de la scène qui retiennent cette pièce.
     fn entraves_json(&self, qui: Qui) -> Vec<Value> {
         let d_une = |(etat, tours): (u32, i32)| {
@@ -830,8 +840,9 @@ const DES_DOFUS: &[(&str, &str, u32)] = &[
     ("oeil_du_cauchemar", "Œil du Cauchemar", 26066),
 ];
 
-/// Les Combinaisons Élémentaires, que douze sorts donnent chacune.
-const COMBINAISONS: &[(&str, &str)] = &[
+/// Ce que plusieurs sorts donnent : les Combinaisons Élémentaires, et les cartes tirées au
+/// hasard.
+const DE_PLUSIEURS_SORTS: &[(&str, &str)] = &[
     ("comb_eruption", "Éruption"),
     ("comb_enlisement", "Enlisement"),
     ("comb_carbonisation", "Carbonisation"),
@@ -839,6 +850,7 @@ const COMBINAISONS: &[(&str, &str)] = &[
     ("comb_cristallisation", "Cristallisation"),
     ("comb_assechement", "Assèchement"),
     ("eruption", "Éruption"),
+    ("cartes_aleatoires", "Cartes au hasard"),
 ];
 
 /// Ce qui ne sert qu'au calcul : le code d'une rune, que ses états nomment, et le
@@ -919,7 +931,7 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
     let du_deck = seul(deck.iter().copied().filter(|s| donne(s)));
 
     let connu = r.name.as_ref().map(|n| n.fr.clone()).or_else(|| {
-        COMBINAISONS.iter().find(|(id, _)| *id == r.id).map(|(_, nom)| nom.to_string())
+        DE_PLUSIEURS_SORTS.iter().find(|(id, _)| *id == r.id).map(|(_, nom)| nom.to_string())
     });
     let nomme = |nom: String| Some(Etiquette { nom, sort: sien.or(du_deck), objet: None, cumuls: true });
     if let Some(nom) = connu {
@@ -1095,6 +1107,7 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
                     "icone_objet": e.objet.and_then(crate::sorts_d_objets::icone_de_l_objet),
                 })
             })
+            .chain(partie.mains_json(qui))
             .chain(partie.entraves_json(qui))
             .collect()
     };
@@ -1778,6 +1791,30 @@ mod tests {
         assert_eq!(etats(&[furie(), fin(), furie()]), deux);
         assert_eq!(etats(&[furie(), fin(), furie(), fin(), furie()]), deux);
         assert_eq!(etats(&[furie(), fin(), furie(), fin(), fin()]), [(1, Some(0))]);
+    }
+
+    /// Une carte en main s'affiche sous son nom, et la combinaison d'une Main jouée tant
+    /// qu'elle compte : ce tour-ci et les deux suivants.
+    #[test]
+    fn les_cartes_et_les_mains_jouees_s_affichent() {
+        let deck = ["reflexes", "griffe_de_ceangal", "coussinets", "toupet", "jass", "bonne_pioche"];
+        let etats = |gestes: &[Value]| -> Vec<String> {
+            let r = sans_refus(demande(6, &[], &deck, (0, 0), &[(5, 5)]), gestes);
+            assert_eq!(r["ennemis"][0]["etats"], json!([]));
+            let dit = |e: &Value| format!("{} {} {}", e["nom"].as_str().unwrap(), e["valeur"], e["tours"]);
+            r["lanceur"]["etats"].as_array().unwrap().iter().map(dit).collect()
+        };
+        let mut gestes = vec![lancer("toupet", 0, 3), lancer("coussinets", 0, 3)];
+        assert_eq!(etats(&gestes), ["Roi de Pique 1 null", "As de Pique 1 null"]);
+        gestes.extend([fin(), lancer("reflexes", 0, 0), lancer("griffe_de_ceangal", 0, 3)]);
+        assert_eq!(etats(&gestes).len(), 4);
+        gestes.push(lancer("jass", 0, 3));
+        for tours in ["2", "1", "0"] {
+            assert_eq!(etats(&gestes), [format!("Suite Royale de Pique null {tours}")]);
+            gestes.push(fin());
+        }
+        assert!(etats(&gestes).is_empty());
+        assert_eq!(etats(&[lancer("bonne_pioche", 0, 0), lancer("bonne_pioche", 0, 0)]), ["Cartes au hasard 2 null"]);
     }
 
     /// Un bonus qui attend son tour ne s'affiche qu'aux tours où il vaut, une charge par

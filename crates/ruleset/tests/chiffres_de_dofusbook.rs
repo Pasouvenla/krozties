@@ -7,7 +7,7 @@
 //! sort par sort : une borne juste sur le mauvais sort reste une erreur. Une
 //! fourchette portée par un état se rattache aux sorts qui l'appliquent.
 
-use dofus_ruleset::{BaseBonus, Ruleset};
+use dofus_ruleset::{BaseBonus, LineDef, Ruleset};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -73,19 +73,38 @@ fn bornes_par_sort(breed: u32) -> BTreeMap<u64, BTreeSet<(i64, i64)>> {
     out
 }
 
+/// Chaque valeur que ces clefs portent sous ce nœud, aussi loin qu'elles se trouvent.
+fn sous<'v>(v: &'v Value, clefs: &[&str], trouve: &mut Vec<(&'v Value, &'v Value)>) {
+    match v {
+        Value::Object(m) => {
+            trouve.extend(clefs.iter().filter_map(|c| Some((v, m.get(*c)?))));
+            m.values().for_each(|x| sous(x, clefs, trouve));
+        }
+        Value::Array(s) => s.iter().for_each(|x| sous(x, clefs, trouve)),
+        _ => {}
+    }
+}
+
 /// Les `normal: [a, b]` et `critical: [a, b]` écrits en toutes lettres.
-fn fourchettes(bloc: &str) -> Vec<(i64, i64)> {
-    bloc.lines()
-        .filter_map(|l| {
-            let l = l.trim();
-            let reste = l
-                .strip_prefix("normal: [")
-                .or_else(|| l.strip_prefix("critical: ["))?;
-            let reste = reste.strip_suffix(']')?;
-            let (a, b) = reste.split_once(',')?;
-            Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
+fn fourchettes(bloc: &Value) -> Vec<(i64, i64)> {
+    let mut ecrites = Vec::new();
+    sous(bloc, &["normal", "critical"], &mut ecrites);
+    ecrites
+        .into_iter()
+        .filter_map(|(ligne, f)| {
+            let (a, b) = serde_json::from_value(f.clone()).ok()?;
+            let ligne: Option<LineDef> = serde_json::from_value(ligne.clone()).ok();
+            let (a, b) = ligne.map_or((a, b), |l| l.fourchette_affichee((a, b)));
+            Some((a.into(), b.into()))
         })
         .collect()
+}
+
+/// Les compteurs qu'un sort cite.
+fn compteurs(bloc: &Value) -> BTreeSet<String> {
+    let mut cites = Vec::new();
+    sous(bloc, &["resource"], &mut cites);
+    cites.into_iter().filter_map(|(_, r)| r.as_str().map(String::from)).collect()
 }
 
 #[test]
@@ -98,19 +117,17 @@ fn aucune_fourchette_ecrite_a_la_main_n_est_inventee() {
         let fichier =
             std::fs::read_to_string(format!("{}/data/rulesets/{classe}.yaml", racine()))
                 .unwrap();
-        let (tete, corps) = fichier.split_once("\nspells:").unwrap();
+        let fichier: Value = serde_yaml_ng::from_str(&fichier).unwrap();
 
         // Quelles ressources chaque sort applique, pour rattacher une
         // fourchette d'état au sort qui la publie.
         let mut applique: BTreeMap<String, BTreeSet<u64>> = BTreeMap::new();
-        let mut blocs: Vec<(String, u64)> = Vec::new();
-        for bloc in corps.split("\n  - id: ").skip(1) {
-            let Some(id) = id_dofusdb(bloc) else { continue };
-            blocs.push((bloc.to_string(), id));
-            for l in bloc.lines() {
-                if let Some(r) = l.trim().strip_prefix("resource: ") {
-                    applique.entry(r.trim().to_string()).or_default().insert(id);
-                }
+        let mut blocs: Vec<(&Value, u64)> = Vec::new();
+        for bloc in fichier["spells"].as_array().unwrap() {
+            let Some(id) = bloc["dofusdb_id"].as_u64() else { continue };
+            blocs.push((bloc, id));
+            for r in compteurs(bloc) {
+                applique.entry(r).or_default().insert(id);
             }
         }
 
@@ -132,10 +149,10 @@ fn aucune_fourchette_ecrite_a_la_main_n_est_inventee() {
             }
         }
 
-        for bloc in tete.split("\n  - id: ").skip(1) {
-            let nom = bloc.lines().next().unwrap_or("").trim().to_string();
+        for bloc in fichier["resources"].as_array().unwrap() {
+            let nom = bloc["id"].as_str().unwrap();
             let vide = BTreeSet::new();
-            let porteurs = applique.get(&nom).unwrap_or(&vide);
+            let porteurs = applique.get(nom).unwrap_or(&vide);
             for f in fourchettes(bloc) {
                 examinees += 1;
                 let publiee = porteurs
@@ -160,11 +177,6 @@ fn aucune_fourchette_ecrite_a_la_main_n_est_inventee() {
     );
     inventees.sort_unstable();
     assert!(inventees.is_empty(), "{}", inventees.join("\n"));
-}
-
-fn id_dofusdb(bloc: &str) -> Option<u64> {
-    bloc.lines()
-        .find_map(|l| l.trim().strip_prefix("dofusdb_id: ")?.trim().parse().ok())
 }
 
 /// Les deux endroits où DofusBook est moins complet que l'instantané, sans le
@@ -289,7 +301,8 @@ fn montants(b: &BaseBonus) -> Vec<i32> {
         | BaseBonus::PerMpUsed { amount, .. }
         | BaseBonus::PerExtraTarget { amount, .. }
         | BaseBonus::PerExtraTargetWhile { amount, .. }
-        | BaseBonus::WhileResource { amount, .. } => vec![*amount],
+        | BaseBonus::WhileResource { amount, .. }
+        | BaseBonus::WhileAll { amount, .. } => vec![*amount],
     }
 }
 
@@ -326,7 +339,10 @@ fn ce_qu_un_cran_ajoute_vient_des_paliers_de_dofusbook() {
             }
             let ecarts = ecarts_de(id);
             for ligne in &sort.lines {
-                for bonus in &ligne.base_bonus {
+                // Ce qu'ajoutent les Cartes, DofusBook ne le publie pas : `main_de_cartes.rs`
+                // le confronte à la donnée du jeu.
+                let des_cartes = |b: &BaseBonus| b.resources().iter().any(|r| regles.cartes().iter().any(|c| c == r));
+                for bonus in ligne.base_bonus.iter().filter(|b| !des_cartes(b)) {
                     for m in montants(bonus) {
                         examines += 1;
                         if !ecarts.contains(&m) {

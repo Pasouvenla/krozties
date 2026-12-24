@@ -1,12 +1,9 @@
-//! Le Poker de l'Ecaflip : une Main de quatre Cartes, une seule combinaison.
+//! La Rekop de l'Ecaflip : une Main de quatre Cartes, une seule combinaison.
 //!
-//! La Rekop porte vingt et une charges, une par Main Gagnante, et ces Mains SE
-//! CHEVAUCHENT. Quatre Cartes d'une couleur chacune sont un Carre Couleurs ; si
-//! ce sont en plus Valet, Dame, Roi et As, c'est une Suite Royale Couleurs, qui
-//! frappe presque deux fois plus fort. Le jeu n'en joue qu'une, la meilleure.
-//!
-//! Sans le groupe de paliers, les deux frapperaient, et la Rekop vaudrait la
-//! somme de deux combinaisons que le joueur n'a jouees qu'une fois.
+//! Les vingt et une Mains Gagnantes SE CHEVAUCHENT. Quatre Cartes d'une couleur chacune
+//! sont un Carre Couleurs ; si ce sont en plus Valet, Dame, Roi et As, c'est une Suite
+//! Royale Couleurs, qui frappe presque deux fois plus fort. Le jeu n'en joue qu'une, la
+//! meilleure.
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
 use dofus_engine::*;
@@ -133,9 +130,6 @@ fn le_carre_d_as_bat_le_carre_de_rois() {
 /// Couleurs (14 dans les quatre elements), une Suite Royale (54 dans le
 /// meilleur) et un Carre Couleurs (8 dans les quatre). Une seule doit partir,
 /// la premiere declaree, et c'est la Suite Royale Couleurs.
-///
-/// Verifie en retirant le groupe : les trois s'additionnent et le total passe
-/// de 56 a 118 de fourchette de base.
 #[test]
 fn une_main_ne_paie_qu_une_combinaison() {
     let rs = ecaflip();

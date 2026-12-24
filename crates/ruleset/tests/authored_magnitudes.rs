@@ -204,10 +204,10 @@ fn no_hand_written_range_contradicts_its_own_spell() {
             let Some(id) = s.dofusdb_id else { continue };
             for l in &s.lines {
                 if let Maybe::Known(r) = &l.normal {
-                    controler(&s.id, id, nom_element(l), *r);
+                    controler(&s.id, id, nom_element(l), l.fourchette_affichee(*r));
                 }
                 if let Maybe::Known(r) = &l.critical {
-                    controler(&s.id, id, nom_element(l), *r);
+                    controler(&s.id, id, nom_element(l), l.fourchette_affichee(*r));
                 }
             }
         }

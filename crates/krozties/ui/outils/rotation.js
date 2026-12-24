@@ -43,8 +43,7 @@ export async function rendre(cible, etat, { appeler }) {
     return x.dofusdb_id ? `<img src="icons/${x.dofusdb_id}.png" alt=""${dim} decoding="async" loading="lazy">` : '';
   };
   /// Les mécaniques coûteuses de la classe, comptées d'office : elles n'affichent
-  /// que la case du calcul exhaustif, seule recherche qui les essaie sur tous les
-  /// sorts.
+  /// que la case du calcul exhaustif.
   const couteuses = (classe && classe.couteuses) || [];
 
   const reglages = reglagesRotation(etat);

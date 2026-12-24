@@ -35,16 +35,23 @@ fn xelor_references_every_damaging_spell() {
 }
 
 /// Presence and completeness are two figures, and this test keeps them apart:
-/// referencing a spell imports its numbers, not what it does. It runs on a class
-/// that still has a gap, the Ecaflip, whose Rekop and Tromperie draw at random.
+/// referencing a spell imports its numbers, not what it does. Two spells of a
+/// complete class are given gaps, so that it keeps asserting something once every
+/// class is complete.
 #[test]
 fn presence_is_not_completeness() {
-    let (rs, snap) = load("ecaflip", 6);
+    let (mut rs, snap) = load("ecaflip", 6);
+    assert!(snap.coverage(&rs).is_complete());
+    for (id, trous) in [("rekop", 1), ("tromperie", 2)] {
+        let s = rs.spells.iter_mut().find(|s| s.id == id).unwrap();
+        s.open_questions.extend((0..trous).map(|n| format!("trou {n}")));
+    }
     let c = snap.coverage(&rs);
     assert_eq!(c.modelled, c.damaging, "this test assumes full presence");
-    assert!(
-        c.fully_modelled < c.modelled,
-        "l'Ecaflip porte des trous déclarés, il ne peut pas être complet"
+    assert_eq!(
+        c.fully_modelled,
+        c.modelled - 2,
+        "deux sorts portent des trous déclarés, la classe ne peut pas être complète"
     );
     assert!(
         !c.is_complete(),

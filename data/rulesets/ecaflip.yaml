@@ -77,7 +77,7 @@ resources:
   - id: carte_valet_pique
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5440, 5601]
     scope: caster
     max: 1
     default: 0
@@ -87,7 +87,7 @@ resources:
   - id: carte_valet_trefle
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5444, 5601]
     scope: caster
     max: 1
     default: 0
@@ -97,7 +97,7 @@ resources:
   - id: carte_valet_coeur
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5448, 5601]
     scope: caster
     max: 1
     default: 0
@@ -107,7 +107,7 @@ resources:
   - id: carte_valet_carreau
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5452, 5601]
     scope: caster
     max: 1
     default: 0
@@ -117,7 +117,7 @@ resources:
   - id: carte_dame_pique
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5442, 5601]
     scope: caster
     max: 1
     default: 0
@@ -127,7 +127,7 @@ resources:
   - id: carte_dame_trefle
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5446, 5601]
     scope: caster
     max: 1
     default: 0
@@ -137,7 +137,7 @@ resources:
   - id: carte_dame_coeur
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5450, 5601]
     scope: caster
     max: 1
     default: 0
@@ -147,7 +147,7 @@ resources:
   - id: carte_dame_carreau
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5454, 5601]
     scope: caster
     max: 1
     default: 0
@@ -157,7 +157,7 @@ resources:
   - id: carte_roi_pique
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5443, 5601]
     scope: caster
     max: 1
     default: 0
@@ -167,7 +167,7 @@ resources:
   - id: carte_roi_trefle
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5447, 5601]
     scope: caster
     max: 1
     default: 0
@@ -177,7 +177,7 @@ resources:
   - id: carte_roi_coeur
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5451, 5601]
     scope: caster
     max: 1
     default: 0
@@ -187,7 +187,7 @@ resources:
   - id: carte_roi_carreau
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5455, 5601]
     scope: caster
     max: 1
     default: 0
@@ -197,7 +197,7 @@ resources:
   - id: carte_as_pique
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5457, 5601]
     scope: caster
     max: 1
     default: 0
@@ -207,7 +207,7 @@ resources:
   - id: carte_as_trefle
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5458, 5601]
     scope: caster
     max: 1
     default: 0
@@ -217,7 +217,7 @@ resources:
   - id: carte_as_coeur
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5459, 5601]
     scope: caster
     max: 1
     default: 0
@@ -227,7 +227,7 @@ resources:
   - id: carte_as_carreau
     # Une carte en main suffit a porter l'etat Main (5601) qu'exige le Chateau
     # de Cartes.
-    game_states: [5601]
+    game_states: [5460, 5601]
     scope: caster
     max: 1
     default: 0
@@ -247,6 +247,59 @@ resources:
     monotone: none
     random_among: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau, carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau, carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau, carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
     note: "Cartes tirées au hasard dans la Main, que la rotation ne voit pas."
+
+  # Ce que donnent les Mains jouées, au tour même et aux deux suivants. Rien d'autre
+  # qu'elles ne l'écrit : voir `hand`.
+  - id: main_puissance
+    scope: caster
+    max: 255
+    default: 0
+    monotone: increasing
+    modifies_damage:
+      - { kind: characteristic, amount: 5 }
+    note: "La Puissance des combinaisons jouées, par 5."
+
+  - id: main_suites
+    scope: caster
+    max: 15
+    default: 0
+    monotone: none
+    # Un bit par couleur : Pique 1, Trèfle 2, Cœur 4, Carreau 8.
+    paliers:
+      - [&agilite { kind: characteristic, element: air, amount: 140 }]
+      - [&chance { kind: characteristic, element: water, amount: 140 }]
+      - [*agilite, *chance]
+      - [&intelligence { kind: characteristic, element: fire, amount: 140 }]
+      - [*agilite, *intelligence]
+      - [*chance, *intelligence]
+      - [*agilite, *chance, *intelligence]
+      - [&force { kind: characteristic, element: earth, amount: 140 }]
+      - [*agilite, *force]
+      - [*chance, *force]
+      - [*agilite, *chance, *force]
+      - [*intelligence, *force]
+      - [*agilite, *intelligence, *force]
+      - [*chance, *intelligence, *force]
+      - [*agilite, *chance, *intelligence, *force]
+    note: "Les Suites Royales d'une couleur jouées : 140 dans la caractéristique de chacune."
+
+  - id: main_critique
+    scope: caster
+    max: 14
+    default: 0
+    monotone: none
+    modifies_damage:
+      - { kind: critical_rate, percent: 2 }
+    note: "Les Cartes de Trèfle sur la Table : 4, 6, 8 ou 10 % de Critique."
+
+  - id: main_poussee
+    scope: caster
+    max: 10
+    default: 0
+    monotone: none
+    modifies_damage:
+      - { kind: push_damage, amount: 10 }
+    note: "Les Cartes de Pique sur la Table : 10, 20, 30 ou 40 Dommages Poussée."
 
   - id: deplacements_forces
     scope: caster
@@ -293,26 +346,139 @@ costly:
                 carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau,
                 carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau,
                 carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau,
-                cartes_aleatoires]
+                cartes_aleatoires, main_puissance, main_suites, main_critique, main_poussee]
     note: |
-      Les seize cartes que la Rekop consomme par combinaisons, et les cartes
-      tirées au hasard. Sur un deck ordinaire, le solveur ne réunit jamais quatre
-      cartes de même valeur : elles comptent pour un deck bâti autour des
-      pioches.
+      Les cartes en main et ce qu'elles ajoutent aux sorts qui les lisent, puis ce que
+      donne une Main une fois jouée.
 
-
-tier_states:
-  - group: main_gagnante
-    game_states: [5554]
-    note: |
-      « Main Gagnante » (5554), que la Rekop exige pour etre lancee. Le jeu la
-      pose par le sous-sort « Main d'Ecaflip » (29703) quand la Main reunit
-      l'une de vingt et une combinaisons, et ce sont exactement les vingt et un
-      paliers de ce groupe : l'etat se lit donc sur eux.
-
-      Sans la Main de poker cochee, les cartes valent toujours zero, aucun
-      palier ne tient et la Rekop ne se lance pas, ce qu'elle ne faisait de
-      toute facon que pour zero degat.
+# La Main : quatre cartes au plus, une pioche de trop est perdue. Jouée, elle compte sa
+# combinaison, et ses cartes passent sur la Table.
+hand:
+  drawn: cartes_aleatoires
+  size: 4
+  # « Main Gagnante », que la Rekop exige.
+  game_states: [5554]
+  power: main_puissance
+  suits: main_suites
+  table:
+    - resource: main_critique
+      per_card: { carte_valet_trefle: 4, carte_dame_trefle: 6, carte_roi_trefle: 8, carte_as_trefle: 10 }
+    - resource: main_poussee
+      per_card: { carte_valet_pique: 10, carte_dame_pique: 20, carte_roi_pique: 30, carte_as_pique: 40 }
+  # Un gain « dans les quatre éléments » s'écrit en Puissance.
+  combinations:
+    - id: carre_as
+      name: { fr: "Carré d'As", en: "Four Aces" }
+      power: 200
+      all_of: [{ sum_of: &as [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau], exactly: 4 }]
+    - id: carre_roi
+      name: { fr: "Carré de Rois", en: "Four Kings" }
+      power: 160
+      all_of: [{ sum_of: &rois [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau], exactly: 4 }]
+    - id: carre_dame
+      name: { fr: "Carré de Dames", en: "Four Queens" }
+      power: 120
+      all_of: [{ sum_of: &dames [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau], exactly: 4 }]
+    - id: carre_valet
+      name: { fr: "Carré de Valets", en: "Four Jacks" }
+      power: 80
+      all_of: [{ sum_of: &valets [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau], exactly: 4 }]
+    - id: suite_royale_couleurs
+      name: { fr: "Suite Royale Couleurs", en: "Royal Straight with All Suits" }
+      power: 140
+      all_of:
+        - { sum_of: *valets, exactly: 1 }
+        - { sum_of: *dames, exactly: 1 }
+        - { sum_of: *rois, exactly: 1 }
+        - { sum_of: *as, exactly: 1 }
+        - { sum_of: &piques [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique], exactly: 1 }
+        - { sum_of: &trefles [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle], exactly: 1 }
+        - { sum_of: &coeurs [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur], exactly: 1 }
+        - { sum_of: &carreaux [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau], exactly: 1 }
+    - id: suite_royale_pique
+      name: { fr: "Suite Royale de Pique", en: "Royal Straight in Spades" }
+      suit: 0
+      all_of: [{ sum_of: *piques, exactly: 4 }]
+    - id: suite_royale_trefle
+      name: { fr: "Suite Royale de Trèfle", en: "Royal Straight in Clubs" }
+      suit: 1
+      all_of: [{ sum_of: *trefles, exactly: 4 }]
+    - id: suite_royale_coeur
+      name: { fr: "Suite Royale de Cœur", en: "Royal Straight in Hearts" }
+      suit: 2
+      all_of: [{ sum_of: *coeurs, exactly: 4 }]
+    - id: suite_royale_carreau
+      name: { fr: "Suite Royale de Carreau", en: "Royal Straight in Diamonds" }
+      suit: 3
+      all_of: [{ sum_of: *carreaux, exactly: 4 }]
+    - id: suite_royale
+      name: { fr: "Suite Royale", en: "Royal Straight" }
+      power: 140
+      all_of:
+        - { sum_of: *valets, exactly: 1 }
+        - { sum_of: *dames, exactly: 1 }
+        - { sum_of: *rois, exactly: 1 }
+        - { sum_of: *as, exactly: 1 }
+    - id: paires_roi_as
+      name: { fr: "Paires de Rois et d'As", en: "Pairs of Kings and Aces" }
+      power: 180
+      all_of:
+        - { sum_of: *rois, exactly: 2 }
+        - { sum_of: *as, exactly: 2 }
+    - id: paires_dame_as
+      name: { fr: "Paires de Dames et d'As", en: "Pairs of Queens and Aces" }
+      power: 160
+      all_of:
+        - { sum_of: *dames, exactly: 2 }
+        - { sum_of: *as, exactly: 2 }
+    - id: paires_dame_roi
+      name: { fr: "Paires de Dames et de Rois", en: "Pairs of Queens and Kings" }
+      power: 140
+      all_of:
+        - { sum_of: *dames, exactly: 2 }
+        - { sum_of: *rois, exactly: 2 }
+    - id: paires_valet_as
+      name: { fr: "Paires de Valets et d'As", en: "Pairs of Jacks and Aces" }
+      power: 140
+      all_of:
+        - { sum_of: *valets, exactly: 2 }
+        - { sum_of: *as, exactly: 2 }
+    - id: paires_valet_roi
+      name: { fr: "Paires de Valets et de Rois", en: "Pairs of Jacks and Kings" }
+      power: 120
+      all_of:
+        - { sum_of: *valets, exactly: 2 }
+        - { sum_of: *rois, exactly: 2 }
+    - id: paires_valet_dame
+      name: { fr: "Paires de Valets et de Dames", en: "Pairs of Jacks and Queens" }
+      power: 100
+      all_of:
+        - { sum_of: *valets, exactly: 2 }
+        - { sum_of: *dames, exactly: 2 }
+    - id: brelan_as
+      name: { fr: "Brelan d'As", en: "Three Aces" }
+      power: 170
+      all_of: [{ sum_of: *as, exactly: 3 }]
+    - id: brelan_roi
+      name: { fr: "Brelan de Rois", en: "Three Kings" }
+      power: 140
+      all_of: [{ sum_of: *rois, exactly: 3 }]
+    - id: brelan_dame
+      name: { fr: "Brelan de Dames", en: "Three Queens" }
+      power: 110
+      all_of: [{ sum_of: *dames, exactly: 3 }]
+    - id: carre_couleurs
+      name: { fr: "Carré Couleurs", en: "Four Suits" }
+      power: 80
+      all_of:
+        - { sum_of: *piques, exactly: 1 }
+        - { sum_of: *trefles, exactly: 1 }
+        - { sum_of: *coeurs, exactly: 1 }
+        - { sum_of: *carreaux, exactly: 1 }
+    - id: brelan_valet
+      name: { fr: "Brelan de Valets", en: "Three Jacks" }
+      power: 80
+      all_of: [{ sum_of: *valets, exactly: 3 }]
 
 spells:
   - id: roulette
@@ -365,7 +531,7 @@ spells:
       
       Pioche un Valet de Carreau.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Pile ou Face », « Valet de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Valet de Carreau », que la Main compte."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
       - "Les états « Pile » (5597) et « Face » (5598) ne changent AUCUN dégât. Les quatre sorts qui les lisent, Destin d'Ecaflip, Esprit Félin, Lapement et Mésaventure, s'en servent pour retirer l'aléatoire d'un déplacement ou d'un retrait de PA, jamais d'une fourchette : « Pile : l'aléatoire est supprimé pour téléporter la cible »."
       - "Effet 111, le PA rendu : le sort applique Pile OU Face au hasard, et seul Pile rend le PA. Non compté, par cohérence avec le vol de PA du Xélor, supposé ne pas aboutir plutôt que supposé réussir. Le relancer sous un état donne l'autre, si bien que deux lancers donnent le PA à coup sûr : un Ecaflip qui enchaîne vaut donc un peu plus que ce qui s'affiche."
@@ -395,47 +561,14 @@ spells:
       Joue immédiatement la Main et la défausse pour récupérer la Table au tour suivant.
       La Main n'est pas défaussée s'il n'y a aucune Carte sur la Table.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Défausse la Main », « Joue la Main », « Poker d'Ecaflip », « Récupère les Cartes sur la Table », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "La Main se joue, et les cartes qu'elle a mises sur la Table reviennent en main au tour suivant."
     lines: []
     open_questions:
       - "Effet 1163 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
       - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects:
-      # « Joue la Main » ou « Defausse la Main » : la Main repart a zero.
-      - effect: reset
-        resource: carte_valet_pique
-      - effect: reset
-        resource: carte_valet_trefle
-      - effect: reset
-        resource: carte_valet_coeur
-      - effect: reset
-        resource: carte_valet_carreau
-      - effect: reset
-        resource: carte_dame_pique
-      - effect: reset
-        resource: carte_dame_trefle
-      - effect: reset
-        resource: carte_dame_coeur
-      - effect: reset
-        resource: carte_dame_carreau
-      - effect: reset
-        resource: carte_roi_pique
-      - effect: reset
-        resource: carte_roi_trefle
-      - effect: reset
-        resource: carte_roi_coeur
-      - effect: reset
-        resource: carte_roi_carreau
-      - effect: reset
-        resource: carte_as_pique
-      - effect: reset
-        resource: carte_as_trefle
-      - effect: reset
-        resource: carte_as_coeur
-      - effect: reset
-        resource: carte_as_carreau
-      - effect: reset
-        resource: cartes_aleatoires
+      - effect: play_hand
+      - { effect: take_back_table, next_turn: true }
 
   - id: bonne_pioche
     dofusdb_id: 12843
@@ -449,10 +582,11 @@ spells:
       
       Le coût en PA du sort est remboursé.
     assumptions:
-      - "Effets 792/1160 : « Pioche Aléatoire » tire une carte du Poker, que la Main compte en moyenne (voir la Rekop). « Joue la Main » avant de piocher dans une Main pleine n'est pas modélisé ; les autres sous-sorts ne portent ni dégâts, ni état, ni déplacement."
+      - "Une Main pleine se joue d'abord, puis une carte se tire au hasard, comptée en moyenne (voir la Rekop)."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
     effects:
+      - { effect: play_hand, only_full: true }
       # Une carte tiree au hasard (sous-sort 29746) et le PA rendu (effet
       # 120). Sans la Main de poker cochee, rien a tirer : ni carte ni PA.
       - effect: gain
@@ -483,44 +617,10 @@ spells:
       
       Joue la Main.
     assumptions:
-      - "Effets 792/1160 : « Pioche Aléatoire » ne tire que si le lanceur n'a pas de Main (cible « *e5601 »), alors que le sort en exige une pour se lancer. Que la Main jouée d'abord laisse la place à une carte tirée reste à vérifier en jeu : la Rotation ne la compte pas. Les autres sous-sorts ne portent ni dégâts, ni état, ni déplacement."
+      - "Il lui faut une carte en main. La Main se joue, et sa combinaison compte. Le bouclier n'est pas compté."
     lines: []
     effects:
-      # « Joue la Main » ou « Defausse la Main » : la Main repart a zero.
-      - effect: reset
-        resource: carte_valet_pique
-      - effect: reset
-        resource: carte_valet_trefle
-      - effect: reset
-        resource: carte_valet_coeur
-      - effect: reset
-        resource: carte_valet_carreau
-      - effect: reset
-        resource: carte_dame_pique
-      - effect: reset
-        resource: carte_dame_trefle
-      - effect: reset
-        resource: carte_dame_coeur
-      - effect: reset
-        resource: carte_dame_carreau
-      - effect: reset
-        resource: carte_roi_pique
-      - effect: reset
-        resource: carte_roi_trefle
-      - effect: reset
-        resource: carte_roi_coeur
-      - effect: reset
-        resource: carte_roi_carreau
-      - effect: reset
-        resource: carte_as_pique
-      - effect: reset
-        resource: carte_as_trefle
-      - effect: reset
-        resource: carte_as_coeur
-      - effect: reset
-        resource: carte_as_carreau
-      - effect: reset
-        resource: cartes_aleatoires
+      - effect: play_hand
 
   - id: topkaj
     dofusdb_id: 12846
@@ -537,7 +637,7 @@ spells:
       - "Compté à son espérance, 19 en normal et 22 en critique : le hasard ne porte que sur la magnitude et ne fait pas brancher l'état, une espérance suffit."
       - "⚠️ CE QUI L'EMPECHAIT etait un garde, et le desaccord est maintenant DECLARE sur la ligne, champ `differs_from_snapshot`. Le motif exact : l'instantane range les trois valeurs du tirage en trois lignes de Feu, l'appariement par element prend la premiere, 16, et toute autre valeur passait pour une contradiction. Le desaccord etait de POSITION, pas de valeur, 19 et 22 etant tous deux dans la donnee. Le garde reste entier pour les 485 autres sorts, et `authored_magnitudes` verifie toujours que ces deux chiffres existent sur ce sort-la."
       - "Compté au plancher, le sort serait lancé deux fois moins souvent qu'il ne devrait : l'erreur porterait sur la rotation, pas sur un chiffre."
-      - "Effet 792 : lance aussi « Valet de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Valet de Cœur », que la Main compte."
       - "Tirage uniforme : l'infobulle écrit « 16 dommages Feu (dans 16.7 % des cas) », « 19 » et « 22 » de même, et les critiques « 19 », « 22 », « 25 ». Ni un palier conditionné, ni une zone qui répète : le sort tire sa valeur à chaque lancer, et le coup critique fait monter d'un cran."
       - "Tirage sur trois, et non sur six : un sort ne rate jamais. L'infobulle donne 16,7 % à chacune des six lignes, trois de dégâts et trois de soins : les six lignes sont trois magnitudes vues des deux côtés, les soins sous masque « Allié » et les dégâts sous masque « Ennemi »."
     lines:
@@ -574,7 +674,7 @@ spells:
       
       Pioche une Dame de Carreau.
     assumptions:
-      - "Effet 792 : lance aussi « Dame de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Dame de Carreau », que la Main compte."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -602,31 +702,22 @@ spells:
       
       Joue les Cartes de Trèfle si le lanceur en possède initialement au moins une dans la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Baraka », « Dame de Trèfle », « Joue les Cartes de Trèfle », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Une Carte de Trèfle en main ajoute 2, 3, 4 ou 5 dégâts de base, du Valet à l'As, et les quatre ensemble 6 de plus. Les Critiques qu'il retire à la cible ne changent aucun de nos dégâts."
     lines:
       - element: water
         critical: unknown
         normal: unknown
+        base_bonus:
+          - { kind: per_resource, resource: carte_valet_trefle, amount: 2 }
+          - { kind: per_resource, resource: carte_dame_trefle, amount: 3 }
+          - { kind: per_resource, resource: carte_roi_trefle, amount: 4 }
+          - { kind: per_resource, resource: carte_as_trefle, amount: 5 }
+          - { kind: while_all, resources: *trefles, amount: 6 }
     effects:
-      # Les degats se calculent sur la Main AVANT qu'elle parte :
-      # la Rekop joue la Main puis la defausse, dans cet ordre.
       - effect: damage
-      # « Joue les Cartes de Trèfle » : la couleur repart a zero.
-      # Le texte met la pioche AVANT le jeu, donc la carte piochee part
-      # avec les autres. Sous-estimer la Main plutot que la gonfler.
-      - effect: reset
-        resource: carte_valet_trefle
-      - effect: reset
-        resource: carte_dame_trefle
-      - effect: reset
-        resource: carte_roi_trefle
-      - effect: reset
-        resource: carte_as_trefle
-      - effect: reset
-        resource: cartes_aleatoires
-      - effect: gain
-        resource: carte_dame_trefle
-        at_cap: refresh
+      # La Dame se pioche d'abord, et part avec les autres si la Main avait une Carte
+      # de Trèfle.
+      - { effect: play_hand, cards: *trefles, drawing: carte_dame_trefle }
 
   - id: griffe_joueuse
     dofusdb_id: 12849
@@ -640,7 +731,7 @@ spells:
       Pioche un Roi de Trèfle.
     assumptions:
       - "Effet 421, « -31 à -35 Résistances Critiques » sur les ennemis en zone pendant trois tours, compté à 33 : la résistance critique se soustrait du bonus critique du lanceur, donc en retirer en rend."
-      - "Effet 792 : lance aussi « Roi de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Roi de Trèfle », que la Main compte."
     lines:
       - element: water
         critical: unknown
@@ -678,7 +769,7 @@ spells:
       
       Pioche une Dame de Pique.
     assumptions:
-      - "Effet 792 : lance aussi « Dame de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Dame de Pique », que la Main compte."
     lines:
       - element: air
         critical: unknown
@@ -721,772 +812,105 @@ spells:
     assumptions:
       - "L'ordre de priorité est celui de l'infobulle : le Carré Couleurs passe devant le Brelan de Valets. Sur les 1820 Mains de quatre cartes, c'est le seul endroit où les deux ordres divergent : douze Mains, trois Valets plus une carte d'une autre valeur avec les quatre couleurs différentes, valent 32 au lieu de 24."
       - "La Main ne part pas toute seule : la Rekop se lance à l'initiative du joueur et consomme la Main entière d'un coup, un sort qu'on choisit de lancer et qui remet les seize compteurs à zéro."
-      - "Ce calculateur ne sait pas plafonner une somme de compteurs, donc rien ne l'empêche de piocher plus de quatre cartes. Chaque combinaison exigeant un total exact, ces états-là ne rapportent rien et le solveur les évite : sur un deck de quatre pioches de Dames, il en pioche exactement quatre."
-      - "« Etre dans l'etat Main Gagnante » : le jeu INTERDIT de lancer la Rekop sans combinaison, la ou ce calculateur l'autorise pour zero degat. La difference ne change aucun chiffre, un solveur ne gaspillant pas 4 PA pour rien, mais elle explique pourquoi le sort ne porte aucune ligne inconditionnelle."
+      - "Une combinaison se lit sur une Main pleine, brelans compris : la quatrième carte compte, quelle qu'elle soit."
+      - "La Rekop ne se lance que sur une Main Gagnante, comme en jeu. Une Main pleine où des cartes tirées au hasard attendent l'est dès qu'une combinaison y est possible."
       - "Les vingt et une combinaisons sont vérifiées une à une contre l'infobulle en jeu : valeur et nombre de lignes, en coup normal comme en critique. La liste des effets, lue dans l'ordre avec les tailles que le texte du sort impose, quatre par Carré, trois par Brelan, deux par Paires, les met toutes en place."
       - "Paires de Valets et de Dames frappe 15 en coup normal et 11 en coup critique, seul cas du sort où le critique tape moins fort : vérifié sur l'infobulle en jeu, une bizarrerie du jeu et non une faute de la donnée."
-      - "Effets 792/1160 : lance aussi « Défausse la Main », « Main d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
-      - "Les pioches aléatoires se comptent en moyenne : Bonne Pioche, Redistribution, Neuf Vies et Bonne Étoile tirent des cartes du Poker, uniformément parmi les seize, une carte déjà en main ne s'ajoutant pas (chaque carte exige l'absence de son état). La Rekop compte la moyenne de ce que la Main fait sur tous les tirages, et la rotation choisit ses lancers sans voir la carte tirée : un plancher de ce que fait un joueur qui la voit. Une défausse de couleur (Belote, Blakjak, Baraka, Jass) défausse aussi les cartes tirées, autre plancher : une carte tirée n'est de sa couleur qu'une fois sur quatre. Quatre cartes tirées au plus. Hors du compte : la carte de la Tromperie, qui dépend de l'élément tiré, et la pioche du Château de Cartes, qui ne tire que sans Main."
+      - "Les pioches aléatoires se comptent en moyenne : Bonne Pioche, Redistribution, Neuf Vies, Bonne Étoile, Tromperie et le Bluff tirent des cartes du Poker, uniformément parmi les seize, une carte déjà en main ne s'ajoutant pas. La rotation choisit ses lancers sans voir la carte tirée : un plancher de ce que fait un joueur qui la voit. Une carte tirée ne se joue jamais avec sa couleur, et le PA que rend une carte déjà en main n'est pas compté."
     lines:
       # Carré d'As
-      - element: air
-        normal: [20, 20]
-        critical: [23, 23]
-        active_at:
-          group: main_gagnante
-          tier: carre_as
-          all_of:
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 4
-      - element: water
-        normal: [20, 20]
-        critical: [23, 23]
-        active_at:
-          group: main_gagnante
-          tier: carre_as
-          all_of:
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 4
-      - element: fire
-        normal: [20, 20]
-        critical: [23, 23]
-        active_at:
-          group: main_gagnante
-          tier: carre_as
-          all_of:
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 4
-      - element: earth
-        normal: [20, 20]
-        critical: [23, 23]
-        active_at:
-          group: main_gagnante
-          tier: carre_as
-          all_of:
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 4
+      - { element: air, normal: [20, 20], critical: [23, 23], active_at: { combination: carre_as } }
+      - { element: water, normal: [20, 20], critical: [23, 23], active_at: { combination: carre_as } }
+      - { element: fire, normal: [20, 20], critical: [23, 23], active_at: { combination: carre_as } }
+      - { element: earth, normal: [20, 20], critical: [23, 23], active_at: { combination: carre_as } }
       # Carré de Rois
-      - element: air
-        normal: [16, 16]
-        critical: [20, 20]
-        active_at:
-          group: main_gagnante
-          tier: carre_roi
-          all_of:
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 4
-      - element: water
-        normal: [16, 16]
-        critical: [20, 20]
-        active_at:
-          group: main_gagnante
-          tier: carre_roi
-          all_of:
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 4
-      - element: fire
-        normal: [16, 16]
-        critical: [20, 20]
-        active_at:
-          group: main_gagnante
-          tier: carre_roi
-          all_of:
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 4
-      - element: earth
-        normal: [16, 16]
-        critical: [20, 20]
-        active_at:
-          group: main_gagnante
-          tier: carre_roi
-          all_of:
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 4
+      - { element: air, normal: [16, 16], critical: [20, 20], active_at: { combination: carre_roi } }
+      - { element: water, normal: [16, 16], critical: [20, 20], active_at: { combination: carre_roi } }
+      - { element: fire, normal: [16, 16], critical: [20, 20], active_at: { combination: carre_roi } }
+      - { element: earth, normal: [16, 16], critical: [20, 20], active_at: { combination: carre_roi } }
       # Carré de Dames
-      - element: air
-        normal: [12, 12]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: carre_dame
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 4
-      - element: water
-        normal: [12, 12]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: carre_dame
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 4
-      - element: fire
-        normal: [12, 12]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: carre_dame
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 4
-      - element: earth
-        normal: [12, 12]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: carre_dame
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 4
+      - { element: air, normal: [12, 12], critical: [16, 16], active_at: { combination: carre_dame } }
+      - { element: water, normal: [12, 12], critical: [16, 16], active_at: { combination: carre_dame } }
+      - { element: fire, normal: [12, 12], critical: [16, 16], active_at: { combination: carre_dame } }
+      - { element: earth, normal: [12, 12], critical: [16, 16], active_at: { combination: carre_dame } }
       # Carré de Valets
-      - element: air
-        normal: [8, 8]
-        critical: [12, 12]
-        active_at:
-          group: main_gagnante
-          tier: carre_valet
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 4
-      - element: water
-        normal: [8, 8]
-        critical: [12, 12]
-        active_at:
-          group: main_gagnante
-          tier: carre_valet
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 4
-      - element: fire
-        normal: [8, 8]
-        critical: [12, 12]
-        active_at:
-          group: main_gagnante
-          tier: carre_valet
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 4
-      - element: earth
-        normal: [8, 8]
-        critical: [12, 12]
-        active_at:
-          group: main_gagnante
-          tier: carre_valet
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 4
+      - { element: air, normal: [8, 8], critical: [12, 12], active_at: { combination: carre_valet } }
+      - { element: water, normal: [8, 8], critical: [12, 12], active_at: { combination: carre_valet } }
+      - { element: fire, normal: [8, 8], critical: [12, 12], active_at: { combination: carre_valet } }
+      - { element: earth, normal: [8, 8], critical: [12, 12], active_at: { combination: carre_valet } }
       # Suite Royale Couleurs
-      - element: air
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_couleurs
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 1
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 1
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 1
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 1
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 1
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 1
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 1
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 1
-      - element: water
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_couleurs
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 1
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 1
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 1
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 1
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 1
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 1
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 1
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 1
-      - element: fire
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_couleurs
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 1
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 1
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 1
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 1
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 1
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 1
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 1
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 1
-      - element: earth
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_couleurs
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 1
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 1
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 1
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 1
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 1
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 1
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 1
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 1
+      - { element: air, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_couleurs } }
+      - { element: water, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_couleurs } }
+      - { element: fire, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_couleurs } }
+      - { element: earth, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_couleurs } }
       # Suite Royale de Pique
-      - element: air
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_pique
-          all_of:
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 4
-      - element: air
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_pique
-          all_of:
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 4
-      - element: air
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_pique
-          all_of:
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 4
-      - element: air
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_pique
-          all_of:
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 4
+      - { element: air, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_pique } }
+      - { element: air, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_pique } }
+      - { element: air, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_pique } }
+      - { element: air, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_pique } }
       # Suite Royale de Trèfle
-      - element: water
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_trefle
-          all_of:
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 4
-      - element: water
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_trefle
-          all_of:
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 4
-      - element: water
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_trefle
-          all_of:
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 4
-      - element: water
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_trefle
-          all_of:
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 4
+      - { element: water, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_trefle } }
+      - { element: water, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_trefle } }
+      - { element: water, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_trefle } }
+      - { element: water, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_trefle } }
       # Suite Royale de Cœur
-      - element: fire
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_coeur
-          all_of:
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 4
-      - element: fire
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_coeur
-          all_of:
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 4
-      - element: fire
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_coeur
-          all_of:
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 4
-      - element: fire
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_coeur
-          all_of:
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 4
+      - { element: fire, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_coeur } }
+      - { element: fire, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_coeur } }
+      - { element: fire, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_coeur } }
+      - { element: fire, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_coeur } }
       # Suite Royale de Carreau
-      - element: earth
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_carreau
-          all_of:
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 4
-      - element: earth
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_carreau
-          all_of:
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 4
-      - element: earth
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_carreau
-          all_of:
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 4
-      - element: earth
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale_carreau
-          all_of:
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 4
+      - { element: earth, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_carreau } }
+      - { element: earth, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_carreau } }
+      - { element: earth, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_carreau } }
+      - { element: earth, normal: [14, 14], critical: [16, 16], active_at: { combination: suite_royale_carreau } }
       # Suite Royale
-      - best_element: true
-        normal: [54, 54]
-        critical: [56, 56]
-        active_at:
-          group: main_gagnante
-          tier: suite_royale
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 1
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 1
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 1
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 1
+      - { best_element: true, normal: [54, 54], critical: [56, 56], active_at: { combination: suite_royale } }
       # Paires de Rois et d'As
-      - best_element: true
-        normal: [36, 36]
-        critical: [37, 37]
-        active_at:
-          group: main_gagnante
-          tier: paires_roi_as
-          all_of:
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 2
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 2
-      - best_element: true
-        normal: [36, 36]
-        critical: [37, 37]
-        active_at:
-          group: main_gagnante
-          tier: paires_roi_as
-          all_of:
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 2
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 2
+      - { best_element: true, normal: [36, 36], critical: [37, 37], active_at: { combination: paires_roi_as } }
+      - { best_element: true, normal: [36, 36], critical: [37, 37], active_at: { combination: paires_roi_as } }
       # Paires de Dames et d'As
-      - best_element: true
-        normal: [24, 24]
-        critical: [25, 25]
-        active_at:
-          group: main_gagnante
-          tier: paires_dame_as
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 2
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 2
-      - best_element: true
-        normal: [24, 24]
-        critical: [25, 25]
-        active_at:
-          group: main_gagnante
-          tier: paires_dame_as
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 2
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 2
+      - { best_element: true, normal: [24, 24], critical: [25, 25], active_at: { combination: paires_dame_as } }
+      - { best_element: true, normal: [24, 24], critical: [25, 25], active_at: { combination: paires_dame_as } }
       # Paires de Dames et de Rois
-      - best_element: true
-        normal: [21, 21]
-        critical: [22, 22]
-        active_at:
-          group: main_gagnante
-          tier: paires_dame_roi
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 2
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 2
-      - best_element: true
-        normal: [21, 21]
-        critical: [22, 22]
-        active_at:
-          group: main_gagnante
-          tier: paires_dame_roi
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 2
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 2
+      - { best_element: true, normal: [21, 21], critical: [22, 22], active_at: { combination: paires_dame_roi } }
+      - { best_element: true, normal: [21, 21], critical: [22, 22], active_at: { combination: paires_dame_roi } }
       # Paires de Valets et d'As
-      - best_element: true
-        normal: [21, 21]
-        critical: [22, 22]
-        active_at:
-          group: main_gagnante
-          tier: paires_valet_as
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 2
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 2
-      - best_element: true
-        normal: [21, 21]
-        critical: [22, 22]
-        active_at:
-          group: main_gagnante
-          tier: paires_valet_as
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 2
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 2
+      - { best_element: true, normal: [21, 21], critical: [22, 22], active_at: { combination: paires_valet_as } }
+      - { best_element: true, normal: [21, 21], critical: [22, 22], active_at: { combination: paires_valet_as } }
       # Paires de Valets et de Rois
-      - best_element: true
-        normal: [18, 18]
-        critical: [19, 19]
-        active_at:
-          group: main_gagnante
-          tier: paires_valet_roi
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 2
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 2
-      - best_element: true
-        normal: [18, 18]
-        critical: [19, 19]
-        active_at:
-          group: main_gagnante
-          tier: paires_valet_roi
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 2
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 2
+      - { best_element: true, normal: [18, 18], critical: [19, 19], active_at: { combination: paires_valet_roi } }
+      - { best_element: true, normal: [18, 18], critical: [19, 19], active_at: { combination: paires_valet_roi } }
       # Paires de Valets et de Dames
-      - best_element: true
-        normal: [15, 15]
-        critical: [11, 11]
-        active_at:
-          group: main_gagnante
-          tier: paires_valet_dame
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 2
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 2
-      - best_element: true
-        normal: [15, 15]
-        critical: [11, 11]
-        active_at:
-          group: main_gagnante
-          tier: paires_valet_dame
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 2
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 2
+      - { best_element: true, normal: [15, 15], critical: [11, 11], active_at: { combination: paires_valet_dame } }
+      - { best_element: true, normal: [15, 15], critical: [11, 11], active_at: { combination: paires_valet_dame } }
       # Brelan d'As
-      - best_element: true
-        normal: [18, 18]
-        critical: [20, 20]
-        active_at:
-          group: main_gagnante
-          tier: brelan_as
-          all_of:
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 3
-      - best_element: true
-        normal: [18, 18]
-        critical: [20, 20]
-        active_at:
-          group: main_gagnante
-          tier: brelan_as
-          all_of:
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 3
-      - best_element: true
-        normal: [18, 18]
-        critical: [20, 20]
-        active_at:
-          group: main_gagnante
-          tier: brelan_as
-          all_of:
-            - sum_of: [carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau]
-              exactly: 3
+      - { best_element: true, normal: [18, 18], critical: [20, 20], active_at: { combination: brelan_as } }
+      - { best_element: true, normal: [18, 18], critical: [20, 20], active_at: { combination: brelan_as } }
+      - { best_element: true, normal: [18, 18], critical: [20, 20], active_at: { combination: brelan_as } }
       # Brelan de Rois
-      - best_element: true
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: brelan_roi
-          all_of:
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 3
-      - best_element: true
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: brelan_roi
-          all_of:
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 3
-      - best_element: true
-        normal: [14, 14]
-        critical: [16, 16]
-        active_at:
-          group: main_gagnante
-          tier: brelan_roi
-          all_of:
-            - sum_of: [carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau]
-              exactly: 3
+      - { best_element: true, normal: [14, 14], critical: [16, 16], active_at: { combination: brelan_roi } }
+      - { best_element: true, normal: [14, 14], critical: [16, 16], active_at: { combination: brelan_roi } }
+      - { best_element: true, normal: [14, 14], critical: [16, 16], active_at: { combination: brelan_roi } }
       # Brelan de Dames
-      - best_element: true
-        normal: [10, 10]
-        critical: [12, 12]
-        active_at:
-          group: main_gagnante
-          tier: brelan_dame
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 3
-      - best_element: true
-        normal: [10, 10]
-        critical: [12, 12]
-        active_at:
-          group: main_gagnante
-          tier: brelan_dame
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 3
-      - best_element: true
-        normal: [10, 10]
-        critical: [12, 12]
-        active_at:
-          group: main_gagnante
-          tier: brelan_dame
-          all_of:
-            - sum_of: [carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau]
-              exactly: 3
+      - { best_element: true, normal: [10, 10], critical: [12, 12], active_at: { combination: brelan_dame } }
+      - { best_element: true, normal: [10, 10], critical: [12, 12], active_at: { combination: brelan_dame } }
+      - { best_element: true, normal: [10, 10], critical: [12, 12], active_at: { combination: brelan_dame } }
       # Le Carré Couleurs passe avant le Brelan de Valets, l'ordre de
       # l'infobulle faisant foi. Douze Mains sont concernées, trois Valets plus
       # une carte d'une autre valeur, les quatre couleurs étant différentes : la
       # Main y vaut 32 et non 24.
       # Carré Couleurs
-      - element: air
-        normal: [8, 8]
-        critical: [10, 10]
-        active_at:
-          group: main_gagnante
-          tier: carre_couleurs
-          all_of:
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 1
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 1
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 1
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 1
-      - element: water
-        normal: [8, 8]
-        critical: [10, 10]
-        active_at:
-          group: main_gagnante
-          tier: carre_couleurs
-          all_of:
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 1
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 1
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 1
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 1
-      - element: fire
-        normal: [8, 8]
-        critical: [10, 10]
-        active_at:
-          group: main_gagnante
-          tier: carre_couleurs
-          all_of:
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 1
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 1
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 1
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 1
-      - element: earth
-        normal: [8, 8]
-        critical: [10, 10]
-        active_at:
-          group: main_gagnante
-          tier: carre_couleurs
-          all_of:
-            - sum_of: [carte_valet_pique, carte_dame_pique, carte_roi_pique, carte_as_pique]
-              exactly: 1
-            - sum_of: [carte_valet_trefle, carte_dame_trefle, carte_roi_trefle, carte_as_trefle]
-              exactly: 1
-            - sum_of: [carte_valet_coeur, carte_dame_coeur, carte_roi_coeur, carte_as_coeur]
-              exactly: 1
-            - sum_of: [carte_valet_carreau, carte_dame_carreau, carte_roi_carreau, carte_as_carreau]
-              exactly: 1
+      - { element: air, normal: [8, 8], critical: [10, 10], active_at: { combination: carre_couleurs } }
+      - { element: water, normal: [8, 8], critical: [10, 10], active_at: { combination: carre_couleurs } }
+      - { element: fire, normal: [8, 8], critical: [10, 10], active_at: { combination: carre_couleurs } }
+      - { element: earth, normal: [8, 8], critical: [10, 10], active_at: { combination: carre_couleurs } }
       # Brelan de Valets
-      - best_element: true
-        normal: [8, 8]
-        critical: [10, 10]
-        active_at:
-          group: main_gagnante
-          tier: brelan_valet
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 3
-      - best_element: true
-        normal: [8, 8]
-        critical: [10, 10]
-        active_at:
-          group: main_gagnante
-          tier: brelan_valet
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 3
-      - best_element: true
-        normal: [8, 8]
-        critical: [10, 10]
-        active_at:
-          group: main_gagnante
-          tier: brelan_valet
-          all_of:
-            - sum_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau]
-              exactly: 3
+      - { best_element: true, normal: [8, 8], critical: [10, 10], active_at: { combination: brelan_valet } }
+      - { best_element: true, normal: [8, 8], critical: [10, 10], active_at: { combination: brelan_valet } }
+      - { best_element: true, normal: [8, 8], critical: [10, 10], active_at: { combination: brelan_valet } }
     effects:
-      # Les degats se calculent sur la Main AVANT qu'elle parte :
-      # la Rekop joue la Main puis la defausse, dans cet ordre.
       - effect: damage
-      # « Joue la Main » ou « Defausse la Main » : la Main repart a zero.
-      - effect: reset
-        resource: carte_valet_pique
-      - effect: reset
-        resource: carte_valet_trefle
-      - effect: reset
-        resource: carte_valet_coeur
-      - effect: reset
-        resource: carte_valet_carreau
-      - effect: reset
-        resource: carte_dame_pique
-      - effect: reset
-        resource: carte_dame_trefle
-      - effect: reset
-        resource: carte_dame_coeur
-      - effect: reset
-        resource: carte_dame_carreau
-      - effect: reset
-        resource: carte_roi_pique
-      - effect: reset
-        resource: carte_roi_trefle
-      - effect: reset
-        resource: carte_roi_coeur
-      - effect: reset
-        resource: carte_roi_carreau
-      - effect: reset
-        resource: carte_as_pique
-      - effect: reset
-        resource: carte_as_trefle
-      - effect: reset
-        resource: carte_as_coeur
-      - effect: reset
-        resource: carte_as_carreau
-      - effect: reset
-        resource: cartes_aleatoires
+      - effect: discard_hand
 
   - id: odorat
     dofusdb_id: 12854
@@ -1502,47 +926,13 @@ spells:
       
       Joue la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Joue la Main », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "La Main se joue, et sa combinaison compte."
     lines: []
     open_questions:
       - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
       - "Effet 111, +3 PA au tour suivant : le sort les ACHETE avec des PM, « retire des PM non esquivables pour augmenter les PA ». Ce calculateur ne suit pas les PM, donc ne sait pas ce que ca coute."
     effects:
-      # « Joue la Main » ou « Defausse la Main » : la Main repart a zero.
-      - effect: reset
-        resource: carte_valet_pique
-      - effect: reset
-        resource: carte_valet_trefle
-      - effect: reset
-        resource: carte_valet_coeur
-      - effect: reset
-        resource: carte_valet_carreau
-      - effect: reset
-        resource: carte_dame_pique
-      - effect: reset
-        resource: carte_dame_trefle
-      - effect: reset
-        resource: carte_dame_coeur
-      - effect: reset
-        resource: carte_dame_carreau
-      - effect: reset
-        resource: carte_roi_pique
-      - effect: reset
-        resource: carte_roi_trefle
-      - effect: reset
-        resource: carte_roi_coeur
-      - effect: reset
-        resource: carte_roi_carreau
-      - effect: reset
-        resource: carte_as_pique
-      - effect: reset
-        resource: carte_as_trefle
-      - effect: reset
-        resource: carte_as_coeur
-      - effect: reset
-        resource: carte_as_carreau
-      - effect: reset
-        resource: cartes_aleatoires
+      - effect: play_hand
 
   - id: langue_rapeuse
     dofusdb_id: 12855
@@ -1556,7 +946,7 @@ spells:
       
       Pioche un Roi de Cœur.
     assumptions:
-      - "Effet 792 : lance aussi « Roi de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Roi de Cœur », que la Main compte."
     lines:
       - element: fire
         critical: unknown
@@ -1595,7 +985,7 @@ spells:
       
       Pioche un Valet de Pique.
     assumptions:
-      - "Effet 792 : lance aussi « Valet de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Valet de Pique », que la Main compte."
     lines:
       - element: air
         critical: unknown
@@ -1620,51 +1010,33 @@ spells:
       Défausse la Main et récupère la Table.
     assumptions:
       - "Effet 3002, soins dans le meilleur element : ce calculateur ne mesure que les degats, les soins ne sont pas comptes."
-      - "Effets 792/1160 : lance aussi « Défausse la Main », « Récupère les Cartes sur la Table », « Tout ou Rien », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Chaque carte en main ajoute 4, 6, 8 ou 10 dégâts de base, du Valet à l'As. La Main part ensuite, et la Table revient à sa place."
       - "Sort « dans le meilleur élément du lanceur » : la ligne frappe dans l'élément où le build a le plus de caractéristique, la même fourchette valant pour les cinq éléments."
     lines:
       - best_element: true
         critical: [21, 21]
         normal: [16, 18]
+        base_bonus:
+          - { kind: per_resource, resource: carte_valet_pique, amount: 4 }
+          - { kind: per_resource, resource: carte_valet_trefle, amount: 4 }
+          - { kind: per_resource, resource: carte_valet_coeur, amount: 4 }
+          - { kind: per_resource, resource: carte_valet_carreau, amount: 4 }
+          - { kind: per_resource, resource: carte_dame_pique, amount: 6 }
+          - { kind: per_resource, resource: carte_dame_trefle, amount: 6 }
+          - { kind: per_resource, resource: carte_dame_coeur, amount: 6 }
+          - { kind: per_resource, resource: carte_dame_carreau, amount: 6 }
+          - { kind: per_resource, resource: carte_roi_pique, amount: 8 }
+          - { kind: per_resource, resource: carte_roi_trefle, amount: 8 }
+          - { kind: per_resource, resource: carte_roi_coeur, amount: 8 }
+          - { kind: per_resource, resource: carte_roi_carreau, amount: 8 }
+          - { kind: per_resource, resource: carte_as_pique, amount: 10 }
+          - { kind: per_resource, resource: carte_as_trefle, amount: 10 }
+          - { kind: per_resource, resource: carte_as_coeur, amount: 10 }
+          - { kind: per_resource, resource: carte_as_carreau, amount: 10 }
     effects:
-      # Les degats se calculent sur la Main AVANT qu'elle parte :
-      # la Rekop joue la Main puis la defausse, dans cet ordre.
       - effect: damage
-      # « Joue la Main » ou « Defausse la Main » : la Main repart a zero.
-      - effect: reset
-        resource: carte_valet_pique
-      - effect: reset
-        resource: carte_valet_trefle
-      - effect: reset
-        resource: carte_valet_coeur
-      - effect: reset
-        resource: carte_valet_carreau
-      - effect: reset
-        resource: carte_dame_pique
-      - effect: reset
-        resource: carte_dame_trefle
-      - effect: reset
-        resource: carte_dame_coeur
-      - effect: reset
-        resource: carte_dame_carreau
-      - effect: reset
-        resource: carte_roi_pique
-      - effect: reset
-        resource: carte_roi_trefle
-      - effect: reset
-        resource: carte_roi_coeur
-      - effect: reset
-        resource: carte_roi_carreau
-      - effect: reset
-        resource: carte_as_pique
-      - effect: reset
-        resource: carte_as_trefle
-      - effect: reset
-        resource: carte_as_coeur
-      - effect: reset
-        resource: carte_as_carreau
-      - effect: reset
-        resource: cartes_aleatoires
+      - effect: discard_hand
+      - effect: take_back_table
 
   - id: destin_d_ecaflip
     dofusdb_id: 12859
@@ -1682,7 +1054,7 @@ spells:
       Pioche un As de Carreau.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,29965,1::Destin d'Ecaflip}} » (5611). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 792/1160 : lance aussi « As de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « As de Carreau », que la Main compte."
       - "L'état Destin d'Ecaflip porte 25-27 Terre si la cible fait un coup critique (sous-sort 29965) : jamais compté, la rotation supposant une cible passive."
     lines:
       - element: earth
@@ -1705,7 +1077,7 @@ spells:
       
       Pioche un Roi de Trèfle.
     assumptions:
-      - "Effet 792 : lance aussi « Roi de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Roi de Trèfle », que la Main compte."
     lines:
       - element: water
         critical: unknown
@@ -1730,48 +1102,15 @@ spells:
       Joue immédiatement la Main et la défausse pour récupérer la Table au tour suivant.
       La Main n'est pas défaussée s'il n'y a aucune Carte sur la Table.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Défausse la Main », « Joue la Main », « Poker d'Ecaflip », « Récupère les Cartes sur la Table », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "La Main se joue, et les cartes qu'elle a mises sur la Table reviennent en main au tour suivant."
     lines: []
     open_questions:
       - "Effet 781 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
       - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
       - "Effet 115, valeur 999 : « augmente les chances de Critique au tour suivant des ennemis en zone », un malus et non un buff. Le moteur ne simule pas le tour de l'adversaire."
     effects:
-      # « Joue la Main » ou « Defausse la Main » : la Main repart a zero.
-      - effect: reset
-        resource: carte_valet_pique
-      - effect: reset
-        resource: carte_valet_trefle
-      - effect: reset
-        resource: carte_valet_coeur
-      - effect: reset
-        resource: carte_valet_carreau
-      - effect: reset
-        resource: carte_dame_pique
-      - effect: reset
-        resource: carte_dame_trefle
-      - effect: reset
-        resource: carte_dame_coeur
-      - effect: reset
-        resource: carte_dame_carreau
-      - effect: reset
-        resource: carte_roi_pique
-      - effect: reset
-        resource: carte_roi_trefle
-      - effect: reset
-        resource: carte_roi_coeur
-      - effect: reset
-        resource: carte_roi_carreau
-      - effect: reset
-        resource: carte_as_pique
-      - effect: reset
-        resource: carte_as_trefle
-      - effect: reset
-        resource: carte_as_coeur
-      - effect: reset
-        resource: carte_as_carreau
-      - effect: reset
-        resource: cartes_aleatoires
+      - effect: play_hand
+      - { effect: take_back_table, next_turn: true }
 
   - id: jass
     dofusdb_id: 12864
@@ -1789,31 +1128,22 @@ spells:
       
       Joue les Cartes de Pique si le lanceur en possède initialement au moins une dans la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Dame de Pique », « Jass », « Joue les Cartes de Pique », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Une Carte de Pique en main ajoute 2, 3, 4 ou 5 dégâts de base, du Valet à l'As, et les quatre ensemble 6 de plus. Les Résistances Poussée qu'il retire à la cible, 10 à 40 par Carte de Pique, ne sont pas comptées."
     lines:
       - element: air
         critical: unknown
         normal: unknown
+        base_bonus:
+          - { kind: per_resource, resource: carte_valet_pique, amount: 2 }
+          - { kind: per_resource, resource: carte_dame_pique, amount: 3 }
+          - { kind: per_resource, resource: carte_roi_pique, amount: 4 }
+          - { kind: per_resource, resource: carte_as_pique, amount: 5 }
+          - { kind: while_all, resources: *piques, amount: 6 }
     effects:
-      # Les degats se calculent sur la Main AVANT qu'elle parte :
-      # la Rekop joue la Main puis la defausse, dans cet ordre.
       - effect: damage
-      # « Joue les Cartes de Pique » : la couleur repart a zero.
-      # Le texte met la pioche AVANT le jeu, donc la carte piochee part
-      # avec les autres. Sous-estimer la Main plutot que la gonfler.
-      - effect: reset
-        resource: carte_valet_pique
-      - effect: reset
-        resource: carte_dame_pique
-      - effect: reset
-        resource: carte_roi_pique
-      - effect: reset
-        resource: carte_as_pique
-      - effect: reset
-        resource: cartes_aleatoires
-      - effect: gain
-        resource: carte_dame_pique
-        at_cap: refresh
+      # La Dame se pioche d'abord, et part avec les autres si la Main avait une Carte
+      # de Pique.
+      - { effect: play_hand, cards: *piques, drawing: carte_dame_pique }
 
   - id: entrechat
     dofusdb_id: 12865
@@ -1847,31 +1177,22 @@ spells:
       
       Joue les Cartes de Carreau si le lanceur en possède initialement au moins une dans la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Belote », « Dame de Carreau », « Joue les Cartes de Carreau », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Une Carte de Carreau en main ajoute 2, 3, 4 ou 5 dégâts de base, du Valet à l'As, et les quatre ensemble 6 de plus. Les Dommages Critiques qu'il retire à la cible ne changent aucun de nos dégâts."
     lines:
       - element: earth
         critical: unknown
         normal: unknown
+        base_bonus:
+          - { kind: per_resource, resource: carte_valet_carreau, amount: 2 }
+          - { kind: per_resource, resource: carte_dame_carreau, amount: 3 }
+          - { kind: per_resource, resource: carte_roi_carreau, amount: 4 }
+          - { kind: per_resource, resource: carte_as_carreau, amount: 5 }
+          - { kind: while_all, resources: *carreaux, amount: 6 }
     effects:
-      # Les degats se calculent sur la Main AVANT qu'elle parte :
-      # la Rekop joue la Main puis la defausse, dans cet ordre.
       - effect: damage
-      # « Joue les Cartes de Carreau » : la couleur repart a zero.
-      # Le texte met la pioche AVANT le jeu, donc la carte piochee part
-      # avec les autres. Sous-estimer la Main plutot que la gonfler.
-      - effect: reset
-        resource: carte_valet_carreau
-      - effect: reset
-        resource: carte_dame_carreau
-      - effect: reset
-        resource: carte_roi_carreau
-      - effect: reset
-        resource: carte_as_carreau
-      - effect: reset
-        resource: cartes_aleatoires
-      - effect: gain
-        resource: carte_dame_carreau
-        at_cap: refresh
+      # La Dame se pioche d'abord, et part avec les autres si la Main avait une Carte
+      # de Carreau.
+      - { effect: play_hand, cards: *carreaux, drawing: carte_dame_carreau }
 
   - id: predation
     dofusdb_id: 12867
@@ -1912,31 +1233,22 @@ spells:
       
       Joue les Cartes de Cœur si le lanceur en possède initialement au moins une dans la Main.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Blakjak », « Dame de Cœur », « Joue les Cartes de Cœur », « Poker d'Ecaflip », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Une Carte de Cœur en main ajoute 2, 3, 4 ou 5 dégâts de base, du Valet à l'As, et les quatre ensemble 6 de plus. Les soins qu'il retire à la cible ne changent aucun de nos dégâts."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
+        base_bonus:
+          - { kind: per_resource, resource: carte_valet_coeur, amount: 2 }
+          - { kind: per_resource, resource: carte_dame_coeur, amount: 3 }
+          - { kind: per_resource, resource: carte_roi_coeur, amount: 4 }
+          - { kind: per_resource, resource: carte_as_coeur, amount: 5 }
+          - { kind: while_all, resources: *coeurs, amount: 6 }
     effects:
-      # Les degats se calculent sur la Main AVANT qu'elle parte :
-      # la Rekop joue la Main puis la defausse, dans cet ordre.
       - effect: damage
-      # « Joue les Cartes de Cœur » : la couleur repart a zero.
-      # Le texte met la pioche AVANT le jeu, donc la carte piochee part
-      # avec les autres. Sous-estimer la Main plutot que la gonfler.
-      - effect: reset
-        resource: carte_valet_coeur
-      - effect: reset
-        resource: carte_dame_coeur
-      - effect: reset
-        resource: carte_roi_coeur
-      - effect: reset
-        resource: carte_as_coeur
-      - effect: reset
-        resource: cartes_aleatoires
-      - effect: gain
-        resource: carte_dame_coeur
-        at_cap: refresh
+      # La Dame se pioche d'abord, et part avec les autres si la Main avait une Carte
+      # de Cœur.
+      - { effect: play_hand, cards: *coeurs, drawing: carte_dame_coeur }
 
   - id: feulement
     dofusdb_id: 12872
@@ -1949,7 +1261,7 @@ spells:
       
       Pioche un Roi de Cœur.
     assumptions:
-      - "Effet 792 : lance aussi « Roi de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Roi de Cœur », que la Main compte."
     lines:
       - element: fire
         critical: unknown
@@ -1975,7 +1287,7 @@ spells:
       
       Pioche un Roi de Carreau.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Lapement », « Roi de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Roi de Carreau », que la Main compte. Les PM ou les PA retirés à la cible ne changent aucun de nos dégâts."
     lines:
       - element: earth
         critical: unknown
@@ -1998,7 +1310,7 @@ spells:
       
       Pioche une Carte aléatoire du Poker d'Ecaflip immédiatement et sur les tours suivants.
     assumptions:
-      - "Effet 1160 : « Neuf Vies » (31294) tire une carte du Poker au lancer et au début des deux tours suivants, que la Main compte en moyenne (voir la Rekop). Ses soins ne sont pas modélisés."
+      - "Une carte se tire au hasard au lancer et au début des deux tours suivants, comptée en moyenne (voir la Rekop). Ses soins ne sont pas comptés."
     lines: []
     open_questions:
       - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
@@ -2026,7 +1338,7 @@ spells:
       
       Pioche un Roi de Pique.
     assumptions:
-      - "Effet 792 : lance aussi « Roi de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Roi de Pique », que la Main compte."
     lines:
       - element: air
         critical: unknown
@@ -2050,7 +1362,7 @@ spells:
       Pioche une Carte aléatoire du Poker d'Ecaflip si la Main est vide.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,29976,1::Bonne Étoile}} » (5610). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 792/1160 : « Pioche Aléatoire » tire une carte du Poker quand la Main est vide, que la Main compte en moyenne (voir la Rekop). Les autres sous-sorts ne portent ni dégâts, ni état, ni déplacement."
+      - "Une carte se tire au hasard quand la Main est vide, comptée en moyenne (voir la Rekop)."
     lines: []
     effects:
       # Une carte tiree au hasard si la Main est vide (effet 792 vers 29746,
@@ -2072,45 +1384,11 @@ spells:
       
       Le coût en PA du sort est remboursé.
     assumptions:
-      - "Effets 792/1160 : « Joue la Main » vide la Main, puis « Pioche Aléatoire » tire quatre cartes du Poker, que la Main compte en moyenne (voir la Rekop). Les autres sous-sorts ne portent ni dégâts, ni état, ni déplacement."
+      - "La Main se joue, puis quatre cartes se tirent au hasard, comptées en moyenne (voir la Rekop)."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
     effects:
-      # « Joue la Main » ou « Defausse la Main » : la Main repart a zero.
-      - effect: reset
-        resource: carte_valet_pique
-      - effect: reset
-        resource: carte_valet_trefle
-      - effect: reset
-        resource: carte_valet_coeur
-      - effect: reset
-        resource: carte_valet_carreau
-      - effect: reset
-        resource: carte_dame_pique
-      - effect: reset
-        resource: carte_dame_trefle
-      - effect: reset
-        resource: carte_dame_coeur
-      - effect: reset
-        resource: carte_dame_carreau
-      - effect: reset
-        resource: carte_roi_pique
-      - effect: reset
-        resource: carte_roi_trefle
-      - effect: reset
-        resource: carte_roi_coeur
-      - effect: reset
-        resource: carte_roi_carreau
-      - effect: reset
-        resource: carte_as_pique
-      - effect: reset
-        resource: carte_as_trefle
-      - effect: reset
-        resource: carte_as_coeur
-      - effect: reset
-        resource: carte_as_carreau
-      - effect: reset
-        resource: cartes_aleatoires
+      - effect: play_hand
       # Puis quatre cartes tirees au hasard (sous-sort 29746, quatre fois), et
       # le PA rendu (effet 120).
       - effect: gain
@@ -2132,7 +1410,7 @@ spells:
       Les dommages du sort sont augmentés pour chaque attirance, poussée, échange de position ou téléportation effectué par le lanceur.
       Les effets sont retirés après utilisation du sort.
     assumptions:
-      - "Effet 792 : lance aussi « Roi de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 792 : pioche « Roi de Pique », que la Main compte."
       - "Effet 406, « les effets sont retirés après utilisation du sort » : la remise à zéro du réglage `deplacements_forces`, qui ne déplace aucun chiffre ici, le sort ne partant qu'une fois par tour."
     lines:
       - element: air
@@ -2165,7 +1443,7 @@ spells:
       
       Pioche un Roi de Carreau.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Mésaventure », « Roi de Carreau », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Roi de Carreau », que la Main compte. Les PM ou les PA retirés à la cible ne changent aucun de nos dégâts."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -2190,7 +1468,7 @@ spells:
       Pioche un As de Trèfle.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,29964,2::Infortune}} » (5613). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 792/1160 : lance aussi « As de Trèfle », « Infortune », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « As de Trèfle », que la Main compte."
       - "L'état Infortune porte 31-33 Eau, critique 38, à la fin du tour de la cible si elle n'a pas fait de coup critique (sous-sort 29964) : compté à chaque lancer, la rotation supposant une cible passive, qui ne critique jamais."
     lines:
       - element: water
@@ -2218,7 +1496,7 @@ spells:
       Pioche une Carte selon les conditions de lancer et l'élément du sort.
       Joue la Main avant de Piocher si elle est pleine.
     assumptions:
-      - "Effets 792/1160 : lance aussi « Joue la Main », « Pioche une Carte », « Poker d'Ecaflip », « Tromperie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Une Main pleine se joue après ses dégâts, puis une carte se pioche, selon l'élément et le coût tirés : l'une des seize au hasard, comptée en moyenne (voir la Rekop)."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
       - "Son élément, sa fourchette et son coût en PA se tirent à chaque lancer : la Rotation compte la moyenne des seize issues au coût de base de 2 PA. Le coût réel varie avec la fourchette tirée, ce que la donnée ne dit pas."
     lines:
@@ -2243,10 +1521,11 @@ spells:
       - { element: water, tirage: tromperie, normal: [46, 50], critical: [60, 60] }
       - { element: fire, tirage: tromperie, normal: [46, 50], critical: [60, 60] }
       - { element: earth, tirage: tromperie, normal: [46, 50], critical: [60, 60] }
-    open_questions:
-      - "La carte que la Tromperie pioche dépend de l'élément tiré : une pioche aléatoire, que ce calculateur ne modélise pas plus que celles de Bonne Pioche ou de Redistribution."
     effects:
       - effect: damage
+      - { effect: play_hand, only_full: true }
+      - effect: gain
+        resource: cartes_aleatoires
 
   - id: toupet
     dofusdb_id: 12882
@@ -2261,7 +1540,7 @@ spells:
       Pioche un As de Pique.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,31041,1::Toupet}} » (6260). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 792/1160 : lance aussi « As de Pique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « As de Pique », que la Main compte."
       - "L'état Toupet porte 26-28 Air si la cible attire, repousse, échange de position ou occasionne des dommages de poussée (sous-sort 31041) : jamais compté, la rotation supposant une cible passive."
     lines:
       - element: air
@@ -2286,7 +1565,7 @@ spells:
       Pioche une Dame de Trèfle.
     assumptions:
       - "Effet 418, « 28 à 30 Dommages Critiques » pendant trois tours, compté à 29, la moyenne de la fourchette. Ces effets sont bâtis pour valoir exactement les dégâts du sort : la coïncidence est voulue."
-      - "Effet 792 : lance aussi « Dame de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Dame de Trèfle », que la Main compte."
     lines:
       - element: water
         critical: unknown
@@ -2310,7 +1589,7 @@ spells:
       
       Pioche une Dame de Cœur.
     assumptions:
-      - "Effet 792 : lance aussi « Dame de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Dame de Cœur », que la Main compte."
     lines:
       - element: fire
         critical: unknown
@@ -2334,7 +1613,7 @@ spells:
       Pioche un As de Cœur.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,30133,1::Péril}} » (5745). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 792/1160 : lance aussi « As de Cœur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « As de Cœur », que la Main compte."
       - "L'état Péril porte 26-28 Feu si la cible est soignée (sous-sort 30133) : jamais compté, la rotation supposant une cible passive, que personne ne soigne."
     lines:
       - element: fire
@@ -2360,7 +1639,7 @@ spells:
       Pioche un Valet de Trèfle.
     assumptions:
       - "Effet 115, « 3 à 18 % Critique » pendant trois tours, compté à 10, la moyenne de la fourchette : une fourchette, tirée comme un jet de dégâts."
-      - "Effet 792 : lance aussi « Valet de Trèfle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 792 : pioche « Valet de Trèfle », que la Main compte."
     lines:
       - element: water
         critical: unknown
@@ -2385,57 +1664,55 @@ spells:
       
       Pioche 4 Cartes aléatoires du Poker d'Ecaflip avant d'appliquer les effets si la Main est vide.
     assumptions:
-      - "Effets 792/1160 : « Pioche Aléatoire » ne tire quatre cartes que sur une Main vide, et le Bluff joue aussitôt la Main : aucun chiffre n'en dépend, ses lignes ne lisant pas les cartes."
-      - "Effets 792/1160, les quatre couleurs du Bluff : elles ne portent aucune magnitude (0-0 dans l'instantané et le cache des sous-sorts). Les quatre lignes du sort comptent 4-56 dans chacun des quatre éléments : rien ne manque au chiffre."
+      - "Il frappe une fois par couleur présente en main : 4, 6, 8 ou 10 de base par carte, du Valet à l'As, 28 de plus pour les quatre d'une couleur, et 4 de plus en coup critique. Les « 4 à 56 » de l'infobulle sont les bornes de ce calcul."
+      - "Sur une Main vide, il tire quatre cartes au hasard, comptées en moyenne (voir la Rekop)."
     lines:
       - element: air
-        critical: unknown
-        normal: unknown
+        normal: [0, 0]
+        critical: [4, 4]
+        active_at: { all_of: [{ sum_of: *piques, at_least: 1 }] }
+        base_bonus:
+          - { kind: per_resource, resource: carte_valet_pique, amount: 4 }
+          - { kind: per_resource, resource: carte_dame_pique, amount: 6 }
+          - { kind: per_resource, resource: carte_roi_pique, amount: 8 }
+          - { kind: per_resource, resource: carte_as_pique, amount: 10 }
+          - { kind: while_all, resources: *piques, amount: 28 }
       - element: water
-        critical: unknown
-        normal: unknown
+        normal: [0, 0]
+        critical: [4, 4]
+        active_at: { all_of: [{ sum_of: *trefles, at_least: 1 }] }
+        base_bonus:
+          - { kind: per_resource, resource: carte_valet_trefle, amount: 4 }
+          - { kind: per_resource, resource: carte_dame_trefle, amount: 6 }
+          - { kind: per_resource, resource: carte_roi_trefle, amount: 8 }
+          - { kind: per_resource, resource: carte_as_trefle, amount: 10 }
+          - { kind: while_all, resources: *trefles, amount: 28 }
       - element: fire
-        critical: unknown
-        normal: unknown
+        normal: [0, 0]
+        critical: [4, 4]
+        active_at: { all_of: [{ sum_of: *coeurs, at_least: 1 }] }
+        base_bonus:
+          - { kind: per_resource, resource: carte_valet_coeur, amount: 4 }
+          - { kind: per_resource, resource: carte_dame_coeur, amount: 6 }
+          - { kind: per_resource, resource: carte_roi_coeur, amount: 8 }
+          - { kind: per_resource, resource: carte_as_coeur, amount: 10 }
+          - { kind: while_all, resources: *coeurs, amount: 28 }
       - element: earth
-        critical: unknown
-        normal: unknown
+        normal: [0, 0]
+        critical: [4, 4]
+        active_at: { all_of: [{ sum_of: *carreaux, at_least: 1 }] }
+        base_bonus:
+          - { kind: per_resource, resource: carte_valet_carreau, amount: 4 }
+          - { kind: per_resource, resource: carte_dame_carreau, amount: 6 }
+          - { kind: per_resource, resource: carte_roi_carreau, amount: 8 }
+          - { kind: per_resource, resource: carte_as_carreau, amount: 10 }
+          - { kind: while_all, resources: *carreaux, amount: 28 }
     effects:
-      # Les degats se calculent sur la Main AVANT qu'elle parte :
-      # la Rekop joue la Main puis la defausse, dans cet ordre.
-      - effect: damage
-      # « Joue la Main » ou « Defausse la Main » : la Main repart a zero.
-      - effect: reset
-        resource: carte_valet_pique
-      - effect: reset
-        resource: carte_valet_trefle
-      - effect: reset
-        resource: carte_valet_coeur
-      - effect: reset
-        resource: carte_valet_carreau
-      - effect: reset
-        resource: carte_dame_pique
-      - effect: reset
-        resource: carte_dame_trefle
-      - effect: reset
-        resource: carte_dame_coeur
-      - effect: reset
-        resource: carte_dame_carreau
-      - effect: reset
-        resource: carte_roi_pique
-      - effect: reset
-        resource: carte_roi_trefle
-      - effect: reset
-        resource: carte_roi_coeur
-      - effect: reset
-        resource: carte_roi_carreau
-      - effect: reset
-        resource: carte_as_pique
-      - effect: reset
-        resource: carte_as_trefle
-      - effect: reset
-        resource: carte_as_coeur
-      - effect: reset
-        resource: carte_as_carreau
-      - effect: reset
+      - effect: gain
         resource: cartes_aleatoires
+        amount: 4
+        requires:
+          kind: none_of
+          none_of: [carte_valet_pique, carte_valet_trefle, carte_valet_coeur, carte_valet_carreau, carte_dame_pique, carte_dame_trefle, carte_dame_coeur, carte_dame_carreau, carte_roi_pique, carte_roi_trefle, carte_roi_coeur, carte_roi_carreau, carte_as_pique, carte_as_trefle, carte_as_coeur, carte_as_carreau, cartes_aleatoires]
+      - effect: damage
+      - effect: play_hand

@@ -255,7 +255,7 @@ fn etats_du_lanceur(ruleset: &Ruleset) -> BTreeSet<u32> {
         .iter()
         .filter(|r| r.scope == Scope::Caster)
         .flat_map(|r| r.game_states.iter().chain(&r.game_states_when_zero))
-        .chain(ruleset.tier_states.iter().flat_map(|t| &t.game_states))
+        .chain(ruleset.hand.iter().flat_map(|m| &m.game_states))
         .copied()
         .collect()
 }

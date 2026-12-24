@@ -5,7 +5,7 @@
 import { contourZone, dessiner, distance, losange, memeCase, versEcran } from '../commun/damier.js';
 import { placer } from '../commun/etiquettes.js';
 import { COULEUR_ELEMENT, echapper, intervalle, majuscule, nb, pluriel } from '../commun/format.js';
-import { ficheDeSort } from '../commun/infobulle.js';
+import { SELON_LA_MAIN, ficheDeSort } from '../commun/infobulle.js';
 import {
   HAUTEUR_POUTCH, fantome, icone, interdit, jetonLettre, poutchs, retrait,
 } from '../commun/pions.js';
@@ -468,8 +468,9 @@ export async function rendre(cible, etat, { appeler }) {
     const direct = z.touches.some((t) => t.normal);
     const etats = (z.etats || []).filter((e) => e.touches.length);
     if (!direct && !etats.length) {
+      const { selon_la_main: selonLaMain } = sortDuCatalogue() || {};
       hote.innerHTML = `<p class="aide">${z.touches.length} ${pluriel(z.touches.length, 'ennemi')}`
-        + ' dans la zone. Ce sort ne frappe pas au lancer.</p>';
+        + ` dans la zone. ${selonLaMain ? SELON_LA_MAIN : 'Ce sort ne frappe pas au lancer'}.</p>`;
       return;
     }
     const plage = (f) => (f ? intervalle(f) : '?');

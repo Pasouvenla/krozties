@@ -1300,8 +1300,8 @@ body.compagnon { margin: 0; background: #1b1f24; color: #f2efe6; overflow: hidde
 .cp-liste li .pa { margin-left: auto; color: #b9b4a6; font-size: .72rem; font-variant-numeric: tabular-nums; }
 .cp-liste li.fait { opacity: .45; text-decoration: line-through; }
 .cp-liste li.prochain { background: rgba(233, 196, 106, .18); outline: 1px solid rgba(233, 196, 106, .55); }
-.cp-etiquette { font-size: .64rem; padding: 0 .3rem; border-radius: 999px; background: rgba(255, 255, 255, .12);
-                color: #e7e2d4; white-space: nowrap; }
+.cp-etiquette { display: inline-block; font-size: .64rem; padding: 0 .3rem; border-radius: 999px;
+                background: rgba(255, 255, 255, .12); color: #e7e2d4; white-space: nowrap; }
 .cp-pied { display: flex; justify-content: space-between; gap: .4rem; padding: .3rem .55rem .45rem;
            border-top: 1px solid rgba(255, 255, 255, .1); color: #b9b4a6; font-size: .68rem; }
 .cp-pied kbd { font: inherit; font-size: .66rem; padding: 0 .25rem; border: 1px solid rgba(255, 255, 255, .3);
