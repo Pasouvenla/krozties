@@ -14,7 +14,7 @@ resources:
     scope: caster
     max: 1
     default: 0
-    monotone: increasing
+    monotone: decreasing
     # `turns: 0` veut dire « le tour de la pose, et lui seul » : l'etat marque
     # que le sort a deja ete lance CE tour-ci, et il est parti au suivant. Une
     # duree de 1 le ferait vivre tout le tour d'apres, si bien que le premier
