@@ -266,7 +266,8 @@ resources:
     scope: caster
     max: 1
     default: 0
-    monotone: increasing
+    # L'avoir déjà empêche d'en regagner un ce tour-ci.
+    monotone: none
     duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
     dofusdb_source: 33203
     # Effet 111, `diceNum` 1, durée 2.

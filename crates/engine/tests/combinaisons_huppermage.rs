@@ -23,8 +23,7 @@ fn huppermage() -> Ruleset {
     rs
 }
 
-/// Ce que vaut chaque Torrent de la rotation, dans l'ordre.
-fn torrents(deck: &[&str], ap: u8) -> Vec<f64> {
+fn banc(deck: &[&str], ap: u8) -> Engine {
     let build = Build {
         name: "Huppermage".into(),
         profile: DamageProfile {
@@ -58,9 +57,12 @@ fn torrents(deck: &[&str], ap: u8) -> Vec<f64> {
         mode: Mode::Expected,
         reach: Reach::Ranged,
     };
-    Engine::new(&huppermage(), build, sc)
-        .unwrap_or_else(|e| panic!("{e}"))
-        .solve()
+    Engine::new(&huppermage(), build, sc).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// Ce que vaut chaque Torrent de la rotation, dans l'ordre.
+fn torrents(rotation: &Solution) -> Vec<f64> {
+    rotation
         .turns
         .iter()
         .flat_map(|t| t.casts.iter())
@@ -72,8 +74,8 @@ fn torrents(deck: &[&str], ap: u8) -> Vec<f64> {
 /// Les crans se gagnent en enchaînant deux éléments différents.
 #[test]
 fn le_torrent_monte_avec_les_combinaisons() {
-    let seul = torrents(&["torrent_arcanique"], 12);
-    let avec = torrents(&["lance_flamme", "stalagmite", "torrent_arcanique"], 12);
+    let seul = torrents(&banc(&["torrent_arcanique"], 12).solve());
+    let avec = torrents(&banc(&["lance_flamme", "stalagmite", "torrent_arcanique"], 12).solve());
     assert!(!seul.is_empty() && !avec.is_empty(), "{seul:?} / {avec:?}");
     assert!(
         seul.windows(2).all(|f| (f[0] - f[1]).abs() < 0.51),
@@ -89,31 +91,25 @@ fn le_torrent_monte_avec_les_combinaisons() {
     );
 }
 
-/// Le lancer remet le compte à zéro, et le suivant repart de rien. Une
-/// combinaison consomme les deux états, celui du sort compris : en alternant
-/// deux éléments, un lancer sur deux combine. À neuf PA, le premier Torrent
-/// part avec peu de crans et le second, plus tard, avec davantage.
+/// Le lancer remet le compte à zéro : le Torrent suivant, sans nouvelle combinaison,
+/// repart de ses dégâts nus.
 #[test]
 fn le_lancer_remet_le_compte_a_zero() {
-    let rs = huppermage();
-    let torrent = rs
-        .spells
-        .iter()
-        .find(|s| s.id == "torrent_arcanique")
-        .expect("le Torrent est au fichier");
-    assert!(
-        torrent.effects.iter().any(|e| matches!(
-            e,
-            dofus_ruleset::Effect::Reset { resource, .. } if resource == "combinaisons_generees"
-        )),
-        "le Torrent doit remettre son compte à zéro"
-    );
-    let neuf = torrents(&["lance_flamme", "stalagmite", "torrent_arcanique"], 9);
-    assert!(neuf.len() >= 2, "deux Torrents attendus sur six tours, mesuré {neuf:?}");
-    assert!(
-        neuf[0] + 0.51 < neuf[1],
-        "le compte se reconstitue entre deux Torrents, mesuré {neuf:?}"
-    );
+    let moteur = banc(&["lance_flamme", "stalagmite", "torrent_arcanique"], 9);
+    let jouer = |tours: &[&[&str]]| {
+        let tours: Vec<Vec<String>> = tours.iter().map(|t| t.iter().map(|s| s.to_string()).collect()).collect();
+        torrents(&moteur.replay(&tours).unwrap_or_else(|e| panic!("{e}")))
+    };
+    let nu = jouer(&[&["Torrent Arcanique"]])[0];
+    let suite = jouer(&[
+        &["Lance-flamme", "Stalagmite", "Torrent Arcanique"],
+        &[],
+        &[],
+        &[],
+        &["Torrent Arcanique"],
+    ]);
+    assert!(suite[0] > nu * 1.1, "une combinaison charge le Torrent, mesuré {suite:?} contre {nu}");
+    assert_eq!(suite[1], nu, "le compte est reparti de zéro, mesuré {suite:?} contre {nu}");
 }
 
 /// Le motif d'effets des vingt-quatre sorts élémentaires, sur un banc à deux
