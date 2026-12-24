@@ -1046,15 +1046,6 @@
         115
       ],
       "raison": "Selon la carte tirée (la Justice), que la rotation ne choisit pas : à trier."
-    },
-    "sram/marque_mortuaire": {
-      "pourcentages": [
-        104,
-        106,
-        108,
-        110
-      ],
-      "raison": "Un palier par piège déclenché, que la rotation ne suit pas : elle compte le premier, 102 %."
     }
   }
 }

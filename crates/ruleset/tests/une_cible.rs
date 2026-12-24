@@ -66,10 +66,12 @@ fn une_vulnerabilite_sur_une_case_ne_vaut_que_pour_sa_cible() {
         let regles = serde_json::to_value(&rs).unwrap();
         for r in regles["resources"].as_array().unwrap() {
             let une_cible = r["une_cible"].as_bool().unwrap_or(false);
+            let paliers = r["paliers"].as_array().into_iter().flatten().filter_map(Value::as_array).flatten();
             let pourcentages: Vec<i64> = r["modifies_damage"]
                 .as_array()
                 .into_iter()
                 .flatten()
+                .chain(paliers)
                 .filter(|m| m["kind"] == "final_multiplier")
                 .filter_map(|m| m["percent"].as_i64())
                 .collect();
@@ -78,10 +80,13 @@ fn une_vulnerabilite_sur_une_case_ne_vaut_que_pour_sa_cible() {
                 continue;
             }
             let id = r["id"].as_str().unwrap();
+            // Ce qu'un autre compteur a pris au tour précédent vient des mêmes sorts.
+            let pose = regles["resources"].as_array().unwrap().iter().find(|x| x["shifts_into"] == id);
+            let pose = pose.map_or(id, |x| x["id"].as_str().unwrap());
             let mut cases = Vec::new();
             for sort in regles["spells"].as_array().unwrap() {
                 let Some(numero) = sort["dofusdb_id"].as_u64() else { continue };
-                if !gagnes(sort).contains(id) {
+                if !gagnes(sort).contains(pose) {
                     continue;
                 }
                 let Some(haut) = fiche

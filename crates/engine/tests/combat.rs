@@ -872,6 +872,41 @@ fn un_piege_parti_monte_ses_compteurs() {
     assert_eq!([coup(0, 0), coup(0, 1), coup(0, 4)], [(0, nu(0)), (2, nu(16)), (5, nu(40))]);
 }
 
+/// Un dégât de piège monte le poison des Toxines d'un palier, une fois par tour, et le
+/// renouvelle ; relancé, il repart du premier et peut remonter.
+#[test]
+fn un_degat_de_piege_monte_les_toxines() {
+    let rs = regles("sram", 4);
+    let cible = Case::new(1, 0);
+    let mut c = combat(&rs, &["toxines"], build(vec![]), scenario(1, None), Case::new(0, 0), &[cible, Case::new(5, 5)]);
+    let piege = |c: &mut Combat, e: usize| assert_eq!(c.pieger("piege", None, (10, 10), e).unwrap().len(), 1);
+    let porte = |c: &Combat, e: usize| c.de_l_ennemi(e).iter().find(|p| p.id == "toxines").map(|p| (p.valeur, p.tours));
+    piege(&mut c, 0);
+    assert_eq!(porte(&c, 0), None, "sans poison, rien ne monte");
+    c.lancer("toxines", cible, &[]).unwrap();
+    assert_eq!(porte(&c, 0), Some((1, Some(1))));
+    piege(&mut c, 1);
+    assert_eq!(porte(&c, 0), Some((1, Some(1))), "le piège a blessé l'autre");
+    // Un palier de plus à chaque tour, six au plus : à parité de tour égale, chaque tic bat
+    // le précédent.
+    let mut tics = Vec::new();
+    for tour in 0..7u8 {
+        piege(&mut c, 0);
+        piege(&mut c, 0);
+        assert_eq!(porte(&c, 0), Some(((tour + 2).min(6), Some(1))), "tour {tour}");
+        tics.push(sur(&tour_suivant(&mut c), 0));
+    }
+    assert!(tics[..6].windows(3).all(|t| t[0] < t[2]) && tics[4] == tics[6], "{tics:?}");
+    piege(&mut c, 0);
+    c.lancer("toxines", cible, &[]).unwrap();
+    assert_eq!(porte(&c, 0), Some((1, Some(1))));
+    piege(&mut c, 0);
+    assert_eq!(porte(&c, 0), Some((2, Some(1))), "relancé, il remonte dans le même tour");
+    // Sans piège, il s'éteint après son second tic.
+    let restes: Vec<bool> = (0..3).map(|_| !tour_suivant(&mut c).is_empty()).collect();
+    assert_eq!((restes, porte(&c, 0)), (vec![true, true, false], None));
+}
+
 /// Une ligne « selon les PM restants » ou « pour chaque PM utilisé » suit ceux du tour,
 /// sans qu'aucun état les lise, et un moment les rend.
 #[test]

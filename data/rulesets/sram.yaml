@@ -97,22 +97,39 @@ resources:
     # Posé sur une seule cible (effet 1163, zone d'une case) : la première
     # cible d'un coup de zone le porte, pas les autres.
     une_cible: true
-    max: 1
+    max: 5
     default: 0
     monotone: increasing
-    # Deux tours dans la donnée : celui de la pose et le suivant.
-    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
-    modifies_damage:
-      # Effet 1163, « Dommages subis x102 % ». Le sort en porte cinq paliers, 102 à
-      # 110 %, gouvernés par le nombre de pièges déclenchés du lanceur (états 1407 à
-      # 1410 sur le lanceur). C'est le palier sans piège qui compte, le plus bas des
-      # cinq : ces états ne sont pas suivis.
-      - kind: final_multiplier
-        percent: 102
+    # Deux tours dans la donnée, sans plafond de cumul : le lancer de ce tour et celui du
+    # précédent agissent ensemble, chacun à son palier.
+    shifts_into: vulnerabilite_marque_mortuaire_precedente
+    # Effet 1163, « Dommages subis x102 % », de 102 à 110 % selon les pièges partis depuis
+    # le dernier lancer (états 1407 à 1410).
+    paliers:
+      - [{ kind: final_multiplier, percent: 102 }]
+      - [{ kind: final_multiplier, percent: 104 }]
+      - [{ kind: final_multiplier, percent: 106 }]
+      - [{ kind: final_multiplier, percent: 108 }]
+      - [{ kind: final_multiplier, percent: 110 }]
     note: |
       La vulnerabilite que la Marque Mortuaire pose sur sa cible. Tout ce qui
       tombe ensuite sur elle, ce tour et le suivant, est multiplie par 1.02, et
       jusqu'a 1.10 pour qui joue ses pieges.
+
+  - id: vulnerabilite_marque_mortuaire_precedente
+    scope: target
+    une_cible: true
+    max: 5
+    default: 0
+    monotone: increasing
+    paliers:
+      - [{ kind: final_multiplier, percent: 102 }]
+      - [{ kind: final_multiplier, percent: 104 }]
+      - [{ kind: final_multiplier, percent: 106 }]
+      - [{ kind: final_multiplier, percent: 108 }]
+      - [{ kind: final_multiplier, percent: 110 }]
+    note: |
+      La vulnerabilite que la Marque Mortuaire a posee au tour precedent.
 
   - id: vulnerabilite_coupe_gorge
     scope: target
@@ -197,22 +214,14 @@ resources:
             critical: [37, 39]
             normal: [37, 39]
         note: |
-          Le poison de fin de tour, avec ses six paliers, même forme que l'Arsenic et
-          l'Injection Toxique ci-dessous, durée 2. Le sort ne frappe pas au lancer :
-          « applique un poison Air de fin de tour sur l'ennemi ciblé ». Le compteur
-          porte à la fois la présence du poison et son cran : quand le poison tombe,
-          la durée le ramène à zéro et le cran part avec lui.
-
-          Le compteur suit les lancers, pas les tours passés sous poison : les paliers
-          sont étiquetés « N tours avec cible sous poison », et le sort ne se lançant
-          qu'une fois par tour, les deux coïncident tant qu'on le relance. Sur un tour
-          sauté, le jeu compte un tour de plus et ce fichier aucun : le modèle est un
-          plancher.
-
-          Le texte du sort dit que le poison « est réappliqué tant qu'il est actif et
-          que la cible subit des dommages de pièges » ; les paliers publiés nomment la
-          condition autrement, par tours sous poison, et c'est cette lecture qui est
-          retenue.
+          Le poison de fin de tour, avec ses six paliers, durée 2. Le sort ne frappe pas
+          au lancer : « applique un poison Air de fin de tour sur l'ennemi ciblé ». Le
+          compteur porte à la fois la présence du poison et son cran.
+      # Un dégât de piège renouvelle le poison un cran plus haut, une fois par tour.
+      - trigger: trap_damage
+        gains: 1
+        once_per_turn: true
+        lines: []
 
   - id: arsenic
     scope: target
@@ -239,25 +248,40 @@ resources:
     default: 0
     monotone: increasing
     declared_by_player: true
-    gain_per_trap: 1
     player_label: "Pièges que la cible déclenche par tour"
     note: |
       Combien de vos pièges la cible déclenche à chaque tour : ils comptent
-      leurs dégâts quand vous les posez, dans cette limite, et la Chausse-trappe
-      frappe de 8 de plus par piège.
-    # Ce que le réglage porte, pour le mainteneur : combien de pièges du lanceur
-    # ont été déclenchés, ce que le joueur déclare.
-    #
-    # La Chausse-trappe monte de 8 dégâts de base par piège, cinq au plus : 28-32
-    # nu, puis 36-40 à un piège, jusqu'à 68-72 à cinq. La Rotation compte aussi
-    # les pièges eux-mêmes : ce réglage borne ceux qui partent dans un tour (« la
-    # cible déclenche N pièges par tour »), sur une réserve à part,
-    # `pieges_du_tour`, que la Rotation greffe et que les pièges consomment.
-    #
-    # « Les effets sont retirés après utilisation du sort » : la Chausse-trappe
-    # remet le compteur à zéro en partant, et le réglage revient à la valeur
-    # déclarée au début du tour suivant, un compteur déclaré disant ce que le
-    # joueur fait dans un tour et non une réserve qui s'épuise.
+      leurs dégâts quand vous les posez, dans cette limite, et renforcent la
+      Chausse-trappe, la Perfidie, la Marque Mortuaire et les Toxines.
+
+  # Chaque piège qui part renforce trois sorts, chacun de son côté, jusqu'à son prochain
+  # lancer.
+  - id: pieges_chausse_trappe
+    scope: caster
+    max: 5
+    default: 0
+    monotone: increasing
+    gain_per_trap: 1
+    note: |
+      8 de dégâts de base en plus par piège parti, cinq au plus.
+
+  - id: pieges_perfidie
+    scope: caster
+    max: 4
+    default: 0
+    monotone: increasing
+    gain_per_trap: 1
+    note: |
+      Un PA de moins par piège parti, quatre au plus.
+
+  - id: pieges_marque_mortuaire
+    scope: caster
+    max: 4
+    default: 0
+    monotone: increasing
+    gain_per_trap: 1
+    note: |
+      Un palier de plus par piège parti, quatre au plus.
 
   - id: concentration_de_chakra
     scope: target
@@ -703,14 +727,13 @@ spells:
       - element: earth
         critical: unknown
         normal: unknown
-        base_bonus: [{ kind: per_resource, resource: pieges_declenches, amount: 8 }]
+        base_bonus: [{ kind: per_resource, resource: pieges_chausse_trappe, amount: 8 }]
     effects:
       - effect: damage
       # « Les effets sont retirés après utilisation du sort » : après la ligne de
-      # dégâts, pour que le lancer profite de ce qu'il efface. Le réglage revient à
-      # sa valeur au début du tour suivant.
+      # dégâts, pour que le lancer profite de ce qu'il efface.
       - effect: reset
-        resource: pieges_declenches
+        resource: pieges_chausse_trappe
 
   - id: toxines
     dofusdb_id: 12933
@@ -724,14 +747,16 @@ spells:
       Les dommages du sort sont augmentés (cumulable 5 fois) et le poison est réappliqué tant qu'il est actif et que la cible subit des dommages de pièges
       Cet effet ne peut être déclenché qu'une seule fois par tour.
     assumptions:
-      - "Les six paliers du poison sont écrits, de 7-9 à 37-39. Le compteur qui les porte monte d'un lancer, pas d'un tour passé sous poison : le sort ne se lance qu'une fois par tour, les deux coïncident tant qu'on le relance, et divergent d'un cran sur un tour sauté où la durée de 2 garde le poison en vie. Le total reste un plancher."
-      - "Le texte du sort conditionne la réapplication du poison à des dommages de pièges ; les paliers publiés portent « N tours avec cible sous poison », et c'est cette lecture qui est retenue."
+      - "Le lancer remet le poison à son premier palier, 7-9, pour deux tours. Un dégât de piège subi par la cible empoisonnée le monte d'un palier, une fois par tour, jusqu'à 37-39, et le renouvelle pour deux tours. Dans la Rotation, la cible en subit dès que le joueur déclare un piège par tour ; sans piège, le poison reste à son premier palier."
       - "Aucune source ne conditionne ce sort à une poussée subie par la cible."
       - "Effet 1160 : les douze paliers du poison, de 5-7 a 37-39, un par cran de cumul et par rang du sort. Ils sont l'autre face du bonus de degats de base declare ci-dessus, pas une frappe de plus."
       - "Le sort ne frappe pas au lancer : « applique un poison Air de fin de tour », une seule fourchette, 7-9, sous un unique groupe d'une durée de 2. Le poison est un état posé sur la cible, qui frappe au début de chacun de nos deux tours suivants."
     lines: []
     open_questions: []
     effects:
+      # Le lancer retire le poison en cours, quel que soit son palier.
+      - effect: reset
+        resource: toxines
       - effect: gain
         resource: toxines
 
@@ -1000,7 +1025,9 @@ spells:
   - id: perfidie
     dofusdb_id: 12949
     name: { fr: "Perfidie", en: "Perfidy" }
-    ap_cost: { base: 6 }
+    ap_cost:
+      base: 6
+      reduced_by: { resource: pieges_perfidie, per_stack: 1, floor: 2 }
     casts_per_turn: 3
     casts_per_target: 2
     crit: { base_rate: unknown }
@@ -1014,9 +1041,11 @@ spells:
         critical: unknown
         normal: unknown
     assumptions:
-      - "Effet 406 : le sort retire ses propres effets (sort 12972) sur le lanceur, ce qui remet à zéro le compteur de pièges déclenchés. Les pièges ne sont pas modélisés, donc la réduction de coût qu'ils donnent ne joue jamais et le sort est compté à son prix plein de 6 PA. C'est le sens prudent."
+      - "Chaque piège parti retire 1 PA à son coût, quatre au plus, jusqu'au prochain lancer, qui efface la réduction (sort 12972). Dans la Rotation, le joueur déclare combien la cible en déclenche par tour."
     effects:
       - effect: damage
+      - effect: reset
+        resource: pieges_perfidie
 
   - id: calamite
     dofusdb_id: 12950
@@ -1070,14 +1099,33 @@ spells:
         critical: unknown
         normal: unknown
     assumptions:
-      - "Effet 1163 : le sort pose une vulnérabilité sur sa cible, comptée à 102 % ce tour et le suivant. Le jeu en donne cinq paliers, de 102 à 110 %, selon le nombre de pièges déclenchés du lanceur ; les pièges ne sont pas modélisés ici, donc c'est le palier sans piège qui s'applique. Un Sram qui joue ses pièges vaut davantage que ce qui s'affiche."
+      - "Effet 1163 : le sort pose une vulnérabilité sur sa cible, ce tour et le suivant, de 102 % sans piège à 110 % pour quatre pièges partis depuis son dernier lancer. Rien ne la plafonne : lancée à chaque tour, celle du tour précédent agit encore."
       - "Effet 776, l'érosion de la cible : elle abaisse ses points de vie maximum, pas les dégâts qu'elle prend. Aucun chiffre n'en dépend."
-      - "Effet 406 : le sort retire ses propres effets (sort 14319) sur le lanceur, ce qui remet à zéro le compteur de pièges déclenchés. C'est de la comptabilité interne, et elle porte sur des pièges non modélisés."
     effects:
       - effect: damage
+      # Un palier par nombre de pièges partis ; un second lancer du tour vise une autre cible.
       - effect: gain
         resource: vulnerabilite_marque_mortuaire
-        at_cap: refresh
+        amount: 1
+        requires: { kind: all, all: [{ kind: exactly, resource: pieges_marque_mortuaire, amount: 0 }, { kind: at_most, resource: vulnerabilite_marque_mortuaire, amount: 0 }] }
+      - effect: gain
+        resource: vulnerabilite_marque_mortuaire
+        amount: 2
+        requires: { kind: all, all: [{ kind: exactly, resource: pieges_marque_mortuaire, amount: 1 }, { kind: at_most, resource: vulnerabilite_marque_mortuaire, amount: 0 }] }
+      - effect: gain
+        resource: vulnerabilite_marque_mortuaire
+        amount: 3
+        requires: { kind: all, all: [{ kind: exactly, resource: pieges_marque_mortuaire, amount: 2 }, { kind: at_most, resource: vulnerabilite_marque_mortuaire, amount: 0 }] }
+      - effect: gain
+        resource: vulnerabilite_marque_mortuaire
+        amount: 4
+        requires: { kind: all, all: [{ kind: exactly, resource: pieges_marque_mortuaire, amount: 3 }, { kind: at_most, resource: vulnerabilite_marque_mortuaire, amount: 0 }] }
+      - effect: gain
+        resource: vulnerabilite_marque_mortuaire
+        amount: 5
+        requires: { kind: all, all: [{ kind: exactly, resource: pieges_marque_mortuaire, amount: 4 }, { kind: at_most, resource: vulnerabilite_marque_mortuaire, amount: 0 }] }
+      - effect: reset
+        resource: pieges_marque_mortuaire
 
   - id: fosse_commune
     dofusdb_id: 14314

@@ -19,6 +19,10 @@ fn classe(nom: &str, breed: u32) -> Ruleset {
 }
 
 fn moteur(rs: &Ruleset, deck: &[&str], horizon: u8) -> Engine {
+    moteur_avec(rs, deck, horizon, 1, vec![])
+}
+
+fn moteur_avec(rs: &Ruleset, deck: &[&str], horizon: u8, targets: u8, etats: Vec<(String, u8)>) -> Engine {
     let build = Build {
         name: "banc".into(),
         profile: DamageProfile {
@@ -41,9 +45,9 @@ fn moteur(rs: &Ruleset, deck: &[&str], horizon: u8) -> Engine {
         pm_depenses: 0,
         etalement: 0,
         placement: None,
-        etats_declares: vec![],
+        etats_declares: etats,
         horizon,
-        targets: 1,
+        targets,
         starting_turn_is_odd: true,
         resistance: Resistance::NONE,
         budgets: vec![],
@@ -136,6 +140,30 @@ fn chacune_tient_le_temps_que_dit_le_jeu() {
             // Chaque borne s'arrondit à l'entier inférieur.
             assert!((avec - attendu).abs() < 1.0, "{pose}, tour {} : {avec}, attendu {attendu}", tour + 1);
         }
+    }
+}
+
+/// La Marque Mortuaire monte d'un palier par piège parti, et celle du tour précédent
+/// agit encore : rien ne la plafonne dans la donnée.
+#[test]
+fn deux_marques_mortuaires_de_suite_agissent_ensemble() {
+    let rs = classe("sram", 4);
+    let (marque, coup) = ("marque_mortuaire", "sournoiserie");
+    let joue = |pieges: u8, tours: &[&[&str]], cibles: u8| -> Vec<f64> {
+        let etats = vec![("pieges_marque_mortuaire".to_string(), pieges)];
+        let tours: Vec<Vec<String>> = tours.iter().map(|t| t.iter().map(|s| s.to_string()).collect()).collect();
+        let m = moteur_avec(&rs, &[marque, coup], tours.len() as u8, cibles, etats);
+        let s = m.replay(&tours).unwrap_or_else(|e| panic!("{pieges} pièges : {e}"));
+        s.turns.iter().map(|t| t.casts.last().unwrap().damage.as_f64()).collect()
+    };
+    for (pieges, facteur) in [(0u8, 1.02), (1, 1.04), (2, 1.06), (3, 1.08), (4, 1.10)] {
+        let nu = joue(pieges, &[&[coup]], 1)[0];
+        let vus = joue(pieges, &[&[marque, coup], &[marque, coup], &[coup], &[coup]], 1);
+        for (vu, attendu) in vus.iter().zip([facteur, facteur * facteur, facteur, 1.0]) {
+            assert!((vu - nu * attendu).abs() < 1.5, "{pieges} pièges : {vu}, attendu {}", nu * attendu);
+        }
+        // Le second lancer du tour part sur une autre cible : la première garde sa marque.
+        assert_eq!(joue(pieges, &[&[marque, marque, coup]], 2), joue(pieges, &[&[marque, coup]], 2));
     }
 }
 
