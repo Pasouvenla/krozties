@@ -81,6 +81,17 @@ fn charges_climb_row_by_row() {
     );
 }
 
+/// Expiation's two bonuses are worth the same, and the turn between them has no row.
+#[test]
+fn a_turn_without_bonus_has_no_row() {
+    let rs = ruleset("cra", 9);
+    let table = moteur(&rs, &["fleche_d_expiation"]).damage_table("fleche_d_expiation");
+    let normal: Vec<i64> = table.iter().map(|r| r.normal.0).collect();
+    assert_eq!(table.iter().map(|r| r.charges).collect::<Vec<_>>(), [0, 1, 2]);
+    assert!(normal[1] > normal[0], "{normal:?}");
+    assert!((normal[2] - 2 * normal[1] + normal[0]).abs() <= 1, "{normal:?}");
+}
+
 /// The critical column is only there when the spell can actually critical.
 #[test]
 fn the_critical_column_is_absent_when_the_spell_cannot_critical() {

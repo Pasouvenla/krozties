@@ -15,7 +15,7 @@ resources:
     max: 2
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     note: |
       Flèche Glacée : effet 293, durée 3 ; en 3.7, +3 / +4 / +5 par cran selon le
       grade, deux crans au plus.
@@ -25,38 +25,76 @@ resources:
     max: 4
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     note: "Fleche d'Immobilisation : effet 293, valeur 2, duree 3."
 
-  - id: expiation_enchainee
+  - id: expiation_ce_tour
     scope: caster
-    max: 2
+    max: 1
     default: 0
     monotone: increasing
-    duration: { turns: 5, refresh: on_apply, on_expire: reset_to_default }
+    shifts_into: expiation_tour_1
     note: |
+      Un lancer de la Flèche d'Expiation avance d'un compteur par tour : +36 au sort
+      deux tours après lui, puis quatre tours après, chaque fois pour ce seul tour
+      (effet 293, délais 2 et 4, durée 1).
+
       Trois paliers, 108-114 sans charge, 220-226 à une, 331-337 à deux : des
-      écarts de 112 et 111, donc un bonus constant, les 36 de l'effet 293.
-      « Dans 2 tours » puis « Dans 4 tours » dit combien de temps il faut pour
-      atteindre chaque palier : deux tours par charge, l'intervalle de relance du
-      sort. Le cumul doit donc survivre à cette attente.
+      écarts de 112 et 111, donc un bonus constant.
 
-  - id: punitive_enchainee
+  - id: expiation_tour_1
     scope: caster
-    max: 2
+    max: 1
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
-    note: |
-      Sur un même build : 454-501 sans charge, 737-784 à une, 1114-1162 à deux.
-      Les écarts valent 283 puis 377, dont le rapport est exactement 32/24, les
-      deux valeurs que la donnée porte pour l'effet 293 aux délais 1 et 2 : deux
-      paliers cumulatifs, +24 au premier cran, +32 au second (`steps: [24, 32]`).
+    shifts_into: expiation_tour_2
 
-      Plafond de deux : ce sort montre deux paliers, « 1 charge » et « 2
-      charges », qui se cumulent par-dessus les dégâts initiaux. Le champ
-      « Cumul : 1 » du pied de fiche ne compte pas : il dit autre chose que le
-      nombre de crans du bonus de dégâts.
+  - id: expiation_tour_2
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    shifts_into: expiation_tour_3
+
+  - id: expiation_tour_3
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    shifts_into: expiation_tour_4
+
+  - id: expiation_tour_4
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+
+  - id: punitive_ce_tour
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    shifts_into: punitive_tour_1
+    note: |
+      Un lancer de la Flèche Punitive avance d'un compteur par tour : +24 au sort le
+      tour suivant, puis +32 celui d'après, chaque fois pour ce seul tour (effet 293,
+      délais 1 et 2, durée 1).
+
+      Sur un même build : 454-501 sans charge, 737-784 à une, 1114-1162 à deux. Les
+      écarts valent 283 puis 377, dont le rapport est exactement 32/24.
+
+  - id: punitive_tour_1
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    shifts_into: punitive_tour_2
+
+  - id: punitive_tour_2
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
 
   - id: fulminante_enchainee
     scope: caster
@@ -549,16 +587,15 @@ spells:
         critical: unknown
         normal: unknown
         base_bonus:
-          - kind: per_resource
-            resource: expiation_enchainee
-            amount: 36
+          - { kind: per_resource, resource: expiation_tour_2, amount: 36 }
+          - { kind: per_resource, resource: expiation_tour_4, amount: 36 }
     assumptions:
-      - "Effet 3793, « les dommages du sort sont augmentés pour les prochains lancers » : compté, mesuré à 37,8 puis 73,8 puis 109,8 de dégâts de base, pour 36, 72 et 108 publiés. « Dans 2 tours » puis « Dans 4 tours » ne dit pas qu'un cran mûrit tout seul, mais dans combien de temps on peut relancer : l'intervalle de relance du sort vaut deux tours. Voir la ressource `expiation_enchainee`."
-      - "La montée est comptée : le total n'est pas un plancher."
+      - "Effet 293, +36 dégâts de base deux tours après un lancer, puis quatre tours après, chaque fois pour ce seul tour. Lancée tous les deux tours, la flèche gagne 36 puis 72 ; lancée un tour trop tard, elle ne gagne rien. Mesuré à 37,8 puis 73,8 puis 109,8 de dégâts de base, pour 36, 72 et 108 publiés."
+      - "Effet 3793 : l'annonce de ces bonus dans l'infobulle, sans valeur propre."
     effects:
       - effect: damage
       - effect: gain
-        resource: expiation_enchainee
+        resource: expiation_ce_tour
 
   - id: fleche_ralentissante
     dofusdb_id: 32439
@@ -883,21 +920,19 @@ spells:
       Érode la cible et occasionne des dommages Terre.
       Les dommages du sort sont augmentés pour les prochains lancers.
     assumptions:
-      - "Effet 3793, sans libellé officiel ni magnitude : il apparaît en regard des effets 293 qui portent les crans, et c'en est la comptabilité. Les crans sont écrits et mesurés, 33,3 puis 57,3 puis 89,3 de dégâts de base : ce qui reste inconnu est le nom de l'effet, pas ce qu'il fait. La Flèche d'Expiation range le même effet 3793 en déclaration."
-      - "Les deux paliers sont étiquetés « 1 charge - Dans 1 tours » pour 54-58 et « 2 charges - Dans 2 tours » pour 86-90, le lancer nu valant 30-34. Ce retard est celui de l'intervalle de relance, pas d'un cran qui mûrit : le sort ne se lance qu'une fois par tour, si bien que le lancer suivant tombe un tour plus tard, le troisième deux. Même lecture que l'Épée du Destin et la Colère de Iop, dont les « Dans 2 tours » et « Dans 3 tours » valent exactement leur `cooldown_turns`."
-      - "Les trois paliers gardent la même largeur, quatre points, ce qu'un bonus de dégâts de base peut dire : mesuré à 33,3 puis 57,3 puis 89,3, pour 32, 56 et 88 publiés."
+      - "Effet 293, +24 dégâts de base au tour qui suit un lancer, puis +32 au tour d'après, chaque fois pour ce seul tour. Lancée à chaque tour, la flèche gagne 24 puis 56. Mesuré à 33,3 puis 57,3 puis 89,3 de dégâts de base, pour 32, 56 et 88 publiés."
+      - "Effet 3793 : l'annonce de ces bonus dans l'infobulle, sans valeur propre."
     lines:
       - element: earth
         critical: unknown
         normal: unknown
         base_bonus:
-          - kind: steps
-            resource: punitive_enchainee
-            steps: [24, 32]
+          - { kind: per_resource, resource: punitive_tour_1, amount: 24 }
+          - { kind: per_resource, resource: punitive_tour_2, amount: 32 }
     effects:
       - effect: damage
       - effect: gain
-        resource: punitive_enchainee
+        resource: punitive_ce_tour
 
   - id: fleche_massacrante
     dofusdb_id: 32457

@@ -85,7 +85,10 @@ struct Profil([u8; PROFIL]);
 
 const DUREES: usize = MAX_RESOURCES;
 const RELANCES: usize = DUREES + MAX_RESOURCES;
-const REPORT: usize = RELANCES + MAX_SPELLS;
+/// Combien de cumuls tiennent encore un tour, deux, trois…, pour chaque compteur où chacun a
+/// sa durée.
+const CUMULS: usize = RELANCES + MAX_SPELLS;
+const REPORT: usize = CUMULS + MAX_CUMULS * TOURS;
 const PROFIL: usize = REPORT + 1;
 
 impl Profil {
@@ -100,6 +103,8 @@ impl Profil {
     }
 }
 
+/// Les tours qu'un cumul peut tenir encore.
+const TOURS: usize = AGES - 1;
 /// Une durée sans décompte : l'état tient jusqu'à ce qu'on le retire.
 const SANS_FIN: u8 = u8::MAX;
 /// L'état frappe encore à l'ouverture du tour, puis s'en va.
@@ -527,6 +532,14 @@ impl Engine {
             groupe.res[i] = 0;
             groupe.timer[i] = 0;
             groupe.expiring &= !bit;
+            if let Some(rang) = r.cumuls {
+                let mut tiennent = 0;
+                for (k, cumuls) in ages(r.max, valeur, reste).into_iter().enumerate().skip(1).rev() {
+                    tiennent += cumuls;
+                    profil.0[CUMULS + rang * TOURS + k - 1] = tiennent;
+                }
+                continue;
+            }
             profil.0[DUREES + i] = if r.duration.is_none() || valeur <= r.default {
                 0
             } else if etat.expiring & bit != 0 {
@@ -553,6 +566,19 @@ impl Engine {
                 Monotone::Decreasing => u8::MAX - profil.0[i],
                 Monotone::None => continue,
             };
+            if let Some(rang) = r.cumuls {
+                // Il n'en tient jamais plus un tour plus tard.
+                let mut restent = Ages::default();
+                let mut tiennent = etat.res[i];
+                for (k, &encore) in profil.0[CUMULS + rang * TOURS..][..TOURS].iter().enumerate() {
+                    restent[k] = tiennent.saturating_sub(encore);
+                    tiennent = tiennent.min(encore);
+                }
+                restent[TOURS] = tiennent;
+                etat.timer[i] = minuteur(r.max, &restent);
+                etat.expiring |= u32::from(restent[0] > 0) << i;
+                continue;
+            }
             match profil.0[DUREES + i] {
                 0 | SANS_FIN => {}
                 S_ACHEVE => etat.expiring |= 1 << i,
@@ -740,19 +766,21 @@ pub(crate) mod tests {
     #[test]
     fn une_fin_de_tour_ecarte_ce_qu_elle_vaut_partout() {
         let rs = regles("xelor");
-        let moteur = moteur(&rs, &["gousset", "sablier", "permutation", "fletrissement"], true);
+        let moteur = moteur(&rs, &["gousset", "sablier", "permutation", "fletrissement", "horloge"], true);
         let charge = |fin_de_tour: bool| {
             moteur.schedules.iter().position(|s| s.requires_at_turn_end.is_some() == fin_de_tour).unwrap()
         };
         let compteur = |id: &str| moteur.resources.iter().position(|r| r.label == id).unwrap();
         let (gousset, sablier) = (charge(true), charge(false));
-        let (telefrag, cumul) = (compteur("telefrag"), compteur("fletrissement_cumul"));
+        let (telefrag, horloge, cumul) = (compteur("telefrag"), compteur("horloge"), compteur("fletrissement_cumul"));
+        let rang = moteur.resources[cumul].cumuls.unwrap();
         let mut nue = moteur.issue(&moteur.start_node(&moteur.initial_state()));
-        nue.res[telefrag] = 1;
-        nue.res[cumul] = 1;
+        for compteur in [telefrag, horloge, cumul] {
+            nue.res[compteur] = 1;
+        }
         type Changement<'a> = &'a dyn Fn(&mut Outcome);
         // Ce qui change, puis si la fin changée écarte la nue, et si la nue l'écarte.
-        let cas: [(&str, Changement, bool, bool); 9] = [
+        let cas: [(&str, Changement, bool, bool); 10] = [
             ("une relance entamée", &|o| o.fired |= 1, false, true),
             ("une relance rendue", &|o| o.remises |= 1, true, false),
             ("un PA reporté", &|o| o.carry += 1, true, false),
@@ -760,7 +788,8 @@ pub(crate) mod tests {
             ("une charge pour plus tard", &|o| o.pending[sablier] = 3, false, false),
             ("une glyphe armée", &|o| o.arming |= 1 << gousset, true, false),
             ("un cumul de plus", &|o| o.res[cumul] += 1, true, false),
-            ("une durée renouvelée", &|o| o.applied |= 1 << cumul, true, false),
+            ("un cumul plus récent", &|o| o.frais.poser(rang, 1), true, false),
+            ("une durée renouvelée", &|o| o.applied |= 1 << horloge, true, false),
             ("un état sans ordre", &|o| o.res[telefrag] = 0, false, false),
         ];
         for (quoi, changer, l_ecarte, ecartee) in cas {
@@ -768,6 +797,51 @@ pub(crate) mod tests {
             changer(&mut changee);
             assert_eq!(moteur.state_dominates(&changee, &nue), l_ecarte, "{quoi}");
             assert_eq!(moteur.state_dominates(&nue, &changee), ecartee, "{quoi}, dans l'autre sens");
+        }
+    }
+
+    /// Où chaque cumul a sa durée, un état en vaut un autre s'il en garde autant à chaque
+    /// échéance, et le sommet en garde autant que le mieux loti.
+    #[test]
+    fn le_sommet_compte_les_cumuls_a_chaque_echeance() {
+        let rs = regles("xelor");
+        let moteur = moteur(&rs, &["fletrissement", "petrification"], true);
+        let i = moteur.resources.iter().position(|r| r.label == "fletrissement_cumul").unwrap();
+        let max = moteur.resources[i].max;
+        let etat = |restent: &Ages| {
+            let mut etat = moteur.initial_state();
+            etat.res[i] = restent.iter().sum();
+            etat.timer[i] = minuteur(max, restent);
+            etat.expiring |= u32::from(restent[0] > 0) << i;
+            etat
+        };
+        let tiennent = |restent: &Ages| -> Ages { std::array::from_fn(|k| restent[k..].iter().sum()) };
+        let mut tous: Vec<Ages> = vec![Ages::default()];
+        for k in 0..AGES {
+            tous = tous
+                .iter()
+                .flat_map(|restent| {
+                    (0..=max - restent.iter().sum::<u8>()).map(move |n| {
+                        let mut restent = *restent;
+                        restent[k] = n;
+                        restent
+                    })
+                })
+                .collect();
+        }
+        assert!(tous.len() > 30, "{}", tous.len());
+        for a in &tous {
+            for b in &tous {
+                let ((groupe, de_a), (_, de_b)) = (moteur.situer(&etat(a)), moteur.situer(&etat(b)));
+                let (gardes_a, gardes_b) = (tiennent(a), tiennent(b));
+                let autant = gardes_a.iter().zip(&gardes_b).all(|(x, y)| x >= y);
+                assert_eq!(de_a.surpasse(&de_b), autant, "{a:?} contre {b:?}");
+                let sommet = moteur.du_profil(&groupe, &de_a.reunir(&de_b));
+                let lus = ages(max, sommet.res[i], sommet.timer[i]);
+                let attendu: Ages = std::array::from_fn(|k| gardes_a[k].max(gardes_b[k]));
+                assert_eq!(tiennent(&lus), attendu, "{a:?} et {b:?}");
+                assert_eq!(sommet, etat(&lus), "{a:?} et {b:?}");
+            }
         }
     }
 

@@ -105,6 +105,12 @@ fn degats(code: &str) -> bool {
     matches!(reste, "t" | "f" | "a" | "e" | "n" | "me" | "pe")
 }
 
+/// Le compteur où un lancer commence, quand chaque tour le passe au suivant.
+fn tete<'a>(rs: &'a Ruleset, id: &'a str) -> &'a str {
+    let precedent = rs.resources.iter().find(|r| r.shifts_into.as_deref() == Some(id));
+    precedent.map_or(id, |r| tete(rs, &r.id))
+}
+
 /// Le plafond d'un compteur, contre le nombre de paliers que la source affiche.
 /// Le champ `cu` du toolkit ne sert pas : il vient de la dernière
 /// caractéristique du sort, qui ne porte pas forcément le bonus (la Flèche
@@ -142,25 +148,33 @@ fn un_plafond_ne_depasse_pas_les_paliers_de_la_source() {
             let Some(paliers) = paliers else { continue };
 
             for line in &sort.lines {
-                for b in &line.base_bonus {
-                    let resource = match b {
+                let lus: BTreeSet<&str> = line
+                    .base_bonus
+                    .iter()
+                    .filter_map(|b| match b {
                         BaseBonus::Steps { resource, .. }
                         | BaseBonus::PerResource { resource, .. }
                         // Le compteur, pas la garde : c'est lui qui porte les paliers.
                         | BaseBonus::PerResourceGated { resource, .. }
-                        | BaseBonus::WhileResource { resource, .. } => resource,
+                        | BaseBonus::WhileResource { resource, .. } => Some(resource.as_str()),
                         // Ces deux-la lisent un reglage du scenario, pas une
                         // ressource : ils n'ont pas de plafond a confronter.
-                        BaseBonus::PerExtraTarget { .. } | BaseBonus::PerMpUsed { .. } => continue,
+                        BaseBonus::PerExtraTarget { .. } | BaseBonus::PerMpUsed { .. } => None,
                         // La ressource n'est ici qu'un drapeau de présence : son `cap`
                         // compte des ennemis, pas des paliers de charge.
-                        BaseBonus::PerExtraTargetWhile { .. } => continue,
-                    };
-                    let Some(max) = plafonds.get(resource.as_str()) else {
-                        continue;
-                    };
+                        BaseBonus::PerExtraTargetWhile { .. } => None,
+                    })
+                    .collect();
+                // Les compteurs qu'un même lancer traverse portent chacun leur palier.
+                let mut plafonds_lus: BTreeMap<&str, u8> = BTreeMap::new();
+                for id in lus {
+                    if let Some(max) = plafonds.get(id) {
+                        *plafonds_lus.entry(tete(&rs, id)).or_default() += max;
+                    }
+                }
+                for (resource, max) in plafonds_lus {
                     verifies += 1;
-                    if *max != paliers {
+                    if max != paliers {
                         fautes.push(format!(
                             "{classe}: {} lit `{resource}` plafonné à {max}, \
                              quand DofusBook lui donne {paliers} palier(s) de charge",

@@ -105,28 +105,56 @@ fn expiation_steps_are_equal() {
     );
 }
 
-/// A charge has to survive the spell's own relaunch interval, or it is never
-/// reached. Expiation recharges in two turns and its stack was first written
-/// with a one-turn duration, so it expired before the next cast could use it.
+/// What each cast of `spell` gains over a bare one, on a build that adds nothing to a
+/// spell's base damage. One entry per turn, `true` when the spell is cast.
+fn gains(spell: &str, turns: &[bool]) -> Vec<f64> {
+    let build = Build {
+        name: "Crâ".into(),
+        profile: DamageProfile { elements: [ElementStats::default(); 5], ..Default::default() },
+        base_ap: 12,
+        base_mp: 3,
+        crit_bonus_percent: 0,
+        modifiers: vec![],
+        deck: vec![spell.into()],
+    };
+    let scenario = Scenario {
+        poussees_bloquees: false,
+        horizon: turns.len() as u8,
+        pm_depenses: 0,
+        etalement: 0,
+        placement: None,
+        etats_declares: vec![],
+        targets: 1,
+        starting_turn_is_odd: true,
+        resistance: Resistance::NONE,
+        budgets: vec![],
+        dominance: true,
+        prune_spells: true,
+        mode: Mode::Expected,
+        reach: Reach::Ranged,
+    };
+    let engine = Engine::new(&cra(), build, scenario).unwrap_or_else(|e| panic!("{e}"));
+    let casts: Vec<Vec<String>> = turns.iter().map(|&t| if t { vec![spell.to_string()] } else { vec![] }).collect();
+    let played = engine.replay(&casts).unwrap_or_else(|e| panic!("{e}"));
+    let damage: Vec<f64> = played.turns.iter().flat_map(|t| t.casts.iter().map(|c| c.damage.as_f64())).collect();
+    damage.iter().map(|d| d - damage[0]).collect()
+}
+
+/// A bonus holds for its own turn alone: 1 and 2 turns after a cast for Punitive, 2 and 4
+/// for Expiation. Casting late loses it.
 #[test]
-fn a_charge_outlives_the_relaunch_interval() {
-    let rs = cra();
-    for (sort, ressource) in [
-        ("fleche_d_expiation", "expiation_enchainee"),
-        ("fleche_punitive", "punitive_enchainee"),
-    ] {
-        let s = rs.spells.iter().find(|s| s.id == sort).expect(sort);
-        let r = rs
-            .resources
-            .iter()
-            .find(|r| r.id == ressource)
-            .expect(ressource);
-        let duree = r.duration.as_ref().map_or(u8::MAX, |d| d.turns);
-        assert!(
-            duree > s.cooldown_turns,
-            "{ressource} lasts {duree} turns while {sort} recharges in {}: the \
-             charge expires before it can ever be used",
-            s.cooldown_turns
-        );
-    }
+fn a_bonus_only_holds_on_its_own_turn() {
+    const X: bool = true;
+    const O: bool = false;
+    let punitive = |turns: &[bool]| gains("fleche_punitive", turns);
+    assert_eq!(punitive(&[X, X, X, X]), [0.0, 24.0, 56.0, 56.0]);
+    assert_eq!(punitive(&[X, O, X, X]), [0.0, 32.0, 24.0]);
+    assert_eq!(punitive(&[X, X, O, X]), [0.0, 24.0, 32.0]);
+    assert_eq!(punitive(&[X, O, O, X]), [0.0, 0.0]);
+
+    let expiation = |turns: &[bool]| gains("fleche_d_expiation", turns);
+    assert_eq!(expiation(&[X, O, X, O, X, O, X]), [0.0, 36.0, 72.0, 72.0]);
+    assert_eq!(expiation(&[X, O, O, X]), [0.0, 0.0]);
+    assert_eq!(expiation(&[X, O, O, O, X]), [0.0, 36.0]);
+    assert_eq!(expiation(&[X, O, X, O, O, X]), [0.0, 36.0, 0.0]);
 }

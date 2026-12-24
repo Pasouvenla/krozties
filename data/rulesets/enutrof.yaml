@@ -119,7 +119,7 @@ resources:
     max: 2
     default: 0
     monotone: increasing
-    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 1, refresh: per_stack, on_expire: reset_to_default }
     modifies_damage:
       # Effet 138 : de la Puissance, dans l'arrondi caracteristique.
       - kind: characteristic

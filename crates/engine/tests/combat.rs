@@ -329,7 +329,7 @@ fn sur(coups: &[Coup], ennemi: usize) -> (i64, i64) {
 }
 
 fn porte(c: &Combat, compteur: &str) -> u8 {
-    c.du_lanceur().iter().find(|p| p.id == compteur).map_or(0, |p| p.valeur)
+    c.du_lanceur().iter().filter(|p| p.id == compteur).map(|p| p.valeur).sum()
 }
 
 /// Un tirage, toujours le même.
@@ -817,8 +817,8 @@ fn une_poussee_sans_sort_consomme_ce_qu_une_poussee_consomme() {
     assert_eq!(c.pousser("bottes", &[]), Err(Refus::HorsDuTour));
 }
 
-/// Un compteur donné à la main vaut comme un gain : pour tous les ennemis, et jusqu'à
-/// ce qu'on le change.
+/// Un compteur donné à la main vaut comme un gain : pour tous les ennemis, le temps que le
+/// compteur tient, ou jusqu'à ce qu'on le change.
 #[test]
 fn un_compteur_donne_compte_dans_les_degats() {
     let mut rs = regles("iop", 8);
@@ -829,23 +829,35 @@ fn un_compteur_donne_compte_dans_les_degats() {
         }))
         .unwrap(),
     );
+    rs.resources.push(
+        serde_json::from_value(json!({
+            "id": "elan", "scope": "caster", "max": 2, "default": 0,
+            "duration": { "turns": 1, "refresh": "per_stack" },
+            "modifies_damage": [{ "kind": "characteristic", "amount": 8 }],
+        }))
+        .unwrap(),
+    );
     let ennemis = [Case::new(1, 0), Case::new(2, 0)];
     let sort = "epee_divine";
-    let coup = |puissance: i32, pas: u8, tours: usize| {
+    let coup_avec = |compteur: &str, puissance: i32, valeur: u8, tours: usize| {
         let mut b = Build { modifiers: vec![], ..build(vec![]) };
         b.profile.power += puissance;
         let mut c = combat(&rs, &[sort], b, scenario(3, None), Case::new(0, 0), &ennemis);
-        c.donner("pas", pas);
+        c.donner(compteur, valeur);
         for _ in 0..tours {
             tour_suivant(&mut c);
         }
         let coups = c.lancer(sort, Case::new(0, 0), &[]).or_else(|_| c.lancer(sort, ennemis[0], &[])).unwrap().coups;
         (sur(&coups, 0), sur(&coups, 1))
     };
+    let coup = |puissance, pas, tours| coup_avec("pas", puissance, pas, tours);
     assert_ne!(coup(0, 0, 0), coup(0, 6, 0));
     assert_eq!(coup(48, 0, 0), coup(0, 6, 0));
     assert_eq!(coup(96, 0, 0), coup(0, 200, 0), "plafonné à douze");
     assert_eq!(coup(48, 0, 1), coup(0, 6, 1), "gardé au tour suivant");
+    for (tours, puissance) in [16, 16, 0].into_iter().enumerate() {
+        assert_eq!(coup(puissance, 0, tours), coup_avec("elan", 0, 2, tours), "{tours} tours plus tard");
+    }
 }
 
 /// Un compteur de pièges monte avec ceux qui partent, jusqu'à son plafond, et ce qu'il

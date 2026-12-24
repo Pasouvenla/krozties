@@ -42,7 +42,9 @@
             "La Rotation garde une place pour votre meilleure invocation : elle la donnait parfois à une plus faible, lancée plus tôt.",
             "À dégâts égaux, la Rotation donne la suite qui demande le moins de lancers : elle ajoutait parfois un sort qui ne rapportait rien.",
             "Le poison de Toxines (Sram) monte d'un palier par tour où la cible subit un piège, et repart du premier quand vous relancez le sort : la Rotation le faisait monter à chaque lancer.",
-            "Marque Mortuaire (Sram) lancée deux tours de suite agit deux fois : celle du tour précédent tient encore."
+            "Marque Mortuaire (Sram) lancée deux tours de suite agit deux fois : celle du tour précédent tient encore.",
+            "Chaque cumul d'un bonus tient la durée de son propre lancer : relancer le sort ne prolonge plus ceux des tours précédents, et la Rotation en comptait parfois un de trop. Sram : Arnaque, Extorsion, Fourberie, Pillage, Truanderie et Manigance. Ouginak : Arcanin, Carcasse, Os à Moelle et Vertèbre. Sacrieur : Décimation, Douleur Cuisante, Furie et Nervosité. Crâ : Flèche Glacée et Flèche d'Immobilisation. Xélor : Flétrissement et Pétrification. Enutrof : Opportunité.",
+            "Flèche Punitive (Crâ) gagne ses dommages de base aux deux tours qui suivent un lancer, Flèche d'Expiation deux et quatre tours après un lancer, et à ces tours-là seulement : la Rotation gardait le bonus quand la flèche attendait."
           ]
         }
       ]

@@ -57,7 +57,7 @@ resources:
     max: 2
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1171 : « 3 % Dommages finaux », un multiplicateur, donc applique
       # tout a la fin du pipeline et non dans l'arrondi caracteristique.
@@ -76,7 +76,7 @@ resources:
     max: 2
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     modifies_damage:
       # Effet 138 : de la Puissance, donc DANS l'arrondi caracteristique.
       - kind: characteristic
@@ -91,7 +91,7 @@ resources:
     max: 2
     default: 0
     monotone: increasing
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     modifies_damage:
       # Effet 115, valeur 7, durée 3 : sept points de taux de coup critique, le
       # seul modificateur qui ne touche aucun étage du calcul mais le tirage.
@@ -108,7 +108,7 @@ resources:
     default: 0
     monotone: increasing
     # Trois tours dans la donnée : celui de la pose et les deux suivants.
-    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    duration: { turns: 2, refresh: per_stack, on_expire: reset_to_default }
     modifies_damage:
       # Effet 1163, « Dommages subis x103 % » : un multiplicateur, donc tout a
       # la fin du pipeline.
