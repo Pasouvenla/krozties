@@ -1244,6 +1244,7 @@ pub(crate) mod tests {
         let (telefrag, horloge, cumul) = (compteur("telefrag"), compteur("horloge"), compteur("fletrissement_cumul"));
         let rang = moteur.resources[cumul].cumuls.unwrap();
         let mut nue = moteur.issue(&moteur.start_node(&moteur.initial_state()));
+        nue.relances.poser(3, 2);
         for compteur in [telefrag, horloge, cumul] {
             nue.res[compteur] = 1;
         }
@@ -1251,7 +1252,7 @@ pub(crate) mod tests {
         // Ce qui change, puis si la fin changée écarte la nue, et si la nue l'écarte.
         let cas: [(&str, Changement, bool, bool); 10] = [
             ("une relance entamée", &|o| o.fired |= 1, false, true),
-            ("une relance rendue", &|o| o.remises |= 1, true, false),
+            ("un sort revenu plus tôt", &|o| o.relances.poser(3, 1), true, false),
             ("un PA reporté", &|o| o.carry += 1, true, false),
             ("une charge pour le prochain tour", &|o| o.pending[sablier] = 2, true, false),
             ("une charge pour plus tard", &|o| o.pending[sablier] = 3, false, false),

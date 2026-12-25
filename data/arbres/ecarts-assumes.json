@@ -68,19 +68,12 @@
       "donne": "PA",
       "raison": "Le PA vient quand une entité traverse un portail : le placement n'est pas simulé."
     },
-    "eliotrope/neutral": {
-      "effets": [
-        120
-      ],
-      "donne": "PA rendus",
-      "raison": "À trier."
-    },
     "eliotrope/transcendance": {
       "effets": [
         290
       ],
       "donne": "lancers par tour",
-      "raison": "À trier."
+      "raison": "Portail n'inflige rien et les portails traversés se déclarent : un lancer de plus ne change aucun chiffre."
     },
     "eniripsa/bosquet_enchante": {
       "effets": [
@@ -353,7 +346,7 @@
         1036
       ],
       "donne": "relance réduite",
-      "raison": "À trier."
+      "raison": "Donnée par le Croissant de Mani seul, quand le lanceur se tient au tour suivant sur la case visée : la rotation joue l'autre branche, le Disque de Sigel."
     },
     "huppermage/bouclier_elementaire": {
       "effets": [
@@ -423,13 +416,6 @@
       "donne": "Puissance retirée",
       "raison": "La Puissance retirée l'est par allié au contact : aucun allié n'est simulé."
     },
-    "osamodas/crocs_du_mulou": {
-      "effets": [
-        2800
-      ],
-      "donne": "dommages mêlée",
-      "raison": "À trier."
-    },
     "osamodas/esprit_facetieux": {
       "effets": [
         1045
@@ -466,40 +452,26 @@
       "donne": "dommages finaux",
       "raison": "À trier."
     },
-    "ouginak/appel_de_la_meute": {
-      "effets": [
-        1036
-      ],
-      "donne": "relance réduite",
-      "raison": "À trier."
-    },
-    "ouginak/depouille": {
-      "effets": [
-        293
-      ],
-      "donne": "dégâts de base d'un sort",
-      "raison": "À trier."
-    },
     "ouginak/gibier": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "À trier."
+      "raison": "Remise à zéro à la mort de la cible, que la rotation suppose en vie."
     },
     "ouginak/pelage_protecteur": {
       "effets": [
         1171
       ],
       "donne": "dommages finaux",
-      "raison": "À trier."
+      "raison": "Ceux de la Forme Bestiale : un cran de Rage quand l'allié protégé subit des dommages de poussée, que le calcul ne joue pas."
     },
     "ouginak/proie": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "À trier."
+      "raison": "Remise à zéro à la mort de la cible, que la rotation suppose en vie."
     },
     "pandawa/main_de_pandawa": {
       "effets": [
@@ -508,40 +480,33 @@
       "donne": "Puissance retirée",
       "raison": "Il se lance à une cases au moins et ne touche que sa case : jamais le lanceur."
     },
-    "roublard/etoupille": {
-      "effets": [
-        120
-      ],
-      "donne": "PA rendus",
-      "raison": "À trier."
-    },
     "sacrieur/libation": {
       "effets": [
         1171
       ],
       "donne": "dommages finaux",
-      "raison": "À trier."
+      "raison": "La Souffrance, que le sort ne fait que remettre à jour : comptée par le réglage « Vie restante (%) »."
     },
     "sacrieur/mutilation": {
       "effets": [
         1171
       ],
       "donne": "dommages finaux",
-      "raison": "À trier."
+      "raison": "La Souffrance, que le sort ne fait que remettre à jour : comptée par le réglage « Vie restante (%) »."
     },
     "sacrieur/pacte_de_sang": {
       "effets": [
         1171
       ],
       "donne": "dommages finaux",
-      "raison": "À trier."
+      "raison": "La Souffrance, que le sort ne fait que remettre à jour : comptée par le réglage « Vie restante (%) »."
     },
     "sacrieur/transfusion": {
       "effets": [
         1171
       ],
       "donne": "dommages finaux",
-      "raison": "À trier."
+      "raison": "La Souffrance, que le sort ne fait que remettre à jour : comptée par le réglage « Vie restante (%) »."
     },
     "steamer/amarrage": {
       "effets": [
@@ -657,11 +622,10 @@
     },
     "xelor/fuite_du_temps": {
       "effets": [
-        111,
         1045
       ],
-      "donne": "PA, relance fixée",
-      "raison": "À trier."
+      "donne": "relance fixée",
+      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
     },
     "xelor/gelure": {
       "effets": [
@@ -767,54 +731,6 @@
       ],
       "donne": "relance fixée",
       "raison": "Fixée à la mort de l'invocation, que la rotation suppose en vie."
-    },
-    "zobal/masque_de_l_hysterique": {
-      "effets": [
-        1036,
-        1045
-      ],
-      "donne": "relance réduite, relance fixée",
-      "raison": "À trier."
-    },
-    "zobal/masque_de_l_infatigable": {
-      "effets": [
-        1036,
-        1045
-      ],
-      "donne": "relance réduite, relance fixée",
-      "raison": "À trier."
-    },
-    "zobal/masque_de_l_intrepide": {
-      "effets": [
-        1036,
-        1045
-      ],
-      "donne": "relance réduite, relance fixée",
-      "raison": "À trier."
-    },
-    "zobal/masque_du_couard": {
-      "effets": [
-        1036,
-        1045
-      ],
-      "donne": "relance réduite, relance fixée",
-      "raison": "À trier."
-    },
-    "zobal/masque_du_pleutre": {
-      "effets": [
-        1036,
-        1045
-      ],
-      "donne": "relance réduite, relance fixée",
-      "raison": "À trier."
-    },
-    "zobal/masque_du_psychopathe": {
-      "effets": [
-        1036,
-        1045
-      ],
-      "donne": "relance réduite, relance fixée",
-      "raison": "À trier."
     }
   },
   "bonus_ecrits": {

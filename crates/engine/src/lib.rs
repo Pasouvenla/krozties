@@ -22,7 +22,7 @@ mod table;
 mod un_tour;
 mod vagues;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -106,6 +106,8 @@ pub const MAX_SCHEDULES: usize = 4;
 pub const MAX_STATE_TRIGGERS: usize = 16;
 /// Les compteurs dont chaque cumul tient sa propre durée : un quartet chacun dans [`Frais`].
 pub const MAX_CUMULS: usize = 8;
+/// Les sorts dont un lancer change la relance : un quartet chacun dans [`Relances`].
+pub const MAX_RELANCES: usize = 16;
 
 /// Whether stealing AP from the target is assumed to work. It is not: a steal
 /// is opposed by the target's AP-removal resistance, and endgame monsters carry
@@ -846,14 +848,20 @@ enum Eff {
     ReprendLaTable {
         au_tour_suivant: bool,
     },
-    /// La relance de ces sorts retombe a zero. Le masque des sorts compiles se
-    /// resout une fois tout le deck compile : un sort peut en nommer un qui le
-    /// suit.
-    RemiseDesRelances {
-        sorts: Vec<String>,
-        masque: u32,
+    /// Change la relance de ces sorts. Leurs rangs dans `Node::relances` se résolvent une
+    /// fois tout le deck compilé : un sort peut en nommer un qui le suit.
+    Relances {
+        sorts: Vec<(String, Attente)>,
+        rangs: Vec<(usize, Attente)>,
         requires: Option<Exigence>,
     },
+}
+
+/// Ce que devient l'attente d'un sort en relance.
+#[derive(Clone, Copy, Debug)]
+enum Attente {
+    Fixee(u8),
+    Avancee(u8),
 }
 
 /// Damage that lands later, on a countdown other events can shorten, as
@@ -1006,6 +1014,8 @@ struct Spell {
     /// quand la cible porte un Téléfrag.
     extra_casts: Option<(usize, u8, u8)>,
     cooldown: u8,
+    /// Son rang dans `Node::relances`, si un lancer du deck change sa relance.
+    suivi: Option<usize>,
     /// Tours à attendre au début du combat avant le premier lancer
     /// (`initialCooldown`), autre chose que `cooldown`, l'intervalle entre deux
     /// lancers. Dix-neuf sorts du parc en portent un, tous à 1, dont le Pacte
@@ -1111,6 +1121,22 @@ impl Frais {
     }
 }
 
+/// Les tours que les sorts dont un lancer change la relance attendent encore, celui-ci
+/// compris, un quartet chacun.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+struct Relances(u64);
+const _: () = assert!(dofus_ruleset::RELANCE_MAX < 16);
+
+impl Relances {
+    fn de(self, rang: usize) -> u8 {
+        (self.0 >> (4 * rang)) as u8 & 15
+    }
+
+    fn poser(&mut self, rang: usize, tours: u8) {
+        self.0 = self.0 & !(15 << (4 * rang)) | u64::from(tours) << (4 * rang);
+    }
+}
+
 /// Les cumuls d'un compteur par tours qui leur restent, celui qui s'ouvre compris ; en
 /// tête, ceux qui n'attendent que leur dernier tic.
 type Ages = [u8; AGES];
@@ -1179,10 +1205,7 @@ struct Node {
     /// l'Eniripsa monte sur QUATRE sorts differents qui se partagent la meme
     /// permission. Turn-local comme `state_proc`.
     gain_proc: Masque,
-    /// Les sorts dont un lancer de ce tour a remis la relance a zero : ils
-    /// repartent dans le tour meme, et `fired` ne garde que les lancers qui
-    /// ont suivi la remise.
-    remises: u32,
+    relances: Relances,
     main: DuTour,
 }
 
@@ -1193,6 +1216,7 @@ impl std::hash::Hash for Node {
         let [r0, r1, r2, r3, r4] = mots(&self.res);
         let [u0, u1, u2, u3] = mots(&self.used);
         let paire = |bas: u32, haut: u32| u64::from(bas) | u64::from(haut) << 32;
+        const { assert!(MAX_STATE_TRIGGERS + MAX_SCHEDULES <= 32) };
         etat.write_u64(brasser([
             [r0, r1],
             [r2, r3],
@@ -1203,8 +1227,11 @@ impl std::hash::Hash for Node {
                 paire(u32::from(self.ap as u16) | u32::from(self.carry) << 16, u32::from_le_bytes(self.budget_used)),
                 paire(u32::from_le_bytes(self.pending), self.ap_bonus_claimed),
             ],
-            [self.gain_proc, paire(self.arming, self.state_proc)],
-            [paire(self.fired, self.remises), paire(self.frais.0, self.main.empreinte())],
+            [self.gain_proc, self.relances.0],
+            [
+                paire(self.fired, self.arming << MAX_STATE_TRIGGERS | self.state_proc),
+                paire(self.frais.0, self.main.empreinte()),
+            ],
         ]));
     }
 }
@@ -1240,8 +1267,7 @@ struct Outcome {
     fired: u32,
     pending: [u8; MAX_SCHEDULES],
     arming: u32,
-    /// Voir `Node::remises`.
-    remises: u32,
+    relances: Relances,
     main: DuTour,
 }
 
@@ -1255,7 +1281,7 @@ impl Default for Outcome {
             fired: 0,
             pending: [0; MAX_SCHEDULES],
             arming: 0,
-            remises: 0,
+            relances: Relances::default(),
             main: DuTour::default(),
         }
     }
@@ -1514,6 +1540,9 @@ pub struct Engine {
     /// Les ressources qui portent un tick de debut de tour.
     ticking: Masque,
     cooldown_mask: u32,
+    /// Les relances qu'un piège avance, et d'autant de tours : leur rang dans
+    /// `Node::relances`.
+    avances_par_piege: Vec<(usize, u8)>,
     /// Les sorts que la recherche essaie.
     cherches: Vec<usize>,
     /// Voir [`sorts_fermes`].
@@ -1853,9 +1882,8 @@ impl Engine {
                 s.groupe = groupe;
             }
         }
-        // Les relances que remettent un lancer ou la fin d'un état, en masque
-        // des sorts compilés : tous les modes d'un sort nommé. Un sort nommé
-        // hors du deck ne remet rien.
+        // Les relances que remet la fin d'un état, en masque des sorts compilés :
+        // tous les modes d'un sort nommé. Un sort nommé hors du deck ne remet rien.
         let masque_de = |ids: &[String]| {
             spells
                 .iter()
@@ -1863,27 +1891,36 @@ impl Engine {
                 .filter(|(_, s)| ids.contains(&s.id))
                 .fold(0u32, |m, (i, _)| m | (1 << i))
         };
-        let remises: Vec<Vec<u32>> = spells
-            .iter()
-            .map(|s| {
-                s.effects
-                    .iter()
-                    .map(|e| match e {
-                        Eff::RemiseDesRelances { sorts, .. } => masque_de(sorts),
-                        _ => 0,
-                    })
-                    .collect()
-            })
-            .collect();
         for (i, r) in ruleset.resources.iter().enumerate() {
             if let Some(d) = &r.duration {
                 resources[i].relances_a_l_expiration = masque_de(&d.then_reset_cooldowns);
             }
         }
-        for (s, masques) in spells.iter_mut().zip(remises) {
-            for (e, m) in s.effects.iter_mut().zip(masques) {
-                if let Eff::RemiseDesRelances { masque, .. } = e {
-                    *masque = m;
+        // Celles que change un lancer ou un piège se suivent dans le tour, un rang par sort
+        // du jeu.
+        let par_piege = || ruleset.spells.iter().filter(|d| d.cooldown_per_trap > 0);
+        let nommes: BTreeSet<String> = spells
+            .iter()
+            .flat_map(|s| &s.effects)
+            .filter_map(|e| if let Eff::Relances { sorts, .. } = e { Some(sorts) } else { None })
+            .flatten()
+            .map(|(id, _)| id)
+            .chain(par_piege().map(|d| &d.id))
+            .filter(|id| spells.iter().any(|s| &s.id == *id))
+            .cloned()
+            .collect();
+        if nommes.len() > MAX_RELANCES {
+            return Err(EngineError::TooMany(format!(
+                "ruleset changes the cooldown of more than {MAX_RELANCES} spells"
+            )));
+        }
+        let rang = |id: &String| nommes.iter().position(|n| n == id);
+        let avances_par_piege = par_piege().filter_map(|d| Some((rang(&d.id)?, d.cooldown_per_trap))).collect();
+        for s in &mut spells {
+            s.suivi = rang(&s.id);
+            for e in &mut s.effects {
+                if let Eff::Relances { sorts, rangs, .. } = e {
+                    *rangs = sorts.iter().filter_map(|(id, attente)| Some((rang(id)?, *attente))).collect();
                 }
             }
         }
@@ -1914,17 +1951,24 @@ impl Engine {
             })
             .collect();
 
+        // Ce que les réglages du joueur donnent tout le combat.
+        let des_reglages = ruleset.resources.iter().enumerate().map(|(i, r)| {
+            let valeur = declares.iter().find(|(d, _)| *d == i).map_or(r.default, |(_, v)| *v);
+            100 + r.finaux(valeur)
+        });
         let odd: Vec<u32> = build
             .modifiers
             .iter()
             .filter(|m| m.when != When::EvenTurns)
             .map(|m| m.percent)
+            .chain(des_reglages.clone())
             .collect();
         let even: Vec<u32> = build
             .modifiers
             .iter()
             .filter(|m| m.when != When::OddTurns)
             .map(|m| m.percent)
+            .chain(des_reglages)
             .collect();
 
         let duration_mask = resources
@@ -1935,7 +1979,7 @@ impl Engine {
         let cooldown_mask = spells
             .iter()
             .enumerate()
-            .filter(|(_, s)| s.cooldown > 0)
+            .filter(|(_, s)| s.cooldown > 0 && s.suivi.is_none())
             .fold(0u32, |m, (i, _)| m | (1 << i));
         // Un etat compte comme commandant un lancer des qu'UN sort du deck en
         // fait sa condition. C'est le deck qui decide, pas le fichier : la
@@ -2076,6 +2120,7 @@ impl Engine {
                             scenario.pm_depenses,
                             build.base_mp,
                             &vie,
+                            scenario.reach,
                         );
                         if let Some((autour, area)) = l.autour.zip(l.area.as_ref()) {
                             ligne.par_cible = taux_des_autres(autour, area, &[], cibles);
@@ -2321,6 +2366,7 @@ impl Engine {
                     | Eff::Reset { resource, .. }
                     | Eff::Toggle { resource } => lus[*resource],
                     Eff::ConsumeAcross { resources, .. } => resources.iter().any(|r| lus[*r]),
+                    Eff::Relances { rangs, .. } => !rangs.is_empty(),
                     Eff::Defausse | Eff::ReprendLaTable { .. } => une_carte,
                     _ => true,
                 });
@@ -2438,6 +2484,7 @@ impl Engine {
             duration_mask,
             ticking,
             cooldown_mask,
+            avances_par_piege,
             gating_mask,
             glissement_cibles,
             poker,
@@ -2699,9 +2746,11 @@ impl Engine {
     fn turn_start_notes(&self, state: &State, odd: bool) -> Vec<String> {
         let _ = odd;
         let mut notes = Vec::new();
+        // Deux charges d'un même sort ne s'annoncent qu'une fois.
         for (i, schedule) in self.schedules.iter().enumerate() {
-            if state.pending[i] == 1 {
-                notes.push(format!("{} arrive à échéance", schedule.label));
+            let note = format!("{} arrive à échéance", schedule.label);
+            if state.pending[i] == 1 && !notes.contains(&note) {
+                notes.push(note);
             }
         }
         for trigger in &self.state_triggers {
@@ -2807,8 +2856,29 @@ impl Engine {
             arming: 0,
             state_proc: 0,
             gain_proc: 0,
-            remises: 0,
+            relances: self.relances(state),
             main: DuTour::depuis(&state.jouees),
+        }
+    }
+
+    fn relances(&self, etat: &State) -> Relances {
+        let mut relances = Relances::default();
+        for (spell, tours) in self.spells.iter().zip(etat.cooldown) {
+            if let Some(rang) = spell.suivi {
+                relances.poser(rang, tours);
+            }
+        }
+        relances
+    }
+
+    /// Les tours que ce sort attend encore, celui-ci compris : zéro, il peut partir.
+    #[inline(always)]
+    fn relance(&self, i: usize, arrivee: &State, node: &Node) -> u8 {
+        let spell = &self.spells[i];
+        match spell.suivi {
+            Some(rang) => node.relances.de(rang),
+            None if node.fired & spell.groupe != 0 => spell.cooldown,
+            None => arrivee.cooldown[i],
         }
     }
 
@@ -2817,9 +2887,9 @@ impl Engine {
     ///
     /// La clé oublie les minuteurs : le tour ne les lit jamais (seuls `turn_start`
     /// et `advance` s'en servent), donc deux états qui ne diffèrent que par eux ont
-    /// les mêmes fins de tour. D'une relance, il lit seulement si elle court. Les fins
-    /// dominées sont écartées : triées par dégâts d'abord, une fin ne peut être dominée
-    /// que par une fin déjà gardée.
+    /// les mêmes fins de tour. D'une relance qu'aucun lancer ne change, il lit seulement
+    /// si elle court. Les fins dominées sont écartées : triées par dégâts d'abord, une fin
+    /// ne peut être dominée que par une fin déjà gardée.
     fn turn_outcomes(&self, state: &State, odd: bool) -> Fins {
         self.fins_du_tour(state, odd, false, TOUS)
     }
@@ -2844,7 +2914,10 @@ impl Engine {
         let cle = (
             State {
                 timer: [0; MAX_RESOURCES],
-                cooldown: state.cooldown.map(|c| c.min(1)),
+                cooldown: std::array::from_fn(|i| {
+                    let suivie = self.spells.get(i).is_some_and(|s| s.suivi.is_some());
+                    if suivie { state.cooldown[i] } else { state.cooldown[i].min(1) }
+                }),
                 jouees: state.jouees.pour_ce_tour(),
                 ..*state
             },
@@ -3045,15 +3118,7 @@ impl Engine {
                 return None;
             }
         }
-        // Deux blocages distincts sur le même compteur : le délai initial
-        // interdit le sort tant qu'il court, l'intervalle interdit en plus
-        // de le relancer dans le tour où il vient de partir. L'un comme
-        // l'autre valent pour tous les modes du sort.
-        // Une relance remise à zéro dans le tour ne bloque plus.
-        if incoming.cooldown[i] > 0 && node.remises & (1 << i) == 0 {
-            return None;
-        }
-        if spell.cooldown > 0 && node.fired & spell.groupe != 0 {
+        if self.relance(i, incoming, node) > 0 {
             return None;
         }
         // One pending payload at a time: recasting while one is in flight
@@ -3192,7 +3257,7 @@ impl Engine {
             fired: node.fired & self.cooldown_mask,
             pending: node.pending,
             arming: node.arming,
-            remises: node.remises & self.cooldown_mask,
+            relances: node.relances,
             main: node.main.issue(),
         }
     }
@@ -3214,6 +3279,9 @@ impl Engine {
         next.ap -= i16::from(cost);
         next.used[i] += 1;
         next.fired |= 1 << i;
+        if let Some(rang) = spell.suivi {
+            next.relances.poser(rang, spell.cooldown);
+        }
         let mut cast_damage = Damage::ZERO;
         // Les dommages de poussée, quand le joueur déclare que ses poussées
         // butent : lus sur l'état d'AVANT le lancer, comme le masque du jeu.
@@ -3478,16 +3546,19 @@ impl Engine {
                         p.reprendre(&mut next.res, &mut next.main);
                     }
                 }
-                // Les sorts remis repartent dans le tour ; leurs lancers
-                // d'avant la remise ne comptent plus pour la relance, ceux
-                // d'après la reposent. Les lancers par tour, eux, restent
-                // comptés.
-                Eff::RemiseDesRelances { masque, requires, .. } => {
-                    if condition_met(requires, &next.res) && *masque != 0 {
-                        next.remises |= masque;
-                        next.fired &= !masque;
-                        if recording {
-                            notes.push("relances remises".to_string());
+                // Les lancers par tour, eux, restent comptés.
+                Eff::Relances { rangs, requires, .. } => {
+                    if condition_met(requires, &next.res) {
+                        let avant = next.relances;
+                        for &(rang, attente) in rangs {
+                            let reste = match attente {
+                                Attente::Fixee(tours) => tours,
+                                Attente::Avancee(tours) => avant.de(rang).saturating_sub(tours),
+                            };
+                            next.relances.poser(rang, reste);
+                        }
+                        if recording && next.relances != avant {
+                            notes.push("change des relances".to_string());
                         }
                     }
                 }
@@ -3525,18 +3596,19 @@ impl Engine {
                     if armable && !montants.arme(self, *index) {
                         continue;
                     }
+                    let delay = self.schedules[*index].delay;
                     if armable {
-                        next.pending[*index] = self.schedules[*index].delay + 1;
-                        if recording {
-                            let d = self.schedules[*index].delay;
-                            notes.push(if d == 1 {
-                                "retardé d'un tour".to_string()
-                            } else {
-                                format!("retardé de {d} tours")
-                            });
+                        next.pending[*index] = delay + 1;
+                    }
+                    if recording {
+                        let note = match delay {
+                            _ if !armable => "sans effet différé".to_string(),
+                            1 => "retardé d'un tour".to_string(),
+                            d => format!("retardé de {d} tours"),
+                        };
+                        if !notes.contains(&note) {
+                            notes.push(note);
                         }
-                    } else if recording {
-                        notes.push("sans effet différé".to_string());
                     }
                 }
             }
@@ -3746,21 +3818,15 @@ impl Engine {
             }
         }
         for (i, spell) in self.spells.iter().enumerate() {
-            if spell.cooldown > 0 || spell.initial_cooldown > 0 {
-                // Un mode lancé met en relance tous les modes du sort.
-                s.cooldown[i] = if outcome.fired & spell.groupe != 0 {
-                    // `cooldown` est l'intervalle entre deux lancers
-                    // (`minCastInterval`) : lancé au tour 3 avec un intervalle de
-                    // 3, le sort revient au tour 6. Ce compteur est déjà
-                    // décrémenté à la fin de chaque tour suivant, d'où le `- 1`.
-                    spell.cooldown.saturating_sub(1)
-                } else if outcome.remises & (1 << i) != 0 {
-                    // Remise dans le tour, et pas relancé depuis.
-                    0
-                } else {
-                    s.cooldown[i].saturating_sub(1)
-                };
-            }
+            // `cooldown` est l'intervalle entre deux lancers (`minCastInterval`) :
+            // lancé au tour 3 avec un intervalle de 3, le sort revient au tour 6. Un
+            // mode lancé met en relance tous les modes du sort.
+            let attente = match spell.suivi {
+                Some(rang) => outcome.relances.de(rang),
+                None if outcome.fired & spell.groupe != 0 => spell.cooldown,
+                None => previous.cooldown[i],
+            };
+            s.cooldown[i] = attente.saturating_sub(1);
             // La fin d'un état remet la relance au tour qui s'ouvre, même
             // d'un sort lancé dans ce tour-ci.
             if relances_remises & (1 << i) != 0 {
@@ -3817,8 +3883,9 @@ impl Engine {
         if a.fired & !b.fired != 0 {
             return false;
         }
-        // Remettre une relance n'est jamais pire : `a` en remet au moins autant.
-        if b.remises & !a.remises != 0 {
+        // Attendre moins un sort n'est jamais pire.
+        let plus_tot = |rang| a.relances.de(rang) <= b.relances.de(rang);
+        if a.relances != b.relances && !(0..MAX_RELANCES).all(plus_tot) {
             return false;
         }
         // A payload due at the next turn beats having none. Any other one keeps its
@@ -4474,6 +4541,7 @@ fn compile_spell(
 
     let mut lines = Vec::new();
     let tirages_du_sort = tirages(&def.lines);
+    let au_contact = reach_for(def.range, reach);
     for (i, line) in def.lines.iter().enumerate() {
         let critical = line.critical.known().copied();
         let normal = line.normal.known().copied();
@@ -4500,6 +4568,7 @@ fn compile_spell(
             pm_depenses,
             build.base_mp,
             vie,
+            au_contact,
         ));
         if let Some(l) = lines.last_mut() {
             l.tirage = tirages_du_sort[i];
@@ -4623,6 +4692,7 @@ fn compile_spell(
                                 pm_depenses,
                                 build.base_mp,
                                 vie,
+                                au_contact,
                             )
                         })
                         .zip(tirages(payload))
@@ -4770,6 +4840,7 @@ fn compile_spell(
         quota: def.casts_per_turn,
         extra_casts,
         cooldown: def.cooldown_turns,
+        suivi: None,
         initial_cooldown: def.initial_cooldown,
         schedule,
         crit_rate,
@@ -5793,7 +5864,7 @@ fn compteurs_lus<'a>(
                 | Eff::Reset { requires, .. }
                 | Eff::Consume { requires, .. }
                 | Eff::Schedule { requires, .. }
-                | Eff::RemiseDesRelances { requires, .. } => *requires,
+                | Eff::Relances { requires, .. } => *requires,
                 _ => None,
             }).flat_map(Exigence::compteurs));
         for r in lecteurs {
@@ -5979,6 +6050,7 @@ fn compile_line(
     pm_depenses: u8,
     base_mp: u8,
     vie: &Vie,
+    reach: Reach,
 ) -> Line {
     let mut per_resource = Vec::new();
     let mut per_resource_gated = Vec::new();
@@ -6050,10 +6122,12 @@ fn compile_line(
                 res_index[resource],
                 magnitude(*amount, *critical_amount, crit_rate) * en_plus(*cap),
             )),
+            BaseBonus::WhileResource { melee: true, .. } if reach != Reach::Melee => {}
             BaseBonus::WhileResource {
                 resource,
                 amount,
                 critical_amount,
+                ..
             } => while_resource.push((
                 res_index[resource],
                 magnitude(*amount, *critical_amount, crit_rate),
@@ -6267,9 +6341,13 @@ fn compile_effect(
         },
         Effect::DiscardHand => Eff::Defausse,
         Effect::TakeBackTable { next_turn } => Eff::ReprendLaTable { au_tour_suivant: *next_turn },
-        Effect::ResetCooldowns { spells, requires } => Eff::RemiseDesRelances {
-            sorts: spells.clone(),
-            masque: 0,
+        Effect::Cooldowns { set, shorten, requires } => Eff::Relances {
+            sorts: set
+                .iter()
+                .map(|(id, tours)| (id.clone(), Attente::Fixee(*tours)))
+                .chain(shorten.iter().map(|(id, tours)| (id.clone(), Attente::Avancee(*tours))))
+                .collect(),
+            rangs: Vec::new(),
             requires: requires.as_ref().map(|c| compile_condition(c, res_index)),
         },
     }
@@ -6352,6 +6430,7 @@ impl Spell {
             && self.poussees.is_empty()
             && self.schedule.is_none()
             && self.cooldown == 0
+            && self.suivi.is_none()
             && self.groupe.count_ones() == 1
             && !triggers.iter().any(declenche);
         let rend_tout = *pa >= self.ap_base && self.cost_increase.is_none();
@@ -6481,7 +6560,7 @@ fn prune_dominated(
     let plain: Vec<usize> = (0..spells.len())
         .filter(|&i| {
             let s = &spells[i];
-            s.inert && s.cooldown == 0 && s.cast_cap > 0 && s.ap_base > 0
+            s.inert && s.cooldown == 0 && s.suivi.is_none() && s.cast_cap > 0 && s.ap_base > 0
         })
         .collect();
 

@@ -166,6 +166,46 @@ resources:
       premier vaut bien plus.
 
 
+  - id: transfigure
+    # Sur l'ennemi visé (4465), aussi longtemps que son pendant sur le lanceur (4464).
+    game_states: [4465]
+    scope: target
+    max: 1
+    default: 0
+    monotone: none
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Tant qu'il dure, un changement de masque remplace l'effet de Transfiguration et le
+      fait repartir pour deux tours (sous-sort 26244, un seul cumul entre ses rangs).
+
+  - id: transfigure_melee
+    name: { fr: "Transfiguration", en: "Transfiguration" }
+    scope: target
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - kind: domain_percent
+        reach: melee
+        percent: 10
+    note: |
+      Effet 2802 : -10 % de résistance en mêlée, sous le Psychopathe.
+
+  - id: transfigure_distance
+    name: { fr: "Transfiguration", en: "Transfiguration" }
+    scope: target
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - kind: domain_percent
+        reach: ranged
+        percent: 10
+    note: |
+      Effet 2806 : -10 % de résistance à distance, sous le Pleutre.
+
   - id: vie_restante
     scope: caster
     max: 100
@@ -221,11 +261,26 @@ spells:
       • Attire les entités vers le centre en zone.
     assumptions:
       - "Effet 111, +1 PA au lanceur tant que le masque est porté (voir la ressource `masque_intrepide`). Les PA donnés aux alliés ne sont pas comptés, ce calculateur résolvant un personnage seul."
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque de l'Intrépide », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », qui change des relances, et « Masque de l'Intrépide », sans aucune ligne de degats, etat, deplacement ou pose au sol."
     lines: []
-    open_questions:
-      - "Effets 950/951 : ce sort applique « Intrépide » (98), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
     effects:
+      # « Gestion des masques » (18634), selon l'état quitté : ses deux masques reviennent
+      # au tour suivant, Carnavalo et Transfiguration un tour plus tôt.
+      - &quitte_l_intrepide
+        effect: cooldowns
+        set: { masque_de_l_intrepide: 1, masque_de_l_infatigable: 1 }
+        shorten: { carnavalo: 1, transfiguration: 1 }
+        requires: { kind: caster_has, resource: masque_intrepide }
+      - &quitte_le_psychopathe
+        effect: cooldowns
+        set: { masque_du_psychopathe: 1, masque_de_l_hysterique: 1 }
+        shorten: { carnavalo: 1, transfiguration: 1 }
+        requires: { kind: caster_has, resource: psychopathe }
+      - &quitte_le_pleutre
+        effect: cooldowns
+        set: { masque_du_pleutre: 1, masque_du_couard: 1 }
+        shorten: { carnavalo: 1, transfiguration: 1 }
+        requires: { kind: caster_has, resource: masque_pleutre }
       # « Gestion des masques » (18634) retire les trois etats, puis le
       # masque pose le sien.
       # « Gestion des masques » (18636) retire aussi les effets du masque
@@ -243,6 +298,13 @@ spells:
         resource: masque_intrepide
         ap_bonus: { amount: 1 }
         at_cap: skip
+      # Sous Transfiguration, l'effet du masque remplace celui du précédent.
+      - effect: reset
+        resource: transfigure_melee
+        requires: { kind: target_has, resource: transfigure }
+      - effect: reset
+        resource: transfigure_distance
+        requires: { kind: target_has, resource: transfigure }
 
   - id: masque_du_pleutre
     dofusdb_id: 13387
@@ -260,12 +322,15 @@ spells:
       • Applique l'état Pleutre sur le lanceur.
       • Augmente les PM et la Fuite du lanceur et de ses alliés (hors Zobals) en zone.
     assumptions:
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Pleutre », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », qui change des relances, et « Masque du Pleutre », sans aucune ligne de degats, etat, deplacement ou pose au sol."
     lines: []
     open_questions:
-      - "Effets 950/951 : ce sort applique « Pleutre » (100), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
       - "Effet 752 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects:
+      # « Gestion des masques » (18634), voir le Masque de l'Intrépide.
+      - *quitte_l_intrepide
+      - *quitte_le_psychopathe
+      - *quitte_le_pleutre
       # « Gestion des masques » (18634) retire les trois etats, puis le
       # masque pose le sien.
       # « Gestion des masques » (18636) retire aussi les effets du masque
@@ -280,6 +345,13 @@ spells:
         resource: psychopathe
       - effect: gain
         resource: masque_pleutre
+      # Sous Transfiguration, l'effet du masque remplace celui du précédent.
+      - effect: reset
+        resource: transfigure_melee
+        requires: { kind: target_has, resource: transfigure }
+      - effect: gain
+        resource: transfigure_distance
+        requires: { kind: target_has, resource: transfigure }
 
   - id: masque_du_psychopathe
     dofusdb_id: 13388
@@ -298,12 +370,15 @@ spells:
       • Augmente les dommages en mêlée et le Tacle du lanceur et de ses alliés (hors Zobals) en zone.
     assumptions:
       - "Effet 2800 : +10 % de dommages en mêlée au lanceur, sans durée, comptés tant que le masque est porté ; un autre masque les retire, « Gestion des masques » retirant les effets du masque quitté. Ils s'ajoutent aux % mêlée de l'équipement en facteur à part : 10 % sur 10 % font 1,21 ici et 1,20 en jeu."
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Psychopathe », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », qui change des relances, et « Masque du Psychopathe », sans aucune ligne de degats, etat, deplacement ou pose au sol."
     lines: []
     open_questions:
-      - "Effets 950/951 : ce sort applique « Psychopathe » (99), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
       - "Effet 753 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects:
+      # « Gestion des masques » (18634), voir le Masque de l'Intrépide.
+      - *quitte_l_intrepide
+      - *quitte_le_psychopathe
+      - *quitte_le_pleutre
       # « Gestion des masques » (18634) retire les trois etats, puis le
       # masque pose le sien.
       # « Gestion des masques » (18636) retire aussi les effets du masque
@@ -320,6 +395,13 @@ spells:
         resource: psychopathe
       - effect: gain
         resource: psychopathe_melee
+      # Sous Transfiguration, l'effet du masque remplace celui du précédent.
+      - effect: reset
+        resource: transfigure_distance
+        requires: { kind: target_has, resource: transfigure }
+      - effect: gain
+        resource: transfigure_melee
+        requires: { kind: target_has, resource: transfigure }
 
   - id: martelo
     dofusdb_id: 13389
@@ -626,11 +708,13 @@ spells:
       • Augmente les dommages à distance et la Portée du lanceur et de ses alliés (hors Zobals) en zone.
     assumptions:
       - "Effet 2804 : +10 % de dommages à distance au lanceur, sans durée, comptés tant que le masque est porté ; un autre masque les retire, « Gestion des masques » retirant les effets du masque quitté. Ils s'ajoutent aux % distance de l'équipement en facteur à part : 10 % sur 10 % font 1,21 ici et 1,20 en jeu."
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Pleutre », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », qui change des relances, et « Masque du Pleutre », sans aucune ligne de degats, etat, deplacement ou pose au sol."
     lines: []
-    open_questions:
-      - "Effets 950/951 : ce sort applique « Pleutre » (100), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
     effects:
+      # « Gestion des masques » (18634), voir le Masque de l'Intrépide.
+      - *quitte_l_intrepide
+      - *quitte_le_psychopathe
+      - *quitte_le_pleutre
       # « Gestion des masques » (18634) retire les trois etats, puis le
       # masque pose le sien.
       # « Gestion des masques » (18636) retire aussi les effets du masque
@@ -647,6 +731,13 @@ spells:
         resource: masque_pleutre
       - effect: gain
         resource: couard_distance
+      # Sous Transfiguration, l'effet du masque remplace celui du précédent.
+      - effect: reset
+        resource: transfigure_melee
+        requires: { kind: target_has, resource: transfigure }
+      - effect: gain
+        resource: transfigure_distance
+        requires: { kind: target_has, resource: transfigure }
 
   - id: agular
     dofusdb_id: 13407
@@ -693,11 +784,13 @@ spells:
       • Augmente les PA du lanceur et de ses alliés (hors Zobals) en zone.
     assumptions:
       - "Effet 111, +1 PA au lanceur tant que le masque est porté (voir la ressource `masque_intrepide`). Les PA donnés aux alliés ne sont pas comptés, ce calculateur résolvant un personnage seul."
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque de l'Intrépide », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », qui change des relances, et « Masque de l'Intrépide », sans aucune ligne de degats, etat, deplacement ou pose au sol."
     lines: []
-    open_questions:
-      - "Effets 950/951 : ce sort applique « Intrépide » (98), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
     effects:
+      # « Gestion des masques » (18634), voir le Masque de l'Intrépide.
+      - *quitte_l_intrepide
+      - *quitte_le_psychopathe
+      - *quitte_le_pleutre
       # « Gestion des masques » (18634) retire les trois etats, puis le
       # masque pose le sien.
       # « Gestion des masques » (18636) retire aussi les effets du masque
@@ -715,6 +808,13 @@ spells:
         resource: masque_intrepide
         ap_bonus: { amount: 1 }
         at_cap: skip
+      # Sous Transfiguration, l'effet du masque remplace celui du précédent.
+      - effect: reset
+        resource: transfigure_melee
+        requires: { kind: target_has, resource: transfigure }
+      - effect: reset
+        resource: transfigure_distance
+        requires: { kind: target_has, resource: transfigure }
 
   - id: pivot
     dofusdb_id: 13410
@@ -772,11 +872,13 @@ spells:
       • Augmente les Dommages Poussée du lanceur et de ses alliés (hors Zobals) en zone.
       • Repousse les cibles en zone.
     assumptions:
-      - "Effets 792/2794 : lance aussi « Gestion des masques », « Masque du Psychopathe », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 792/2794 : lance aussi « Gestion des masques », qui change des relances, et « Masque du Psychopathe », sans aucune ligne de degats, etat, deplacement ou pose au sol."
     lines: []
-    open_questions:
-      - "Effets 950/951 : ce sort applique « Psychopathe » (99), lu par Carnavalo, Transfiguration. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
     effects:
+      # « Gestion des masques » (18634), voir le Masque de l'Intrépide.
+      - *quitte_l_intrepide
+      - *quitte_le_psychopathe
+      - *quitte_le_pleutre
       # « Gestion des masques » (18634) retire les trois etats, puis le
       # masque pose le sien.
       # « Gestion des masques » (18636) retire aussi les effets du masque
@@ -793,6 +895,13 @@ spells:
         resource: psychopathe
       - effect: gain
         resource: hysterique_poussee
+      # Sous Transfiguration, l'effet du masque remplace celui du précédent.
+      - effect: reset
+        resource: transfigure_distance
+        requires: { kind: target_has, resource: transfigure }
+      - effect: gain
+        resource: transfigure_melee
+        requires: { kind: target_has, resource: transfigure }
 
   - id: cavalcade
     dofusdb_id: 13415
@@ -1043,14 +1152,31 @@ spells:
       
       Chaque changement de masque réduit le temps de relance du sort d'un tour et réapplique les effets du sort si le lanceur est dans l'état Transfiguration.
     assumptions:
-      - "Effets 950/951 : ce sort applique « Transfiguration » (4464). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Transfiguration », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effets 2802 et 2806 : -10 % de résistance en mêlée ou à distance de l'ennemi visé, deux tours, par le sous-sort 26244 selon le masque porté (`transfigure_melee`, `transfigure_distance`). Un changement de masque dans les deux tours remplace l'effet et le fait repartir."
+      - "Effet 1172, sous l'Intrépide : -20 % de dommages finaux infligés par l'ennemi. Il ne change aucun dégât du lanceur, mais prend la place des deux autres."
     lines: []
-    open_questions:
-      - "Effet 1172 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 2802 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 2806 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-    effects: []
+    effects:
+      - effect: gain
+        resource: transfigure
+      # L'effet du masque porté remplace le précédent ; sans masque, aucun.
+      - effect: reset
+        resource: transfigure_melee
+        requires: { kind: caster_has, resource: masque_intrepide }
+      - effect: reset
+        resource: transfigure_melee
+        requires: { kind: caster_has, resource: masque_pleutre }
+      - effect: reset
+        resource: transfigure_distance
+        requires: { kind: caster_has, resource: masque_intrepide }
+      - effect: reset
+        resource: transfigure_distance
+        requires: { kind: caster_has, resource: psychopathe }
+      - effect: gain
+        resource: transfigure_melee
+        requires: { kind: caster_has, resource: psychopathe }
+      - effect: gain
+        resource: transfigure_distance
+        requires: { kind: caster_has, resource: masque_pleutre }
 
   - id: carnavalo
     dofusdb_id: 18651
@@ -1070,6 +1196,7 @@ spells:
     assumptions:
       - "Sort « dans le meilleur élément du lanceur » : la ligne frappe dans l'élément où le build a le plus de caractéristique, la même fourchette valant pour les cinq éléments."
       - "Le palier Psychopathe est ecrit en bonus de degats de base, +15 normal et +16 critique. La donnee du jeu porte en realite DEUX effets 2822 distincts, 24-28 sans l'etat et 39-43 avec : les deux ecritures donnent le meme nombre, le bonus de base entrant dans le jet avant l'arrondi caracteristique."
+      - "Relancer le masque porté compte aussi comme un changement : le jeu retire l'état du lanceur avant de le reposer."
     lines:
       - best_element: true
         critical: [29, 34]

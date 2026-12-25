@@ -173,9 +173,7 @@ resources:
           tombe au début de chacun de nos trois tours suivants.
     note: |
       Un seul poison : le cumul de 2 de la donnée (`maxStack`) porte sur le temps
-      de relance, pas sur le poison. La relance vaut 5 de base et descend à 3 au
-      mieux, un cran par cible qui prend des dégâts de piège ; cette relance
-      raccourcie n'est pas comptée.
+      de relance, pas sur le poison.
 
   - id: toxines
     scope: target
@@ -904,13 +902,14 @@ spells:
     ap_cost: { base: 5 }
     casts_per_turn: 1
     cooldown_turns: 5
+    cooldown_per_trap: 1
     crit: { base_rate: unknown }
     note: |
       Retire des PM et applique un poison Air de début de tour sur la cible.
       Le temps de relance du sort est réduit pour chaque piège déclenché du lanceur.
     lines: []
     assumptions:
-      - "Effet 1036, « -N tours de relance » : « le temps de relance du sort est réduit pour chaque piège déclenché du lanceur ». Les pièges ne sont pas modélisés, leur déclenchement dépendant de l'endroit où l'adversaire marche, donc la réduction ne joue jamais et le sort est compté à son temps de relance plein. C'est le sens prudent."
+      - "Effet 1036 : un tour de relance de moins par piège du lanceur qui part (sous-sort 12974). Dans la Rotation, par piège posé que la cible déclenche."
       - "Effet 3793 : c'est le poison, écrit en état posé sur la cible qui frappe au début de chacun de nos trois tours suivants. Ses bornes, 28-32 et 34-38 en critique, sont les seules que portent les deux sources."
       - "Le sort ne frappe pas au lancer : son poison tombe trois fois."
       - "Le retrait de PM n'est pas modélisé : il ne change rien à un calcul de dégâts."

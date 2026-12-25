@@ -278,7 +278,7 @@ impl<'r> Partie<'r> {
                 Eclat::Bute(butee) => fait.coups.extend(self.percuter(&sort.id, &blesses(&butee).collect::<Vec<_>>())?),
             }
         }
-        self.combat.compter_les_pieges(partis);
+        self.combat.compter_les_pieges(partis)?;
         self.suivre_la_scene();
         Ok(())
     }

@@ -225,6 +225,19 @@ resources:
       du Cri de l'Ours a magnitude comparable.
 
 
+  - id: crocs_du_mulou
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 31113
+    modifies_damage:
+      # Effet 2800, duree 2, cible « g,C ».
+      - kind: domain_percent
+        reach: melee
+        percent: 5
+
 states_outside_model:
   # Etats que lisent des conditions de lancement et qu'aucun compteur ne
   # represente : le moteur les tient pour ABSENTS.
@@ -314,13 +327,15 @@ spells:
     note: |
       Occasionne des dommages Terre aux ennemis et augmente les dommages en mêlée du lanceur et des alliés en zone.
     assumptions:
-      - "⚠️ Les 5 % de dommages en mêlée donnés au lanceur pendant deux tours ne sont PAS comptés : les quatre pourcentages de contexte sont fixés à l'import et ne varient pas en combat. Le total est un plancher."
+      - "Effet 2800 : +5 % de dommages en mêlée au lanceur, ce tour et le suivant, sans cumul."
     lines:
       - element: earth
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - effect: gain
+        resource: crocs_du_mulou
 
   - id: fouet
     dofusdb_id: 31114
@@ -815,8 +830,8 @@ spells:
       - effect: reset
         resource: pacte_bestial_pa
         requires: { kind: caster_has, resource: bestial }
-      - effect: reset_cooldowns
-        spells: [tofu, bouftou, crapipou, dragoune, ventritofu, bouflourd, crapipaud, dragonnet, craquolosse, crocolereux, sulfenix, scarafoudre, esprit_glouton, esprit_facetieux]
+      - effect: cooldowns
+        set: { tofu: 0, bouftou: 0, crapipou: 0, dragoune: 0, ventritofu: 0, bouflourd: 0, crapipaud: 0, dragonnet: 0, craquolosse: 0, crocolereux: 0, sulfenix: 0, scarafoudre: 0, esprit_glouton: 0, esprit_facetieux: 0 }
         requires: { kind: caster_has, resource: bestial }
       # Premier lancer (rang 1) : les PA. Le sacrifice des invocations en jeu
       # s'insere ici, depuis la Rotation.

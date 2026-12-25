@@ -104,8 +104,8 @@ spells:
     crit: { base_rate: 0, can_crit: false }
     lines: []
     effects:
-      - effect: reset_cooldowns
-        spells: [invoque, invoque_tardive]
+      - effect: cooldowns
+        set: { invoque: 0, invoque_tardive: 0 }
   - id: appoint
     name: { fr: "Appoint", en: "Filler" }
     ap_cost: { base: 1 }
@@ -129,6 +129,41 @@ spells:
         normal: [20, 20]
     effects:
       - effect: damage
+  - id: repete
+    name: { fr: "Répète", en: "Repeat" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 2
+    crit: { base_rate: 0, can_crit: false }
+    lines:
+      - element: water
+        critical: [7, 8]
+        normal: [7, 8]
+    effects:
+      - effect: damage
+  - id: maigre
+    name: { fr: "Maigre", en: "Thin" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    crit: { base_rate: 0, can_crit: false }
+    lines:
+      - element: water
+        critical: [2, 2]
+        normal: [2, 2]
+    effects:
+      - effect: damage
+  - id: bloque
+    name: { fr: "Bloque", en: "Lock" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    crit: { base_rate: 0, can_crit: false }
+    lines:
+      - element: water
+        critical: [50, 50]
+        normal: [50, 50]
+    effects:
+      - effect: damage
+      - effect: cooldowns
+        set: { repete: 3 }
   - id: pose_cle
     name: { fr: "Pose clé", en: "Key" }
     ap_cost: { base: 1 }
@@ -145,8 +180,8 @@ spells:
     crit: { base_rate: 0, can_crit: false }
     lines: []
     effects:
-      - effect: reset_cooldowns
-        spells: [invoque_tardive]
+      - effect: cooldowns
+        set: { invoque_tardive: 0 }
         requires: { kind: caster_has, resource: cle }
   - id: bascule
     name: { fr: "Bascule", en: "Switch" }
@@ -168,6 +203,11 @@ spells:
 
 /// Le total d'un deck sur `horizon` tours, à `pa` PA par tour.
 fn total(deck: &[&str], horizon: u8, pa: u8) -> f64 {
+    total_elague(deck, horizon, pa, false)
+}
+
+/// Le même, en retirant d'avance les sorts qu'un autre vaut partout.
+fn total_elague(deck: &[&str], horizon: u8, pa: u8, prune_spells: bool) -> f64 {
     let build = Build {
         name: "banc".into(),
         profile: DamageProfile {
@@ -194,7 +234,7 @@ fn total(deck: &[&str], horizon: u8, pa: u8) -> f64 {
         resistance: Resistance::NONE,
         budgets: vec![],
         dominance: true,
-        prune_spells: false,
+        prune_spells,
         mode: Mode::Expected,
         reach: Reach::Ranged,
     };
@@ -264,4 +304,12 @@ fn une_remise_conditionnelle() {
 #[test]
 fn la_fin_d_un_etat_rend_ses_sorts_s_il_tient_encore() {
     assert_eq!(total(&["invoque", "bascule"], 3, 2), 60.0);
+}
+
+/// Un sort sans relance attend quand un autre la fixe : `repete` (15) ne part qu'au premier
+/// tour, avant `bloque` (100). `maigre` (4) le remplace ensuite, et ne s'élague donc pas.
+#[test]
+fn un_sort_sans_relance_peut_en_recevoir_une() {
+    assert_eq!(total(&["repete", "bloque"], 3, 2), 315.0);
+    assert_eq!(total_elague(&["repete", "bloque", "maigre"], 3, 2, true), 323.0);
 }

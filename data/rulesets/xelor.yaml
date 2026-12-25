@@ -130,6 +130,17 @@ resources:
       qui toucherait tous les sorts de la classe.
 
 
+  - id: pa_de_la_fuite_du_temps
+    scope: caster
+    max: 1
+    default: 0
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 13251
+    grants_ap: 2
+    note: |
+      Les 2 PA que rend le Téléfrag de la Fuite du Temps, au tour où il se fait :
+      une seule fois par tour, quel que soit le nombre de lancers.
+
 budgets:
   - id: telefrag_per_turn
     name: { fr: "Téléfrags posables par tour", en: "Telefrags per turn" }
@@ -182,7 +193,7 @@ spells:
 
       Peut générer un Téléfrag.
     assumptions:
-      - "Effet 1160 : lance aussi « Fuite du Temps », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 111 du sous-sort 13276 : le Téléfrag rend 2 PA au lanceur, au tour où il se fait, une fois par tour. La relance qu'il fixe est assumée dans data/arbres/ecarts-assumes.json."
       - "Le sort n'inflige aucun dégât : il coûte 1 PA et pose un Téléfrag au début du tour suivant, pas immédiatement, ce qui convertit un PA orphelin de fin de tour en Téléfrag."
       - "Ce Téléfrag ne se prend pas sur le budget du tour : il l'augmente de un. Le budget chiffre ce que vous mettez en place en vous déplaçant, et ce sort s'arme un tour à l'avance."
       - "La téléportation vise la position précédente de la cible (effet 1100, delay 1) : sans déplacement antérieur il n'y a rien à téléporter, donc rien à armer. Même condition que Gelure."
@@ -191,6 +202,10 @@ spells:
     effects:
       - effect: schedule_gain
         resource: telefrag
+        delay: 1
+        requires: { kind: target_has, resource: position_precedente }
+      - effect: schedule_gain
+        resource: pa_de_la_fuite_du_temps
         delay: 1
         requires: { kind: target_has, resource: position_precedente }
 

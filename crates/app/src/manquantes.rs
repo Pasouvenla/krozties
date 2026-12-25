@@ -107,15 +107,11 @@ const DEPLACEMENTS: &[u32] = &[5, 6, 8, 50, 51, 783, 1041, 1042, 1099, 1100, 110
 /// Les états qui empêchent un déplacement : ils ne changent que le placement.
 const IMMUNITES: &[&str] = &["Pesanteur", "Indéplaçable", "Enraciné", "Inébranlable"];
 
-/// Les états que le jeu explique, et ce que cela en dit : Intrépide, Pleutre,
-/// Psychopathe et Proie disent « permettre » les effets d'autres sorts, et Sobre
-/// ne fait en plus que retirer l'état Saoul ; les Mutilations posent des
-/// boucliers ; Prohibition interdit Saoul et les Tonneaux ; Relais règle les
-/// échanges de Relais Spirituel ; Bombe Collante ennemie est masqué.
+/// Les états que le jeu explique, et ce que cela en dit : Proie dit « permettre » les
+/// effets d'autres sorts, et Sobre ne fait en plus que retirer l'état Saoul ; les
+/// Mutilations posent des boucliers ; Prohibition interdit Saoul et les Tonneaux ; Relais
+/// règle les échanges de Relais Spirituel ; Bombe Collante ennemie est masqué.
 const ETATS_EXPLIQUES: &[(u32, Raison)] = &[
-    (98, Raison::Condition),
-    (99, Raison::Condition),
-    (100, Raison::Condition),
     (516, Raison::Condition),
     (3531, Raison::Condition),
     (1230, Raison::SansIncidence),
@@ -591,13 +587,13 @@ mod tests {
         assert!(p[0].aide.contains("Flèches Amoureuses et") || p[0].aide.contains("et Flèches Amoureuses"), "{p:#?}");
     }
 
-    /// Les états que le jeu explique sortent de la liste avec leur raison :
-    /// Psychopathe ne fait que conditionner Carnavalo et Transfiguration.
+    /// Les états que le jeu explique sortent de la liste avec leur raison : la Proie ne
+    /// fait que conditionner d'autres sorts.
     #[test]
     fn un_etat_explique_par_le_jeu_sort_de_la_liste() {
-        let zobal = charger(14);
-        assert!(points_de(&zobal, "Masque du Psychopathe").is_empty());
-        assert!(sortis(&zobal, Raison::Condition).contains(&"Masque du Psychopathe".to_string()));
+        let ouginak = charger(18);
+        assert!(points_de(&ouginak, "Proie").iter().all(|p| p.genre != Genre::Etat));
+        assert!(sortis(&ouginak, Raison::Condition).contains(&"Proie".to_string()));
         let sacrieur = charger(11);
         assert!(points_de(&sacrieur, "Mutilation").iter().all(|p| p.genre != Genre::Etat));
     }
@@ -620,7 +616,7 @@ mod tests {
     fn les_effets_modelises_quittent_la_page() {
         let zobal = charger(14);
         assert!(points_de(&zobal, "Masque du Couard").iter().all(|p| p.genre != Genre::Effet));
-        assert!(points_de(&zobal, "Masque du Psychopathe").iter().all(|p| p.genre != Genre::Effet));
+        assert!(points_de(&zobal, "Masque du Psychopathe").is_empty());
         assert!(points_de(&charger(11), "Berserk").is_empty());
         assert!(points_de(&charger(4), "Manigance").is_empty());
         assert!(points_de(&charger(1), "Mise en Garde").iter().all(|p| p.genre != Genre::Effet));
@@ -679,7 +675,7 @@ mod tests {
     /// lancers par tour des Esprits de l'Osamodas.
     #[test]
     fn les_valeurs_absentes_se_relevent() {
-        let p = points_de(&charger(18), "Pelage Protecteur");
+        let p = points_de(&charger(18), "Aboiement");
         assert_eq!(p.len(), 1);
         assert_eq!((p[0].genre, p[0].texte.as_str()), (Genre::Valeur, "La Rage gagnée à chaque lancer"));
         let osamodas = charger(2);

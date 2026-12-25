@@ -275,6 +275,7 @@ spells:
     assumptions:
       - "Effet 1160 : lance aussi « Proie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Pose l'état Proie sur la cible, sans limite de durée (effet 950 sur l'état 516, durée -1). Le marquer coûte 1 PA une fois et conditionne onze sorts de la classe."
+      - "Le passage de la relance à 0 quand la Proie est achevée n'est pas modélisé : rien ici ne tue la cible."
       - "Le soin rendu aux entités qui attaquent la Proie n'est pas modélisé : ce calculateur ne simule ni les alliés ni les soins."
     open_questions:
       - "Effets 950/951 : ce sort applique « Proie » (516), lu par Aboi, Acharnement, Appel de la Meute, Calcanéus, Carcasse, Chasse et 12 autre(s). Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
@@ -737,9 +738,8 @@ spells:
     assumptions:
       - "Effets 950/951 : ce sort applique « Pelage Protecteur » (4144). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 1160 : lance aussi « +1 Rage », « La Rage d'Ouginak », « Pelage Protecteur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Sous-sort 13745 : un cran de Rage quand l'allié protégé subit des dommages de poussée. Le calcul ne joue pas les dommages que subissent le lanceur et ses alliés : ce cran n'est pas compté."
     lines: []
-    open_questions:
-      - "Ce sort augmente la Rage, d'un montant que la donnee ne porte pas : il vit dans le script de classe 1160. Le gain n'est donc pas compte, ce qui sous-estime les sorts qui la depensent."
     effects: []
 
   - id: aboiement
@@ -886,10 +886,12 @@ spells:
       Augmente les dommages du sort pour chaque allié au contact de la cible avant d'appliquer les effets si c'est la Proie.
     assumptions:
       - "\"Effet 1160 : ce sort fait attaquer les invocations du lanceur, « Accrocs » et ce qu'il lance à son tour sur « a,A » : Neutre 6-7 en vol de vie, Neutre 15-16 en vol de vie, Neutre 9-10 en vol de vie, Neutre 25-26 en vol de vie, Neutre 12-13 en vol de vie, Neutre 30-31 en vol de vie. Ces dégâts ne sont pas comptés : ils dépendent de qui est invoqué, de sa portée et de sa ligne de vue au moment du lancer. Le chiffre affiché est celui de la ligne propre du sort.\""
-      - "Effet 1160 : lance aussi « Dépouille », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 293, +20 dégâts de base pour chaque allié au contact de la Proie, le lanceur compris : 55-59 au corps à corps. Compté pour le lanceur seul ; une invocation au contact en ajouterait autant."
       - "Les déplacements de ce sort, téléportation, attirance ou poussée, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: air
+        base_bonus:
+          - { kind: while_resource, resource: proie, amount: 20, melee: true }
         critical: unknown
         normal: unknown
     effects:
@@ -1363,7 +1365,9 @@ spells:
       • Si la cible est la Proie : érode la cible et attire tous les alliés vers elle.
       L'attirance est plus importante si la cible est la Proie.
     assumptions:
-      - "Effet 1160 : lance aussi « Appel de la Meute », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160 : lance aussi « Appel de la Meute », sans aucune ligne de degats, etat, deplacement ou pose au sol."
       - "Les déplacements de ce sort, téléportation, attirance ou poussée, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
-    effects: []
+    effects:
+      - effect: cooldowns
+        shorten: { lance_roquet: 1 }

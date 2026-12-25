@@ -1011,7 +1011,7 @@ fn un_piege_parti_monte_ses_compteurs() {
         let mut b = Build { modifiers: vec![], ..build(vec![]) };
         b.profile.power += puissance;
         let mut c = combat(&rs, &["epee_divine"], b, scenario(3, None), Case::new(0, 0), &[Case::new(1, 0)]);
-        c.compter_les_pieges(partis);
+        c.compter_les_pieges(partis).unwrap();
         let monte = porte(&c, "partis");
         (monte, sur(&c.lancer("epee_divine", Case::new(0, 0), &[]).unwrap().coups, 0))
     };
