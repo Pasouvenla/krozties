@@ -221,6 +221,38 @@ resources:
           lui applique un poison Air de début de tour », et sa seule fourchette est
           rangée sous « Début de tour », durée 2.
 
+  - id: detonante
+    scope: target
+    max: 3
+    capped_by_targets: true
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    while_present:
+      - trigger: turn_start
+        # Sous-sort 32451, grade 10 : 1 % de critique de base.
+        crit_base_percent: 1
+        lines:
+          - element: fire
+            critical: [18, 21]
+            normal: [14, 17]
+            repeats_per: detonante
+            autour: cible
+            area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
+      # Une poussée qui bute fait partir l'éclat aussitôt.
+      - trigger: push_damage
+        crit_base_percent: 1
+        lines:
+          - element: fire
+            critical: [18, 21]
+            normal: [14, 17]
+            autour: cible
+            area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
+    note: |
+      Combien d'ennemis portent l'état Flèche Détonante. À la fin de son tour, chacun
+      éclate une fois sur les autres ennemis en zone autour de lui, sans se blesser. Un
+      second lancer sur le même ennemi renouvelle l'état sans ajouter d'éclat.
+
   - id: redemption_enchainee
     scope: caster
     max: 6
@@ -690,7 +722,7 @@ spells:
       
       Les effets peuvent être déclenchés prématurément si la cible subit des dommages de poussée.
     assumptions:
-      - "Effet 1160, Feu 14-17 : « applique les effets SANS l'etat sur les ennemis en zone autour de la cible A LA FIN DE SON TOUR ». C'est une zone differee autour de la cible, de la meme fourchette que la ligne propre. Non comptee : elle frappe autour, donc elle demande d'autres ennemis, et sur une cible unique elle ne touche personne de plus."
+      - "Effet 1160, Feu 14-17 : l'éclat de fin de tour frappe les autres ennemis en zone autour de la cible, jamais elle. Il est compté dans l'état Flèche Détonante ; contre un seul ennemi, il ne touche personne."
       - "Effets 950/951 : ce sort applique « Flèche Détonante » (656). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 1160 : lance aussi « Flèche Détonante », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
     lines:
@@ -699,6 +731,8 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+      - effect: gain
+        resource: detonante
 
   - id: fleche_explosive
     dofusdb_id: 32445

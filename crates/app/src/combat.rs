@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use dofus_engine::combat::{Butee, Combat, Coup, Ennemi, Origine, Porte, Refus};
-use dofus_engine::{Build, Case, Scenario};
+use dofus_engine::combat::{Butee, Combat, Coup, Ennemi, Origine, Porte, Refus, Vers};
+use dofus_engine::{Build, Case, Depart, Scenario};
 use dofus_grid::tir::Contraintes;
 use dofus_ruleset::snapshot::CastRules;
 use dofus_ruleset::{Adjust, AimDef, BaseBonus, Effect, LineDef, MoveDef, MoveKind, ResourceDef, Ruleset, SpellDef};
@@ -464,7 +464,8 @@ impl<'r> Partie<'r> {
             self.combat.porter(None);
             self.combat.placer(e, visee);
         }
-        let mut bilan = match self.combat.lancer(nom, visee, &butees(&suites)) {
+        let vers = Vers { visee, arrivee: suites.arrivee };
+        let mut bilan = match self.combat.lancer(nom, vers, &butees(&suites)) {
             Ok(b) => b,
             Err(r) => {
                 self.suivre_la_scene();
@@ -729,7 +730,10 @@ impl<'r> Partie<'r> {
             .sorts()
             .iter()
             .find(|s| s.name.fr == noms[0])
-            .map(|s| zone_du_sort(self.regles, s, self.scene.lanceur(), visee))
+            .map(|s| {
+                let arrivee = self.deplacer(&s.moves, visee).1.arrivee;
+                zone_du_sort(self.regles, s, Depart { lanceur: self.scene.lanceur(), visee, arrivee })
+            })
             .unwrap_or_default()
             .into_iter()
             .filter(|&c| self.plateau.est_sol(c))
@@ -1373,6 +1377,124 @@ mod tests {
         let libre = joue(7);
         assert!(!decharge(&libre));
         assert_eq!(coups(&libre["gestes"][2]["debut"], 0).len(), 1);
+    }
+
+    /// Qui reçoit quoi d'un geste : le rang de l'ennemi et son plus petit jet.
+    fn recus(fait: &Value) -> Vec<(u64, i64)> {
+        let coups = fait["coups"].as_array().unwrap().iter();
+        coups.map(|c| (c["ennemi"].as_u64().unwrap(), c["normal"][0].as_i64().unwrap())).collect()
+    }
+
+    /// Un éclat part de chaque ennemi marqué, une fois, et n'atteint que les autres.
+    #[test]
+    fn un_eclat_frappe_autour_de_celui_qui_le_porte() {
+        let ennemis = [(3, 0), (4, 0), (3, 2), (7, 0)];
+        for (classe, sort, coup, eclat) in [(9, "fleche_detonante", 14, [14, 12]), (8, "sentence", 13, [26, 23])] {
+            let r = sans_refus(demande(classe, &[], &[sort], (0, 0), &ennemis), &[lancer(sort, 3, 0), fin(), fin()]);
+            assert_eq!(recus(&r["gestes"][0]), [(0, coup)], "{sort}");
+            assert_eq!(recus(&r["gestes"][1]["debut"]), [(1, eclat[0]), (2, eclat[1])], "{sort}");
+            assert_eq!(recus(&r["gestes"][2]["debut"]), [], "{sort}");
+        }
+        // Deux marques sur le même : un seul éclat. Sur deux ennemis : un chacun.
+        let r = |ennemis: &[(i16, i16)], cases: [(i16, i16); 2]| {
+            let tirs = cases.map(|(x, y)| lancer("fleche_detonante", x, y));
+            let r = sans_refus(demande(9, &[], &["fleche_detonante"], (0, 0), ennemis), &[tirs.as_slice(), &[fin()]].concat());
+            recus(&r["gestes"][2]["debut"])
+        };
+        assert_eq!(r(&ennemis, [(3, 0), (3, 0)]), [(1, 14), (2, 12)]);
+        assert_eq!(r(&[(3, 0), (3, 1), (3, 2)], [(3, 0), (3, 1)]), [(1, 14), (2, 12), (0, 14), (2, 14)]);
+        // La Cryothérapie prend aussi son porteur, à la place où il se trouve.
+        let r = sans_refus(demande(7, &[], &["cryotherapie"], (0, 0), &ennemis), &[lancer("cryotherapie", 3, 0), fin()]);
+        assert_eq!(recus(&r["gestes"][1]["debut"]), [(0, 14), (1, 12), (2, 11)]);
+    }
+
+    /// Des dommages de poussée font partir l'éclat de la Flèche Détonante, et il ne repart
+    /// pas à la fin du tour.
+    #[test]
+    fn une_poussee_qui_bute_fait_eclater_la_detonante() {
+        let joue = |obstacle: i16| {
+            let ennemis = [(3, 0), (obstacle, 0), (3, 2)];
+            let d = demande(9, &[], &["fleche_detonante", "fleche_de_recul"], (0, 0), &ennemis);
+            sans_refus(d, &[lancer("fleche_detonante", 3, 0), lancer("fleche_de_recul", 3, 0), fin()])
+        };
+        let eclats = |fait: &Value| -> Vec<u64> {
+            let coups = fait["coups"].as_array().unwrap().iter();
+            coups.filter(|c| c["source"] == "fleche_detonante").map(|c| c["ennemi"].as_u64().unwrap()).collect()
+        };
+        let barree = joue(4);
+        assert_eq!((eclats(&barree["gestes"][1]), eclats(&barree["gestes"][2]["debut"])), (vec![1, 2], vec![]));
+        // Repoussée de deux cases, elle éclate là où elle se tient, loin des autres.
+        let libre = joue(-3);
+        assert_eq!((eclats(&libre["gestes"][1]), eclats(&libre["gestes"][2]["debut"])), (vec![], vec![]));
+        assert_eq!(places(&libre)[1], &json!([5, 0]));
+    }
+
+    /// L'Épidémie passe à toute la zone sans perte ; un second lancer n'y prend que ceux
+    /// qu'elle n'a pas déjà pris ce tour.
+    #[test]
+    fn l_epidemie_ne_reprend_personne() {
+        let ennemis = [(1, 0), (0, 1), (2, 0), (0, 3), (5, 5)];
+        let d = || demande(4, &[], &["epidemie"], (0, 0), &ennemis);
+        let r = sans_refus(d(), &[lancer("epidemie", 1, 0), lancer("epidemie", 0, 1), fin(), lancer("epidemie", 0, 1)]);
+        let touches = |k: usize| recus(&r["gestes"][k]).into_iter().map(|(e, _)| e).collect::<Vec<_>>();
+        assert_eq!((touches(0), touches(1), touches(3)), (vec![0, 2, 1], vec![3], vec![1, 0, 3]));
+        let premier = recus(&r["gestes"][0]);
+        assert!(premier.iter().all(|c| c.1 == premier[0].1), "{premier:?}");
+        // Le Sram peut se viser lui-même.
+        let r = sans_refus(d(), &[lancer("epidemie", 0, 0)]);
+        assert_eq!(recus(&r["gestes"][0]).into_iter().map(|(e, _)| e).collect::<Vec<_>>(), [0, 1, 2]);
+    }
+
+    /// Le Pendule frappe sa cible, une fois, puis les autres autour de son arrivée ; seule sa
+    /// cible devient Téléfrag. La Réfraction le lui prend et le donne aux autres.
+    #[test]
+    fn le_pendule_et_la_refraction_trient_leurs_ennemis() {
+        let joue = |lanceur, ennemis: &[(i16, i16)], sorts: &[&str]| {
+            let gestes: Vec<Value> = std::iter::once(fin()).chain(sorts.iter().map(|s| lancer(s, 0, 0))).collect();
+            sans_refus(demande(5, &[], &["pendule", "refraction"], lanceur, ennemis), &gestes)
+        };
+        let telefrag = |r: &Value| -> Vec<bool> {
+            r["ennemis"].as_array().unwrap().iter().map(|e| noms(e).contains(&"Téléfrag".to_string())).collect()
+        };
+        // Celui de la case d'arrivée part à celle du lanceur, puis revient.
+        let ennemis = [(0, 0), (2, 1), (4, 0), (2, 0)];
+        let r = joue((-2, 0), &ennemis, &["pendule"]);
+        let coups = recus(&r["gestes"][1]);
+        assert_eq!(coups.iter().map(|c| c.0).collect::<Vec<_>>(), [0, 1, 2]);
+        assert_eq!((coups[0].1, coups[2].1), (coups[1].1, coups[1].1 * 9 / 10));
+        assert_eq!(places(&r), [&json!([-2, 0]), &json!([0, 0]), &json!([2, 1]), &json!([4, 0]), &json!([2, 0])]);
+        assert_eq!(telefrag(&r), [true, false, false, false]);
+        assert_eq!(recus(&joue((-1, 0), &[(0, 0), (2, 0)], &["pendule"])["gestes"][1]).len(), 2);
+
+        let r = joue((-2, 0), &[(0, 0), (1, 0), (0, 2), (6, 0)], &["pendule", "refraction"]);
+        assert_eq!(recus(&r["gestes"][2]), [(0, 16), (1, 14), (2, 12)]);
+        assert_eq!(telefrag(&r), [false, true, true, false]);
+
+        // Un voisin déjà Téléfrag le garde, et son Aiguille ne part pas.
+        let d = demande(5, &[], &["aiguille", "pendule", "refraction"], (-2, 0), &[(0, 0), (0, 2)]);
+        let gestes = [fin(), lancer("aiguille", 0, 2), lancer("pendule", 0, 2), lancer("pendule", 0, 0), lancer("refraction", 0, 0)];
+        let r = sans_refus(d, &gestes);
+        assert_eq!(recus(&r["gestes"][4]).into_iter().map(|c| c.0).collect::<Vec<_>>(), [0, 1]);
+        assert_eq!(telefrag(&r), [false, true]);
+    }
+
+    /// La zone montrée avant de lancer est celle que le sort frappe, ce qu'il prend autour
+    /// compris.
+    #[test]
+    fn la_zone_montree_va_jusqu_a_ceux_d_autour() {
+        for (classe, sort, lanceur, cases, bout, touches) in [
+            (4, "epidemie", (-3, 0), 13, json!([0, 2]), vec![0, 1, 2]),
+            (5, "pendule", (-2, 0), 12, json!([4, 0]), vec![0, 1]),
+        ] {
+            let mut d = demande(classe, &[], &[sort], lanceur, &[(0, 0), (1, 0), (0, 2), (5, 5)]);
+            d["en_main"] = json!(sort);
+            let gestes = if sort == "pendule" { vec![fin()] } else { vec![] };
+            let vu = &sans_refus(d, &gestes)["en_main"]["vises"]["0,0"];
+            let zone = vu["zone"].as_array().unwrap();
+            assert!(zone.len() == cases && zone.contains(&bout), "{sort} : {zone:?}");
+            let degats = vu["degats"].as_array().unwrap().iter().map(|d| d["ennemi"].as_u64().unwrap());
+            assert_eq!(degats.collect::<Vec<_>>(), touches, "{sort}");
+        }
     }
 
     /// Porté, l'ennemi suit le Pandawa, hors d'atteinte ; jeté, il est frappé là où il

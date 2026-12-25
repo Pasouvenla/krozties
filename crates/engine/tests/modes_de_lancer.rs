@@ -331,6 +331,8 @@ fn place(lanceur: (i16, i16), visee: (i16, i16), ennemis: &[(i16, i16)]) -> Plac
         ennemis: ennemis.iter().map(|e| Case::new(e.0, e.1)).collect(),
         visees: Default::default(),
         jets: Default::default(),
+        arrivees: Default::default(),
+        a_portee: Default::default(),
         poussees: Default::default(),
     }
 }

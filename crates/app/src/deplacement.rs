@@ -209,6 +209,8 @@ pub struct Suites {
     pub reglages: Vec<Reglage>,
     /// Une étape tirée au sort, que rien n'a jouée.
     pub au_hasard: bool,
+    /// Où le sort a d'abord téléporté le lanceur.
+    pub arrivee: Option<Case>,
 }
 
 /// Un lancer en cours.
@@ -648,6 +650,9 @@ impl Scene {
         if ici != vers {
             self.aller(qui, vers);
             l.suites.deplacements.push(Deplacement { qui, de: ici, cases: vec![vers], saut: true });
+            if qui == Qui::Lanceur {
+                l.suites.arrivee.get_or_insert(vers);
+            }
         }
     }
 

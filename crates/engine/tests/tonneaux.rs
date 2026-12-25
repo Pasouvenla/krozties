@@ -228,7 +228,16 @@ fn seul_un_objet_jete_repousse_la_cible() {
 fn place_un_jet_ne_touche_que_si_quelqu_un_est_jete() {
     let place = |jets: HashMap<String, EnnemiJete>| {
         let ennemis = vec![Case::new(1, 0), Case::new(3, 0)];
-        let pose = Placement { lanceur: Case::new(0, 0), visee: ennemis[0], ennemis, visees: HashMap::new(), jets, poussees: HashMap::new() };
+        let pose = Placement {
+            lanceur: Case::new(0, 0),
+            visee: ennemis[0],
+            ennemis,
+            visees: HashMap::new(),
+            jets,
+            arrivees: HashMap::new(),
+            a_portee: HashMap::new(),
+            poussees: HashMap::new(),
+        };
         let sous = Scenario { placement: Some(pose), ..scenario(1, 2) };
         jouer_sous(sous, &[&["Karcham (un ennemi)", "propulsion"]]).unwrap()[0].1[1]
     };
@@ -310,6 +319,8 @@ fn l_eclat_du_tonneau_perd_avec_la_distance() {
             ennemis: vec![Case::new(3 + cases, 0)],
             visees: HashMap::new(),
             jets: HashMap::new(),
+            arrivees: HashMap::new(),
+            a_portee: HashMap::new(),
             poussees: HashMap::new(),
         };
         let joue = jouer_sous(Scenario { placement: Some(pose), ..scenario(1, 1) }, &[&tour]).unwrap_or_else(|e| panic!("{e}"));

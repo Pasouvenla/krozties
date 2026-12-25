@@ -398,6 +398,15 @@ fn chaque_outil_s_affiche_sans_erreur() {
         r["poison"]["quand"], "Au début de chacun des 2 prochains tours de la cible :",
         "{r}"
     );
+    // Sans cible, KrozZone dit pourquoi le sort ne prend personne.
+    let dit = |cas: &str, i: usize| r["sansCible"][cas][i].as_str().unwrap_or("").to_string();
+    assert_eq!(dit("vide", 1), "Visez un ennemi : ce sort frappe autour de lui.", "{r}");
+    assert!(!dit("vide", 0).contains("sans zone"), "{r}");
+    assert_eq!(dit("portail", 1), "Le sort n'arrive sur aucun ennemi : il frappe autour de sa cible.", "{r}");
+    assert!(!dit("portail", 0).contains("exige"), "{r}");
+    assert!(dit("sansZone", 0).contains("sans zone"), "{r}");
+    assert!(dit("pleine", 1).contains("N° 1") && dit("pleine", 1).contains("au plus"), "{r}");
+    assert!(dit("sentence", 1).contains("N° 1") && !dit("sentence", 1).contains("au plus"), "{r}");
     // Survolée, une case de chaque outil montre ce qu'un clic y poserait.
     for onglet in ["zone", "trap", "boom", "portal", "vue"] {
         assert_eq!(r["apercus"][onglet], true, "aperçu de pose de {onglet} : {r}");

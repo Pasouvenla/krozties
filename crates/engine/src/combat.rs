@@ -91,6 +91,20 @@ pub struct Atteinte {
     pub lignes: Vec<Vec<(usize, u32)>>,
 }
 
+/// Où part un lancer : la case visée, et celle où le sort téléporte le lanceur, s'il en
+/// change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Vers {
+    pub visee: Case,
+    pub arrivee: Option<Case>,
+}
+
+impl From<Case> for Vers {
+    fn from(visee: Case) -> Vers {
+        Vers { visee, arrivee: None }
+    }
+}
+
 /// Pourquoi un geste ne se fait pas.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refus {
@@ -754,19 +768,20 @@ impl<'r> Combat<'r> {
     /// portée ni la ligne de vue, qui sont à l'appelant.
     pub fn permis(&self, sort: &str, visee: Case) -> Result<u8, Refus> {
         let i = self.indice(sort)?;
-        let lancer = self.viser(i, visee);
+        let lancer = self.viser(i, visee.into());
         let moteur = self.moteur(lancer.touches.len(), self.portee_de(lancer.pilote))?;
         self.cout_permis(&moteur, i, &lancer)
     }
 
     /// Qui ce sort, par son rang, atteindrait sur cette case, qu'il puisse partir ou non.
     /// Ne dépend que des places, de l'aura et de [`Combat::denombres`].
-    pub fn atteinte(&self, i: usize, visee: Case) -> Atteinte {
+    pub fn atteinte(&self, i: usize, vers: impl Into<Vers>) -> Atteinte {
+        let vers = vers.into();
         let def = &self.sorts[i];
-        let Visee { mut lignes, vise, pilote, .. } = self.viser(i, visee);
+        let Visee { mut lignes, vise, pilote, .. } = self.viser(i, vers);
         for e in &def.effects {
             if let Effect::Schedule { payload, .. } = e {
-                lignes.extend(self.atteintes(payload, self.lanceur, visee, def.on_self, None));
+                lignes.extend(self.atteintes(payload, self.lanceur, vers, def.on_self, None));
             }
         }
         Atteinte { vise, pilote: Some(pilote).filter(|&e| e != self.personne()), lignes }
@@ -796,11 +811,12 @@ impl<'r> Combat<'r> {
 
     /// Les coups de ce sort, par son rang, s'il partait maintenant sur cette case, qu'il
     /// puisse partir ou non.
-    pub fn estimer(&self, i: usize, visee: Case, butees: &[Butee]) -> Result<Vec<Coup>, Refus> {
-        let mut lancer = self.viser(i, visee);
+    pub fn estimer(&self, i: usize, vers: impl Into<Vers>, butees: &[Butee]) -> Result<Vec<Coup>, Refus> {
+        let vers = vers.into();
+        let mut lancer = self.viser(i, vers);
         lancer.pousser(butees);
         let moteur = self.moteur(self.ennemis_comptes(i, &lancer), self.portee_de(lancer.pilote))?;
-        Ok(self.essayer(&moteur, i, &lancer, visee, butees, 0)?.coups)
+        Ok(self.essayer(&moteur, i, &lancer, vers.visee, butees, 0)?.coups)
     }
 
     /// Ce dont dépend l'estimation de ce sort sur ces ennemis, les places mises à part.
@@ -827,9 +843,11 @@ impl<'r> Combat<'r> {
 
     /// Lance un sort du deck, nommé avec son mode ou par son identifiant, sur une
     /// case. `butees` : les poussées de ce lancer qu'un obstacle arrête.
-    pub fn lancer(&mut self, sort: &str, visee: Case, butees: &[Butee]) -> Result<Bilan, Refus> {
+    pub fn lancer(&mut self, sort: &str, vers: impl Into<Vers>, butees: &[Butee]) -> Result<Bilan, Refus> {
         let i = self.indice(sort)?;
-        let mut lancer = self.viser(i, visee);
+        let vers = vers.into();
+        let visee = vers.visee;
+        let mut lancer = self.viser(i, vers);
         lancer.pousser(butees);
         let combien = self.ennemis_comptes(i, &lancer);
         let moteur = self.moteur(combien, self.portee_de(lancer.pilote))?;
@@ -1129,10 +1147,11 @@ impl<'r> Combat<'r> {
     }
 
     /// Qui un lancer sur cette case atteint, ligne par ligne.
-    fn viser(&self, i: usize, visee: Case) -> Visee {
+    fn viser(&self, i: usize, vers: Vers) -> Visee {
         let sort = &self.sorts[i];
+        let visee = vers.visee;
         let vise = if sort.on_self { None } else { self.ennemi_sur(visee) };
-        let lignes = self.atteintes(&sort.lines, self.lanceur, visee, sort.on_self, None);
+        let lignes = self.atteintes(&sort.lines, self.lanceur, vers, sort.on_self, None);
         let mut touches: Vec<usize> = Vec::new();
         for &(e, _) in lignes.iter().flatten() {
             if !touches.contains(&e) {
@@ -1158,7 +1177,7 @@ impl<'r> Combat<'r> {
         }
     }
 
-    /// Les ennemis que chaque ligne atteint depuis `lanceur` vers `visee`, chacun
+    /// Les ennemis que chaque ligne atteint depuis `lanceur` vers la case visée, chacun
     /// avec son rang et le taux auquel il la prend. `porteur` : celui dont un état
     /// frappe, atteint même porté par le lanceur. Une invocation frappe l'ennemi le plus
     /// proche de sa case.
@@ -1166,7 +1185,7 @@ impl<'r> Combat<'r> {
         &self,
         lignes: &[LineDef],
         lanceur: Case,
-        visee: Case,
+        Vers { visee, arrivee }: Vers,
         sur_soi: bool,
         porteur: Option<usize>,
     ) -> Vec<Vec<(usize, u32)>> {
@@ -1187,11 +1206,11 @@ impl<'r> Combat<'r> {
                         porteur.or_else(|| self.ennemi_sur(visee)).map(|e| (e, 100)).into_iter().collect()
                     }
                 };
-                if l.rebound_within.is_some() {
+                if l.rebound_within.is_some() || l.autour.is_some() {
                     Vec::new()
                 } else if l.par_porteur {
                     sur_la_case()
-                } else if let Some(c) = self.denombre_par(l) {
+                } else if let Some(c) = self.denombre_par(l).filter(|_| porteur.is_none()) {
                     // Une frappe par ennemi qui porte ce que la ligne compte.
                     presents
                         .iter()
@@ -1225,6 +1244,13 @@ impl<'r> Combat<'r> {
                 .filter(|e| !deja.contains(e) && visee.distance(self.ennemis[*e].case) <= u16::from(rayon))
                 .min_by_key(|&e| (visee.distance(self.ennemis[e].case), e));
             out[k] = suivant.map(|e| (e, 100)).into_iter().collect();
+        }
+        let deja: Vec<usize> = out.iter().flatten().map(|(e, _)| *e).collect();
+        for (k, l) in lignes.iter().enumerate() {
+            let Some((autour, area)) = l.autour.zip(l.area.as_ref()) else { continue };
+            let depart = Depart { lanceur, visee, arrivee };
+            let touches = touches_autour(autour, area, depart, &cases, |rang| deja.contains(&presents[rang]));
+            out[k] = touches.unwrap_or_default().into_iter().map(|(rang, taux)| (presents[rang], taux)).collect();
         }
         out
     }
@@ -1390,6 +1416,7 @@ impl<'r> Combat<'r> {
             present,
             sort: lancer.map(|(i, _)| i),
             vise: lancer.is_some_and(|(_, l)| l.vise == Some(suivi) || (l.vise.is_none() && l.pilote == suivi)),
+            sur_la_case: lancer.is_some_and(|(_, l)| l.vise == Some(suivi)),
             taux: lancer.map_or_else(Vec::new, |(_, l)| {
                 l.lignes
                     .iter()
@@ -1497,7 +1524,7 @@ impl<'r> Combat<'r> {
         for (ligne, taux) in frappe.lignes.iter().zip(frappe.taux) {
             let Some((rang, taux)) = *taux else { continue };
             let plafond = ligne.plafond_cibles.iter().map(|r| usize::from(frappe.res[*r])).sum::<usize>();
-            if !ligne.plafond_cibles.is_empty() && rang >= plafond {
+            if !ligne.plafond_cibles.is_empty() && rang >= plafond || ligne.epargne.is_some_and(|r| frappe.res[r] > 0) {
                 continue;
             }
             let fois = if frappe.une_fois { 1 } else { repetitions(ligne, &frappe.res) };
@@ -1578,7 +1605,7 @@ impl<'r> Combat<'r> {
     ) -> Result<Vec<Coup>, Refus> {
         let def = &self.regles.resources[etat].while_present[effet];
         let centre = self.ennemis[porteur].case;
-        let atteintes = self.atteintes(&def.lines, self.lanceur, centre, false, Some(porteur));
+        let atteintes = self.atteintes(&def.lines, self.lanceur, centre.into(), false, Some(porteur));
         let combien = match self.par_frappe.iter().find(|p| p.etat == etat) {
             Some(p) => p.figees[porteur],
             None => atteintes.iter().map(Vec::len).max().unwrap_or(1),
@@ -1668,7 +1695,7 @@ impl<'r> Combat<'r> {
 
     fn frappe_au_sol(&self, pose: &AuSol, impair: bool) -> Result<Vec<Coup>, Refus> {
         let lignes = &self.charges[pose.charge].lignes;
-        let atteintes = self.atteintes(lignes, pose.lanceur, pose.visee, false, None);
+        let atteintes = self.atteintes(lignes, pose.lanceur, pose.visee.into(), false, None);
         self.frappe_de_charge(pose.charge, &atteintes, impair)
     }
 
@@ -1691,7 +1718,7 @@ impl<'r> Combat<'r> {
                 Relevee::Charge(charge) => {
                     let centre = self.ennemis[suivi].case;
                     let atteintes =
-                        self.atteintes(&self.charges[charge].lignes, self.lanceur, centre, false, Some(suivi));
+                        self.atteintes(&self.charges[charge].lignes, self.lanceur, centre.into(), false, Some(suivi));
                     coups.extend(self.frappe_de_charge(charge, &atteintes, impair)?);
                 }
             }
@@ -1890,6 +1917,8 @@ fn ligne_seche(element: Element, jets: (i32, i32)) -> Line {
         brut: None,
         tirage: None,
         jette: None,
+        autour: false,
+        epargne: None,
     }
 }
 
@@ -1958,6 +1987,8 @@ struct SurUnEnnemi<'c, 'r> {
     sort: Option<usize>,
     /// Ce suivi est-il la cible visée.
     vise: bool,
+    /// Se tient-il sur la case visée.
+    sur_la_case: bool,
     taux: Vec<Option<(usize, u32)>>,
     poussees: Vec<Poussee>,
     /// Une poussée du lancer bute, sur cet ennemi ou sur un autre.
@@ -2048,8 +2079,11 @@ impl Montants for SurUnEnnemi<'_, '_> {
         self.suivi == combat.personne()
     }
 
-    fn sans_gain(&self, effet: usize) -> bool {
+    fn sans_effet(&self, effet: usize, sur: Option<Sur>) -> bool {
         let combat = self.combat;
+        if sur.is_some_and(|s| (s == Sur::Cible) != self.sur_la_case) {
+            return true;
+        }
         match self.sort.map(|i| &combat.sorts[i].effects[effet]) {
             Some(Effect::Gain { in_aura: true, per_target_cap: Some(_), .. }) => combat.combien_dans_l_aura() == 0,
             Some(Effect::Gain { in_aura: true, .. }) => {

@@ -475,8 +475,8 @@ spells:
     crit: { base_rate: unknown }
     requires: { kind: target_has, resource: telefrag }
     note: |
-      La donnée porte deux lignes Feu identiques, la zone répétant la ligne :
-      une seule est modélisée, la seconde compterait deux fois.
+      Sur une cible Téléfrag, le sort frappe en zone, retire le Téléfrag de la cible et en
+      pose un sur les autres ennemis touchés.
     assumptions:
       - "Effets 950/951 : ce sort retire « {{spell,24510,1::Téléfrag}} » (3622) ; applique « {{spell,24510,1::Téléfrag}} » (3622). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 1160 : les degats de ce sort arrivent par sous-sort, « Réfraction » sur « A,E251 » : Feu 16-18. Ils sont DEJA comptes et ne s'ajoutent pas."
@@ -484,12 +484,17 @@ spells:
       - element: fire
         critical: [19, 22]
         normal: unknown
+        area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
     effects:
       - effect: damage
       - effect: consume
         resource: telefrag
+        sur: cible
       - effect: gain
         resource: glas_stacks
+      - effect: gain
+        resource: telefrag
+        sur: autres
 
   - id: horloge
     dofusdb_id: 13256
@@ -723,17 +728,22 @@ spells:
       - "Effets 950/951 : ce sort applique « Pendule » (6939) ; retire « Pendule » (6939). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effets 1160/2160 : les degats de ce sort arrivent par sous-sort, « Pendule » sur « C » : Air 33-36. Ils sont DEJA comptes et ne s'ajoutent pas."
       - "Effets 1160/2160 : lance aussi « Pendule », « Téléfrag », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
-      - "Les données portent deux fois la même ligne Air : c'est la zone qui répète, et une cible unique ne la subit qu'une fois. Une seule est comptée."
+      - "La seconde ligne Air frappe en zone autour du lanceur, une fois téléporté, sauf la cible : contre un seul ennemi, elle ne touche personne."
       - "Le sort porte deux téléportations, le lanceur symétriquement par rapport à la cible (effet 1104) puis son retour à sa position précédente (effet 1100), mais une seule engendre un Téléfrag : la PREMIÈRE. Confirmé en jeu. Elle ne dépend d'aucun historique, la génération est donc inconditionnelle et disponible dès le tour 1."
       - "Ce sont les deux téléportations du LANCEUR : la cible ne bouge pas. Le sort ne lui donne donc pas de position précédente, contrairement à Permutation ou Engrenage qui la déplacent vraiment. Sans cela, il aurait permis à Gelure, Compte-goutte et Souvenir de générer dès le tour 1 sans qu'aucun déplacement ait eu lieu."
     lines:
       - element: air
         critical: unknown
         normal: unknown
+      - element: air
+        critical: unknown
+        normal: unknown
+        autour: arrivee
     effects:
       - effect: damage
       - effect: gain
         resource: telefrag
+        sur: cible
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
         at_cap: skip

@@ -72,6 +72,8 @@ impl PlacementInput {
                 .collect(),
             visees: std::collections::HashMap::new(),
             jets: std::collections::HashMap::new(),
+            arrivees: std::collections::HashMap::new(),
+            a_portee: std::collections::HashMap::new(),
             poussees: std::collections::HashMap::new(),
         }
     }

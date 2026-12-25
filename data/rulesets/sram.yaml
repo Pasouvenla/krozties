@@ -324,6 +324,16 @@ resources:
       Les 20 Dommages que Manigance donne au lanceur (effet 112, cible « C,a »),
       qu'il vise un ennemi ou un allié. Cumul 2, chacun pour trois tours.
 
+  - id: epidemie
+    scope: target
+    max: 30
+    capped_by_targets: true
+    default: 0
+    monotone: decreasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Combien d'ennemis portent déjà le poison de l'Épidémie ce tour : le sort les épargne.
+
 costly:
   - id: vols_de_caracteristique
     name: { fr: "Vols de caractéristique", en: "Characteristic steals" }
@@ -954,13 +964,25 @@ spells:
       N'affecte pas les invocations statiques.
     assumptions:
       - "Effets 950/951 : ce sort applique « Epidémie » (667). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160, sous-sort « Épidémie » Air 36-40 : la même fourchette que le sort compte déjà, deux fois (deux groupes « Ennemi - Fin de tour » à 36-40). Le sous-sort est la propagation du poison aux ennemis en zone, pas un troisième coup : ce qui dépend de la zone dépend du réglage « Ennemis touchés »."
+      - "Le poison frappe la cible à la fin de son tour, puis passe à tous les ennemis en zone autour d'elle, qui le subissent sans perte avec la distance. Il ne se cumule pas : chaque ennemi le prend une fois par tour, même en deux lancers."
+      - "Hypothèse : la cible joue avant les ennemis qui l'entourent, ou le Sram se vise lui-même. Un ennemi qui a déjà joué son tour quand le poison lui arrive ne le subit pas. La contagion au-delà de la première zone n'est pas comptée."
     lines:
       - element: air
         critical: unknown
         normal: unknown
+        epargne: epidemie
+      - element: air
+        critical: unknown
+        normal: unknown
+        epargne: epidemie
+        autour: cible
+        # Chacun porte le poison entier.
+        area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 0, falloff_steps: 0 }
     effects:
       - effect: damage
+      - effect: gain
+        resource: epidemie
+        up_to_zone: true
 
   - id: meprise
     dofusdb_id: 12945

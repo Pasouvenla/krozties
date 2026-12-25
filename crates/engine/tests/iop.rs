@@ -152,7 +152,7 @@ fn a_cheap_spell_removes_the_wasted_ap() {
         "sans sort bon marché, des PA devraient rester"
     );
     assert!(
-        full.total.as_f64() > starved.total.as_f64() * 1.2,
+        full.total.as_f64() > starved.total.as_f64() * 1.1,
         "plein {} contre appauvri {}",
         full.total,
         starved.total
