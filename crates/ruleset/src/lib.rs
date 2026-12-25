@@ -792,6 +792,13 @@ pub struct LineDef {
     /// le sien (le poison de la Distillation, posé en zone).
     #[serde(default)]
     pub par_porteur: bool,
+    /// Le sort dont la fiche porte cette ligne, quand ce n'est pas celui qui la lance : la
+    /// Potion Magique, écrite sur l'Ébriété, part au jet du Tonneau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dofusdb_source: Option<u32>,
+    /// Ce que le lanceur portait et que le sort jette avant de frapper. Voir [`Jet`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jette: Option<Jet>,
     /// La ligne frappe chaque ennemi dans l'aura du lanceur, sans perte, voir
     /// [`AuraDef`].
     #[serde(default)]
@@ -870,10 +877,27 @@ pub struct LineDef {
     pub chance: Option<u8>,
 }
 
+/// Ce que jette un sort qui exige de porter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Jet {
+    /// L'ennemi porté : il prend le coup à plein, la zone d'impact touche les autres.
+    Cible,
+    /// Autre chose, un Tonneau, un Bambou : il occupe la case d'impact, aucun ennemi n'y
+    /// est.
+    Objet,
+}
+
 impl LineDef {
     /// Une ligne sans fourchette par nature : ses dégâts se lisent ailleurs.
     pub fn sans_fourchette(&self) -> bool {
         self.percent_of_life.is_some()
+    }
+
+    /// Une ligne à montrer sur la fiche du sort : ni celle d'un autre sort qui part avec
+    /// lui, ni la même frappe quand il jette un objet et non un ennemi.
+    pub fn du_sort(&self) -> bool {
+        self.dofusdb_source.is_none() && self.jette != Some(Jet::Objet)
     }
 
     /// La fourchette que l'infobulle donne à cette ligne : la sienne, sauf quand elle ne
@@ -1222,6 +1246,16 @@ impl Condition {
             Condition::NoneOf { none_of } => none_of.iter().map(String::as_str).collect(),
         }
     }
+
+    /// Les compteurs qu'elle veut au-dessus de zéro.
+    fn exiges(&self) -> Vec<&str> {
+        match self {
+            Condition::AtLeast { amount: 0, .. } | Condition::Exactly { amount: 0, .. } => Vec::new(),
+            Condition::AtMost { .. } | Condition::NoneOf { .. } => Vec::new(),
+            Condition::All { all } => all.iter().flat_map(Condition::exiges).collect(),
+            _ => self.resources(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1568,6 +1602,10 @@ pub struct SpellDef {
     /// par le nombre d'ennemis. Voir [`ModeDef::on_self`].
     #[serde(default)]
     pub on_self: bool,
+    /// Le nombre de cibles qu'il a devant lui quand ce ne sont pas les ennemis : un
+    /// Tonneau, douze Petits Bambous. La limite par cible se compte dessus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cibles: Option<u8>,
     /// Le nom du mode que décrivent les champs du sort lui-même, obligatoire dès que
     /// `modes` n'est pas vide.
     #[serde(default)]
@@ -1632,6 +1670,9 @@ pub struct ModeDef {
     /// Ce mode vise le lanceur. Voir [`SpellDef::on_self`].
     #[serde(default)]
     pub on_self: bool,
+    /// Voir [`SpellDef::cibles`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cibles: Option<u8>,
     #[serde(default)]
     pub lines: Vec<LineDef>,
     #[serde(default)]
@@ -1683,6 +1724,7 @@ impl SpellDef {
             let mut alt = base.clone();
             alt.name = nommer(&mode.name);
             alt.on_self = mode.on_self;
+            alt.cibles = mode.cibles;
             alt.lines = mode.lines.clone();
             alt.requires = mode.requires.clone();
             alt.blocked_by = mode.blocked_by.clone();
@@ -1992,10 +2034,11 @@ impl Ruleset {
     /// seul un sort hors du deck lirait. Le moteur a un plafond de compteurs, et ceux des
     /// objets et des invocations y cherchent leur place.
     pub fn pour_le_deck(&mut self, deck: &[String]) {
+        self.retirer_les_facons_fermees(deck);
         let sorts: Vec<&SpellDef> = self.spells.iter().filter(|s| deck.contains(&s.id)).collect();
         let mut gardes = self.compteurs_nommes(&(&sorts, &self.hand, &self.aura, &self.lineages), &[]);
         gardes.extend(self.resources.iter().filter(|r| r.vit_sans_sort()).map(|r| r.id.clone()));
-        self.suivre_les_chaines(&mut gardes);
+        self.suivre_les_chaines(&mut gardes, &[]);
         // Ce qu'aucune règle ne lit reste : ce que le calcul greffe ensuite peut le lire.
         let tous: Vec<&SpellDef> = self.spells.iter().collect();
         let (lus, lus_ailleurs) = (self.compteurs_lus(&sorts), self.compteurs_lus(&tous));
@@ -2011,9 +2054,44 @@ impl Ruleset {
         }
     }
 
-    /// Ce qu'un compteur nomme, et ce qui le nomme : une chaîne reste entière.
-    fn suivre_les_chaines(&self, gardes: &mut BTreeSet<String>) {
-        let liens: Vec<BTreeSet<String>> = self.resources.iter().map(|r| self.compteurs_nommes(r, &[])).collect();
+    /// Retire les façons de lancer que ce deck n'ouvre jamais : elles exigent un compteur que
+    /// des sorts de la classe montent, mais aucun de ceux-ci (le Bambou à porter, sans le sort
+    /// qui le pose). Chacune prendrait une place de sort dans le moteur, qui en a un plafond.
+    fn retirer_les_facons_fermees(&mut self, deck: &[String]) {
+        let de_la_classe = self.compteurs_montes(&self.spells.iter().collect::<Vec<_>>());
+        loop {
+            let du_deck = self.compteurs_montes(&self.spells.iter().filter(|s| deck.contains(&s.id)).collect::<Vec<_>>());
+            let ouverte = |m: &ModeDef| {
+                let exige = m.requires.iter().flat_map(Condition::exiges);
+                exige.into_iter().all(|r| du_deck.contains(r) || !de_la_classe.contains(r))
+            };
+            if self.spells.iter().flat_map(|s| &s.modes).all(ouverte) {
+                return;
+            }
+            for s in &mut self.spells {
+                s.modes.retain(ouverte);
+            }
+        }
+    }
+
+    /// Les compteurs qui peuvent quitter zéro quand ces sorts sont seuls à se lancer.
+    fn compteurs_montes(&self, sorts: &[&SpellDef]) -> BTreeSet<String> {
+        let baisse = |e: &Effect| matches!(e, Effect::Consume { .. } | Effect::ConsumeAcross { .. } | Effect::Reset { .. });
+        let effets = sorts.iter().flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
+        let montent: Vec<&Effect> = effets.filter(|e| !baisse(e)).collect();
+        let mut montes = self.compteurs_nommes(&(montent, &self.hand, &self.aura, &self.lineages), &["requires"]);
+        montes.extend(self.resources.iter().filter(|r| r.vit_sans_sort()).map(|r| r.id.clone()));
+        // Un gardien ouvre ou vide un autre compteur, sans le remplir.
+        const GARDIENS: &[&str] =
+            &["lose_at_turn_start_while", "reset_at_turn_start_while", "gain_per_turn_while", "then_gain_while", "drains"];
+        self.suivre_les_chaines(&mut montes, GARDIENS);
+        montes
+    }
+
+    /// Ce qu'un compteur nomme, et ce qui le nomme, `sauf` par ces champs : une chaîne reste
+    /// entière.
+    fn suivre_les_chaines(&self, gardes: &mut BTreeSet<String>, sauf: &[&str]) {
+        let liens: Vec<BTreeSet<String>> = self.resources.iter().map(|r| self.compteurs_nommes(r, sauf)).collect();
         while let Some(l) = liens.iter().find(|l| !l.is_disjoint(gardes) && !l.is_subset(gardes)) {
             gardes.extend(l.iter().cloned());
         }
@@ -2030,7 +2108,7 @@ impl Ruleset {
         let sans_sort = |r: &&ResourceDef| r.vit_sans_sort() || r.agit_de_lui_meme();
         lus.extend(self.resources.iter().filter(sans_sort).map(|r| r.id.clone()));
         loop {
-            self.suivre_les_chaines(&mut lus);
+            self.suivre_les_chaines(&mut lus, &[]);
             let avant = lus.len();
             for e in &changes {
                 let ecrits = e.resources();
@@ -2561,6 +2639,13 @@ impl Ruleset {
                     "spell `{}` a des modes mais ne nomme pas le sien : il faut `mode_name`",
                     s.id
                 ));
+            }
+            // Le combat, les visées et les poussées cherchent une façon de lancer par son nom.
+            let mut noms = BTreeSet::new();
+            for alt in s.alternatives() {
+                if !noms.insert(alt.name.fr.clone()) {
+                    out.push(format!("spell `{}` a deux modes du même nom, « {} »", s.id, alt.name.fr));
+                }
             }
         }
         // Chaque mode se contrôle comme un sort entier : une ressource mal

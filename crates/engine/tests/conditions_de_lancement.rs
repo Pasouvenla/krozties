@@ -349,19 +349,21 @@ fn la_troisieme_rage_fait_passer_en_forme_bestiale() {
     assert!((coups[1][1] / base - 1.2).abs() < 0.01, "{coups:?}");
 }
 
-/// Sous Forme Bestiale, l'Ouginak ne frappe pas avec son arme.
+/// Ni l'Ouginak sous Forme Bestiale ni le Pandawa Saoul ne frappent avec leur arme.
 #[test]
-fn la_forme_bestiale_ferme_l_arme() {
-    let mut rs = regles("ouginak", 18);
-    let arme = serde_json::json!({
-        "id": "arme", "name": { "fr": "Arme", "en": "Weapon" }, "ap_cost": { "base": 4 }, "arme": true,
-        "casts_per_turn": 1, "crit": { "base_rate": 0, "can_crit": false }, "effects": [{ "effect": "damage" }],
-        "lines": [{ "element": "earth", "normal": [10, 10], "critical": [10, 10] }],
-    });
-    rs.spells.push(serde_json::from_value(arme).unwrap());
-    let m = moteur(&rs, &["arme"], 12, 1);
-    assert_eq!(m.lancable("arme", &[("forme_bestiale", 0)]), Some(true));
-    assert_eq!(m.lancable("arme", &[("forme_bestiale", 1)]), Some(false));
+fn un_etat_peut_fermer_l_arme() {
+    for (classe, breed, etat) in [("ouginak", 18, "forme_bestiale"), ("pandawa", 12, "saoul")] {
+        let mut rs = regles(classe, breed);
+        let arme = serde_json::json!({
+            "id": "arme", "name": { "fr": "Arme", "en": "Weapon" }, "ap_cost": { "base": 4 }, "arme": true,
+            "casts_per_turn": 1, "crit": { "base_rate": 0, "can_crit": false }, "effects": [{ "effect": "damage" }],
+            "lines": [{ "element": "earth", "normal": [10, 10], "critical": [10, 10] }],
+        });
+        rs.spells.push(serde_json::from_value(arme).unwrap());
+        let m = moteur(&rs, &["arme"], 12, 1);
+        assert_eq!(m.lancable("arme", &[(etat, 0)]), Some(true), "{classe}");
+        assert_eq!(m.lancable("arme", &[(etat, 1)]), Some(false), "{classe}");
+    }
 }
 
 /// La Forme Bestiale court le tour de son déclenchement et le suivant, N et

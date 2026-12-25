@@ -37,7 +37,7 @@ pub use dofus_grid::Case;
 use poker::{DuTour, Jeu, Jouees, Poker};
 use table::Table;
 use dofus_ruleset::{
-    AreaDef, Aim, AtCap, BaseBonus, Condition, Critere, DamageModifier, Effect, LineDef, Maybe,
+    AreaDef, Aim, AtCap, BaseBonus, Condition, Critere, DamageModifier, Effect, Jet, LineDef, Maybe,
     Monotone, OnExpire, Refresh, RequiresAt, ResourceIs, Ruleset, Scope, SpellDef,
     StateTrigger as StateTriggerDef,
 };
@@ -128,19 +128,35 @@ pub enum When {
 
 /// Le lanceur, la case visée et les ennemis, en cases de grille. Personne ne
 /// bouge entre deux sorts, comme `pm_depenses` déclare une dépense sans simuler
-/// le trajet ; chaque sort peut viser sa propre case (`visees`, par identifiant),
-/// celle où sa zone touche le plus d'ennemis, et vise `visee` sinon.
+/// le trajet ; chaque sort peut viser sa propre case (`visees`, par identifiant, ou par
+/// nom pour chaque façon de le lancer), celle où sa zone touche le plus d'ennemis, et
+/// vise `visee` sinon.
 #[derive(Clone, Debug)]
 pub struct Placement {
     pub lanceur: Case,
     pub visee: Case,
     pub ennemis: Vec<Case>,
     pub visees: HashMap<String, Case>,
+    /// L'ennemi porté que jette chaque sort, sous les mêmes noms : la case de `visees` est
+    /// alors celle d'un objet jeté. Un sort absent n'a personne à jeter.
+    pub jets: HashMap<String, EnnemiJete>,
     /// Les poussées de chaque sort qui butent depuis sa case visée, par
     /// identifiant : seules elles font des dommages de poussée. Un sort absent
     /// ne pousse personne contre rien.
     pub poussees: HashMap<String, Vec<PousseeSurLaCarte>>,
 }
+
+/// L'ennemi qu'un sort jette, par son rang, la case où il tombe, et les poussées qui butent
+/// depuis elle.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnnemiJete {
+    pub ennemi: usize,
+    pub case: Case,
+    pub poussees: Vec<PousseeSurLaCarte>,
+}
+
+/// La note d'un lancer qui jette l'ennemi porté, et non un objet.
+pub const JETTE_UN_ENNEMI: &str = "jette un ennemi";
 
 /// Une poussée d'un sort qui bute, pour un ennemi : les états qu'elle demande au
 /// lanceur, les cases que l'obstacle retire, et la place de l'ennemi : 0 s'il est
@@ -174,6 +190,8 @@ pub enum Cibles {
         visee: Case,
         ennemis: Vec<Case>,
         visees: HashMap<String, Case>,
+        /// L'ennemi que jette chaque sort, et la case où il tombe.
+        jets: HashMap<String, (usize, Case)>,
     },
 }
 
@@ -196,6 +214,7 @@ impl Cibles {
                 visee: p.visee,
                 ennemis: p.ennemis.clone(),
                 visees: p.visees.clone(),
+                jets: p.jets.iter().map(|(nom, j)| (nom.clone(), (j.ennemi, j.case))).collect(),
             },
             None => Cibles::Declarees {
                 combien: scenario.targets,
@@ -204,20 +223,22 @@ impl Cibles {
         }
     }
 
-    /// Les cibles telles qu'un sort les voit : sa propre case visée, s'il en a
-    /// une.
-    pub fn pour(&self, sort: &str) -> Cibles {
+    /// Les cibles telles qu'un sort les voit : sa propre case visée, au premier de ces
+    /// noms qui en a une, et l'ennemi qu'il jette, seul de son espèce.
+    pub fn pour(&self, noms: &[&str]) -> Cibles {
         match self {
             Cibles::Placees {
                 lanceur,
                 visee,
                 ennemis,
                 visees,
+                jets,
             } => Cibles::Placees {
                 lanceur: *lanceur,
-                visee: visees.get(sort).copied().unwrap_or(*visee),
+                visee: noms.iter().find_map(|n| visees.get(*n)).copied().unwrap_or(*visee),
                 ennemis: ennemis.clone(),
                 visees: HashMap::new(),
+                jets: noms.iter().find_map(|n| jets.get_key_value(*n)).map(|(n, j)| (n.clone(), *j)).into_iter().collect(),
             },
             declarees => declarees.clone(),
         }
@@ -598,6 +619,8 @@ struct Line {
     brut: Option<i32>,
     /// Voir `LineDef::tirage`.
     tirage: Option<Tirage>,
+    /// Voir `LineDef::jette`.
+    jette: Option<Jet>,
 }
 
 impl Line {
@@ -1678,6 +1701,7 @@ impl Engine {
         for def in defs {
             let debut = spells.len();
             for alt in def.alternatives() {
+                let noms = [alt.name.fr.as_str(), alt.id.as_str()];
                 let mut sort = compile_spell(
                     &alt,
                     &res_index,
@@ -1687,7 +1711,7 @@ impl Engine {
                     &mut tag_names,
                     &build,
                     scenario.mode,
-                    &cibles.pour(&alt.id),
+                    &cibles.pour(&noms),
                     scenario.pm_depenses,
                     scenario.reach,
                     &vie,
@@ -1704,9 +1728,9 @@ impl Engine {
                     (lanceur.map(|c| CritereCompile::de(c, &etats_du_lanceur)), cases, rang)
                 };
                 if let Some(placement) = &scenario.placement {
-                    sort.poussees = placement
-                        .poussees
-                        .get(&alt.id)
+                    sort.poussees = noms
+                        .iter()
+                        .find_map(|n| placement.poussees.get(*n))
                         .into_iter()
                         .flatten()
                         .map(|b| poussee(b.lanceur.as_ref(), b.cases, b.rang))
@@ -1717,6 +1741,31 @@ impl Engine {
                         .iter()
                         .map(|p| poussee(p.caster.as_ref(), i32::from(p.cells), 0))
                         .collect();
+                }
+                // Un objet jeté pousse les ennemis de leur place ; un ennemi jeté, ceux qui
+                // l'entourent, que seule la carte connaît.
+                if let Some(objet) = alt.lines.iter().find(|l| l.jette == Some(Jet::Objet)) {
+                    let porteurs: Vec<_> = objet
+                        .active_at
+                        .iter()
+                        .flat_map(|a| a.conditions())
+                        .flat_map(|c| c.resources().into_iter().map(|r| Porteur::Compteur(res_index[r], true)).collect::<Vec<_>>())
+                        .collect();
+                    let sous = |present: bool, critere: Option<CritereCompile>| {
+                        let garde = CritereCompile::Etat { porteurs: porteurs.clone(), present };
+                        Some(match critere {
+                            Some(c) => CritereCompile::Et(vec![c, garde]),
+                            None => garde,
+                        })
+                    };
+                    for (critere, ..) in &mut sort.poussees {
+                        *critere = sous(true, critere.take());
+                    }
+                    let jete = scenario.placement.as_ref().and_then(|p| noms.iter().find_map(|n| p.jets.get(*n)));
+                    sort.poussees.extend(jete.into_iter().flat_map(|j| &j.poussees).map(|b| {
+                        let (critere, cases, rang) = poussee(b.lanceur.as_ref(), b.cases, b.rang);
+                        (sous(false, critere), cases, rang)
+                    }));
                 }
                 // Un état qui interdit de lancer ferme tout sort dont la
                 // condition ne l'exige pas : le Pandawa qui porte ne fait que
@@ -1964,7 +2013,7 @@ impl Engine {
                             l.normal.known().copied(),
                             crit_rate,
                             &build.profile,
-                            &cibles.pour(&source),
+                            &cibles.pour(&[&source]),
                             scenario.pm_depenses,
                             build.base_mp,
                             &vie,
@@ -3125,6 +3174,9 @@ impl Engine {
         if recording {
             if let Some(exigence) = spell.requires {
                 notes.push(format!("exige {}", self.resources[exigence.res].label));
+            }
+            if spell.lines.iter().any(|l| l.jette == Some(Jet::Cible) && ligne_active(l, &node.res)) {
+                notes.push(JETTE_UN_ENNEMI.to_string());
             }
         }
         // Ce que ce lancer déclenche chez d'AUTRES sorts. Compté dans
@@ -4618,7 +4670,7 @@ fn compile_spell(
             0
         } else {
             par_cible.map_or(par_tour, |t| {
-                let cibles_du_sort = if def.on_self { 1 } else { cibles.nombre() };
+                let cibles_du_sort = if def.on_self { 1 } else { def.cibles.unwrap_or(cibles.nombre()) };
                 par_tour.min(t.saturating_mul(cibles_du_sort))
             })
         }
@@ -5450,6 +5502,26 @@ fn taux_par_cible(area: Option<&dofus_ruleset::AreaDef>, cibles: &Cibles) -> Vec
         .collect()
 }
 
+/// Le taux auquel chaque cible prend un sort qui jette, la première d'abord : un ennemi
+/// jeté le prend entier, sur la case d'impact ; un objet la laisse vide.
+fn taux_d_un_jet(jet: Jet, area: &AreaDef, cibles: &Cibles) -> Vec<u32> {
+    match (jet, cibles) {
+        (Jet::Objet, Cibles::Declarees { combien, etalement }) => {
+            let autour = area.max_targets.map_or(u32::MAX, |n| u32::from(n).saturating_sub(1)).max(1);
+            (0..u32::from(*combien).max(1).min(autour)).map(|i| taux_a(area, 1 + i * u32::from(*etalement))).collect()
+        }
+        (Jet::Cible, Cibles::Placees { lanceur, ennemis, jets, .. }) => {
+            let Some(&(jete, visee)) = jets.values().next() else {
+                return Vec::new();
+            };
+            let autres: Vec<Case> = (0..ennemis.len()).filter(|i| *i != jete).map(|i| ennemis[i]).collect();
+            let autour = touches_de_la_zone(area, *lanceur, visee, &autres).into_iter().flatten();
+            std::iter::once(100).chain(autour.map(|(_, taux)| taux)).collect()
+        }
+        _ => taux_par_cible(Some(area), cibles),
+    }
+}
+
 /// Combien de fois un rebond frappe : une fois s'il reste un ennemi que les
 /// autres lignes du sort n'atteignent pas, à `rayon` cases au plus de la case
 /// visée, et zéro sinon.
@@ -5777,6 +5849,8 @@ fn compile_line(
     let mut fixe = 0i32;
     let par_cible = if line.every_target {
         vec![100; usize::from(cibles.nombre())]
+    } else if let Some((jet, zone)) = line.jette.zip(line.area.as_ref()) {
+        taux_d_un_jet(jet, zone, cibles)
     } else {
         taux_par_cible(line.area.as_ref(), cibles)
     };
@@ -5904,6 +5978,7 @@ fn compile_line(
         brut: line.percent_of_life.map(|p| vie.degats(&p)),
         // La liste entière le dit : `tirages`, une fois ses lignes compilées.
         tirage: None,
+        jette: line.jette,
     }
 }
 
@@ -7599,6 +7674,9 @@ impl Engine {
         // Psychopathe » et 39-43 « Lanceur sous Psychopathe ». Une carte en main n'est
         // pas une charge.
         let cartes: Vec<usize> = self.poker.iter().flat_map(|p| p.compteurs()).collect();
+        // Ce que le lanceur jette non plus : la table dit l'ennemi jeté.
+        let jetes = spell.lines.iter().filter(|l| l.jette.is_some()).flat_map(|l| &l.active_at);
+        let jetes: Vec<usize> = jetes.flat_map(|(rs, ..)| rs.iter().copied()).collect();
         let lus: Vec<usize> = spell
             .lines
             .iter()
@@ -7612,7 +7690,7 @@ impl Engine {
                     .chain(l.plafond_cibles.iter().copied())
                     .chain(l.active_at.iter().flat_map(|(rs, ..)| rs.iter().copied()))
             })
-            .filter(|r| !cartes.contains(r))
+            .filter(|r| !cartes.contains(r) && !jetes.contains(r))
             .collect();
         let propre = lus.first().copied();
         // Un lancer qui passe d'un compteur à l'autre vaut une charge à chaque tour où le

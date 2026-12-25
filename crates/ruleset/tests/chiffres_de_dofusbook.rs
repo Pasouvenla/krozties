@@ -85,17 +85,19 @@ fn sous<'v>(v: &'v Value, clefs: &[&str], trouve: &mut Vec<(&'v Value, &'v Value
     }
 }
 
-/// Les `normal: [a, b]` et `critical: [a, b]` écrits en toutes lettres.
-fn fourchettes(bloc: &Value) -> Vec<(i64, i64)> {
+/// Les `normal: [a, b]` et `critical: [a, b]` écrits en toutes lettres, avec le sort que
+/// nomme la ligne quand elle vient d'un autre.
+fn fourchettes(bloc: &Value) -> Vec<(Option<u64>, (i64, i64))> {
     let mut ecrites = Vec::new();
     sous(bloc, &["normal", "critical"], &mut ecrites);
     ecrites
         .into_iter()
         .filter_map(|(ligne, f)| {
             let (a, b) = serde_json::from_value(f.clone()).ok()?;
+            let source = ligne["dofusdb_source"].as_u64();
             let ligne: Option<LineDef> = serde_json::from_value(ligne.clone()).ok();
             let (a, b) = ligne.map_or((a, b), |l| l.fourchette_affichee((a, b)));
-            Some((a.into(), b.into()))
+            Some((source, (a.into(), b.into())))
         })
         .collect()
 }
@@ -135,11 +137,10 @@ fn aucune_fourchette_ecrite_a_la_main_n_est_inventee() {
             if changes().contains(id) {
                 continue;
             }
-            let vide = BTreeSet::new();
-            let attendues = bornes.get(id).unwrap_or(&vide);
-            for f in fourchettes(bloc) {
+            for (source, f) in fourchettes(bloc) {
                 examinees += 1;
-                if !attendues.contains(&f) {
+                let id = &source.unwrap_or(*id);
+                if !bornes.get(id).is_some_and(|b| b.contains(&f)) {
                     inventees.push(format!(
                         "{classe} / sort {id} : [{}, {}] n'est nulle part dans ce que \
                          DofusBook publie pour ce sort",
@@ -153,7 +154,7 @@ fn aucune_fourchette_ecrite_a_la_main_n_est_inventee() {
             let nom = bloc["id"].as_str().unwrap();
             let vide = BTreeSet::new();
             let porteurs = applique.get(nom).unwrap_or(&vide);
-            for f in fourchettes(bloc) {
+            for (_, f) in fourchettes(bloc) {
                 examinees += 1;
                 let publiee = porteurs
                     .iter()

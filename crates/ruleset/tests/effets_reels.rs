@@ -163,8 +163,25 @@ fn compteurs(regles: &Value) -> BTreeMap<&str, &Value> {
 
 /// Les compteurs que ce sort fait monter, et ceux qu'ils nourrissent à leur tour.
 fn compteurs_donnes(regles: &Value, sort: &Value) -> BTreeSet<String> {
+    compteurs_des_effets(regles, &effets_du_sort(sort))
+}
+
+/// Les effets d'un sort, et ceux des façons de lancer qui veulent ce qu'il pose : un Tonneau
+/// donne ses PA quand Karcham le porte.
+fn effets_ouverts<'a>(regles: &'a Value, sort: &'a Value) -> Vec<&'a Value> {
+    let poses = compteurs_donnes(regles, sort);
+    let veut = |c: &Value| c["kind"] == "caster_has" && c["resource"].as_str().is_some_and(|r| poses.contains(r));
+    let ouverte = |m: &&Value| {
+        let condition = &m["requires"];
+        veut(condition) || condition["all"].as_array().is_some_and(|clauses| clauses.iter().any(veut))
+    };
+    let modes = regles["spells"].as_array().unwrap().iter().flat_map(|s| s["modes"].as_array().into_iter().flatten());
+    let portes = modes.filter(ouverte).flat_map(effets_du_sort);
+    effets_du_sort(sort).into_iter().chain(portes).collect()
+}
+
+fn compteurs_des_effets(regles: &Value, effets: &[&Value]) -> BTreeSet<String> {
     let ressources = compteurs(regles);
-    let effets = effets_du_sort(sort);
     let donne = |e: &&&Value| matches!(e["effect"].as_str(), Some("gain" | "toggle" | "schedule_gain"));
     let mut gagnees: BTreeSet<String> = effets
         .iter()
@@ -207,8 +224,8 @@ fn compteurs_donnes(regles: &Value, sort: &Value) -> BTreeSet<String> {
 /// Les familles que les règles de ce sort comptent.
 fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
     let ressources = compteurs(regles);
-    let gagnees = compteurs_donnes(regles, sort);
-    let effets = effets_du_sort(sort);
+    let effets = effets_ouverts(regles, sort);
+    let gagnees = compteurs_des_effets(regles, &effets);
     let mut fam = BTreeSet::new();
     for r in &gagnees {
         let x = ressources[r.as_str()];
@@ -453,10 +470,13 @@ fn chaque_bonus_ecrit_existe_dans_le_jeu() {
         let compteurs = compteurs(&c.regles);
         for sort in c.regles["spells"].as_array().unwrap() {
             let Some(id) = sort["dofusdb_id"].as_u64() else { continue };
-            let reels = effets_montants_et_durees(&c.arbre, id as u32);
+            let siens = montants_et_durees(effets_de(&c.arbre, id as u32));
             let donnes = compteurs_donnes(&c.regles, sort);
             for r in donnes.iter().map(|r| compteurs[r.as_str()]).filter(|r| r["scope"] == "caster") {
                 let tours = tours_de(r, &c.regles);
+                // Ce que donne un objet porté est de lui, et non du sort qui le porte.
+                let nomme = c.arbre.subspells.iter().filter(|s| r["dofusdb_source"] == s.id);
+                let reels = &siens | &montants_et_durees(nomme.flat_map(|s| &s.real_effects));
                 let mut attendus: Vec<(&[u32], i64)> = modificateurs(r).flat_map(dans_le_jeu).collect();
                 attendus.extend(r["grants_ap"].as_i64().filter(|n| *n > 0).map(|n| (&[111, 120][..], n)));
                 for (effets, montant) in attendus {
@@ -642,10 +662,12 @@ fn effets_de(arbre: &Arbre, sort: u32) -> Vec<&PlacedEffect> {
 /// Ces effets, leur montant et les tours qu'ils tiennent après celui de la pose. Le jeu range le
 /// montant en `dice_num` ou en `value`, et une fourchette compte aussi pour sa moyenne. Un effet
 /// différé tient aussi jusqu'au tour où il part.
-fn effets_montants_et_durees(arbre: &Arbre, sort: u32) -> BTreeSet<(u32, i64, Option<i64>)> {
+fn montants_et_durees<'a>(
+    effets: impl IntoIterator<Item = &'a PlacedEffect>,
+) -> BTreeSet<(u32, i64, Option<i64>)> {
     let apres = |tours: i64| (0..63).contains(&tours).then_some((tours - 1).max(0));
     let mut out = BTreeSet::new();
-    for e in effets_de(arbre, sort) {
+    for e in effets {
         let [bas, haut, valeur] = [e.dice_num, e.dice_side, e.value].map(|m| i64::from(m.unwrap_or(0)));
         let [duree, attente] = [e.duration, e.delay].map(|t| i64::from(t.unwrap_or(0)));
         for montant in [bas, valeur, (bas + haut) / 2] {

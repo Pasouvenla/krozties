@@ -501,35 +501,6 @@
       "donne": "relance fixée",
       "raison": "À trier."
     },
-    "pandawa/bambou": {
-      "effets": [
-        120
-      ],
-      "donne": "PA rendus",
-      "raison": "Rendu quand le Pandawa porte ce qu'il a invoqué : la rotation ne porte que la cible ou un allié. À trier."
-    },
-    "pandawa/bambouseraie": {
-      "effets": [
-        120
-      ],
-      "donne": "PA rendus",
-      "raison": "Rendu quand le Pandawa porte ce qu'il a invoqué : la rotation ne porte que la cible ou un allié. À trier."
-    },
-    "pandawa/ebriete": {
-      "effets": [
-        120,
-        138
-      ],
-      "donne": "PA rendus, Puissance",
-      "raison": "Donnés quand le Pandawa porte son Tonneau : la rotation ne porte que la cible ou un allié. À trier."
-    },
-    "pandawa/ivresse": {
-      "effets": [
-        120
-      ],
-      "donne": "PA rendus",
-      "raison": "Rendu quand le Pandawa porte ce qu'il a invoqué : la rotation ne porte que la cible ou un allié. À trier."
-    },
     "pandawa/main_de_pandawa": {
       "effets": [
         186

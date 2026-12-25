@@ -203,6 +203,7 @@ fn no_hand_written_range_contradicts_its_own_spell() {
         for s in &rs.spells {
             let Some(id) = s.dofusdb_id else { continue };
             for l in &s.lines {
+                let id = l.dofusdb_source.unwrap_or(id);
                 if let Maybe::Known(r) = &l.normal {
                     controler(&s.id, id, nom_element(l), l.fourchette_affichee(*r));
                 }

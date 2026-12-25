@@ -411,6 +411,7 @@ fn aucune_fourchette_ecrite_ne_manque_a_dofusbook() {
             }
             for l in &s.lines {
                 if let Maybe::Known(r) = &l.normal {
+                    let id = l.dofusdb_source.unwrap_or(id);
                     controler(&s.id, id, nom_element(l), l.fourchette_affichee(*r));
                 }
             }

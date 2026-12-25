@@ -186,6 +186,12 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
                     .filter(|s| deck.contains(&s.id))
                     .map(|s| (s.id.clone(), visee(s, ou.lanceur)))
                     .collect(),
+                jets: rs
+                    .spells
+                    .iter()
+                    .filter(|s| s.lines.iter().any(|l| l.jette.is_some()))
+                    .map(|s| (s.id.clone(), EnnemiJete { ennemi: 0, case: Case::new(0, 0), poussees: vec![] }))
+                    .collect(),
                 poussees: Default::default(),
             };
             let visees = placement.visees.clone();
@@ -368,6 +374,7 @@ fn chaque_sort_compte_trois_ennemis_comme_la_rotation() {
                 visee: Case::new(0, 0),
                 ennemis: ou.ennemis.to_vec(),
                 visees: [(sort.id.clone(), visee(sort, ou.lanceur))].into_iter().collect(),
+                jets: Default::default(),
                 poussees: Default::default(),
             };
             let visees = placement.visees.clone();
