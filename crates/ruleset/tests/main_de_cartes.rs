@@ -254,6 +254,24 @@ fn la_rekop_frappe_selon_sa_main_ce_que_dit_le_jeu() {
     assert_eq!(du_jeu.len(), 65);
 }
 
+/// Un tirage dont les issues ne se liraient pas se refuse au chargement.
+#[test]
+fn un_tirage_mal_ecrit_est_refuse() {
+    let fautes: [fn(&mut ResourceDef); 5] = [
+        |r| r.max = 2,
+        |r| r.paliers.clear(),
+        |r| r.une_issue_sur = Some(r.paliers.len() as u8 - 1),
+        |r| r.modifies_damage.push(DamageModifier::MinimumRolls),
+        |r| r.pa_par_valeur.push(2),
+    ];
+    for (i, faute) in fautes.iter().enumerate() {
+        let (mut rs, _) = donnees();
+        faute(rs.resources.iter_mut().find(|r| r.id == "roulette").unwrap());
+        let dits = rs.problems();
+        assert!(dits.iter().any(|p| p.contains("`roulette` draws an outcome")), "faute {i} : {dits:?}");
+    }
+}
+
 /// Une Main que le moteur jouerait de travers se refuse au chargement.
 #[test]
 fn une_main_mal_ecrite_est_refusee() {

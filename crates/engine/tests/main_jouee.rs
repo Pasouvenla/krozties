@@ -186,10 +186,11 @@ fn un_sort_de_couleur_joue_les_cartes_de_sa_couleur() {
 /// rien, mais la combinaison jouée compte encore. Une Table vide laisse la Main.
 #[test]
 fn la_table_revient_en_main_au_tour_suivant() {
-    for sort in ["roue_de_la_fortune", "seconde_chance"] {
+    // La Roue rend aussi critiques tous les coups de son tour ; un carré n'a pas de jet.
+    for (sort, critique) in [("roue_de_la_fortune", 100), ("seconde_chance", 8)] {
         let tours = [suite(&ROIS, &[sort, TEMOIN]), vec!["rekop"], vec![TEMOIN]];
         let carre = apres(avec(0, 160), &ROIS, "rekop");
-        assert_eq!(derniers(avec(0, 0), &tours), [temoin(avec(8, 160)), carre, temoin(avec(0, 160))], "{sort}");
+        assert_eq!(derniers(avec(0, 0), &tours), [temoin(avec(critique, 160)), carre, temoin(avec(0, 160))], "{sort}");
         let sans_table = [suite(&[sort], &ROIS), vec!["rekop"]];
         assert_eq!(derniers(avec(0, 0), &sans_table)[1], apres(avec(0, 0), &ROIS, "rekop"), "{sort}");
     }

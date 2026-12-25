@@ -1,6 +1,7 @@
 //! La recherche d'un tour contre toutes ses suites de lancers, énumérées une par une.
 
 use super::*;
+use crate::coups_d_etat::banc;
 use crate::vagues::tests::{chaque_deck, moteur};
 
 /// Ajoute à `fins` celles de toutes les suites de lancers depuis ce nœud. Faux s'il y en a
@@ -26,6 +27,13 @@ fn enumerer(
     })
 }
 
+/// Tout ce que la recherche trouve depuis ce nœud, et les nœuds qu'elle ouvre.
+fn explorer(moteur: &Engine, tour: &Tour, depart: Node) -> (Exploration, Map<Node, Acquis>) {
+    let mut ouverts = Map::default();
+    let trouve = moteur.explorer(tour, depart, (Damage::ZERO, 0), Some(&mut ouverts));
+    (trouve.expect("rien ne l'abandonne"), ouverts)
+}
+
 /// Un PA rendu une fois par tour, un coût qui baisse, des lancers en plus, deux modes d'un même
 /// sort, un interdit et une relance remise dans le tour : chacun rouvre ou ferme un sort en
 /// cours de tour. Et des Mains où l'ordre des sorts dit quelle carte entre.
@@ -44,14 +52,16 @@ const CHOISIS: &[(&str, &[&str])] = &[
     ("ecaflip", &["topkaj", "reflexes", "blakjak", "bonne_pioche", "redistribution"]),
     ("ecaflip", &["yams", "baraka", "bluff", "bonne_etoile", "tout_ou_rien"]),
     ("ecaflip", &["pile_ou_face", "topkaj", "kraps", "jass", "bluff"]),
+    ("ecaflip", &["roulette", "topkaj", "pile_ou_face", "odorat"]),
 ];
 
 /// Chaque tour rend toutes les fins possibles, chacune par sa meilleure suite, et cette suite
-/// se retrouve. Il n'ouvre aucun nœud deux fois. Borné, il en ouvre tant par niveau de PA, et
-/// ne trouve rien d'impossible.
+/// se retrouve ; un sort gratuit part avant les coups qu'il renforce, et seules manquent des
+/// fins qu'une autre vaut partout. Il n'ouvre aucun nœud deux fois. Borné, il en ouvre tant
+/// par niveau de PA, et ne trouve rien d'impossible.
 #[test]
 fn un_tour_trouve_ce_que_l_enumeration_trouve() {
-    let (mut fautes, mut compares, mut reunis, mut bornes) = (Vec::new(), 0, 0, 0);
+    let (mut fautes, mut compares, mut reunis, mut bornes, mut gratuits) = (Vec::new(), 0, 0, 0, 0);
     chaque_deck(CHOISIS, 8, 5, |classe, rs, deck| {
         let moteur = moteur(rs, deck, true);
         // Le premier tour, puis des tours où des relances courent et où des charges volent.
@@ -67,34 +77,36 @@ fn un_tour_trouve_ce_que_l_enumeration_trouve() {
             let mut depart = moteur.start_node(&ouvert);
             depart.ap = depart.ap.min(9);
             for dernier in [false, true] {
-                let tour = Tour { ouvert: &ouvert, odd, dernier, noeuds: TOUS };
+                let tour = Tour { ouvert: &ouvert, odd, dernier, noeuds: TOUS, abandon: None };
                 let (mut attendues, mut reste) = (Map::default(), 4_000);
                 if !enumerer(&moteur, &tour, depart, (Damage::ZERO, 0), &mut attendues, &mut reste) {
                     continue;
                 }
                 compares += 1;
-                let mut ouverts = Map::default();
-                let trouve = moteur.explorer(&tour, depart, (Damage::ZERO, 0), Some(&mut ouverts));
+                let (trouve, ouverts) = explorer(&moteur, &tour, depart);
                 let ou = format!("{classe} {deck:?}, tour {rang}, dernier : {dernier}");
-                if trouve.fins != attendues {
+                let gardees = |fins: &Map<Outcome, Acquis>| {
+                    moteur.retenir(Exploration { fins: fins.clone(), ..Exploration::default() }).0
+                };
+                gratuits += usize::from(trouve.fins.len() < attendues.len());
+                let vues = !moteur.gratuits.is_empty() && gardees(&trouve.fins) == gardees(&attendues);
+                if trouve.fins != attendues && !vues {
                     fautes.push(format!("{ou} : {} fins pour {}", trouve.fins.len(), attendues.len()));
                     continue;
                 }
-                let partent = |n: &Node| moteur.cherches.iter().filter(|&&i| moteur.peut_partir(i, n, &ouvert).is_some()).count();
-                let essayes: usize = ouverts.keys().map(partent).sum();
+                let essayes: usize = ouverts.keys().map(|n| moteur.a_essayer(n, &ouvert).count()).sum();
                 assert_eq!(trouve.visites, essayes as u64, "{ou} : un nœud rouvert");
                 reunis += usize::from(trouve.revus > 0);
 
                 let borne = Tour { noeuds: 6, ..tour };
-                let mut ouverts = Map::default();
-                let trouve = moteur.explorer(&borne, depart, (Damage::ZERO, 0), Some(&mut ouverts));
+                let (choisies, ouverts) = explorer(&moteur, &borne, depart);
                 let mut niveaux: Map<usize, usize> = Map::default();
                 ouverts.keys().for_each(|n| *niveaux.entry(moteur.niveau(n)).or_default() += 1);
                 assert!(niveaux.values().all(|n| *n <= 6), "{ou} : {niveaux:?}");
                 bornes += usize::from(niveaux.values().any(|n| *n == 6));
                 let possible = |fin: &Outcome, acquis: Acquis| attendues.get(fin).is_some_and(|m| !bat(acquis, *m));
-                assert!(trouve.fins.iter().all(|(fin, acquis)| possible(fin, *acquis)), "{ou}");
-                for (fin, acquis) in &attendues {
+                assert!(choisies.fins.iter().all(|(fin, acquis)| possible(fin, *acquis)), "{ou}");
+                for (fin, acquis) in &trouve.fins {
                     let lancers = moteur.retrouver(&tour, depart, (Damage::ZERO, 0), fin);
                     let (node, degats, casts) = moteur.jouer(&tour, depart, &lancers).expect("la suite se joue");
                     assert!((moteur.fin(&tour, &node), (degats, casts.len() as u8)) == (*fin, *acquis), "{ou}");
@@ -105,4 +117,82 @@ fn un_tour_trouve_ce_que_l_enumeration_trouve() {
     assert!(fautes.is_empty(), "{}", fautes.join("\n"));
     assert!(compares >= 300 && reunis >= 100, "{compares} tours comparés, {reunis} où deux suites se rejoignent");
     assert!(bornes >= 100, "{bornes} tours bornés seulement");
+    assert!(gratuits >= 4, "{gratuits} tours où un sort gratuit part d'abord");
+}
+
+/// Un élan qui renforce les coups de son tour et rend le PA qu'il coûte ; un PA de plus par
+/// tour, trois au second.
+const ELAN: &str = r#"
+schema_version: 1
+game_version: "3.6.12"
+class: test
+name: { fr: "Test", en: "Test" }
+resources:
+  - id: elan
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage: [{ kind: flat_damage, amount: 50 }]
+  - id: entrain
+    scope: caster
+    max: 2
+    default: 0
+    monotone: increasing
+    gain_per_turn: 1
+    pa_par_valeur: [0, 3]
+spells:
+  - id: elan
+    name: { fr: "Élan", en: "Momentum" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 2
+    crit: { base_rate: 0, can_crit: false }
+    lines: []
+    effects:
+      - { effect: gain, resource: elan, ap_bonus: { amount: 1 } }
+  - id: frappe
+    name: { fr: "Frappe", en: "Strike" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 9
+    crit: { base_rate: 0, can_crit: false }
+    lines:
+      - { element: water, normal: [10, 10], critical: [10, 10] }
+    effects:
+      - { effect: damage }
+"#;
+
+/// Un sort n'est gratuit que s'il rend tout ce qu'il coûte, à chaque lancer, et que rien ne
+/// vaut mieux l'attendre. Gratuit ou non, la rotation est celle de la recherche complète.
+#[test]
+fn un_sort_gratuit_rend_tout_ce_qu_il_coute() {
+    type Changements<'a> = &'a [(&'a str, &'a str)];
+    let cas: [(&str, Changements, bool); 6] = [
+        ("il rend son PA", &[], true),
+        ("il coûte un PA de plus", &[("base: 1", "base: 2")], false),
+        (
+            "il ne rend son PA qu'une fois par tour",
+            &[("max: 1", "max: 2"), ("amount: 1 }", "amount: 1, once_per_spell_per_turn: true }")],
+            false,
+        ),
+        ("il attend sa relance", &[("casts_per_turn: 2", "casts_per_turn: 1\n    cooldown_turns: 2")], false),
+        ("il dure", &[("turns: 0", "turns: 1")], false),
+        ("il affaiblit", &[("increasing\n    duration", "decreasing\n    duration"), ("amount: 50", "amount: -5")], false),
+    ];
+    for (quoi, changements, gratuit) in cas {
+        let regles = changements.iter().fold(ELAN.to_string(), |regles, (avant, apres)| {
+            assert_eq!(regles.matches(avant).count(), 1, "{quoi} : {avant}");
+            regles.replace(avant, apres)
+        });
+        let regles = Ruleset::from_yaml(&regles).unwrap_or_else(|e| panic!("{quoi} : {e}"));
+        let deck = ["elan", "frappe"].map(String::from);
+        let [moteur, complet] =
+            [true, false].map(|dominance| banc(&regles, &deck, 2, dominance).unwrap_or_else(|e| panic!("{quoi} : {e}")));
+        assert_eq!(!moteur.gratuits.is_empty(), gratuit, "{quoi}");
+        let trouvee = moteur.solve();
+        assert_eq!(trouvee.total, complet.solve().total, "{quoi}");
+        // Au plafond de son compteur, un second lancer ne donnerait rien.
+        let elans = |t: &TurnPlan| t.casts.iter().filter(|c| c.id == "elan").count();
+        assert!(!gratuit || trouvee.turns.iter().all(|t| elans(t) == 1), "{quoi}");
+    }
 }

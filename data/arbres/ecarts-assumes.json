@@ -43,44 +43,6 @@
       "donne": "PA rendus",
       "raison": "Une carte tirée au hasard et déjà en main rend 1 PA : la Main se compte en moyenne, ce PA non."
     },
-    "ecaflip/odorat": {
-      "effets": [
-        111
-      ],
-      "donne": "PA",
-      "raison": "3 PA au tour suivant, et 2 PM ce tour. À trier."
-    },
-    "ecaflip/pile_ou_face": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Lancé sur soi seulement : 1 PA rendu, et 1 de plus sous Pile, tiré au hasard. La rotation le lance sur un ennemi."
-    },
-    "ecaflip/roue_de_la_fortune": {
-      "effets": [
-        781
-      ],
-      "donne": "jets au minimum",
-      "raison": "Des coups critiques sûrs ce tour, les jets au minimum le tour suivant. À trier."
-    },
-    "ecaflip/roulette": {
-      "effets": [
-        111,
-        112,
-        115,
-        118,
-        119,
-        120,
-        123,
-        126,
-        414,
-        418
-      ],
-      "donne": "PA, dommages, critique, Force, Agilité, PA rendus, Chance, Intelligence, dommages de poussée, dommages critiques",
-      "raison": "Le lancer se rembourse, et ne donne qu'un effet parmi vingt-deux, au hasard, à tout le monde."
-    },
     "ecaflip/tarot_d_ecaflip": {
       "effets": [
         111,

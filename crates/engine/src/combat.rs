@@ -10,7 +10,7 @@
 //! se tient et ce qu'une poussée rencontre.
 
 use std::cell::RefCell;
-use std::hash::{Hash, Hasher};
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use dofus_ruleset::{RequiresAt, Scope};
@@ -219,9 +219,9 @@ pub struct Combat<'r> {
     sorts: Vec<SpellDef>,
     charges: Vec<Charge>,
     /// Les compteurs que porte la cible, en masque ; les autres sont au lanceur.
-    a_la_cible: u32,
+    a_la_cible: Masque,
     /// Les compteurs qui comptent des ennemis : un par ennemi qui le porte.
-    denombre: u32,
+    denombre: Masque,
     /// Les sorts lancés sur soi qui changent les états de chaque ennemi, en masque.
     sur_chacun: u32,
     /// Quels compteurs disent quels états du jeu, sur le lanceur et sur un ennemi.
@@ -254,6 +254,9 @@ pub struct Combat<'r> {
     aura_sur: Option<usize>,
     /// Les fourchettes ne se calculent pas : voir [`Combat::sans_fourchettes`].
     attendu_seul: bool,
+    /// L'espérance des coups déjà chiffrés sans leurs fourchettes, par tout ce dont elle
+    /// dépend.
+    deja_chiffres: RefCell<Map<u64, Damage>>,
 }
 
 /// Tout ce qu'un geste change, pour y revenir : voir [`Combat::moment`].
@@ -298,6 +301,7 @@ impl<'r> Combat<'r> {
         lanceur: Case,
         ennemis: Vec<Ennemi>,
     ) -> Result<Combat<'r>, EngineError> {
+        tient_ses_compteurs(regles)?;
         let sorts: Vec<SpellDef> = build
             .deck
             .iter()
@@ -335,7 +339,7 @@ impl<'r> Combat<'r> {
                 .iter()
                 .enumerate()
                 .filter(|(_, r)| f(r))
-                .fold(0u32, |m, (i, _)| m | (1 << i))
+                .fold(0, |m: Masque, (i, _)| m | (1 << i))
         };
         let par_ennemi = regles
             .resources
@@ -408,6 +412,7 @@ impl<'r> Combat<'r> {
             aura_partout: false,
             aura_sur: None,
             attendu_seul: false,
+            deja_chiffres: RefCell::default(),
         };
         let moteur = combat.moteur(1, Reach::Ranged)?;
         debug_assert_eq!(moteur.spells.len(), combat.sorts.len());
@@ -769,7 +774,7 @@ impl<'r> Combat<'r> {
 
     /// Ce que porte chaque ennemi parmi les états qu'une ligne dénombre : elle frappe
     /// chacun de ceux qui en portent un.
-    pub fn denombres(&self) -> impl Iterator<Item = u32> + '_ {
+    pub fn denombres(&self) -> impl Iterator<Item = u64> + '_ {
         let suivis = &self.suivis[..self.ennemis.len()];
         suivis.iter().map(|s| {
             let porte = |r: &usize| self.denombre & self.a_la_cible & (1 << r) != 0 && s.noeud.res[*r] > 0;
@@ -933,7 +938,7 @@ impl<'r> Combat<'r> {
         let rang = rangs_des_cumuls(&self.regles).nth(r).flatten();
         for suivi in &mut self.suivis {
             suivi.noeud.res[r] = valeur;
-            suivi.noeud.applied |= u32::from(valeur > 0) << r;
+            suivi.noeud.applied |= Masque::from(valeur > 0) << r;
             if let Some(rang) = rang {
                 suivi.noeud.frais.poser(rang, valeur);
             }
@@ -956,18 +961,9 @@ impl<'r> Combat<'r> {
             }
             let moteur = self.moteur(1, self.portee_de(e))?;
             let mut noeud = self.suivis[e].noeud;
-            let profil = &self.build.profile;
-            let dommages = profil.push_damage + moteur.dommages_poussee_en_plus(&noeud.res, taux);
             for b in butees.iter().filter(|b| b.ennemi == e) {
-                let points = i64::from(dofus_damage::degats_de_poussee(profil.level, dommages, 0, b.cases, b.rang));
-                coups.push(Coup {
-                    ennemi: e,
-                    source: source.to_string(),
-                    origine: Origine::Poussee,
-                    degats: Damage::from_int(points),
-                    normal: (points, points),
-                    critique: None,
-                });
+                let (attendu, normal) = moteur.degats_de_poussee(&noeud.res, taux, b.cases, b.rang);
+                coups.push(Montant { attendu, normal, critique: None }.coup(e, source, Origine::Poussee));
             }
             let montants = self.montants(e, None, butees, None);
             moteur.repondre(TriggerKind::Poussee, &montants, &mut noeud, impair, |_, _| {});
@@ -1330,9 +1326,9 @@ impl<'r> Combat<'r> {
             }
         }
         let cible = self.a_la_cible;
+        vers.applied = (de.applied & !cible) | (vers.applied & cible);
+        vers.gain_proc = (de.gain_proc & !cible) | (vers.gain_proc & cible);
         let melange = |d: u32, v: u32, garde: u32| (d & !garde) | (v & garde);
-        vers.applied = melange(de.applied, vers.applied, cible);
-        vers.gain_proc = melange(de.gain_proc, vers.gain_proc, cible);
         let detentes = moteur
             .state_triggers
             .iter()
@@ -1400,18 +1396,12 @@ impl<'r> Combat<'r> {
                     .map(|t| t.iter().enumerate().find(|(_, (e, _))| *e == suivi).map(|(k, (_, taux))| (rang(k), *taux)))
                     .collect()
             }),
-            poussees: butees.iter().filter(|b| b.ennemi == suivi).map(|b| self.poussee_qui_bute(b)).collect(),
+            poussees: butees.iter().filter(|b| b.ennemi == suivi).map(|b| (None, b.cases, b.rang)).collect(),
             bute: !butees.is_empty(),
             personne: lancer.is_some_and(|(_, l)| l.touches.is_empty()) && visee.is_some(),
             au_sol: RefCell::new(Vec::new()),
             releve: RefCell::new(Vec::new()),
         }
-    }
-
-    fn poussee_qui_bute(&self, b: &Butee) -> Poussee {
-        let profil = &self.build.profile;
-        let degats = dofus_damage::degats_de_poussee(profil.level, profil.push_damage, 0, b.cases, b.rang);
-        (None, Damage::from_int(i64::from(degats)), b.cases, b.rang)
     }
 
     /// Les compteurs du moteur, chaque bonus par ennemi touché au nombre du lancer
@@ -1446,10 +1436,41 @@ impl<'r> Combat<'r> {
         std::borrow::Cow::Owned(compteurs)
     }
 
+    /// Ce que les lignes du sort `i` infligent à un ennemi. Une recherche refait le même
+    /// coup depuis bien des cases : son espérance ne se chiffre qu'une fois.
+    fn frapper_du_sort(&self, moteur: &Engine, i: usize, frappe: &Frappe, ennemi: usize, impair: bool) -> Montant {
+        if !self.attendu_seul {
+            return self.frapper(moteur, frappe, ennemi, impair);
+        }
+        let au_contact = portee_du_coup(self.lanceur, self.ennemis[ennemi].case) == Reach::Melee;
+        let mut h = StateHash.build_hasher();
+        (i, ennemi, impair, frappe.taux, &self.par_ennemi, self.dans_l_aura(ennemi), au_contact).hash(&mut h);
+        // Ce dont dépendent ses lignes une fois compilées.
+        let Scenario { targets, pm_depenses, .. } = moteur.scenario;
+        (targets, pm_depenses, moteur.build.base_mp).hash(&mut h);
+        for &r in &self.lus[i] {
+            h.write_u8(frappe.res[r]);
+        }
+        let cle = h.finish();
+        if let Some(&attendu) = self.deja_chiffres.borrow().get(&cle) {
+            return Montant { attendu, ..Montant::default() };
+        }
+        let montant = self.frapper(moteur, frappe, ennemi, impair);
+        self.deja_chiffres.borrow_mut().insert(cle, montant.attendu);
+        montant
+    }
+
     /// Ce que des lignes infligent à un ennemi : son espérance et ses fourchettes.
     /// `taux` donne, ligne par ligne, le rang de l'ennemi parmi ceux qu'elle atteint
     /// et le taux auquel il la prend.
     fn frapper(&self, moteur: &Engine, frappe: &Frappe, ennemi: usize, impair: bool) -> Montant {
+        if let Some(issues) = issues_d_un_tirage(&moteur.resources, &frappe.res, |m| m.change(frappe.lignes)) {
+            let sous = |res| self.frapper(moteur, &Frappe { res, ..*frappe }, ennemi, impair);
+            let montants: Vec<(Montant, i64)> = issues.into_iter().map(|(res, chances)| (sous(res), chances)).collect();
+            let attendu = moyenne(montants.iter().map(|(m, chances)| (m.attendu, *chances)));
+            let etendu = montants.into_iter().map(|(m, _)| m).reduce(Montant::etendre).unwrap_or_default();
+            return Montant { attendu, ..etendu };
+        }
         let e = &self.ennemis[ennemi];
         let contexte = CastContext {
             delivery: frappe.livraison,
@@ -1689,7 +1710,7 @@ impl<'r> Combat<'r> {
 
     // -- lire l'état -----------------------------------------------------------
 
-    fn portes(&self, suivi: usize, masque: u32) -> Vec<Porte> {
+    fn portes(&self, suivi: usize, masque: Masque) -> Vec<Porte> {
         let Suivi { etat, noeud, .. } = &self.suivis[suivi];
         let mut portes = Vec::new();
         for ((i, r), rang) in self.regles.resources.iter().enumerate().zip(rangs_des_cumuls(&self.regles)) {
@@ -1887,6 +1908,19 @@ struct Montant {
 }
 
 impl Montant {
+    /// Les fourchettes, de ce que l'un donne de moins à ce que l'autre donne de plus.
+    fn etendre(self, autre: Montant) -> Montant {
+        let etendue = |a: (i64, i64), b: (i64, i64)| (a.0.min(b.0), a.1.max(b.1));
+        Montant {
+            normal: etendue(self.normal, autre.normal),
+            critique: match (self.critique, autre.critique) {
+                (Some(a), Some(b)) => Some(etendue(a, b)),
+                (a, b) => a.or(b),
+            },
+            ..self
+        }
+    }
+
     fn coup(self, ennemi: usize, source: &str, origine: Origine) -> Coup {
         Coup {
             ennemi,
@@ -1931,19 +1965,20 @@ struct SurUnEnnemi<'c, 'r> {
 
 impl Montants for SurUnEnnemi<'_, '_> {
     fn lignes(&self, moteur: &Engine, sort: &Spell, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage {
-        if !self.present || self.taux.iter().all(Option::is_none) {
+        let Some(i) = self.sort.filter(|_| self.present && self.taux.iter().any(Option::is_some)) else {
             return Damage::ZERO;
-        }
+        };
         let combat = self.combat;
         // Une ligne qui frappe chaque porteur d'un compteur d'ennemis le lit à leur
         // nombre, et n'en frappe qu'un ici.
         let mut res = *res;
-        let denombre = self.sort.and_then(|i| combat.sorts[i].lines.iter().find_map(|l| combat.denombre_par(l)));
+        let denombre = combat.sorts[i].lines.iter().find_map(|l| combat.denombre_par(l));
         if let Some(c) = denombre {
             res[c] = combat.suivis[combat.personne()].noeud.res[c];
         }
-        let montant = combat.frapper(
+        let montant = combat.frapper_du_sort(
             moteur,
+            i,
             &Frappe {
                 lignes: &sort.lines,
                 taux: &self.taux,
@@ -1987,17 +2022,10 @@ impl Montants for SurUnEnnemi<'_, '_> {
         &self.poussees
     }
 
-    fn poussee(&self, sort: &Spell, degats: Damage) {
+    fn poussee(&self, sort: &Spell, (attendu, normal): Bute) {
         if self.present {
-            let points = degats.round();
-            self.releve.borrow_mut().push(Relevee::Coup(Coup {
-                ennemi: self.suivi,
-                source: sort.id.clone(),
-                origine: Origine::Poussee,
-                degats,
-                normal: (points, points),
-                critique: None,
-            }));
+            let montant = Montant { attendu, normal, critique: None };
+            self.releve.borrow_mut().push(Relevee::Coup(montant.coup(self.suivi, &sort.id, Origine::Poussee)));
         }
     }
 
@@ -2007,7 +2035,7 @@ impl Montants for SurUnEnnemi<'_, '_> {
 
     fn ferme(&self, _: &Engine, compteur: usize) -> bool {
         let combat = self.combat;
-        let bit = 1u32 << compteur;
+        let bit: Masque = 1 << compteur;
         if combat.a_la_cible & bit == 0 {
             return combat.denombre & bit != 0;
         }

@@ -691,17 +691,20 @@ mod tests {
     }
 
     /// Ce qui ne touche que les alliés, dépend du hasard ou ne change pas les
-    /// dégâts sort de la liste : le Bouclier Féca, la Roulette, la Fuite que
-    /// Manigance vole.
+    /// dégâts sort de la liste : le Bouclier Féca, la Fuite que Manigance vole.
+    /// La Roulette, comptée, n'est plus nulle part.
     #[test]
     fn les_questions_hors_calcul_sortent_de_la_liste() {
         let feca = charger(1);
         assert!(points_de(&feca, "Bouclier Féca").is_empty());
         assert!(sortis(&feca, Raison::Allies).contains(&"Bouclier Féca".to_string()));
+        assert!(sortis(&charger(4), Raison::SansIncidence).contains(&"Manigance".to_string()));
+        let au_hasard = |question, aleatoire| lire_question(question, aleatoire, &|_| None, false, "1");
+        assert_eq!(au_hasard("Pioche une carte au hasard.", false), Lecture::Hors(Raison::Hasard));
+        assert_eq!(au_hasard("Effet 112 non modelise. ", true), Lecture::Hors(Raison::Hasard));
         let ecaflip = charger(6);
         assert!(points_de(&ecaflip, "Roulette").is_empty());
-        assert!(sortis(&ecaflip, Raison::Hasard).contains(&"Roulette".to_string()));
-        assert!(sortis(&charger(4), Raison::SansIncidence).contains(&"Manigance".to_string()));
+        assert!(ecaflip.hors.iter().all(|h| !h.sorts.contains(&"Roulette".to_string())));
     }
 
     /// Un état que le jeu n'affiche pas ne se demande pas : Glyphes déclenchés,

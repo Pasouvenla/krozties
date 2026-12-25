@@ -117,7 +117,7 @@ pub(super) struct Poker {
     cartes: Vec<usize>,
     tirees: usize,
     /// Tous ceux-là, en masque.
-    compteurs: u32,
+    compteurs: Masque,
     taille: u8,
     mains: Mains,
     combinaisons: Vec<Combinaison>,

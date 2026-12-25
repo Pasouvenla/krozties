@@ -2426,6 +2426,9 @@ fn run_sous(request: &Request, budget: u64, travail: u64) -> Result<Outcome, Str
     let mut engine_build = to_engine_build(request, &resolved);
     engine_build.name = format!("classe {}", build.class);
     engine_build.deck.retain(dans_la_position);
+    // Deux rotations se valent souvent, et une recherche approchée ne garde pas tout : c'est
+    // l'ordre des sorts qui départage. Celui des règles, pas celui où le joueur les a cochés.
+    engine_build.deck.sort_by_key(|id| ruleset.spells.iter().position(|s| s.id == *id));
     let cibles = scenario.targets;
     // Le moteur les consomme : la finition les reprend, et le placement se relit dans le
     // scénario pour dire ce qu'il a ignoré.
@@ -2709,6 +2712,7 @@ pub fn classes_json() -> Result<String, String> {
                                     // Sans valeur critique : la liste ne le
                                     // montre pas.
                                     D::DomainPercent { percent, .. } => ("% de dommages", Some(*percent), None),
+                                    D::MinimumRolls => continue,
                                 };
                                 if let (Some(n), Some(c)) = (normal, crit) {
                                     critical_effects.push(serde_json::json!({
@@ -4244,6 +4248,25 @@ mod tests {
         let (sans, exacte) = exacte_ou_approchee(&moteur, 1).unwrap();
         assert!(!exacte);
         assert!(run_sous(&r, 0, 1).unwrap_or_else(|e| panic!("{e}")).solution.total > sans.total);
+    }
+
+    /// Le même deck coché dans un autre ordre donne la même rotation.
+    #[test]
+    fn l_ordre_du_deck_ne_change_pas_la_rotation() {
+        let joues = |deck: &[&str]| -> Vec<Vec<String>> {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 4, "level": 200, "horizon": 3, "targets": 1, "invested": { "strength": 400 }, "deck": deck,
+            }))
+            .unwrap();
+            let rotation = run(&r).unwrap_or_else(|e| panic!("{e}")).solution;
+            rotation.turns.iter().map(|t| t.casts.iter().map(|c| c.id.clone()).collect()).collect()
+        };
+        let mut deck = ["fourberie", "arnaque", "pillage", "sournoiserie", "attaque_mortelle", "coupe_gorge"];
+        let attendus = joues(&deck);
+        deck.reverse();
+        assert_eq!(joues(&deck), attendus);
+        deck.swap(1, 4);
+        assert_eq!(joues(&deck), attendus);
     }
 
     /// Les règles que le moteur reçoit, avec les compteurs des invocations et des tourelles,

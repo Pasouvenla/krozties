@@ -845,7 +845,7 @@ impl Engine {
                 }
                 restent[TOURS] = tiennent;
                 etat.timer[i] = minuteur(r.max, &restent);
-                etat.expiring |= u32::from(restent[0] > 0) << i;
+                etat.expiring |= Masque::from(restent[0] > 0) << i;
                 continue;
             }
             match octets[DUREES + i] {
@@ -1207,6 +1207,29 @@ pub(crate) mod tests {
         assert!(limites >= 25, "{limites} recherches seulement");
     }
 
+    /// Un tour plus long que le budget s'arrête en route, et se cherche de nouveau quand le
+    /// budget le permet.
+    #[test]
+    fn un_tour_abandonne_se_cherche_de_nouveau() {
+        let rs = regles("ecaflip");
+        let deck = ["topkaj", "yams", "bond_du_felin", "seconde_chance", "bonne_pioche", "pile_ou_face", "jass", "kraps"]
+            .map(String::from);
+        let moteur = || banc(&rs, &deck, 1, true).unwrap_or_else(|e| panic!("{e}"));
+        let entier = moteur();
+        let attendu = entier.solve().total;
+        let borne = moteur().sous_budget(1_000);
+        assert!(borne.solve_annulable().is_none());
+        let d_un_trait = moteur();
+        let (_, ouvert) = d_un_trait.turn_start(&d_un_trait.initial_state(), true);
+        d_un_trait.fins_deja_cherchees(&ouvert, true, true, TOUS, true, None).unwrap();
+        let (en_route, en_tout) = (borne.stats().nodes, d_un_trait.stats().nodes);
+        assert!(en_route < en_tout, "{en_route} lancers sur {en_tout}");
+        assert_eq!(entier.stats().nodes, en_tout);
+        borne.sans_budget();
+        assert_eq!(borne.solve_annulable().unwrap().total, attendu);
+        assert_eq!(borne.stats().nodes, en_route + en_tout);
+    }
+
     /// Un point de mieux, et une fin de tour écarte l'autre ; un point qui se discute, et
     /// aucune des deux n'écarte l'autre.
     #[test]
@@ -1258,7 +1281,7 @@ pub(crate) mod tests {
             let mut etat = moteur.initial_state();
             etat.res[i] = restent.iter().sum();
             etat.timer[i] = minuteur(max, restent);
-            etat.expiring |= u32::from(restent[0] > 0) << i;
+            etat.expiring |= Masque::from(restent[0] > 0) << i;
             etat
         };
         let tiennent = |restent: &Ages| -> Ages { std::array::from_fn(|k| restent[k..].iter().sum()) };

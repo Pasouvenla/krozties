@@ -9,7 +9,7 @@ use dofus_damage::{DamageProfile, ElementStats, Resistance};
 use dofus_engine::combat::{Atteinte, Butee, Combat, Coup, Ennemi, Origine, Refus};
 use dofus_engine::*;
 use dofus_grid::tir::{tir, Contraintes};
-use dofus_ruleset::{snapshot::Snapshot, Aim, Effect, Ruleset, SpellDef, StateTrigger};
+use dofus_ruleset::{snapshot::Snapshot, Aim, Effect, ResourceDef, Ruleset, Scope, SpellDef, StateTrigger};
 use serde_json::json;
 
 const CLASSES: &[(&str, u32)] = &[
@@ -162,8 +162,9 @@ fn visee(def: &SpellDef, lanceur: Case) -> Case {
     meilleure
 }
 
-/// Chaque classe, par paquets de sorts : la meilleure rotation de trois tours,
-/// rejouée geste par geste sur un ennemi, donne les mêmes dégâts à chaque tour.
+/// Chaque classe, par paquets de sorts : la meilleure rotation de trois tours, ou une bonne
+/// quand la meilleure se fait attendre, donne les mêmes dégâts à chaque tour une fois rejouée
+/// geste par geste sur un ennemi.
 #[test]
 fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
     let mut vus = 0;
@@ -191,7 +192,11 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
             let Ok(moteur) = Engine::new(&rs, build(deck.clone()), regle(Some(placement))) else {
                 continue;
             };
-            let solution = moteur.solve();
+            let moteur = moteur.sous_budget(1_000_000);
+            let solution = moteur.solve_annulable().unwrap_or_else(|| {
+                moteur.sans_budget();
+                moteur.solve_approchee(1).expect("rien ne l'interrompt")
+            });
             let mut combat =
                 Combat::new(&rs, build(deck), regle(None), ou.lanceur, vec![ennemi(Case::new(0, 0))]).unwrap();
             for tour in &solution.turns {
@@ -236,6 +241,110 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
     }
     assert!(ecarts.is_empty(), "{} écarts sur {vus} lancers :\n{}", ecarts.len(), ecarts.join("\n"));
     assert!(vus > 400, "{vus} lancers seulement");
+}
+
+/// Sans ses fourchettes, un coup garde son espérance, d'où qu'il parte et quoi que chacun
+/// porte : ce qui a déjà été chiffré ne sert que dans les mêmes conditions.
+#[test]
+fn sans_ses_fourchettes_un_coup_garde_son_esperance() {
+    let (origine, cases) = (Case::new(0, 0), [Case::new(1, 0), Case::new(3, 0), Case::new(1, 2)]);
+    let departs = [origine, Case::new(-4, 0), Case::new(2, 1)];
+    let faible = Resistance { percent: [10, 20, 30, 40, 50], ..Resistance::NONE };
+    let mut vus = 0;
+    for (classe, breed) in CLASSES {
+        let rs = regles(classe, *breed);
+        let ids: Vec<String> = rs.spells.iter().map(|s| s.id.clone()).collect();
+        for deck in ids.chunks(12) {
+            let ennemis = || {
+                let mut ennemis = cases.map(ennemi).to_vec();
+                ennemis[1].resistance = faible;
+                ennemis
+            };
+            let large = Build { base_ap: 60, ..build(deck.to_vec()) };
+            // Les bonus d'une aura ne valent que dedans.
+            let etats_declares = rs.lineages.iter().filter_map(|l| Some((l.resource.clone()?, 1))).collect();
+            let regle = Scenario { etats_declares, ..scenario(3, None) };
+            let ouvrir = || Combat::new(&rs, large.clone(), regle.clone(), origine, ennemis());
+            let (Ok(mut entier), Ok(mut seul)) = (ouvrir(), ouvrir()) else { continue };
+            seul.sans_fourchettes();
+            let degats = |coups: &[Coup]| -> Vec<_> { coups.iter().map(|c| (c.ennemi, c.degats)).collect() };
+            for tour in 0..3 {
+                let ouverts = [&mut entier, &mut seul].map(|c| degats(&c.debut_de_tour().unwrap()));
+                assert_eq!(ouverts[0], ouverts[1], "{classe}, ouverture du tour {tour}");
+                for i in 0..seul.sorts().len() {
+                    let sort = &seul.sorts()[i];
+                    let (nom, sur_soi) = (sort.name.fr.clone(), sort.on_self);
+                    for (lanceur, (du_tour, depenses)) in
+                        departs.into_iter().flat_map(|d| [(6, 0), (6, 4), (8, 4)].map(|pm| (d, pm)))
+                    {
+                        for c in [&mut entier, &mut seul] {
+                            c.placer_le_lanceur(lanceur);
+                            c.compter_les_pm(du_tour, depenses);
+                        }
+                        // À côté d'un ennemi, puis entre deux : une zone en prend un, ou plusieurs.
+                        for vise in cases.into_iter().chain([Case::new(1, -1), Case::new(2, 0)]) {
+                            let case = if sur_soi { lanceur } else { vise };
+                            let estimes = [&entier, &seul].map(|c| c.estimer(i, case, &[]).map(|c| degats(&c)));
+                            assert_eq!(estimes[0], estimes[1], "{classe}, tour {tour}, {nom} depuis {lanceur:?}");
+                            vus += estimes[0].as_ref().map_or(0, Vec::len);
+                        }
+                    }
+                    for _ in 0..3 {
+                        let case = if sur_soi { departs[2] } else { cases[(i + tour) % 3] };
+                        let joues = [&mut entier, &mut seul].map(|c| c.lancer(&nom, case, &[]).map(|b| degats(&b.coups)));
+                        assert_eq!(joues[0], joues[1], "{classe}, tour {tour}, {nom}");
+                    }
+                }
+                for c in [&mut entier, &mut seul] {
+                    c.fin_de_tour().unwrap();
+                }
+            }
+        }
+    }
+    assert!(vus > 10_000, "{vus} coups seulement");
+}
+
+/// Un bonus par ennemi touché compte ceux du dernier lancer qui l'a donné, dans un coup déjà
+/// chiffré aussi.
+#[test]
+fn un_bonus_par_ennemi_suit_le_dernier_lancer() {
+    let rs = regles("forgelance", 20);
+    let (soi, un) = (Case::new(0, 0), Case::new(1, 0));
+    let deck = ["terre_du_milieu", "fente"];
+    let mut c = combat(&rs, &deck, build(vec![]), scenario(5, None), soi, &[un, Case::new(9, 9)]);
+    c.sans_fourchettes();
+    // Deux tours du même rang : un ennemi autour du lanceur, puis deux.
+    let mut coup = |autour: Case| {
+        c.placer(1, autour);
+        c.lancer("terre_du_milieu", soi, &[]).unwrap();
+        let degats = c.estimer(1, un, &[]).unwrap()[0].degats;
+        tour_suivant(&mut c);
+        tour_suivant(&mut c);
+        degats
+    };
+    let seul = coup(Case::new(9, 9));
+    assert!(coup(Case::new(0, 1)) > seul);
+    assert_eq!(coup(Case::new(9, 9)), seul);
+}
+
+/// Plus de compteurs que le moteur n'en tient : la rotation et le combat le disent.
+#[test]
+fn trop_de_compteurs_est_refuse() {
+    let refuses = |compteurs: usize| {
+        let mut rs = regles("iop", 8);
+        let modele = ResourceDef { player_label: None, scope: Scope::Target, ..rs.resources[0].clone() };
+        for k in rs.resources.len()..compteurs {
+            rs.resources.push(ResourceDef { id: format!("compteur_{k}"), ..modele.clone() });
+        }
+        let build = || build(vec!["pression".into()]);
+        [
+            Engine::new(&rs, build(), scenario(1, None)).is_err(),
+            Combat::new(&rs, build(), scenario(1, None), Case::new(0, 0), vec![ennemi(Case::new(1, 0))]).is_err(),
+        ]
+    };
+    assert_eq!(refuses(MAX_RESOURCES), [false, false]);
+    assert_eq!(refuses(MAX_RESOURCES + 1), [true, true]);
+    assert_eq!(refuses(2 * MAX_RESOURCES), [true, true]);
 }
 
 /// Chaque sort seul, sur trois ennemis que sa zone prend ou non : ce que chacun

@@ -997,6 +997,27 @@ mod tests {
         assert_eq!(ecarts, [6.0, 12.0, 12.0], "{sans:?} {avec:?}");
     }
 
+    /// Un lancer que la Roue de la Fortune rend critique vaut à la Plume de Buhorado ses 10
+    /// Dommages Poussée ; sans elle, le taux du sort n'y suffit pas.
+    #[test]
+    fn la_plume_repond_au_critique_du_moment() {
+        let griffe = |avant: &[&str], ecartes: &[&str]| {
+            let mut items = vec![0; 17];
+            items[16] = 20356;
+            let requete: crate::solve::Request = serde_json::from_value(json!({
+                "class": 6, "level": 200, "items": items, "invested": { "strength": 300 }, "horizon": 1,
+                "deck": ["roue_de_la_fortune", "langue_rapeuse", "griffe_de_ceangal"],
+                "ajout": { "stat": "pa", "montant": 5 }, "bonus_ecartes": ecartes, "poussees_bloquees": true,
+            }))
+            .unwrap();
+            let tour: Vec<String> = avant.iter().chain(&["griffe_de_ceangal"]).map(|s| s.to_string()).collect();
+            *lancers(&crate::solve::rejouer(&requete, &[tour]).unwrap(), 0).last().unwrap()
+        };
+        let gain = |avant: &[&str]| griffe(avant, &[]) - griffe(avant, &["Plume de Buhorado"]);
+        assert_eq!((gain(&["roue_de_la_fortune"]), gain(&["langue_rapeuse"])), (0.0, 0.0));
+        assert!(gain(&["roue_de_la_fortune", "langue_rapeuse"]) > 0.0);
+    }
+
     /// La Plume de Buhorado : un gain de coup critique sur chaque sort qui
     /// critique, et sur eux seuls.
     #[test]

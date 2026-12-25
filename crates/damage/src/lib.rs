@@ -579,6 +579,10 @@ fn roll_sum(
 #[inline]
 fn floor_div(num: i128, den: i128) -> i64 {
     debug_assert!(den > 0);
+    // Almost every figure fits, and the narrow division is several times faster.
+    if let (Ok(num), Ok(den)) = (i64::try_from(num), i64::try_from(den)) {
+        return num.div_euclid(den);
+    }
     let q = num.div_euclid(den);
     i64::try_from(q).expect("damage value overflowed i64")
 }
