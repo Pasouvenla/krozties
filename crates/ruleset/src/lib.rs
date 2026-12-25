@@ -237,6 +237,11 @@ pub struct ResourceDef {
     /// deuxième, 15 au troisième), posés par `crates/app/src/effets_d_objets.rs`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub paliers: Vec<Vec<DamageModifier>>,
+    /// Les `paliers` sont alors les issues d'un tirage, et non les valeurs du compteur :
+    /// une chance sur ce nombre pour chacun, et rien pour ce qu'il en reste (la Roulette
+    /// de l'Ecaflip). Les dégâts en comptent la moyenne.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub une_issue_sur: Option<u8>,
     /// Les PA que donne chaque valeur du compteur, comme `paliers` : les
     /// Prycipithon au premier tour, le Diadème de Ganymède les tours pairs, et
     /// le PA qu'il retire les tours impairs.
@@ -297,7 +302,6 @@ impl ResourceDef {
             || self.gain_per_turn.is_some()
             || self.gain_at_turn_end.is_some()
             || self.gain_per_trap.is_some()
-            || !self.game_states.is_empty()
             || !self.game_states_when_zero.is_empty()
     }
 
@@ -314,6 +318,8 @@ impl ResourceDef {
             || self.prevents_spell_cast
             || self.prevents_weapon
             || self.duration.as_ref().is_some_and(|d| !d.then_reset_cooldowns.is_empty())
+            // Un sort lit un état du jeu par son numéro.
+            || !self.game_states.is_empty()
     }
 }
 
@@ -514,6 +520,9 @@ pub enum DamageModifier {
         #[serde(default)]
         critical_amount: Option<i32>,
     },
+    /// Chaque jet du lanceur tombe au plus bas de sa fourchette (la Roue de la Fortune de
+    /// l'Ecaflip, effet 781). Ses invocations gardent les leurs.
+    MinimumRolls,
     /// Résistance Critique retirée à la cible (la Griffe Joueuse de l'Ecaflip, effet
     /// 421) : elle se soustrait du bonus critique de l'attaquant, donc en retirer en
     /// rend.
@@ -1946,7 +1955,10 @@ impl Ruleset {
         }
         let retire = |id: &str| retires.iter().any(|r| r == id);
         let oublier = |lu: &mut Option<String>| *lu = lu.take().filter(|id| !retire(id));
-        let garde = |e: &Effect| !matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } if retire(resource));
+        let garde = |e: &Effect| {
+            !matches!(e, Effect::Gain { resource, .. } | Effect::Reset { resource, .. } | Effect::Toggle { resource }
+                if retire(resource))
+        };
         for s in &mut self.spells {
             s.effects.retain(garde);
             s.extra_casts = s.extra_casts.take().filter(|x| !retire(&x.resource));
@@ -2444,6 +2456,15 @@ impl Ruleset {
             for (i, e) in r.while_present.iter().enumerate() {
                 verifier_les_tirages(&e.lines, &format!("resource `{}`.while_present[{i}]", r.id), &mut out);
             }
+            let issues = 1..=r.une_issue_sur.map_or(usize::MAX, usize::from);
+            let change_autrement = r.max != 1 || !r.modifies_damage.is_empty() || !r.pa_par_valeur.is_empty();
+            if r.une_issue_sur.is_some() && (!issues.contains(&r.paliers.len()) || change_autrement) {
+                out.push(format!(
+                    "resource `{}` draws an outcome: it must go from 0 to 1, list its outcomes in `paliers`, and \
+                     change nothing by itself",
+                    r.id
+                ));
+            }
             for t in &r.random_among {
                 match self.resources.iter().find(|x| &x.id == t) {
                     None => out.push(format!("resource `{}` draws among unknown resource `{t}`", r.id)),
@@ -2723,7 +2744,7 @@ impl Ruleset {
                     DamageModifier::CriticalDamage { amount, .. }
                     | DamageModifier::CriticalResistance { amount, .. }
                     | DamageModifier::PushDamage { amount, .. } => amount.is_unknown(),
-                    DamageModifier::DomainPercent { .. } => false,
+                    DamageModifier::DomainPercent { .. } | DamageModifier::MinimumRolls => false,
                 };
                 if unknown {
                     out.push(DataGap {

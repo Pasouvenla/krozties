@@ -92,10 +92,12 @@ impl std::hash::BuildHasher for StateHash {
 
 type Map<K, V> = HashMap<K, V, StateHash>;
 
-/// Le plafond dur : `applied` et `gain_proc` sont des u32 où chaque ressource
-/// prend un bit. Au-delà, il faut changer leur type, pas ce chiffre.
-pub const MAX_RESOURCES: usize = 32;
-/// Spells per engine; the masks alongside it are u32, which is the hard ceiling.
+/// Resources per engine. A state holds a byte or two for each, so every search pays for
+/// this number; a [`Masque`] has room for more.
+pub const MAX_RESOURCES: usize = 40;
+/// One bit per resource.
+type Masque = u64;
+/// Spells per engine; their masks are u32, which is the hard ceiling.
 pub const MAX_SPELLS: usize = 32;
 /// A la place des lancers d'un sort que plus rien ne fera partir de ce tour.
 const FERME: u8 = u8::MAX;
@@ -446,6 +448,22 @@ enum Modifier {
     /// `DamageModifier::DomainPercent`. Ne vaut que pour un lancer de ce
     /// domaine.
     DomainPercent(Option<Delivery>, Option<Reach>, i32),
+    /// Voir `DamageModifier::MinimumRolls`.
+    JetsAuMinimum,
+}
+
+impl Modifier {
+    /// Peut-il changer les dégâts d'une de ces lignes ?
+    fn change(&self, lignes: &[Line]) -> bool {
+        match self {
+            Modifier::PushDamage(..) => false,
+            // Le Neutre tire de la Force, comme la Terre.
+            Modifier::Characteristic(_, _, Some(e)) => {
+                lignes.iter().any(|l| l.element == *e || (l.element == Element::Neutral && *e == Element::Earth))
+            }
+            _ => true,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -465,6 +483,9 @@ struct Resource {
     /// Voir `ResourceDef::paliers` : les bonus de la valeur `v` sont
     /// `paliers[v - 1]`, appliqués une fois.
     paliers: Vec<Vec<Modifier>>,
+    /// Voir `ResourceDef::une_issue_sur`, zéro sans tirage. Le compteur vaut 1 tant que
+    /// l'issue n'est pas connue, et `k + 2` là où [`issues_d_un_tirage`] suppose la k-ième.
+    une_issue_sur: u8,
     /// Voir `ResourceDef::une_cible` : seule la première cible d'un coup de zone
     /// porte l'état.
     une_cible: bool,
@@ -952,6 +973,8 @@ struct Spell {
     /// Resources whose value changes this spell's damage. Almost always empty:
     /// only a spell like Glas, whose base scales with a stack count, has any.
     damage_deps: Vec<usize>,
+    /// Les mêmes en masque, zéro pour un sort qui ne frappe pas.
+    lit: Masque,
     /// Damage for every combination of `damage_deps` and each turn parity. The
     /// pipeline runs once per entry read instead of once per node visited, which
     /// is several million times per solve.
@@ -967,7 +990,7 @@ struct Spell {
 // ---------------------------------------------------------------------------
 
 /// What survives from one turn to the next.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct State {
     res: [u8; MAX_RESOURCES],
     timer: [u8; MAX_RESOURCES],
@@ -978,8 +1001,22 @@ pub struct State {
     pending: [u8; MAX_SCHEDULES],
     /// Les etats a tick de debut de tour dont la duree s'acheve : encore la
     /// pour le tick, retires juste apres. Voir `advance`.
-    expiring: u32,
+    expiring: Masque,
     jouees: Jouees,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        State {
+            res: [0; MAX_RESOURCES],
+            timer: [0; MAX_RESOURCES],
+            cooldown: [0; MAX_SPELLS],
+            carry: 0,
+            pending: [0; MAX_SCHEDULES],
+            expiring: 0,
+            jouees: Jouees::default(),
+        }
+    }
 }
 
 /// Ce que chaque compteur à durée par cumul a pris ce tour-ci, un quartet chacun.
@@ -1049,7 +1086,7 @@ struct Node {
     ap_bonus_claimed: u32,
     budget_used: [u8; MAX_BUDGETS],
     carry: u8,
-    applied: u32,
+    applied: Masque,
     fired: u32,
     pending: [u8; MAX_SCHEDULES],
     /// Charges dont le sort a ete lance ce tour-ci et dont la condition se lira
@@ -1063,7 +1100,7 @@ struct Node {
     /// tour. Un bit par ressource, et non par sort : le Choeur Strident de
     /// l'Eniripsa monte sur QUATRE sorts differents qui se partagent la meme
     /// permission. Turn-local comme `state_proc`.
-    gain_proc: u32,
+    gain_proc: Masque,
     /// Les sorts dont un lancer de ce tour a remis la relance a zero : ils
     /// repartent dans le tour meme, et `fired` ne garde que les lancers qui
     /// ont suivi la remise.
@@ -1075,25 +1112,27 @@ impl std::hash::Hash for Node {
     /// Le nœud entier d'un seul trait : la recherche d'un tour ne fait presque que ça.
     #[inline]
     fn hash<H: std::hash::Hasher>(&self, etat: &mut H) {
-        let [r0, r1, r2, r3] = mots(&self.res);
+        let [r0, r1, r2, r3, r4] = mots(&self.res);
         let [u0, u1, u2, u3] = mots(&self.used);
         let paire = |bas: u32, haut: u32| u64::from(bas) | u64::from(haut) << 32;
         etat.write_u64(brasser([
             [r0, r1],
             [r2, r3],
+            [r4, self.applied],
             [u0, u1],
             [u2, u3],
             [
                 paire(u32::from(self.ap as u16) | u32::from(self.carry) << 16, u32::from_le_bytes(self.budget_used)),
                 paire(u32::from_le_bytes(self.pending), self.ap_bonus_claimed),
             ],
-            [paire(self.applied, self.fired), paire(self.arming, self.state_proc)],
-            [paire(self.gain_proc, self.remises), paire(self.frais.0, self.main.empreinte())],
+            [self.gain_proc, paire(self.arming, self.state_proc)],
+            [paire(self.fired, self.remises), paire(self.frais.0, self.main.empreinte())],
         ]));
     }
 }
 
-fn mots(octets: &[u8; 32]) -> [u64; 4] {
+fn mots<const OCTETS: usize, const MOTS: usize>(octets: &[u8; OCTETS]) -> [u64; MOTS] {
+    const { assert!(OCTETS == 8 * MOTS) };
     std::array::from_fn(|i| u64::from_le_bytes(octets[8 * i..8 * i + 8].try_into().expect("huit octets")))
 }
 
@@ -1114,18 +1153,34 @@ fn brasser<const N: usize>(paires: [[u64; 2]; N]) -> u64 {
 
 /// The part of a turn's outcome that the next turn can tell apart. Everything
 /// else is collapsed, which is what stops cast orderings multiplying.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct Outcome {
     res: [u8; MAX_RESOURCES],
     frais: Frais,
     carry: u8,
-    applied: u32,
+    applied: Masque,
     fired: u32,
     pending: [u8; MAX_SCHEDULES],
     arming: u32,
     /// Voir `Node::remises`.
     remises: u32,
     main: DuTour,
+}
+
+impl Default for Outcome {
+    fn default() -> Self {
+        Outcome {
+            res: [0; MAX_RESOURCES],
+            frais: Frais::default(),
+            carry: 0,
+            applied: 0,
+            fired: 0,
+            pending: [0; MAX_SCHEDULES],
+            arming: 0,
+            remises: 0,
+            main: DuTour::default(),
+        }
+    }
 }
 
 /// Ce qu'un lancer laisse : le nœud d'après, ses dégâts, et pour la rotation
@@ -1138,9 +1193,13 @@ struct Lancer {
     procs: Vec<(String, Damage)>,
 }
 
-/// Une poussée qui bute : sa condition, ses dommages sans les états portés, les
-/// cases que l'obstacle retire, et la place de l'ennemi dans la file percutée.
-type Poussee = (Option<CritereCompile>, Damage, i32, u8);
+/// Une poussée qui bute : sa condition, les cases que l'obstacle retire, et la place de
+/// l'ennemi dans la file percutée.
+type Poussee = (Option<CritereCompile>, i32, u8);
+
+/// Ce qu'inflige une poussée arrêtée : son espérance, et de combien à combien quand un
+/// tirage en décide.
+type Bute = (Damage, (i64, i64));
 
 /// D'où un lancer tire ses montants : des tables de la recherche, qui comptent
 /// toutes les cibles, ou de ce qu'un seul ennemi en prend.
@@ -1150,7 +1209,7 @@ trait Montants {
     fn charge(&self, moteur: &Engine, charge: usize, impair: bool) -> Damage;
     fn poussees<'a>(&'a self, sort: &'a Spell) -> &'a [Poussee];
     /// Une poussée de ce lancer vient de buter.
-    fn poussee(&self, _sort: &Spell, _degats: Damage) {}
+    fn poussee(&self, _sort: &Spell, _pris: Bute) {}
     /// Une poussée de ce lancer bute-t-elle ? `ici` : sur ce nœud.
     fn bute(&self, ici: bool) -> bool {
         ici
@@ -1245,6 +1304,14 @@ pub struct Solution {
     pub total: Damage,
     pub turns: Vec<TurnPlan>,
     pub inter_turn_states: usize,
+}
+
+/// Un état a-t-il une place pour chaque compteur de ces règles ?
+fn tient_ses_compteurs(ruleset: &Ruleset) -> Result<(), EngineError> {
+    if ruleset.resources.len() > MAX_RESOURCES {
+        return Err(EngineError::TooMany(format!("ruleset has more than {MAX_RESOURCES} resources")));
+    }
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -1360,9 +1427,9 @@ pub struct Engine {
     declares: Vec<(usize, u8)>,
     build: Build,
     scenario: Scenario,
-    duration_mask: u32,
+    duration_mask: Masque,
     /// Les ressources qui portent un tick de debut de tour.
-    ticking: u32,
+    ticking: Masque,
     cooldown_mask: u32,
     /// Les sorts que la recherche essaie.
     cherches: Vec<usize>,
@@ -1372,12 +1439,14 @@ pub struct Engine {
     au_plus: [u8; MAX_SPELLS],
     /// Les sorts qui rendent des PA, combien, et si c'est une seule fois par tour.
     rendus: Vec<(usize, i16, bool)>,
+    /// Les sorts gratuits, et le compteur que chacun monte : voir [`Spell::gratuit`].
+    gratuits: Vec<(usize, usize)>,
     /// Les états dont un sort du deck fait une condition de lancer : seuls ceux-là
     /// sont annotés dans la rotation, car eux seuls expliquent pourquoi un sort
     /// passe avant un autre.
-    gating_mask: u32,
+    gating_mask: Masque,
     /// Les compteurs qu'un autre remplit en glissant à la fin du tour.
-    glissement_cibles: u32,
+    glissement_cibles: Masque,
     poker: Option<Arc<Poker>>,
     stats: Counters,
     /// Le nombre de nœuds au-delà duquel la recherche renonce, `u64::MAX` sans
@@ -1480,15 +1549,12 @@ impl Engine {
                 let moins = less_per_mp_used * i32::from(scenario.pm_depenses);
                 Modifier::DomainPercent(*delivery, *reach, (*percent - moins).max(0))
             }
+            DamageModifier::MinimumRolls => Modifier::JetsAuMinimum,
         };
         let mut res_index = HashMap::new();
+        tient_ses_compteurs(ruleset)?;
         let mut resources = Vec::new();
         for (i, r) in ruleset.resources.iter().enumerate() {
-            if i >= MAX_RESOURCES {
-                return Err(EngineError::TooMany(format!(
-                    "ruleset has more than {MAX_RESOURCES} resources"
-                )));
-            }
             res_index.insert(r.id.clone(), i);
             resources.push(Resource {
                 label: r.id.clone(),
@@ -1522,6 +1588,7 @@ impl Engine {
                 tirage_parmi: Vec::new(),
                 modifiers: r.modifies_damage.iter().map(&compiler).collect(),
                 paliers: r.paliers.iter().map(|p| p.iter().map(&compiler).collect()).collect(),
+                une_issue_sur: r.une_issue_sur.unwrap_or(0),
                 pa_par_valeur: r.pa_par_valeur.clone(),
                 cyclique: r.cyclique,
                 poussees: if scenario.poussees_bloquees {
@@ -1554,7 +1621,7 @@ impl Engine {
         let glissement_cibles = resources
             .iter()
             .filter_map(|r| r.glisse_vers)
-            .fold(0u32, |m, t| m | (1 << t));
+            .fold(0, |m: Masque, t| m | (1 << t));
 
         let mut budget_names: Vec<String> = Vec::new();
 
@@ -1629,18 +1696,7 @@ impl Engine {
                 // cible visée seule : ce que le joueur déclare. Sans Résistance
                 // Poussée, dans les deux cas.
                 let poussee = |lanceur: Option<&Critere>, cases: i32, rang: u8| {
-                    (
-                        lanceur.map(|c| CritereCompile::de(c, &etats_du_lanceur)),
-                        Damage::from_int(i64::from(dofus_damage::degats_de_poussee(
-                            build.profile.level,
-                            build.profile.push_damage,
-                            0,
-                            cases,
-                            rang,
-                        ))),
-                        cases,
-                        rang,
-                    )
+                    (lanceur.map(|c| CritereCompile::de(c, &etats_du_lanceur)), cases, rang)
                 };
                 if let Some(placement) = &scenario.placement {
                     sort.poussees = placement
@@ -1764,7 +1820,7 @@ impl Engine {
             .iter()
             .enumerate()
             .filter(|(_, r)| r.duration.is_some() && r.cumuls.is_none())
-            .fold(0u32, |m, (i, _)| m | (1 << i));
+            .fold(0, |m: Masque, (i, _)| m | (1 << i));
         let cooldown_mask = spells
             .iter()
             .enumerate()
@@ -1782,7 +1838,7 @@ impl Engine {
                     .chain(s.bloque_au_plafond)
                     .chain(s.exige_surplus.map(|(a, _)| a))
             })
-            .fold(0u32, |m, r| m | (1 << r));
+            .fold(0, |m: Masque, r| m | (1 << r));
 
         // The build's own conditional final-damage modifiers, and NOTHING else.
         // The cast-context factor is deliberately kept out of these two: it
@@ -2098,6 +2154,7 @@ impl Engine {
             deps.extend(tirages);
             deps.sort_unstable();
             deps.dedup();
+            spell.lit = if spell.lines.is_empty() { 0 } else { deps.iter().fold(0, |m, d| m | 1 << d) };
             spell.damage_deps = deps;
         }
         for spell in &mut spells {
@@ -2224,7 +2281,7 @@ impl Engine {
         let ticking = state_triggers
             .iter()
             .filter(|t| t.kind == TriggerKind::TurnStart)
-            .fold(0u32, |m, t| m | (1 << t.state));
+            .fold(0, |m: Masque, t| m | (1 << t.state));
 
         Ok(Engine {
             cherches: (0..spells.len()).filter(|&i| spells[i].se_cherche()).collect(),
@@ -2239,6 +2296,12 @@ impl Engine {
                     _ => None,
                 })
                 .collect(),
+            gratuits: if scenario.dominance {
+                let gratuit = |(i, s): (usize, &Spell)| Some((i, s.gratuit(&resources, &state_triggers)?));
+                spells.iter().enumerate().filter_map(gratuit).collect()
+            } else {
+                Vec::new()
+            },
             pruned,
             resources,
             spells,
@@ -2318,6 +2381,26 @@ impl Engine {
             }
         }
         bonus
+    }
+
+    /// Ce qu'inflige une poussée arrêtée, sous les états portés.
+    fn degats_de_poussee(&self, res: &[u8; MAX_RESOURCES], taux: CritRate, cases: i32, rang: u8) -> Bute {
+        let sous = |res: &[u8; MAX_RESOURCES]| {
+            i64::from(dofus_damage::degats_de_poussee(
+                self.build.profile.level,
+                self.build.profile.push_damage + self.dommages_poussee_en_plus(res, taux),
+                0,
+                cases,
+                rang,
+            ))
+        };
+        let Some(issues) = issues_d_un_tirage(&self.resources, res, |m| matches!(m, Modifier::PushDamage(..))) else {
+            let points = sous(res);
+            return (Damage::from_int(points), (points, points));
+        };
+        let points: Vec<(i64, i64)> = issues.iter().map(|(res, chances)| (sous(res), *chances)).collect();
+        let bornes = points.iter().fold((i64::MAX, i64::MIN), |(bas, haut), (p, _)| (bas.min(*p), haut.max(*p)));
+        (moyenne(points.iter().map(|(p, chances)| (Damage::from_int(*p), *chances))), bornes)
     }
 
     fn cost_of(&self, spell: &Spell, res: &[u8; MAX_RESOURCES]) -> u8 {
@@ -2482,19 +2565,7 @@ impl Engine {
                 // Les Dommages Poussée à valeur critique se lisent au critique
                 // du build : aucun sort ne pousse ici.
                 let taux = taux_critique(0, self.build.crit_bonus_percent);
-                let bonus = self.dommages_poussee_en_plus(res, taux);
-                r.poussees.iter().map(move |cases| {
-                    (
-                        i,
-                        Damage::from_int(i64::from(dofus_damage::degats_de_poussee(
-                            self.build.profile.level,
-                            self.build.profile.push_damage + bonus,
-                            0,
-                            *cases,
-                            0,
-                        ))),
-                    )
-                })
+                r.poussees.iter().map(move |cases| (i, self.degats_de_poussee(res, taux, *cases, 0).0))
             })
     }
 
@@ -2631,11 +2702,11 @@ impl Engine {
     /// [`Self::turn_outcomes`], ou au dernier tour du combat sa seule meilleure fin : ce
     /// qu'elle laisse ne sert plus. `noeuds` : voir [`Tour::noeuds`].
     fn fins_du_tour(&self, state: &State, odd: bool, dernier: bool, noeuds: usize) -> Fins {
-        self.fins_deja_cherchees(state, odd, dernier, noeuds, true).expect("un tour attendu se trouve")
+        self.fins_deja_cherchees(state, odd, dernier, noeuds, true, None).expect("un tour attendu se trouve")
     }
 
-    /// Les fins de ce tour, cherchées si elles ne l'ont pas été. `None` si un autre fil s'en
-    /// charge et qu'on ne l'attend pas.
+    /// Les fins de ce tour, cherchées si elles ne l'ont pas été. `None` si on l'abandonne, ou
+    /// si un autre fil s'en charge et qu'on ne l'attend pas.
     fn fins_deja_cherchees(
         &self,
         state: &State,
@@ -2643,6 +2714,7 @@ impl Engine {
         dernier: bool,
         noeuds: usize,
         attendre: bool,
+        abandon: Option<bool>,
     ) -> Option<Fins> {
         let cle = (
             State {
@@ -2666,24 +2738,23 @@ impl Engine {
         // Calculé sur la clé et non sur l'état reçu : quel que soit celui des
         // variantes qui remplit la place en premier, le résultat est le même.
         let fins = place.get_or_init(|| {
-            let (fins, compte) = self.compute_turn_outcomes(&cle.0, odd, dernier, noeuds);
+            let tour = Tour { ouvert: &cle.0, odd, dernier, noeuds, abandon };
+            let (fins, compte) = self.compute_turn_outcomes(&tour)?;
             self.stats.ajouter(&compte);
-            std::sync::Arc::new(fins)
+            Some(std::sync::Arc::new(fins))
         });
-        Some(std::sync::Arc::clone(fins))
+        if fins.is_none() {
+            // Un tour abandonné se cherchera de nouveau.
+            self.outcomes_cache.lock().expect("cache lock").remove(&cle);
+        }
+        fins.clone()
     }
 
     /// Les issues du tour, chacune avec ses dégâts et le nombre de lancers qui
-    /// y mènent, puis ce que les chercher a coûté.
-    fn compute_turn_outcomes(
-        &self,
-        state: &State,
-        odd: bool,
-        dernier: bool,
-        noeuds: usize,
-    ) -> (Vec<(Damage, Outcome, u8)>, Stats) {
-        let tour = Tour { ouvert: state, odd, dernier, noeuds };
-        self.retenir(self.explorer(&tour, self.start_node(state), (Damage::ZERO, 0), None))
+    /// y mènent, puis ce que les chercher a coûté. `None` si on l'abandonne.
+    fn compute_turn_outcomes(&self, tour: &Tour) -> Option<(Vec<(Damage, Outcome, u8)>, Stats)> {
+        let depart = self.start_node(tour.ouvert);
+        Some(self.retenir(self.explorer(tour, depart, (Damage::ZERO, 0), None)?))
     }
 
     /// Les fins d'une exploration, de la meilleure à la moins bonne, sans celles qu'une autre
@@ -2692,7 +2763,7 @@ impl Engine {
         let mut found: Vec<(Damage, Outcome, u8)> =
             exploration.fins.into_iter().map(|(o, (d, l))| (d, o, l)).collect();
         let mut compte = Stats {
-            nodes: exploration.visites,
+            nodes: exploration.visites - exploration.comptes,
             turn_searches: 1,
             outcomes: found.len() as u64,
             reached: 0,
@@ -2737,14 +2808,14 @@ impl Engine {
     ///
     /// Les nœuds s'ouvrent du plus haut niveau au plus bas. Un lancer n'en remonte pas, donc
     /// un nœud ne s'ouvre qu'une fois connue la meilleure façon d'y arriver, puis s'oublie.
-    /// `ouverts` les garde.
+    /// `ouverts` les garde. `None` si on l'abandonne.
     fn explorer(
         &self,
         tour: &Tour,
         mut depart: Node,
         acquis: Acquis,
         mut ouverts: Option<&mut Map<Node, Acquis>>,
-    ) -> Exploration {
+    ) -> Option<Exploration> {
         let mut exploration = Exploration::default();
         self.simplifier(&mut depart, tour.dernier);
         let mut niveaux: Vec<Map<Node, Acquis>> = Vec::new();
@@ -2758,10 +2829,10 @@ impl Engine {
                     garder(ouverts, node, acquis);
                 }
                 garder(&mut exploration.fins, self.fin(tour, &node), acquis);
-                for &i in &self.cherches {
-                    let Some(cost) = self.peut_partir(i, &node, tour.ouvert) else {
-                        continue;
-                    };
+                if tour.abandon.is_some_and(|annulable| self.fait_abandonner(&mut exploration, annulable)) {
+                    return None;
+                }
+                for (i, cost) in self.a_essayer(&node, tour.ouvert) {
                     let Lancer { mut next, degats, .. } =
                         self.appliquer(&Tables, i, &node, cost, tour.odd, false);
                     let acquis = (acquis.0 + degats, acquis.1.saturating_add(1));
@@ -2775,7 +2846,38 @@ impl Engine {
                 }
             }
         }
-        exploration
+        Some(exploration)
+    }
+
+    /// Une recherche compte ses lancers au moins tous les tant, et regarde alors si elle va
+    /// plus loin.
+    const POINT: u64 = 1 << 16;
+
+    #[inline(always)]
+    fn fait_abandonner(&self, exploration: &mut Exploration, annulable: bool) -> bool {
+        let nouveaux = exploration.visites - exploration.comptes;
+        if nouveaux < Self::POINT {
+            return false;
+        }
+        exploration.comptes = exploration.visites;
+        self.stats.nodes.fetch_add(nouveaux, Ordering::Relaxed);
+        self.interrompre(annulable)
+    }
+
+    /// Les sorts à essayer depuis ce nœud, et leur coût. Un coup attend le sort gratuit qui le
+    /// renforce : le lancer d'abord vaut toujours au moins autant.
+    #[inline(always)]
+    fn a_essayer<'a>(&'a self, node: &'a Node, ouvert: &'a State) -> impl Iterator<Item = (usize, u8)> + 'a {
+        let a_venir = |&(i, r): &(usize, usize)| {
+            node.res[r] < self.resources[r].max && self.peut_partir(i, node, ouvert).is_some()
+        };
+        let attendus = self.gratuits.iter().filter(|g| a_venir(g)).fold(0, |m: Masque, g| m | 1 << g.1);
+        self.cherches.iter().filter_map(move |&i| {
+            if attendus != 0 && self.spells[i].lit & attendus != 0 {
+                return None;
+            }
+            Some((i, self.peut_partir(i, node, ouvert)?))
+        })
     }
 
     /// Les PA qui restent, et tous ceux que des lancers peuvent encore rendre : un lancer n'en
@@ -2874,7 +2976,7 @@ impl Engine {
     /// l'ordre du deck quand plusieurs se valent.
     fn retrouver(&self, tour: &Tour, node: Node, acquis: Acquis, wanted: &Outcome) -> Vec<usize> {
         let mut ouverts = Map::default();
-        let exploration = self.explorer(tour, node, acquis, Some(&mut ouverts));
+        let exploration = self.explorer(tour, node, acquis, Some(&mut ouverts)).expect("un tour déjà trouvé");
         let mut lancers = Vec::new();
         let voulu = (*wanted, exploration.fins[wanted]);
         assert!(self.descendre(tour, node, acquis, &mut ouverts, &voulu, &mut lancers), "une fin se retrouve");
@@ -2900,10 +3002,7 @@ impl Engine {
             return false;
         }
         ouverts.remove(&node);
-        for &i in &self.cherches {
-            let Some(cost) = self.peut_partir(i, &node, tour.ouvert) else {
-                continue;
-            };
+        for (i, cost) in self.a_essayer(&node, tour.ouvert) {
             let Lancer { next, degats, .. } = self.appliquer(&Tables, i, &node, cost, tour.odd, false);
             lancers.push(i);
             let acquis = (acquis.0 + degats, acquis.1.saturating_add(1));
@@ -2996,22 +3095,11 @@ impl Engine {
         let mut pousse = false;
         let poussees = montants.poussees(spell);
         if !poussees.is_empty() {
-            let bonus = self.dommages_poussee_en_plus(&node.res, spell.crit_rate);
-            for (critere, degats, cases, rang) in poussees {
+            for (critere, cases, rang) in poussees {
                 if critere.as_ref().is_none_or(|c| c.tient(&node.res)) {
-                    let pris = if bonus == 0 {
-                        *degats
-                    } else {
-                        Damage::from_int(i64::from(dofus_damage::degats_de_poussee(
-                            self.build.profile.level,
-                            self.build.profile.push_damage + bonus,
-                            0,
-                            *cases,
-                            *rang,
-                        )))
-                    };
+                    let pris = self.degats_de_poussee(&node.res, spell.crit_rate, *cases, *rang);
                     montants.poussee(spell, pris);
-                    cast_damage += pris;
+                    cast_damage += pris.0;
                     pousse = true;
                 }
             }
@@ -3056,7 +3144,8 @@ impl Engine {
                     // critique : au seuil de la règle, comme les
                     // valeurs critiques des effets.
                     if *si_critique
-                        && spell.crit_rate.permille() < dofus_ruleset::CRITICAL_EFFECT_THRESHOLD * 10
+                        && taux_sous_les_etats(spell.crit_rate, spell.can_crit, &node.res, &self.resources).permille()
+                            < dofus_ruleset::CRITICAL_EFFECT_THRESHOLD * 10
                     {
                         continue;
                     }
@@ -3444,7 +3533,7 @@ impl Engine {
                 }
                 s.res[i] = apres.iter().sum();
                 s.timer[i] = minuteur(r.max, &apres);
-                s.expiring |= u32::from(apres[0] > 0) << i;
+                s.expiring |= Masque::from(apres[0] > 0) << i;
                 continue;
             }
             let expire = if outcome.applied & (1 << i) != 0 {
@@ -3722,7 +3811,8 @@ impl Engine {
         self.raconter_chacun(tours.len(), |i| {
             let turn = depuis + i as u8;
             let (state, issue) = &tours[i];
-            let tour = Tour { ouvert: state, odd: self.turn_is_odd(turn), dernier: turn + 1 == self.scenario.horizon, noeuds };
+            let dernier = turn + 1 == self.scenario.horizon;
+            let tour = Tour { ouvert: state, odd: self.turn_is_odd(turn), dernier, noeuds, abandon: None };
             self.raconter_le_tour(turn + 1, &tour, issue)
         })
     }
@@ -3787,7 +3877,7 @@ impl Engine {
         opened: &State,
         odd: bool,
     ) -> Result<(Node, Damage, Vec<Cast>), String> {
-        let tour = Tour { ouvert: opened, odd, dernier: false, noeuds: TOUS };
+        let tour = Tour { ouvert: opened, odd, dernier: false, noeuds: TOUS, abandon: None };
         self.jouer(&tour, self.start_node(opened), &self.indices(t, lancers)?)
             .map_err(|rang| ne_peut_pas_partir(t, rang, lancers))
     }
@@ -3872,9 +3962,9 @@ impl Engine {
         for (r, v) in compteurs {
             node.res[r] = v;
         }
-        let tour = Tour { ouvert: &opened, odd, dernier: false, noeuds: TOUS };
+        let tour = Tour { ouvert: &opened, odd, dernier: false, noeuds: TOUS, abandon: None };
         let faits = (damage, u8::try_from(casts.len()).unwrap_or(u8::MAX));
-        let (issues, _) = self.retenir(self.explorer(&tour, node, faits, None));
+        let (issues, _) = self.retenir(self.explorer(&tour, node, faits, None).expect("rien ne l'abandonne"));
         let departs = issues
             .iter()
             .map(|(damage, issue, lancers)| (self.advance(&opened, issue), *damage, u16::from(*lancers)))
@@ -3959,6 +4049,8 @@ struct Tour<'a> {
     /// Ceux qui s'ouvrent au plus à chaque niveau de PA : [`TOUS`], sauf dans une recherche
     /// approchée.
     noeuds: usize,
+    /// Sa recherche s'abandonne-t-elle en route, et comment : voir [`Engine::interrompre`].
+    abandon: Option<bool>,
 }
 
 const TOUS: usize = usize::MAX;
@@ -3974,6 +4066,8 @@ struct Exploration {
     /// Les lancers essayés, et ceux qui menaient où l'on savait déjà aller aussi bien.
     visites: u64,
     revus: u64,
+    /// Ceux que le moteur a déjà comptés.
+    comptes: u64,
 }
 
 /// Garde cette façon d'arriver là si c'est la meilleure connue.
@@ -4049,7 +4143,7 @@ struct Exigence {
     cmp: Comparaison,
     et: [Option<(usize, u8, Comparaison)>; 2],
     /// `none_of` : ces compteurs, en masque, valent tous zéro.
-    aucun: u32,
+    aucun: Masque,
 }
 
 /// Comment un compteur se compare à son seuil.
@@ -4568,6 +4662,7 @@ fn compile_spell(
         effects,
         lines,
         damage_deps: Vec::new(),
+        lit: 0,
         // Posés par l'appelant, qui connaît les autres compteurs.
         table: Table::de(0),
         mult: [FinalMultiplier::NEUTRAL; 2],
@@ -4594,7 +4689,8 @@ impl Resource {
     /// qu'il compte : ses modificateurs par charge, puis le palier de cette
     /// valeur, une fois (`ResourceDef::paliers`).
     fn bonus(&self, v: u8) -> impl Iterator<Item = (&Modifier, i32)> {
-        let palier = usize::from(v).checked_sub(1).and_then(|k| self.paliers.get(k));
+        let premier = if self.une_issue_sur > 0 { 2 } else { 1 };
+        let palier = usize::from(v).checked_sub(premier).and_then(|k| self.paliers.get(k));
         self.modifiers
             .iter()
             .map(move |m| (m, i32::from(v)))
@@ -4715,6 +4811,15 @@ struct SousLesEtats {
     /// Des dommages de base en plus, sur chaque ligne.
     flat_base: i32,
     resistance: Resistance,
+    jets_au_minimum: bool,
+}
+
+impl SousLesEtats {
+    /// La fourchette que tire cette ligne, avec `bonus` de base en plus.
+    fn jet(&self, line: &Line, (lo, hi): (i32, i32), bonus: i32) -> (i32, i32) {
+        let hi = if self.jets_au_minimum && line.invocation.is_none() { lo } else { hi };
+        (lo + bonus, hi + bonus)
+    }
 }
 
 fn sous_les_etats(
@@ -4734,6 +4839,7 @@ fn sous_les_etats(
     let mut adjusted = *profile;
     let mut flat_base = 0i32;
     let mut resistance_ajustee = *resistance;
+    let mut jets_au_minimum = false;
 
     for (i, resource) in resources.iter().enumerate() {
         if res[i] == 0 {
@@ -4821,6 +4927,7 @@ fn sous_les_etats(
                 // Hors des lignes : le lancer qui pousse le lit, voir
                 // `Engine::poussee_du_lancer`.
                 Modifier::PushDamage(..) => {}
+                Modifier::JetsAuMinimum => jets_au_minimum = true,
                 // Des % d'un domaine : seulement sur un lancer de ce domaine,
                 // en facteur à part (voir `DamageModifier::DomainPercent`).
                 Modifier::DomainPercent(livraison, portee, pourcent) => {
@@ -4838,6 +4945,7 @@ fn sous_les_etats(
         profile: adjusted,
         flat_base,
         resistance: resistance_ajustee,
+        jets_au_minimum,
     }
 }
 
@@ -4859,6 +4967,13 @@ fn compute_lines(
     // (`Modifier::DomainPercent`).
     lancer: CastContext,
 ) -> Damage {
+    if let Some(issues) = issues_d_un_tirage(resources, res, |m| m.change(lines)) {
+        return moyenne(issues.iter().map(|(res, chances)| {
+            let sous =
+                compute_lines(lines, crit_rate, crit_modifiable, res, mult, profile, mode, resistance, resources, lancer);
+            (sous, *chances)
+        }));
+    }
     let taux_du_lancer = crit_rate;
     let crit_rate = taux_sous_les_etats(taux_du_lancer, crit_modifiable, res, resources);
     let etats = sous_les_etats(crit_rate, res, mult, profile, resistance, resources, lancer);
@@ -4924,6 +5039,38 @@ fn compute_lines(
     total
 }
 
+/// Des compteurs, et combien de chances y mènent.
+type Issue = ([u8; MAX_RESOURCES], i64);
+
+/// Ce que peut donner l'effet qu'un compteur a tiré au hasard
+/// ([`dofus_ruleset::ResourceDef::une_issue_sur`]), s'il en porte un. Les issues dont aucun
+/// bonus ne `compte` se rangent ensemble, avec celles qui ne donnent rien.
+fn issues_d_un_tirage(
+    resources: &[Resource],
+    res: &[u8; MAX_RESOURCES],
+    compte: impl Fn(&Modifier) -> bool,
+) -> Option<Vec<Issue>> {
+    let (tire, r) = resources.iter().enumerate().find(|(i, r)| res[*i] == 1 && r.une_issue_sur > 0)?;
+    let valant = |valeur: usize| {
+        let mut res = *res;
+        res[tire] = valeur as u8;
+        res
+    };
+    let mut issues: Vec<Issue> =
+        (0..r.paliers.len()).filter(|k| r.paliers[*k].iter().any(&compte)).map(|k| (valant(k + 2), 1)).collect();
+    let sans_effet = i64::from(r.une_issue_sur) - issues.len() as i64;
+    if sans_effet > 0 {
+        issues.push((valant(0), sans_effet));
+    }
+    Some(issues)
+}
+
+/// La moyenne de ces dégâts, chacun avec ses chances.
+fn moyenne(degats: impl Iterator<Item = (Damage, i64)>) -> Damage {
+    let (somme, chances) = degats.fold((0, 0), |(somme, sur), (d, chances)| (somme + d.0 * chances, sur + chances));
+    Damage(somme / chances)
+}
+
 /// Des cartes tirées au hasard et pas encore connues ([`dofus_ruleset::ResourceDef::random_among`]).
 struct EnAttente<'a> {
     compteur: usize,
@@ -4947,7 +5094,7 @@ impl EnAttente<'_> {
         &self,
         lignes: impl IntoIterator<Item = &'l Line>,
         res: &[u8; MAX_RESOURCES],
-    ) -> Vec<([u8; MAX_RESOURCES], i64)> {
+    ) -> Vec<Issue> {
         let mut lues: Vec<usize> = lignes.into_iter().flat_map(Line::lus).filter(|r| self.parmi.contains(r)).collect();
         lues.retain(|r| res[*r] == 0);
         lues.sort_unstable();
@@ -5041,7 +5188,7 @@ fn une_cible_de_la_ligne(
     } else {
         let bonus = bonus_de_base(line, res) + etats.flat_base;
 
-        let shift = |range: Option<(i32, i32)>| range.map(|(lo, hi)| (lo + bonus, hi + bonus));
+        let shift = |range: Option<(i32, i32)>| range.map(|r| etats.jet(line, r, bonus));
         // Un sort qui ne peut pas critiquer n'a pas de fourchette critique : son
         // taux est `NEVER`, et on retombe sur la fourchette normale plutôt que de
         // paniquer.
@@ -5423,7 +5570,7 @@ fn compteurs_lus<'a>(
                 lus[r] = true;
             }
         }
-        for c in s.poussees.iter().filter_map(|(c, _, _, _)| c.as_ref()) {
+        for c in s.poussees.iter().filter_map(|(c, _, _)| c.as_ref()) {
             let mut v = Vec::new();
             c.lus(&mut v);
             for r in v {
@@ -5729,7 +5876,7 @@ fn compile_line(
 fn compile_condition(c: &Condition, res_index: &HashMap<String, usize>) -> Exigence {
     // « Aucun de ces compteurs » se lit en masque, à côté des clauses ; sa
     // clause nommée est le premier d'entre eux, à zéro.
-    let mut aucun = 0u32;
+    let mut aucun: Masque = 0;
     let mut clause = |c: &Condition| match c {
         Condition::TargetHas { resource } | Condition::CasterHas { resource } => {
             (res_index[resource], 1, Comparaison::AuMoins)
@@ -5924,6 +6071,37 @@ impl Spell {
         self.lines.is_empty() && self.poussees.is_empty() && self.ne_laisse_rien(triggers)
     }
 
+    /// Le compteur que ce sort monte, s'il ne fait que cela, pour ce tour seulement, en
+    /// rendant tout ce qu'il coûte, et que plus y vaut mieux.
+    fn gratuit(&self, resources: &[Resource], triggers: &[StateTrigger]) -> Option<usize> {
+        let [Eff::Gain {
+            resource,
+            ap_bonus: Some((pa, une_fois)),
+            budget: None,
+            at_cap: AtCap::Refresh,
+            requires: None,
+            jusqu_a: false,
+            si_critique: false,
+            si_bute: false,
+            ..
+        }] = &self.effects[..]
+        else {
+            return None;
+        };
+        let r = &resources[*resource];
+        let pour_ce_tour = matches!(r.duration, Some((0, OnExpire::ResetToDefault))) && r.monotone == Monotone::Increasing;
+        let declenche = |t: &StateTrigger| matches!(t.kind, TriggerKind::Tagged(tag) if self.tags & tag != 0);
+        let ne_fait_que_cela = self.lines.is_empty()
+            && self.poussees.is_empty()
+            && self.schedule.is_none()
+            && self.cooldown == 0
+            && self.groupe.count_ones() == 1
+            && !triggers.iter().any(declenche);
+        let rend_tout = *pa >= self.ap_base && self.cost_increase.is_none();
+        let a_chaque_fois = !une_fois || self.lancers_au_plus() == 1;
+        (pour_ce_tour && ne_fait_que_cela && rend_tout && a_chaque_fois).then_some(*resource)
+    }
+
     /// La recherche essaie-t-elle ce sort ?
     fn se_cherche(&self) -> bool {
         self.dominated_by.is_none() && !self.vain
@@ -6113,7 +6291,8 @@ pub struct LoopNode {
 type Fins = std::sync::Arc<Vec<(Damage, Outcome, u8)>>;
 
 /// Les tours déjà cherchés. Une place vide est celle d'un tour qu'un fil cherche.
-type OutcomeCache = Map<(State, bool, bool, usize), std::sync::Arc<std::sync::OnceLock<Fins>>>;
+/// `None` : il l'a abandonné.
+type OutcomeCache = Map<(State, bool, bool, usize), std::sync::Arc<std::sync::OnceLock<Option<Fins>>>>;
 
 /// A walk through the between-turn graph: each step is the state it starts from
 /// and the end-of-turn outcome chosen there.
@@ -6318,7 +6497,7 @@ impl Engine {
             self.raconter_chacun(tours.len(), |i| {
                 let (state, issue) = &tours[i];
                 let odd = self.turn_is_odd((combien + i) as u8);
-                let tour = Tour { ouvert: state, odd, dernier: false, noeuds: Self::NOEUDS_DE_BOUCLE };
+                let tour = Tour { ouvert: state, odd, dernier: false, noeuds: Self::NOEUDS_DE_BOUCLE, abandon: None };
                 self.raconter_le_tour((i + 1) as u8, &tour, issue)
             })
         };
@@ -6667,7 +6846,7 @@ impl Engine {
     fn plan_path(&self, path: &[(LoopNode, Outcome)]) -> Vec<TurnPlan> {
         self.raconter_chacun(path.len(), |i| {
             let (node, issue) = &path[i];
-            let tour = Tour { ouvert: &node.state, odd: node.odd, dernier: false, noeuds: TOUS };
+            let tour = Tour { ouvert: &node.state, odd: node.odd, dernier: false, noeuds: TOUS, abandon: None };
             self.raconter_le_tour((i + 1) as u8, &tour, issue)
         })
     }
@@ -6856,7 +7035,11 @@ impl Engine {
                 }
                 let (etat, odd) = reste[i];
                 let (_, ouvert) = self.turn_start(&etat, odd);
-                let fait = self.fins_deja_cherchees(&ouvert, odd, dernier, noeuds, attendre).is_some();
+                let abandon = Some(annulable);
+                let fait = self.fins_deja_cherchees(&ouvert, odd, dernier, noeuds, attendre, abandon).is_some();
+                if !fait && self.interrompre(annulable) {
+                    return None;
+                }
                 if fait && suivi {
                     AVANCEMENT.un_de_plus();
                 }
@@ -7122,12 +7305,9 @@ impl Engine {
             let profil = propre.as_ref().unwrap_or(profil);
             let base = if line.invocation.is_some() { FinalMultiplier::NEUTRAL } else { etats.mult };
             let mult = line.facteur.map_or(base, |f| base.times(f));
-            let normale = line.normal.map(|(lo, hi)| {
-                let l = SpellLine {
-                    element: line.element,
-                    normal: (lo + bonus, hi + bonus),
-                    critical: (lo + bonus, hi + bonus),
-                };
+            let normale = line.normal.map(|r| {
+                let jet = etats.jet(line, r, bonus);
+                let l = SpellLine { element: line.element, normal: jet, critical: jet };
                 let (a, b) = dofus_damage::range(&l, profil, mult, false, &etats.resistance);
                 (a * repetitions, b * repetitions)
             });
@@ -7135,12 +7315,9 @@ impl Engine {
             let sans_critique = line.sans_critique || line.crit == Some(CritRate::NEVER);
             let critique = if sans_critique { line.normal } else { line.critical };
             let critique = match critique {
-                Some((lo, hi)) if peut_crit => {
-                    let l = SpellLine {
-                        element: line.element,
-                        normal: (lo + bonus, hi + bonus),
-                        critical: (lo + bonus, hi + bonus),
-                    };
+                Some(r) if peut_crit => {
+                    let jet = etats.jet(line, r, bonus);
+                    let l = SpellLine { element: line.element, normal: jet, critical: jet };
                     let (a, b) = dofus_damage::range(
                         &l,
                         profil,
@@ -7353,6 +7530,7 @@ impl Engine {
             profile: self.build.profile,
             flat_base: 0,
             resistance: self.scenario.resistance,
+            jets_au_minimum: false,
         }
     }
 

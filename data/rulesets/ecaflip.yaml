@@ -328,6 +328,89 @@ resources:
       chaque lancer. « Fin de tour de la cible » tombe au même endroit que le
       début du nôtre pour une recherche par tours.
 
+  - id: roue_critique
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default, then_gain: roue_minimum }
+    dofusdb_source: 12863
+    modifies_damage:
+      # Effet 115 : 100 % au plus une fois compté.
+      - { kind: critical_rate, percent: 999 }
+    note: "Le tour où la Roue de la Fortune est lancée : tous les sorts qui peuvent critiquer critiquent."
+
+  - id: roue_minimum
+    scope: caster
+    max: 1
+    default: 0
+    monotone: decreasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 12863
+    modifies_damage:
+      # Effet 781, délai 1.
+      - { kind: minimum_rolls }
+    note: "Le tour qui suit la Roue de la Fortune : chaque jet au plus bas de sa fourchette."
+
+  - id: roulette
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 12840
+    # Un effet sur vingt-deux : les quatorze autres ne changent aucun dégât.
+    une_issue_sur: 22
+    paliers:
+      - [{ kind: critical_rate, percent: 50 }]
+      - [{ kind: flat_damage, amount: 50 }]
+      - [{ kind: critical_damage, amount: 75 }]
+      - [{ kind: push_damage, amount: 100 }]
+      - [{ kind: characteristic, element: earth, amount: 400 }]
+      - [{ kind: characteristic, element: fire, amount: 400 }]
+      - [{ kind: characteristic, element: water, amount: 400 }]
+      - [{ kind: characteristic, element: air, amount: 400 }]
+
+  - id: odorat_en_cours
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default, then_gain: odorat_pa }
+    dofusdb_source: 12854
+    note: "Le tour où l'Odorat est lancé : ses PA viennent au suivant."
+
+  - id: odorat_pa
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 12854
+    grants_ap: 3
+    note: "Les 3 PA que l'Odorat donne au tour suivant (effet 111, délai 1)."
+
+  - id: face
+    game_states: [5598]
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 12841
+    note: "L'état Face, deux tours : le prochain Pile ou Face sur soi donne Pile, et son PA."
+
+  - id: pile
+    game_states: [5597]
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    fight_only: true
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 12841
+    note: "L'état Pile, deux tours : l'Esprit Félin et le Destin d'Ecaflip y perdent leur part de hasard."
+
 costly:
   - id: main_de_poker
     name: { fr: "Main de poker", en: "Poker hand" }
@@ -481,27 +564,13 @@ spells:
       
       Le coût en PA du sort est remboursé.
     assumptions:
-      - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
-      - "La réduction de durée des effets n'est pas modélisée : aucun buff ennemi n'est simulé, et les états posés ici vivent leur durée déclarée."
+      - "Un effet au hasard parmi vingt-deux, pour ce tour : la Rotation compte la moyenne de ce qu'ils donnent aux dégâts (effets 112, 115, 118, 119, 123, 126, 414 et 418). Les 2 PA de l'un d'eux (effet 111) ne sont pas comptés, faute de savoir les dépenser à l'avance."
+      - "Effet 120 : le PA du lancer, rendu quel que soit le tirage."
+      - "Effets 117, 128, 160, 161, 178, 410, 412, 752, 753 et 776 : portée, PM, esquive, retrait, fuite, tacle, soins et érosion ne changent pas les dégâts du lanceur."
+      - "Effets 416, 420 et 1075 : les Résistances Poussée et Critique que l'ennemi peut y gagner, et le tour que perdent alors les effets en cours, ne sont pas comptés."
     lines: []
-    open_questions:
-      - "Effet 112 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 118 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 119 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 123 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 126 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 414 non modélisé : les 100 Dommages Poussée que la roulette peut tirer, au hasard comme ses autres effets."
-      - "Effet 160 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 161 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 178 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 410 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 412 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 418, valeur 75 : des Dommages Critiques, que le moteur ne sait pas encore porter sur une ressource. Peu importe ici, ce sort tirant son effet au hasard parmi treize, comme dit juste au-dessus."
-      - "Effet 752 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 753 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 111, +2 PA : c'est le REMBOURSEMENT du cout du sort, « le cout en PA du sort est rembourse », et non des PA qui durent. Le sort ne fait rien d'autre qu'un effet ALEATOIRE sur tout le monde, que rien ne modelise : ecrire le remboursement seul donnerait un lancer gratuit qui n'apporte rien et grossirait la recherche."
-      - "Effet 115, valeur 50, et douze autres effets a cote : ce sort « applique un effet ALEATOIRE sur tout le monde », et aucun de ses effets n'est donc acquis. Les compter serait supposer le tirage favorable ; les compter tous serait pire. C'est le meme obstacle que la Tromperie, un tirage que ce calculateur ne modelise pas."
-    effects: []
+    effects:
+      - { effect: gain, resource: roulette, ap_bonus: { amount: 1 } }
 
   - id: pile_ou_face
     dofusdb_id: 12841
@@ -523,7 +592,7 @@ spells:
       - "Effet 792 : pioche « Valet de Carreau », que la Main compte."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
       - "Les états « Pile » (5597) et « Face » (5598) ne changent AUCUN dégât. Les quatre sorts qui les lisent, Destin d'Ecaflip, Esprit Félin, Lapement et Mésaventure, s'en servent pour retirer l'aléatoire d'un déplacement ou d'un retrait de PA, jamais d'une fourchette : « Pile : l'aléatoire est supprimé pour téléporter la cible »."
-      - "Effet 111, le PA rendu : le sort applique Pile OU Face au hasard, et seul Pile rend le PA. Non compté, par cohérence avec le vol de PA du Xélor, supposé ne pas aboutir plutôt que supposé réussir. Le relancer sous un état donne l'autre, si bien que deux lancers donnent le PA à coup sûr : un Ecaflip qui enchaîne vaut donc un peu plus que ce qui s'affiche."
+      - "Lancé sur soi : 1 PA rendu (effet 120), puis 1 de plus sous Pile (effet 111). Sans état, le tirage est supposé donner Face ; sous Face, c'est Pile à coup sûr. Deux lancers donnent donc leur PA, quel que soit le premier tirage."
       - "Effet 115, 2 % de Critique : seule l'infobulle le porte, aucun effet réel du sort ne le donne."
     lines:
       - element: earth
@@ -534,6 +603,22 @@ spells:
         resource: carte_valet_carreau
         at_cap: refresh
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur soi", en: "on self" }
+        on_self: true
+        lines: []
+        effects:
+          - { effect: gain, resource: carte_valet_carreau, at_cap: refresh, ap_bonus: { amount: 1 } }
+          # Le PA de Pile, porté par la même carte : elle est déjà en main.
+          - effect: gain
+            resource: carte_valet_carreau
+            at_cap: refresh
+            ap_bonus: { amount: 1 }
+            requires: { kind: caster_has, resource: face }
+          - { effect: gain, resource: pile, requires: { kind: caster_has, resource: face } }
+          - { effect: toggle, resource: face }
+          - { effect: reset, resource: pile, requires: { kind: caster_has, resource: face } }
 
   - id: seconde_chance
     dofusdb_id: 12842
@@ -549,10 +634,8 @@ spells:
       La Main n'est pas défaussée s'il n'y a aucune Carte sur la Table.
     assumptions:
       - "La Main se joue, et les cartes qu'elle a mises sur la Table reviennent en main au tour suivant."
+      - "Effet 1163 : les dommages que l'allié ciblé SUBIT, moitié moindres ce tour et moitié plus forts au suivant. Ceux qu'il inflige ne changent pas."
     lines: []
-    open_questions:
-      - "Effet 1163 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects:
       - effect: play_hand
       - { effect: take_back_table, next_turn: true }
@@ -914,12 +997,11 @@ spells:
       Joue la Main.
     assumptions:
       - "La Main se joue, et sa combinaison compte."
+      - "3 PA de plus au tour suivant (effet 111, délai 1), contre 2 PM de moins ce tour-là (effet 169) et 2 de plus le tour du lancer (effet 128). Le retrait de PA épargne le lanceur (masque « g »), toujours dans la zone : portée 2 au plus, rayon 3."
     lines: []
-    open_questions:
-      - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 111, +3 PA au tour suivant : le sort les ACHETE avec des PM, « retire des PM non esquivables pour augmenter les PA ». Ce calculateur ne suit pas les PM, donc ne sait pas ce que ca coute."
     effects:
       - effect: play_hand
+      - { effect: gain, resource: odorat_en_cours }
 
   - id: langue_rapeuse
     dofusdb_id: 12855
@@ -1090,14 +1172,12 @@ spells:
       La Main n'est pas défaussée s'il n'y a aucune Carte sur la Table.
     assumptions:
       - "La Main se joue, et les cartes qu'elle a mises sur la Table reviennent en main au tour suivant."
+      - "Sur le lanceur, toujours dans la zone (portée et rayon 2) : 100 % de Critique ce tour (effet 115), les jets au minimum au suivant (effet 781). Ce que le sort fait aux ennemis, jets au minimum puis Critique, ne change pas les dégâts infligés."
     lines: []
-    open_questions:
-      - "Effet 781 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 115, valeur 999 : « augmente les chances de Critique au tour suivant des ennemis en zone », un malus et non un buff. Le moteur ne simule pas le tour de l'adversaire."
     effects:
       - effect: play_hand
       - { effect: take_back_table, next_turn: true }
+      - { effect: gain, resource: roue_critique }
 
   - id: jass
     dofusdb_id: 12864

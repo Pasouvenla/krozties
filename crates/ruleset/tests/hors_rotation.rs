@@ -87,8 +87,7 @@ fn un_deck_ne_garde_que_ses_compteurs() {
             for r in toutes.resources.iter().filter(|r| rs.resource(&r.id).is_none()) {
                 let gains = [r.gain_per_turn, r.gain_at_turn_end, r.gain_per_trap];
                 let immobile = r.default == 0 && !r.declared_by_player && gains == [None; 3];
-                let sans_etat = r.game_states.is_empty() && r.game_states_when_zero.is_empty();
-                assert!(immobile && sans_etat, "{} : {}", s.id, r.id);
+                assert!(immobile && r.game_states_when_zero.is_empty(), "{} : {}", s.id, r.id);
             }
             rs.spells.retain(|autre| autre.id == s.id);
             rs.costly.clear();
@@ -104,9 +103,13 @@ fn un_deck_ne_garde_que_ses_compteurs() {
         rs.pour_le_deck(&[sort.to_string()]);
         ecaflip.resources.iter().map(|r| r.id.as_str()).filter(|r| rs.resource(r).is_none()).collect()
     };
-    let bonus = ["kraps_critique", "griffe_joueuse_resistance", "yams_critique", "infortune"];
+    let bonus = [
+        "kraps_critique", "griffe_joueuse_resistance", "yams_critique", "infortune", "roue_critique", "roue_minimum",
+        "roulette", "odorat_en_cours", "odorat_pa", "face", "pile",
+    ];
     assert_eq!(partis(ecaflip.clone(), "coussinets"), bonus);
     assert_eq!(partis(ecaflip.clone(), "kraps"), bonus[1..]);
+    assert_eq!(partis(ecaflip.clone(), "pile_ou_face"), bonus[..9]);
     // Un compteur qui ne part pas de zéro, ou dont l'absence est un état, reste aussi.
     let mut autre = ecaflip.clone();
     autre.resources[0].default = 1;
@@ -137,7 +140,8 @@ fn un_deck_ne_suit_pas_ce_que_seul_un_autre_sort_lirait() {
     assert_eq!(seul(&["ether", "manifestation"]), des_runes.iter().filter(|r| **r != "rune").copied().collect::<Vec<_>>());
 
     // Ce qui agit sans qu'un sort le lise reste.
-    let agit: [&str; 11] = [
+    let agit: [&str; 12] = [
+        r#""game_states": [1]"#,
         r#""modifies_damage": [{"kind": "characteristic", "amount": 50}]"#,
         r#""paliers": [[{"kind": "characteristic", "amount": 50}]]"#,
         r#""while_present": [{"trigger": "turn_start", "lines": []}]"#,

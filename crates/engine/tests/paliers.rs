@@ -5,11 +5,22 @@
 //! Dofusteuse sur quatre, le Diadème de Ganymède un tour sur deux. Un banc
 //! synthétique, un sort de 10 Eau fixe sans critique.
 
-use dofus_damage::{DamageProfile, ElementStats, Resistance};
+use dofus_damage::{DamageProfile, Element, ElementStats, Resistance};
+use dofus_engine::combat::{Combat, Ennemi};
 use dofus_engine::*;
 use dofus_ruleset::Ruleset;
 
 fn banc(compteur: &str, pa: u8) -> Engine {
+    banc_qui_pousse(compteur, pa, 0)
+}
+
+/// Le même, dont la Frappe pousse de tant de cases contre un obstacle.
+fn banc_qui_pousse(compteur: &str, pa: u8, cases: u8) -> Engine {
+    let (regles, build, scenario) = donnees(compteur, pa, cases);
+    Engine::new(&regles, build, scenario).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn donnees(compteur: &str, pa: u8, cases: u8) -> (Ruleset, Build, Scenario) {
     let yaml = format!(
         r#"
 schema_version: 1
@@ -24,6 +35,7 @@ spells:
     ap_cost: {{ base: 3 }}
     casts_per_turn: 2
     crit: {{ base_rate: 0, can_crit: false }}
+    pushes: [{{ cells: {cases} }}]
     lines:
       - element: water
         normal: [10, 10]
@@ -46,7 +58,7 @@ spells:
         deck: vec!["frappe".into()],
     };
     let sc = Scenario {
-        poussees_bloquees: false,
+        poussees_bloquees: cases > 0,
         targets: 1,
         horizon: 5,
         pm_depenses: 0,
@@ -61,7 +73,7 @@ spells:
         mode: Mode::Expected,
         reach: Reach::Ranged,
     };
-    Engine::new(&regles, build, sc).unwrap_or_else(|e| panic!("{e}"))
+    (regles, build, sc)
 }
 
 fn par_tour(moteur: &Engine) -> Vec<f64> {
@@ -102,6 +114,79 @@ fn un_compteur_qui_reboucle() {
       - [{ kind: final_multiplier, percent: 130, finaux: true }]
 "#;
     assert_eq!(par_tour(&banc(compteur, 3)), [11.0, 13.0, 11.0, 13.0, 11.0]);
+}
+
+/// Un tirage dont l'issue n'est pas connue : chacune compte pour ses chances, et ce qui
+/// n'en change rien aussi.
+#[test]
+fn un_tirage_compte_pour_sa_moyenne() {
+    let tirage = r#"
+  - id: tirage
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    gain_per_turn: 1
+    une_issue_sur: 4
+    paliers:
+      - [{ kind: characteristic, amount: 100 }, { kind: final_multiplier, percent: 200, finaux: true }]
+      - [{ kind: flat_damage, amount: 5 }]
+      - [{ kind: push_damage, amount: 100 }]
+"#;
+    // 40, 15, et deux fois 10.
+    assert_eq!(par_tour(&banc(tirage, 3)), [18.75; 5]);
+    // Quatre cases contre un obstacle : 32 de plus, et 132 sous les Dommages Poussée.
+    assert_eq!(par_tour(&banc_qui_pousse(tirage, 3, 4)), [18.75 + 57.0; 5]);
+}
+
+/// Un tirage qui donne toujours quelque chose : en combat, le coup ne descend pas à ce
+/// qu'il ferait sans lui.
+#[test]
+fn un_tirage_sans_issue_vide_ne_compte_que_les_siennes() {
+    let tirage = r#"
+  - id: tirage
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    gain_per_turn: 1
+    une_issue_sur: 2
+    paliers:
+      - [{ kind: flat_damage, amount: 5 }]
+      - [{ kind: flat_damage, amount: 20 }]
+"#;
+    assert_eq!(par_tour(&banc(tirage, 3)), [22.5; 5]);
+    let (regles, build, scenario) = donnees(tirage, 3, 0);
+    let la = Case::new(3, 0);
+    let ennemi = Ennemi { case: la, resistance: Resistance::NONE, present: true };
+    let mut combat = Combat::new(&regles, build, scenario, Case::new(0, 0), vec![ennemi]).unwrap();
+    combat.debut_de_tour().unwrap();
+    let coup = &combat.lancer("frappe", la, &[]).unwrap().coups[0];
+    assert_eq!((coup.degats.as_f64(), coup.normal), (22.5, (15, 30)));
+}
+
+/// Un tirage ne compte que pour les coups qu'il change : sa Force vaut aussi pour le Neutre.
+#[test]
+fn un_tirage_donne_sa_force_a_un_coup_neutre() {
+    let tirage = r#"
+  - id: tirage
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    gain_per_turn: 1
+    une_issue_sur: 4
+    paliers:
+      - [{ kind: characteristic, element: earth, amount: 100 }]
+      - [{ kind: characteristic, element: fire, amount: 100 }]
+"#;
+    let (mut regles, build, scenario) = donnees(tirage, 3, 0);
+    use Element::*;
+    for (element, attendu) in [(Neutral, 12.5), (Earth, 12.5), (Fire, 12.5), (Water, 10.0)] {
+        regles.spells[0].lines[0].element = Some(element);
+        let moteur = Engine::new(&regles, build.clone(), scenario.clone()).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(par_tour(&moteur), [attendu; 5], "{element:?}");
+    }
 }
 
 /// Des PA par valeur : 3 de plus au premier tour seulement, de quoi lancer

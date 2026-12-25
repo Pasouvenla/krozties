@@ -84,6 +84,7 @@ fn famille_du_modificateur(kind: &str) -> &str {
         "critical_damage" => "dommages_critiques",
         "domain_percent" => "domaine",
         "push_damage" => "poussee",
+        "minimum_rolls" => "jets",
         autre => autre,
     }
 }

@@ -168,6 +168,94 @@ fn le_tribut_sous_air_rend_un_pa() {
     assert_eq!(restes(&hupper, &[&["volcan", "tribut"], &[]]), [8, 12]);
 }
 
+/// Trois PA au tour qui suit chaque Odorat, et à lui seul.
+#[test]
+fn l_odorat_rend_ses_pa_au_tour_suivant() {
+    let eca = regles("ecaflip", 6);
+    assert_eq!(restes(&eca, &[&["odorat"], &[], &["odorat"], &[], &[]]), [9, 15, 9, 15, 12]);
+}
+
+/// Un PA rendu par Pile ou Face lancé sur soi, et un de plus sous Face, qui tient jusqu'au
+/// tour suivant.
+#[test]
+fn pile_ou_face_sur_soi_rend_ses_pa() {
+    let eca = regles("ecaflip", 6);
+    let (soi, ennemi) = ("Pile ou Face (sur soi)", "Pile ou Face (sur un ennemi)");
+    assert_eq!(restes(&eca, &[&[soi, soi], &[soi], &[soi], &[soi], &[], &[soi]]), [11, 11, 12, 11, 12, 11]);
+    assert_eq!(restes(&eca, &[&[ennemi], &[soi]]), [10, 11]);
+    // Deux lancers au plus sur soi, trois dans le tour.
+    assert!(jouer(&eca, &[], &[&[soi, soi, ennemi]]).is_ok());
+    for refuse in [&[soi, soi, soi][..], &[soi, soi, ennemi, ennemi]] {
+        assert!(jouer(&eca, &[], &[refuse]).is_err(), "{refuse:?}");
+    }
+}
+
+/// Les fourchettes de la première ligne de ce sort, normale et critique.
+fn fourchettes(rs: &Ruleset, sort: &str) -> ((i32, i32), (i32, i32)) {
+    let ligne = &rs.spells.iter().find(|s| s.id == sort).unwrap().lines[0];
+    (*ligne.normal.known().unwrap(), *ligne.critical.known().unwrap())
+}
+
+/// Leurs milieux.
+fn moyennes(rs: &Ruleset, sort: &str) -> (f64, f64) {
+    let milieu = |(a, b): (i32, i32)| f64::from(a + b) / 2.0;
+    let (normal, critique) = fourchettes(rs, sort);
+    (milieu(normal), milieu(critique))
+}
+
+/// La Roulette se rembourse, et chaque coup de son tour compte la moyenne de ses vingt-deux
+/// tirages.
+#[test]
+fn la_roulette_compte_pour_sa_moyenne() {
+    let eca = regles("ecaflip", 6);
+    assert_eq!(restes(&eca, &[&["roulette"], &[]]), [12, 12]);
+    // Un coup de chaque élément.
+    for coup in ["esprit_felin", "langue_rapeuse", "felintion", "coussinets"] {
+        let moteur = Engine::new(&eca, build(&["roulette", coup]), scenario(2, &[])).unwrap();
+        let tours = [vec![coup, "roulette", coup], vec![coup]].map(|t| t.into_iter().map(String::from).collect());
+        let joues = moteur.replay(&tours).unwrap().turns;
+        let joue = |tour: usize, lancer: usize| joues[tour].casts[lancer].damage.as_f64();
+        let (normal, critique) = moyennes(&eca, coup);
+        // 400 dans son élément, 50 Dommages, un critique sur deux, et dix-neuf fois rien.
+        let tire = (5.0 * normal + normal + 50.0 + (normal + critique) / 2.0 + 19.0 * normal) / 22.0;
+        assert!((joue(0, 2) - tire).abs() < 0.001, "{coup} : {} au lieu de {tire}", joue(0, 2));
+        assert_eq!((joue(0, 0), joue(1, 0)), (normal, normal), "{coup}");
+    }
+}
+
+/// Un tour de coups critiques, un tour aux jets les plus bas, puis plus rien.
+#[test]
+fn la_roue_de_la_fortune_critique_puis_minimise() {
+    let eca = regles("ecaflip", 6);
+    let coup = "langue_rapeuse";
+    let ((bas, haut), (critique_bas, _)) = fourchettes(&eca, coup);
+    assert!(bas < haut && haut < critique_bas);
+    let (normal, critique) = moyennes(&eca, coup);
+    let tours: [&[&str]; 4] = [&[coup, "roue_de_la_fortune", coup], &[coup, coup], &[coup], &[coup]];
+    let joues: Vec<Vec<i64>> = jouer(&eca, &[], &tours).unwrap().into_iter().map(|(_, d)| d).collect();
+    let attendus = [
+        vec![normal, 0.0, critique],
+        vec![f64::from(bas); 2],
+        vec![normal],
+        vec![normal],
+    ];
+    for (tour, (joue, attendu)) in joues.iter().zip(&attendus).enumerate() {
+        let proches = joue.iter().zip(attendu).all(|(a, b)| (*a as f64 - b).abs() <= 0.5);
+        assert!(joue.len() == attendu.len() && proches, "tour {tour} : {joue:?} au lieu de {attendu:?}");
+    }
+}
+
+/// Les jets au plus bas sont ceux du lanceur : le coup d'une invocation garde les siens.
+#[test]
+fn la_roue_de_la_fortune_epargne_les_invocations() {
+    let mut eca = regles("ecaflip", 6);
+    let coup = "langue_rapeuse";
+    eca.spells.iter_mut().find(|s| s.id == coup).unwrap().lines[0].invocation = Some(100);
+    let joues = jouer(&eca, &[], &[&["roue_de_la_fortune"], &[coup]]).unwrap();
+    let (normal, _) = moyennes(&eca, coup);
+    assert_eq!(joues[1].1, [normal.round() as i64]);
+}
+
 fn combat<'r>(rs: &'r Ruleset, deck: &[&str], ennemis: &[Case]) -> Combat<'r> {
     let ennemi = |&case: &Case| Ennemi { case, resistance: Resistance::NONE, present: true };
     Combat::new(rs, build(deck), scenario(3, &[]), Case::new(0, 0), ennemis.iter().map(ennemi).collect())
@@ -197,6 +285,67 @@ fn en_combat_la_ruee_se_juge_a_la_fin_du_tour() {
 /// Ce que le lanceur porte de ce compteur.
 fn porte(c: &Combat, compteur: &str) -> u8 {
     c.du_lanceur().iter().find(|p| p.id == compteur).map_or(0, |p| p.valeur)
+}
+
+/// En combat, la fourchette annoncée au tour qui suit la Roue est celle du plus petit jet.
+#[test]
+fn en_combat_la_roue_resserre_la_fourchette() {
+    let eca = regles("ecaflip", 6);
+    let (soi, un) = (Case::new(0, 0), Case::new(2, 0));
+    let (normal, critique) = fourchettes(&eca, "langue_rapeuse");
+    let large = |(a, b): (i32, i32)| (i64::from(a), i64::from(b));
+    let mut c = combat(&eca, &["roue_de_la_fortune", "langue_rapeuse"], &[un]);
+    c.debut_de_tour().unwrap();
+    c.lancer("roue_de_la_fortune", soi, &[]).unwrap();
+    let coup = c.lancer("langue_rapeuse", un, &[]).unwrap().coups.remove(0);
+    assert_eq!((coup.normal, coup.critique), (large(normal), Some(large(critique))));
+    assert!((coup.degats.as_f64() - f64::from(critique.0 + critique.1) / 2.0).abs() <= 0.5, "{:?}", coup.degats);
+    c.fin_de_tour().unwrap();
+    c.debut_de_tour().unwrap();
+    let coup = c.lancer("langue_rapeuse", un, &[]).unwrap().coups.remove(0);
+    assert_eq!(coup.normal, large((normal.0, normal.0)));
+    assert_eq!(coup.degats.as_f64(), f64::from(normal.0));
+}
+
+/// En combat, la fourchette va de ce que la Roulette donne de moins à ce qu'elle donne de
+/// plus, et l'espérance est la même que dans la rotation.
+#[test]
+fn en_combat_la_roulette_elargit_la_fourchette() {
+    let eca = regles("ecaflip", 6);
+    let (soi, un) = (Case::new(0, 0), Case::new(2, 0));
+    let mut c = combat(&eca, &["roulette", "langue_rapeuse"], &[un]);
+    c.debut_de_tour().unwrap();
+    assert_eq!(c.lancer("roulette", soi, &[]).unwrap().pa, 12);
+    let coup = c.lancer("langue_rapeuse", un, &[]).unwrap().coups.remove(0);
+    let ((bas, haut), (critique_bas, critique_haut)) = fourchettes(&eca, "langue_rapeuse");
+    assert_eq!(coup.normal, (bas.into(), (5 * haut).into()));
+    // Un critique n'est possible que sous l'issue qui en donne.
+    assert_eq!(coup.critique, Some((critique_bas.into(), critique_haut.into())));
+    let joue = jouer(&eca, &[], &[&["roulette", "langue_rapeuse"]]).unwrap();
+    assert_eq!(coup.degats.round(), joue[0].1[1]);
+}
+
+/// En combat, le lanceur porte Pile ou Face, l'un remplaçant l'autre.
+#[test]
+fn en_combat_pile_et_face_se_remplacent() {
+    let eca = regles("ecaflip", 6);
+    let (soi, un) = (Case::new(0, 0), Case::new(2, 0));
+    let mut c = combat(&eca, &["pile_ou_face"], &[un]);
+    let etats = |c: &Combat| [5597, 5598].map(|e| c.le_lanceur_porte(e).unwrap());
+    c.debut_de_tour().unwrap();
+    assert_eq!(etats(&c), [false, false]);
+    let lance = |c: &mut Combat| (c.lancer("Pile ou Face (sur soi)", soi, &[]).unwrap().pa, etats(c));
+    let au_suivant = |c: &mut Combat| {
+        c.fin_de_tour().unwrap();
+        c.debut_de_tour().unwrap();
+        etats(c)
+    };
+    assert_eq!(lance(&mut c), (11, [false, true]));
+    assert_eq!(lance(&mut c), (11, [true, false]));
+    assert_eq!(au_suivant(&mut c), [true, false]);
+    assert_eq!(lance(&mut c), (11, [false, true]));
+    assert_eq!(au_suivant(&mut c), [false, true]);
+    assert_eq!(au_suivant(&mut c), [false, false]);
 }
 
 /// Contre plusieurs ennemis, la Contribution lit l'état de chacun, du plus proche au plus

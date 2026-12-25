@@ -60,6 +60,7 @@ fn kind_de(m: &DamageModifier) -> &'static str {
         DamageModifier::CriticalResistance { .. } => "critical_resistance",
         DamageModifier::PushDamage { .. } => "push_damage",
         DamageModifier::DomainPercent { .. } => "domain_percent",
+        DamageModifier::MinimumRolls => "minimum_rolls",
     }
 }
 

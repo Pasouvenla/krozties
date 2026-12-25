@@ -927,7 +927,9 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
         effets.into_iter().any(|e| matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } if sien(resource)))
     };
     let lu = |s: &SpellDef| s.alternatives().iter().any(|a| lit(a, &r.id));
-    let sien = par_son_id(&r.id).or_else(|| seul(sorts.iter().filter(|s| donne(s))));
+    // Ce que la fin d'un autre compteur pose, aucun sort ne le donne.
+    let de_sa_source = || sorts.iter().find(|s| s.dofusdb_id.is_some() && s.dofusdb_id == r.dofusdb_source);
+    let sien = par_son_id(&r.id).or_else(|| seul(sorts.iter().filter(|s| donne(s)))).or_else(de_sa_source);
     let du_deck = seul(deck.iter().copied().filter(|s| donne(s)));
 
     let connu = r.name.as_ref().map(|n| n.fr.clone()).or_else(|| {
@@ -945,6 +947,7 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
         || !r.paliers.is_empty()
         || !r.while_present.is_empty()
         || r.grants_ap.is_some_and(|n| n > 0)
+        || r.pa_par_valeur.iter().any(|&n| n != 0)
         || deck.iter().any(|s| lu(s));
     // Donné par plusieurs sorts et lu par un seul, il renforce celui-là.
     let renforce = seul(sorts.iter().filter(|s| lu(s)));
@@ -1754,6 +1757,25 @@ mod tests {
         assert_eq!(apres(15, &["maree"], &[("maree", 0)]).0, ["Marée Haute"]);
         // Un ennemi au contact renforce la Muselière : le plateau le montre déjà.
         assert_eq!(apres(18, &["museliere"], &[]).0, Vec::<String>::new());
+    }
+
+    /// Ce qu'un sort donne ou retire au tour d'après porte son nom, ce tour-là seulement.
+    #[test]
+    fn un_effet_du_tour_suivant_porte_le_nom_de_son_sort() {
+        for (classe, sort, nom, des_le_lancer) in [
+            (6, "roue_de_la_fortune", "Roue de la Fortune", true),
+            (6, "odorat", "Odorat", false),
+            (8, "precipitation", "Précipitation", false),
+            (3, "ruee_vers_l_or", "Ruée vers l'Or", false),
+        ] {
+            let etats = |suite: usize| {
+                let gestes = [fin(), lancer(sort, 0, 0), fin(), fin()];
+                noms(&sans_refus(demande(classe, &[], &[sort], (0, 0), &[(1, 0)]), &gestes[..2 + suite])["lanceur"])
+            };
+            assert_eq!(etats(0).contains(&nom.to_string()), des_le_lancer, "{sort}");
+            assert_eq!(etats(1), [nom], "{sort}");
+            assert!(etats(2).is_empty(), "{sort} : {:?}", etats(2));
+        }
     }
 
     /// Un sort qui tient plusieurs compteurs ne s'affiche qu'une fois, un compteur qui

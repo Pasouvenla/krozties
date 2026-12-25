@@ -235,6 +235,17 @@ fn multiplier_is_exact_at_integer_boundaries() {
     assert_eq!(FinalMultiplier::NEUTRAL.apply(777), 777);
 }
 
+/// A long product stays exact once it outgrows 64 bits.
+#[test]
+fn multiplier_is_exact_past_64_bits() {
+    // 1.1^10 = 2.5937424601.
+    let ten = (0..10).fold(FinalMultiplier::NEUTRAL, |m, _| m.times(110));
+    assert_eq!(ten.apply(10_000_000_000), 25_937_424_601);
+    assert_eq!(ten.apply(1000), 2593);
+    let long = 5_000_000_000_000_000_000;
+    assert_eq!(FinalMultiplier::NEUTRAL.times(110).apply(long), long / 10 * 11);
+}
+
 // ---------------------------------------------------------------------------
 // Properties
 // ---------------------------------------------------------------------------
