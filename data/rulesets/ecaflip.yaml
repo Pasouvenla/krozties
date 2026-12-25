@@ -1036,9 +1036,9 @@ spells:
     note: |
       Invoque un Chaton maîtrisable qui peut voler de la vie dans l'élément Eau, donner des PM et se téléporter.
       Tant qu'il est en vie, augmente la Puissance du lanceur.
+    assumptions:
+      - "Le Chaton est suppose en vie jusqu'a la fin du combat, comme toute invocation : sa Puissance reste au lanceur."
     lines: []
-    open_questions:
-      - "Effet 138, +90 Puissance au lanceur : le texte dit « TANT QU'IL EST EN VIE », en parlant du Chaton que le sort invoque. La duree depend donc d'une invocation, que rien ne modelise ici."
     effects: []
 
   - id: reflexes

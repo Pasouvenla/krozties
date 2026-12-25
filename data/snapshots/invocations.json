@@ -2616,6 +2616,14 @@
       "eau": 10,
       "air": 20
      },
+     "dons": [
+      {
+       "effet": 138,
+       "montant": 75,
+       "attaque": 31169,
+       "duree": 2
+      }
+     ],
      "attaques": [
       {
        "nom": "Embrasement",
@@ -2710,6 +2718,14 @@
       "eau": 10,
       "air": 20
      },
+     "dons": [
+      {
+       "effet": 138,
+       "montant": 125,
+       "attaque": 31169,
+       "duree": 2
+      }
+     ],
      "attaques": [
       {
        "nom": "Embrasement",
@@ -3391,6 +3407,13 @@
       "eau": 30,
       "air": 30
      },
+     "dons": [
+      {
+       "effet": 138,
+       "montant": 30,
+       "cumuls": 3
+      }
+     ],
      "attaques": [
       {
        "nom": "Âme Féline",
@@ -3437,6 +3460,13 @@
       "eau": 30,
       "air": 30
      },
+     "dons": [
+      {
+       "effet": 138,
+       "montant": 60,
+       "cumuls": 3
+      }
+     ],
      "attaques": [
       {
        "nom": "Âme Féline",
@@ -3483,6 +3513,13 @@
       "eau": 30,
       "air": 30
      },
+     "dons": [
+      {
+       "effet": 138,
+       "montant": 90,
+       "cumuls": 3
+      }
+     ],
      "attaques": [
       {
        "nom": "Âme Féline",
@@ -6234,6 +6271,23 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 2,
+       "effet": 112,
+       "montant": 10
+      },
+      {
+       "palier": 3,
+       "effet": 112,
+       "montant": 15
+      },
+      {
+       "palier": 3,
+       "effet": 115,
+       "montant": 5
+      }
+     ],
      "attaques": [
       {
        "nom": "Espadon",
@@ -6336,6 +6390,23 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 2,
+       "effet": 112,
+       "montant": 15
+      },
+      {
+       "palier": 3,
+       "effet": 112,
+       "montant": 20
+      },
+      {
+       "palier": 3,
+       "effet": 115,
+       "montant": 10
+      }
+     ],
      "attaques": [
       {
        "nom": "Espadon",
@@ -6438,6 +6509,23 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 2,
+       "effet": 112,
+       "montant": 20
+      },
+      {
+       "palier": 3,
+       "effet": 112,
+       "montant": 25
+      },
+      {
+       "palier": 3,
+       "effet": 115,
+       "montant": 15
+      }
+     ],
      "attaques": [
       {
        "nom": "Espadon",
@@ -6590,6 +6678,13 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 3,
+       "effet": 128,
+       "montant": 1
+      }
+     ],
      "attaques": [
       {
        "nom": "Maintenance",
@@ -6692,6 +6787,13 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 3,
+       "effet": 128,
+       "montant": 1
+      }
+     ],
      "attaques": [
       {
        "nom": "Maintenance",
@@ -6794,6 +6896,13 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 3,
+       "effet": 128,
+       "montant": 1
+      }
+     ],
      "attaques": [
       {
        "nom": "Maintenance",
@@ -6904,6 +7013,18 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 2,
+       "effet": 138,
+       "montant": 100
+      },
+      {
+       "palier": 3,
+       "effet": 138,
+       "montant": 150
+      }
+     ],
      "attaques": [
       {
        "nom": "Forage",
@@ -7006,6 +7127,18 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 2,
+       "effet": 138,
+       "montant": 150
+      },
+      {
+       "palier": 3,
+       "effet": 138,
+       "montant": 200
+      }
+     ],
      "attaques": [
       {
        "nom": "Forage",
@@ -7116,6 +7249,18 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 2,
+       "effet": 414,
+       "montant": 20
+      },
+      {
+       "palier": 3,
+       "effet": 414,
+       "montant": 30
+      }
+     ],
      "attaques": [
       {
        "nom": "Barycentre",
@@ -7194,6 +7339,18 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 2,
+       "effet": 414,
+       "montant": 30
+      },
+      {
+       "palier": 3,
+       "effet": 414,
+       "montant": 40
+      }
+     ],
      "attaques": [
       {
        "nom": "Barycentre",
@@ -7272,6 +7429,18 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 2,
+       "effet": 414,
+       "montant": 40
+      },
+      {
+       "palier": 3,
+       "effet": 414,
+       "montant": 50
+      }
+     ],
      "attaques": [
       {
        "nom": "Barycentre",
@@ -7358,6 +7527,13 @@
       "eau": 15,
       "air": 15
      },
+     "dons": [
+      {
+       "palier": 3,
+       "effet": 111,
+       "montant": 1
+      }
+     ],
      "attaques": []
     }
    ]

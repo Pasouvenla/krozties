@@ -944,7 +944,7 @@ fn avec_les_invocations(
     build: &dofus_build::BuildInput,
     resolved: &Resolved,
 ) -> Result<(Ruleset, Vec<String>), String> {
-    use crate::invocations::{pa_de, tour_de_l_invocation, AttaqueJouee, LigneJouee};
+    use crate::invocations::{dons_en_clair, pa_de, tour_de_l_invocation, AttaqueJouee, LigneJouee};
     let mut notes = Vec::new();
     let releve = crate::invocations::releve();
     // Une attaque d'invocation, au taux propre de l'attaque plus le critique du
@@ -1031,7 +1031,10 @@ fn avec_les_invocations(
         let facteur = crate::invocations::facteur(invocation.classe, rang.pi);
         let tour = tour_de_l_invocation(rang, &resolved.profile, facteur, pa_de(rang), &[]);
         if tour.is_empty() {
-            sans_attaque.push(sort.name.fr.clone());
+            // Celle qui ne fait que donner un bonus l'a dans les règles, sous son nom.
+            if ruleset.resource(&sort.id).is_none() {
+                sans_attaque.push(sort.name.fr.clone());
+            }
             continue;
         }
         let nom = rang.nom.clone().unwrap_or_else(|| invocation.nom.clone());
@@ -1078,10 +1081,16 @@ fn avec_les_invocations(
     // invocation, une pour Piqûre Motivante.
     let detentes: usize = ruleset.resources.iter().map(|r| r.while_present.len()).sum();
     let en_plus = usize::from(piqure);
+    // Une attaque donne un bonus aux alliés de sa zone : au joueur de dire s'il s'y tient.
+    let dans_le_souffle = request.etats_declares.get("souffle_du_dragonnet").is_some_and(|v| *v > 0);
+    let don_d_attaque = |rang, tour: &[AttaqueJouee]| {
+        crate::invocations::don_d_attaque(rang, tour).filter(|_| dans_le_souffle)
+    };
+    let souffles = jouees.iter().filter(|j| don_d_attaque(j.rang, &j.tour).is_some()).count();
     // Les places que rendent les invocations parties : un compteur de plus.
     let rendues = usize::from(jouees.iter().any(|j| j.vie.is_some()));
     let place = dofus_engine::MAX_RESOURCES
-        .saturating_sub(ruleset.resources.len() + 1 + usize::from(cortege) + en_plus + rendues)
+        .saturating_sub(ruleset.resources.len() + 1 + usize::from(cortege) + en_plus + rendues + souffles)
         .min(dofus_engine::MAX_STATE_TRIGGERS.saturating_sub(detentes + en_plus));
     if jouees.len() > place {
         notes.push(format!(
@@ -1214,9 +1223,42 @@ fn avec_les_invocations(
                 "turns": vie - 1, "refresh": "on_apply", "on_expire": "reset_to_default", "then_gain": PLACES_RENDUES,
             });
         }
+        // Ce que toutes celles en jeu donnent ensemble à leur invocateur.
+        let presents = || j.rang.dons.iter().filter(|d| d.attaque.is_none());
+        if let Some(don) = presents().next() {
+            compteur["paliers"] = (1..=en_jeu_au_plus)
+                .map(|n| presents().filter_map(|d| d.modificateur(n)).collect::<Vec<_>>())
+                .collect();
+            notes.push(format!(
+                "{} : {} tant que l'invocation est en jeu{}",
+                j.nom,
+                dons_en_clair(presents()),
+                don.cumuls.map(|c| format!(", {c} fois au plus")).unwrap_or_default(),
+            ));
+        }
+        let ordre = compteur["monotone"].clone();
         ruleset.resources.push(
             serde_json::from_value(if j.commune { compteur } else { mortel(compteur) }).map_err(|e| e.to_string())?,
         );
+        // Elle joue après son invocateur : ce que son attaque lui donne sert dès son tour suivant.
+        if let Some((don, attaque)) = don_d_attaque(j.rang, &j.tour) {
+            let duree = don.duree.unwrap_or(1);
+            ruleset.resources.push(
+                serde_json::from_value(serde_json::json!({
+                    "id": format!("don_{}", ruleset.spells[j.i].id), "name": { "fr": attaque, "en": attaque },
+                    "scope": "caster", "max": 1, "default": 0, "monotone": ordre,
+                    "duration": { "turns": duree - 1, "refresh": "on_apply", "on_expire": "reset_to_default" },
+                    "copies_at_turn_end": id,
+                    "modifies_damage": don.modificateur(1).into_iter().collect::<Vec<_>>(),
+                }))
+                .map_err(|e| e.to_string())?,
+            );
+            notes.push(format!(
+                "{} : {} pour vos {duree} tours suivants, à chaque {attaque}",
+                j.nom,
+                don.en_clair()
+            ));
+        }
         let sort = &mut ruleset.spells[j.i];
         // Une seule à la fois : relancée pendant qu'elle joue encore, la durée
         // repartirait pour toutes celles de ce type.
@@ -1412,6 +1454,7 @@ fn avec_les_invocations(
             .map(|(qui, quoi)| (qui.trim().to_string(), quoi.trim().to_string()))
             .collect();
         let mut lignes = Vec::new();
+        let mut souffles = Vec::new();
         let mut qui_attaque = Vec::new();
         for j in &jouees {
             let (i, nom, rang, facteur) = (&j.i, &j.nom, j.rang, &j.facteur);
@@ -1419,6 +1462,12 @@ fn avec_les_invocations(
             let Some(a) = crate::invocations::attaque_nommee(rang, &resolved.profile, *facteur, attaque) else { continue };
             let compteur = format!("invocation_{}", ruleset.spells[*i].id);
             lignes.extend(lignes_d_attaque(&a, *facteur, Some(&compteur), Some(50)));
+            if don_d_attaque(rang, std::slice::from_ref(&a)).is_some() {
+                souffles.push(effet(serde_json::json!({
+                    "effect": "gain", "resource": format!("don_{}", ruleset.spells[*i].id),
+                    "requires": { "kind": "caster_has", "resource": compteur },
+                }))?);
+            }
             qui_attaque.push(format!("{nom} : {}", a.nom));
         }
         if !lignes.is_empty() {
@@ -1426,6 +1475,7 @@ fn avec_les_invocations(
                 for l in lignes {
                     sort.lines.push(serde_json::from_value(l).map_err(|e| e.to_string())?);
                 }
+                sort.effects.extend(souffles);
                 if request.deck.iter().any(|s| s == "martinet") {
                     notes.push(format!(
                         "Martinet : chacune de vos invocations en jeu attaque aussi, à 50 % ({})",
@@ -1615,11 +1665,13 @@ const SPECIAUX_DES_TOURELLES: [SortSpecial; 2] = [
 /// Un compteur par tourelle du deck dit si elle est en jeu et à quel palier :
 /// 0 absente, 1 à 3 pour l'Évolution I à III. Une tourelle offensive
 /// (Harponneuse, Foreuse) joue au début de chaque tour la meilleure
-/// combinaison des attaques de son palier ; les autres ne frappent pas, mais
-/// comptent pour les sorts qui exigent une tourelle.
+/// combinaison des attaques de son palier. À l'Évolution II ou III, une tourelle
+/// donne aussi un bonus au Steamer : elle joue juste après lui, donc pour son
+/// tour suivant, au palier où il l'a laissée. Celles dont le palier ne change
+/// rien comptent seulement pour les sorts qui exigent une tourelle.
 ///
-/// * Évolution et Surtension visent une tourelle offensive : un mode par
-///   tourelle. L'Évolution la monte d'un palier, la Surtension à l'Évolution
+/// * Évolution et Surtension visent une tourelle : un mode par tourelle dont le
+///   palier compte. L'Évolution la monte d'un palier, la Surtension à l'Évolution
 ///   III, puis elle redescend d'un palier après avoir joué son tour suivant
 ///   (« -1 Évolution », délai 1). Une tourelle n'évolue qu'une fois par tour
 ///   (« Évolution bloquée », 6094).
@@ -1636,7 +1688,7 @@ fn avec_les_tourelles(
     build: &dofus_build::BuildInput,
     resolved: &Resolved,
 ) -> Result<(Ruleset, Vec<String>), String> {
-    use crate::invocations::{pa_de, paliers, tour_au_palier, AttaqueJouee};
+    use crate::invocations::{dons_en_clair, pa_de, paliers, tour_au_palier, AttaqueJouee, Don, DOMMAGES_POUSSEE, PM};
     let mut notes = Vec::new();
     if build.class != STEAMER {
         return Ok((ruleset, notes));
@@ -1650,7 +1702,13 @@ fn avec_les_tourelles(
         /// Les attaques de chaque palier, et la part transmise.
         offensive: Option<(Vec<Vec<AttaqueJouee>>, i64)>,
         special: Option<(&'static str, (i32, i32))>,
+        /// Ce qu'elle donne au Steamer à l'Évolution II, puis à la III.
+        dons: [Vec<&'static Don>; 2],
+        /// Son palier change quelque chose au calcul.
+        evolue: bool,
     }
+    let au_contact = request.etats_declares.get("tourelles_au_contact").is_some_and(|v| *v > 0);
+    let sabotage = au_contact && dans_le_deck("sabotage");
     let mut tourelles = Vec::new();
     for (i, sort) in ruleset.spells.iter().enumerate() {
         if !dans_le_deck(&sort.id) {
@@ -1672,23 +1730,33 @@ fn avec_les_tourelles(
             .iter()
             .find(|(m, _, _)| *m == monstre)
             .and_then(|(_, nom, grades)| grades.get(usize::from(rang.rang).saturating_sub(1)).map(|g| (*nom, *g)));
+        let sert = |d: &&Don| match d.effet {
+            DOMMAGES_POUSSEE => request.poussees_bloquees || request.geste_par_geste,
+            PM => request.geste_par_geste,
+            _ => true,
+        };
+        let au_palier = |k: u8| rang.dons.iter().filter(|d| d.palier == Some(k)).filter(sert).collect();
+        let dons: [Vec<&'static Don>; 2] = [au_palier(2), au_palier(3)];
         tourelles.push(Tourelle {
             indice: i,
             id: sort.id.clone(),
             nom: rang.nom.clone().unwrap_or_else(|| invocation.nom.clone()),
+            evolue: offensive.is_some() || sabotage || dons.iter().any(|d| !d.is_empty()),
             offensive,
             special,
+            dons,
         });
     }
     let court_circuit = dans_le_deck("court_circuit");
     if tourelles.is_empty() && !court_circuit {
         return Ok((ruleset, notes));
     }
-    let au_contact = request.etats_declares.get("tourelles_au_contact").is_some_and(|v| *v > 0);
     let ancrage = au_contact && (dans_le_deck("ancrage") || dans_le_deck("gouvernail"));
-    let offensives = tourelles.iter().filter(|t| t.offensive.is_some()).count();
+    let donne = |t: &Tourelle| t.dons.iter().any(|d| !d.is_empty());
+    let combien = |f: &dyn Fn(&Tourelle) -> bool| tourelles.iter().filter(|t| f(t)).count();
+    let offensives = combien(&|t| t.offensive.is_some());
     let detentes: usize = ruleset.resources.iter().map(|r| r.while_present.len()).sum();
-    let ajoutees = 1 + tourelles.len() + 2 * offensives + usize::from(ancrage);
+    let ajoutees = 1 + tourelles.len() + 2 * combien(&|t| t.evolue) + combien(&donne) + usize::from(ancrage);
     if ruleset.resources.len() + ajoutees > dofus_engine::MAX_RESOURCES
         || detentes + offensives > dofus_engine::MAX_STATE_TRIGGERS
     {
@@ -1738,48 +1806,66 @@ fn avec_les_tourelles(
     let en_clair = crate::invocations::en_clair;
     for t in &tourelles {
         let compteur = format!("tourelle_{}", t.id);
-        match &t.offensive {
-            Some((tours, facteur)) => {
-                let lignes: Vec<serde_json::Value> = tours
-                    .iter()
-                    .enumerate()
-                    .flat_map(|(k, tour)| lignes_du_palier(tour, *facteur, &compteur, k + 1))
-                    .collect();
+        let mut etat = serde_json::json!({
+            "id": compteur, "scope": "caster", "max": if t.evolue { 3 } else { 1 }, "default": 0,
+            "monotone": "increasing", "dofusdb_source": ruleset.spells[t.indice].dofusdb_id,
+        });
+        if let Some((tours, facteur)) = &t.offensive {
+            let lignes: Vec<serde_json::Value> = tours
+                .iter()
+                .enumerate()
+                .flat_map(|(k, tour)| lignes_du_palier(tour, *facteur, &compteur, k + 1))
+                .collect();
+            etat["while_present"] = serde_json::json!([{ "trigger": "turn_start", "lines": lignes }]);
+            notes.push(format!(
+                "{} : {} par tour à l'Évolution I, {} à la II, {} à la III, à {facteur} % de vos \
+                 caractéristiques, dès le tour qui suit sa pose ; ni vos % de dommages ni vos dommages critiques",
+                t.nom,
+                en_clair(&tours[0]),
+                en_clair(&tours[1]),
+                en_clair(&tours[2]),
+            ));
+        }
+        if t.evolue {
+            etat["lose_at_turn_start_while"] = serde_json::json!(format!("surtension_{}", t.id));
+        }
+        pousser(&mut ruleset, etat)?;
+        if t.evolue {
+            for (quoi, tours) in [("evolution_bloquee", 0), ("surtension", 1)] {
                 pousser(
                     &mut ruleset,
                     serde_json::json!({
-                        "id": compteur, "scope": "caster", "max": 3, "default": 0, "monotone": "increasing",
-                        "lose_at_turn_start_while": format!("surtension_{}", t.id),
-                        "while_present": [{ "trigger": "turn_start", "lines": lignes }],
+                        "id": format!("{quoi}_{}", t.id), "scope": "caster", "max": 1, "default": 0,
+                        "duration": { "turns": tours, "refresh": "on_apply", "on_expire": "reset_to_default" },
                     }),
                 )?;
-                pousser(
-                    &mut ruleset,
-                    serde_json::json!({
-                        "id": format!("evolution_bloquee_{}", t.id), "scope": "caster", "max": 1, "default": 0,
-                        "duration": { "turns": 0, "refresh": "on_apply", "on_expire": "reset_to_default" },
-                    }),
-                )?;
-                pousser(
-                    &mut ruleset,
-                    serde_json::json!({
-                        "id": format!("surtension_{}", t.id), "scope": "caster", "max": 1, "default": 0,
-                        "duration": { "turns": 1, "refresh": "on_apply", "on_expire": "reset_to_default" },
-                    }),
-                )?;
-                notes.push(format!(
-                    "{} : {} par tour à l'Évolution I, {} à la II, {} à la III, à {facteur} % de vos \
-                     caractéristiques, dès le tour qui suit sa pose ; ni vos % de dommages ni vos dommages critiques",
-                    t.nom,
-                    en_clair(&tours[0]),
-                    en_clair(&tours[1]),
-                    en_clair(&tours[2]),
-                ));
             }
-            None => pousser(
+        }
+        if donne(t) {
+            let bonus = |d: &Vec<&'static Don>| d.iter().filter_map(|x| x.modificateur(1)).collect::<Vec<_>>();
+            let pa = |d: &Vec<&'static Don>| d.iter().map(|x| x.pa()).sum::<i8>();
+            let pm = |d: &Vec<&'static Don>| d.iter().map(|x| x.pm()).sum::<i8>();
+            pousser(
                 &mut ruleset,
-                serde_json::json!({ "id": compteur, "scope": "caster", "max": 1, "default": 0, "monotone": "increasing" }),
-            )?,
+                serde_json::json!({
+                    "id": format!("don_{}", t.id), "scope": "caster", "max": 3, "default": 0, "monotone": "increasing",
+                    "copies_at_turn_end": compteur,
+                    "paliers": [[], bonus(&t.dons[0]), bonus(&t.dons[1])],
+                    "pa_par_valeur": [0, pa(&t.dons[0]), pa(&t.dons[1])],
+                    "pm_par_valeur": [0, pm(&t.dons[0]), pm(&t.dons[1])],
+                }),
+            )?;
+            let a_quel_palier: Vec<String> = ["à l'Évolution II", "à la III"]
+                .iter()
+                .zip(&t.dons)
+                .filter(|(_, d)| !d.is_empty())
+                .map(|(ou, d)| format!("{} {ou}", dons_en_clair(d.iter().copied())))
+                .collect();
+            notes.push(format!(
+                "{} : {}, pour votre tour suivant, à 7 cases au plus et en vue",
+                t.nom,
+                a_quel_palier.join(", "),
+            ));
         }
         // Une tourelle de chaque type, posée à l'Évolution I.
         let sort = &mut ruleset.spells[t.indice];
@@ -1796,7 +1882,8 @@ fn avec_les_tourelles(
             }),
         )?;
     }
-    let offensives: Vec<&Tourelle> = tourelles.iter().filter(|t| t.offensive.is_some()).collect();
+    let evoluent: Vec<&Tourelle> = tourelles.iter().filter(|t| t.evolue).collect();
+    let masculin = |t: &Tourelle| matches!(t.id.as_str(), "bathyscaphe" | "chalutier");
     // Faire évoluer une tourelle : un palier de plus (deux pour la
     // Surtension, plafonnés à l'Évolution III), une fois par tour.
     let evoluer = |t: &Tourelle, paliers: u8, condition: Option<serde_json::Value>| -> Result<Vec<dofus_ruleset::Effect>, String> {
@@ -1831,21 +1918,21 @@ fn avec_les_tourelles(
         m.effects = effects;
         Ok::<_, String>(m)
     };
-    // Évolution et Surtension : un mode par tourelle offensive, le sort
+    // Évolution et Surtension : un mode par tourelle dont le palier compte, le sort
     // lui-même visant la première.
     for (sort_id, paliers) in [("evolution", 1u8), ("surtension", 2)] {
         let Some(i) = ruleset.spells.iter().position(|s| s.id == sort_id) else { continue };
-        for (k, t) in offensives.iter().enumerate() {
+        for (k, t) in evoluent.iter().enumerate() {
             let mut effets = evoluer(t, paliers, None)?;
             if sort_id == "surtension" {
                 effets.push(effet(serde_json::json!({ "effect": "gain", "resource": format!("surtension_{}", t.id) }))?);
             }
-            let nom = format!("sur la {}", t.nom);
+            let nom = format!("sur {} {}", if masculin(t) { "le" } else { "la" }, t.nom);
             if k == 0 {
                 let sort = &mut ruleset.spells[i];
                 sort.requires = Some(condition(evoluable(t))?);
                 sort.effects = effets;
-                if offensives.len() > 1 {
+                if evoluent.len() > 1 {
                     sort.mode_name = Some(dofus_ruleset::Localised { fr: nom.clone(), en: nom });
                 }
             } else {
@@ -1859,7 +1946,7 @@ fn avec_les_tourelles(
         let lignes = ruleset.spells[i].lines.clone();
         let degats = effet(serde_json::json!({ "effect": "damage" }))?;
         let mut alternatives = Vec::new();
-        for t in &offensives {
+        for t in &evoluent {
             let mut effets = vec![degats.clone()];
             effets.extend(evoluer(
                 t,
@@ -1867,13 +1954,13 @@ fn avec_les_tourelles(
                 Some(serde_json::json!({ "kind": "exactly", "resource": format!("evolution_bloquee_{}", t.id), "amount": 0 })),
             )?);
             alternatives.push((
-                format!("autour de la {}", t.nom),
+                format!("autour {} {}", if masculin(t) { "du" } else { "de la" }, t.nom),
                 serde_json::json!({ "kind": "at_least", "scope": "caster", "resource": format!("tourelle_{}", t.id), "amount": 1 }),
                 effets,
             ));
         }
         // Une autre tourelle, ou aucune : sans tourelle en jeu, il ne part pas.
-        if offensives.len() < tourelles.len() || offensives.is_empty() {
+        if evoluent.len() < tourelles.len() || evoluent.is_empty() {
             alternatives.push((
                 "autour d'une tourelle".to_string(),
                 serde_json::json!({ "kind": "at_least", "scope": "caster", "resource": "tourelles_en_jeu", "amount": 1 }),
@@ -1902,7 +1989,7 @@ fn avec_les_tourelles(
         // Vapor et Turbine font évoluer les tourelles de leur zone.
         for sort_id in ["vapor", "turbine"] {
             let Some(sort) = ruleset.spells.iter_mut().find(|s| s.id == sort_id) else { continue };
-            for t in &offensives {
+            for t in &evoluent {
                 let c = serde_json::json!({ "kind": "all", "all": [
                     { "kind": "at_least", "scope": "caster", "resource": format!("tourelle_{}", t.id), "amount": 1 },
                     { "kind": "exactly", "resource": format!("evolution_bloquee_{}", t.id), "amount": 0 },
@@ -1913,7 +2000,7 @@ fn avec_les_tourelles(
         // Le Sabotage : +9 de base par tourelle évoluée, lus avant ses
         // effets, puis chacune perd un palier.
         if let Some(sort) = ruleset.spells.iter_mut().find(|s| s.id == "sabotage") {
-            for t in &offensives {
+            for t in &evoluent {
                 let compteur = format!("tourelle_{}", t.id);
                 for l in &mut sort.lines {
                     l.base_bonus.push(dofus_ruleset::BaseBonus::Steps { resource: compteur.clone(), steps: vec![0, 9, 0] });
@@ -5970,9 +6057,12 @@ mod tests {
         // par les 100 de caractéristique : 39,05, 51,5, 65,95.
         assert_eq!(tourelle_par_tour(&s), [0.0, 0.0, 39.05, 51.5, 65.95]);
         let e = sort_par_tour(&s, "embuscade");
-        // L'Armada ne part qu'à l'Évolution III, atteinte au quatrième tour.
+        // L'Armada ne part qu'à l'Évolution III, atteinte au quatrième tour : 34 à 39,
+        // doublés par les 100 de caractéristique. Les quatre lignes du sort prennent les
+        // Dommages que la tourelle donne, 20 puis 25, l'Armada non.
         assert_eq!(e[0], e[2], "{e:?}");
-        assert!(e[3] > e[0] && e[4] == e[3], "{e:?}");
+        assert_eq!(e[3], e[0] + 73.0 + 4.0 * 20.0, "{e:?}");
+        assert!(e[4] > e[3] + 4.0 * 5.0, "et son critique : {e:?}");
         // Une seule évolution par tour et par tourelle : montée par
         // Court-circuit, elle ne peut plus évoluer dans le tour.
         let r = steamer(&["harponneuse", "evolution", "court_circuit"], false);
@@ -6003,6 +6093,144 @@ mod tests {
         assert!(t[2] > t[3] && t[3] > t[1], "{t:?}");
         let err = rejouer(&r, &tours(&[&["harponneuse"], &["surtension", "evolution"]])).unwrap_err();
         assert!(err.starts_with("tour 2, lancer 2"), "{err}");
+    }
+
+    /// Une tourelle évoluée joue juste après le Steamer : ce qu'elle lui donne vaut pour son
+    /// tour suivant, au palier où il l'a laissée, puis part avec elle d'un palier.
+    #[test]
+    fn une_tourelle_evoluee_sert_au_tour_suivant() {
+        let jouer = |tourelle: &str, sort: &str, monte: &str, butent: bool| {
+            let mut r = steamer(&["evolution", "surtension", tourelle, sort], false);
+            r.poussees_bloquees = butent;
+            let encore = if monte == "evolution" { &[monte, sort][..] } else { &[sort][..] };
+            rejouer(&r, &tours(&[&[tourelle, sort], &[monte, sort], encore, &[sort]])).unwrap_or_else(|e| panic!("{e}"))
+        };
+        // Ce que le sort, à une ligne, gagne à chaque tour sur le premier.
+        let gains = |s: &dofus_engine::Solution, sort: &str| -> Vec<f64> {
+            let e = sort_par_tour(s, sort);
+            e.iter().map(|d| ((d - e[0]) * 100.0).round() / 100.0).collect()
+        };
+        // Foreuse : 150 puis 200 Puissance, l'effet d'autant de caractéristique.
+        let g = gains(&jouer("foreuse", "longue_vue", "evolution", false), "longue_vue");
+        assert_eq!(g[1], 0.0, "elle évolue ce tour-ci, elle donne au suivant : {g:?}");
+        assert!(g[2] > 0.0 && (g[3] / g[2] - 200.0 / 150.0).abs() < 0.02, "{g:?}");
+        // Surtensée, elle donne le palier III, puis le II une fois redescendue.
+        assert_eq!(gains(&jouer("foreuse", "longue_vue", "surtension", false), "longue_vue"), [0.0, 0.0, g[3], g[2]]);
+        // Harponneuse : 20 Dommages, puis 25 et 15 % de critique.
+        let g = gains(&jouer("harponneuse", "longue_vue", "evolution", false), "longue_vue");
+        assert!(g[2] == 20.0 && g[3] > 25.0 && g[3] < 30.0, "{g:?}");
+        // Tactirelle : 40 puis 50 Dommages Poussée, quand les poussées butent. La Torpille
+        // pousse de trois cases, un quart par case.
+        let g = gains(&jouer("tactirelle", "torpille", "evolution", true), "torpille");
+        assert_eq!((g[2], g[3]), (30.0, 37.0), "{g:?}");
+        assert_eq!(gains(&jouer("tactirelle", "torpille", "surtension", true), "torpille"), [0.0, 0.0, 37.0, 30.0]);
+        // Bathyscaphe : 1 PA à l'Évolution III seulement.
+        let pa = |monte| -> Vec<i16> {
+            let s = jouer("bathyscaphe", "longue_vue", monte, false);
+            s.turns.iter().map(|t| t.ap_left).collect()
+        };
+        assert_eq!((pa("evolution"), pa("surtension")), (vec![2, 3, 3, 5], vec![2, 2, 5, 4]));
+        // Sa frappe reste la sienne, quel que soit le sort qui la fait évoluer.
+        for monte in ["evolution", "surtension"] {
+            let s = jouer("foreuse", "longue_vue", monte, false);
+            let sources: Vec<&str> = s.turns.iter().flat_map(|t| &t.opening_sources).map(|(id, _)| id.as_str()).collect();
+            assert_eq!(sources, ["foreuse"; 3], "{monte}");
+        }
+    }
+
+    /// La Puissance dont profite `sort` à chaque tour de cette suite, parmi celles qu'on essaie :
+    /// celle qu'il faut porter pour frapper autant, seul.
+    fn puissance_par_tour(r: &Request, sort: &str, suite: &[&[&str]], essais: &[i32]) -> Vec<i32> {
+        let s = rejouer(r, &tours(suite)).unwrap_or_else(|e| panic!("{e}"));
+        let valent: Vec<(i32, f64)> = essais
+            .iter()
+            .map(|&montant| {
+                let avec = Request { ajout: Some(Ajout { stat: "puissance".into(), montant }), ..r.clone() };
+                (montant, degats_du_sort(&rejouer(&avec, &tours(&[&[sort]])).unwrap(), 0, sort))
+            })
+            .collect();
+        (0..suite.len())
+            .map(|t| {
+                let vaut = degats_du_sort(&s, t, sort);
+                valent.iter().find(|(_, d)| *d == vaut).unwrap_or_else(|| panic!("tour {t} : {vaut} parmi {valent:?}")).0
+            })
+            .collect()
+    }
+
+    /// Un Chaton donne 90 Puissance à l'Ecaflip dès qu'il arrive, 60 à son rang précédent, et
+    /// tant qu'il vit : trois comptent, le quatrième non.
+    #[test]
+    fn un_chaton_donne_sa_puissance() {
+        let mut items = vec![0u32; 17];
+        (items[0], items[1], items[2]) = (17107, 31789, 21228);
+        let ecaflip = |niveau: u32| -> Request {
+            serde_json::from_value(serde_json::json!({
+                "class": 6, "level": niveau, "items": items, "horizon": 1, "deck": ["griffe_invocatrice", "pelotage"],
+            }))
+            .unwrap()
+        };
+        let les_deux: &[&str] = &["griffe_invocatrice", "pelotage"];
+        let suite: Vec<&[&str]> = (0..14).map(|t| if t % 4 == 0 { les_deux } else { &les_deux[1..] }).collect();
+        let recus = |niveau, suite| puissance_par_tour(&ecaflip(niveau), "pelotage", suite, &[0, 60, 90, 180, 270, 360]);
+        assert_eq!(recus(200, &suite), [90, 90, 90, 90, 180, 180, 180, 180, 270, 270, 270, 270, 270, 270]);
+        assert_eq!(recus(193, &suite[..2]), [60, 60]);
+    }
+
+    /// Une Pelle de Fortune donne 40 Puissance au tour où elle arrive, 80 au suivant, puis
+    /// disparaît avec ses bonus ; relancée à chaque tour, deux se tiennent compagnie.
+    #[test]
+    fn une_pelle_de_fortune_donne_deux_tours() {
+        let r = classe_nue(3, &["pelle_de_fortune", "abattement"], serde_json::json!({}));
+        let recus = |suite: &[&[&str]]| puissance_par_tour(&r, "abattement", suite, &[0, 40, 80, 120, 160]);
+        let (posee, seul): (&[&str], &[&str]) = (&["pelle_de_fortune", "abattement"], &["abattement"]);
+        assert_eq!(recus(&[posee, seul, seul, seul, posee, seul]), [40, 80, 0, 0, 40, 80]);
+        assert_eq!(recus(&[posee; 4]), [40, 120, 120, 120]);
+        let remarques = preparer(&r).unwrap().4;
+        assert!(!remarques.iter().any(|(_, n)| n.contains("faute d'attaque")), "{remarques:?}");
+    }
+
+    /// Le Dragonnet souffle à chacun de ses tours : l'Osamodas qui s'y tient a 125 Puissance
+    /// aux deux suivants, 75 à son rang précédent, même s'il meurt entre-temps. Le Martinet le
+    /// fait souffler aussitôt. Sans le dire, rien ne compte.
+    #[test]
+    fn le_souffle_du_dragonnet_renforce_qui_s_y_tient() {
+        let deck = ["dragonnet", "martinet", "cortege_sauvage", "toison_d_or"];
+        let recus = |niveau: u32, y_est: u8, suite: &[&[&str]]| {
+            let mut r = osamodas(&deck);
+            r.build.level = niveau;
+            r.ajout = Some(Ajout { stat: "pa".into(), montant: 5 });
+            r.etats_declares = std::collections::BTreeMap::from([("souffle_du_dragonnet".to_string(), y_est)]);
+            puissance_par_tour(&r, "toison_d_or", suite, &[0, 75, 125, 250])
+        };
+        let (pose, seul): (&[&str], &[&str]) = (&["dragonnet", "toison_d_or"], &["toison_d_or"]);
+        assert_eq!(recus(200, 1, &[pose, seul, seul, seul]), [0, 125, 125, 125]);
+        assert_eq!(recus(151, 1, &[pose, seul]), [0, 75]);
+        assert_eq!(recus(200, 0, &[pose, seul]), [0, 0]);
+        assert_eq!(recus(200, 1, &[&["dragonnet", "martinet", "toison_d_or"], seul]), [125, 125]);
+        assert_eq!(recus(200, 1, &[&["martinet", "toison_d_or"], pose, seul]), [0, 0, 125]);
+        let cortege: &[&str] = &["cortege_sauvage", "dragonnet", "toison_d_or"];
+        assert_eq!(recus(200, 1, &[seul, cortege, seul, seul, seul]), [0, 0, 125, 125, 0]);
+        let v: serde_json::Value = serde_json::from_str(&classes_json().unwrap()).unwrap();
+        let classe = v["classes"].as_array().unwrap().iter().find(|c| c["id"] == 2).unwrap();
+        assert_eq!(classe["etats_declares"][0]["id"], "souffle_du_dragonnet", "le joueur peut le dire");
+    }
+
+    /// Sans rien qui bute, l'Évolution d'une Tactirelle ne change rien : le sort ne la vise pas.
+    #[test]
+    fn une_tourelle_sans_effet_ne_se_fait_pas_evoluer() {
+        let vises = |tourelle: &str, butent: bool| {
+            let mut r = steamer(&[tourelle, "evolution"], false);
+            r.poussees_bloquees = butent;
+            let (_, _, regles, _, _) = preparer(&r).unwrap();
+            regles.spells.iter().find(|s| s.id == "evolution").unwrap().requires.is_some()
+        };
+        assert_eq!((vises("tactirelle", false), vises("tactirelle", true)), (false, true));
+        assert_eq!((vises("chalutier", true), vises("bathyscaphe", false)), (false, true));
+        let (_, _, regles, _, _) = preparer(&steamer(&["bathyscaphe", "foreuse", "evolution"], false)).unwrap();
+        let evolution = regles.spells.iter().find(|s| s.id == "evolution").unwrap();
+        let mut noms: Vec<&str> = evolution.mode_name.iter().chain(evolution.modes.iter().map(|m| &m.name)).map(|n| n.fr.as_str()).collect();
+        noms.sort();
+        assert_eq!(noms, ["sur la Foreuse", "sur le Bathyscaphe"]);
     }
 
     /// Court-circuit frappe autour d'une tourelle : sans elle, il ne part pas ;
@@ -6039,6 +6267,12 @@ mod tests {
         let pa = |au_contact: bool, t: &[&[&str]]| jouer(au_contact, t).turns.last().unwrap().ap_left;
         assert_eq!(pa(true, &[&["harponneuse", "ancrage"]]), pa(true, &[&["ancrage"]]) - 2 + 1);
         assert_eq!(pa(false, &[&["harponneuse", "ancrage"]]), pa(false, &[&["ancrage"]]) - 2);
+        // Toute tourelle évoluée compte pour le Sabotage, celle qui ne frappe pas aussi.
+        let sabotage = |t: &[&str]| {
+            let r = steamer(&["gardienne", "evolution", "sabotage"], true);
+            sort_par_tour(&rejouer(&r, &tours(&[&["gardienne"], t])).unwrap(), "sabotage")[1]
+        };
+        assert!(sabotage(&["evolution", "sabotage"]) > sabotage(&["sabotage"]) + 9.0);
     }
 
     /// Le conseil d'un lancer, depuis la page : la rotation rejouée jusqu'à

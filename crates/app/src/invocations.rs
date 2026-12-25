@@ -62,7 +62,88 @@ pub struct Rang {
     /// -1 pour une invocation qui ne se déplace pas : une pelle, un arbre.
     #[serde(default)]
     pub pm: Option<i16>,
+    /// Ce qu'elle donne à son invocateur, dans l'ordre des paliers.
+    #[serde(default)]
+    pub dons: Vec<Don>,
     pub attaques: Vec<Attaque>,
+}
+
+/// Un bonus qu'une invocation donne à son invocateur : l'effet du jeu et son montant.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Don {
+    /// Le palier d'Évolution qui le donne, pour une tourelle ; sinon, dès son arrivée.
+    #[serde(default)]
+    pub palier: Option<u8>,
+    pub effet: u32,
+    pub montant: i32,
+    /// Combien s'en cumulent, un par invocation en jeu.
+    #[serde(default)]
+    pub cumuls: Option<u8>,
+    /// L'attaque qui le donne aux alliés de sa zone, et pour combien de tours. Sinon,
+    /// l'invocation le donne tant qu'elle est en jeu.
+    #[serde(default)]
+    pub attaque: Option<u32>,
+    #[serde(default)]
+    pub duree: Option<u8>,
+}
+
+/// Les Dommages Poussée, qu'une rotation ne compte que si une poussée bute.
+pub const DOMMAGES_POUSSEE: u32 = 414;
+
+/// Les PM, que seul un combat suit.
+pub const PM: u32 = 128;
+
+impl Don {
+    /// Le bonus que tiennent `n` invocations, comme les règles l'écrivent ; rien pour des
+    /// PA ou des PM, que [`Don::pa`] et [`Don::pm`] comptent.
+    pub fn modificateur(&self, n: u8) -> Option<serde_json::Value> {
+        let montant = self.montant * i32::from(self.cumuls.map_or(n, |c| n.min(c)));
+        Some(match self.effet {
+            138 => serde_json::json!({ "kind": "characteristic", "amount": montant }),
+            112 => serde_json::json!({ "kind": "flat_damage", "amount": montant }),
+            DOMMAGES_POUSSEE => serde_json::json!({ "kind": "push_damage", "amount": montant }),
+            115 => serde_json::json!({ "kind": "critical_rate", "percent": montant }),
+            _ => return None,
+        })
+    }
+
+    pub fn pa(&self) -> i8 {
+        self.points(111)
+    }
+
+    pub fn pm(&self) -> i8 {
+        self.points(PM)
+    }
+
+    fn points(&self, effet: u32) -> i8 {
+        i8::try_from(self.montant).ok().filter(|_| self.effet == effet).unwrap_or(0)
+    }
+
+    pub fn en_clair(&self) -> String {
+        let quoi = match self.effet {
+            138 => " Puissance",
+            112 => " Dommages",
+            DOMMAGES_POUSSEE => " Dommages Poussée",
+            115 => " % Critique",
+            PM => " PM",
+            _ => " PA",
+        };
+        format!("+{}{quoi}", self.montant)
+    }
+}
+
+/// Ces bonus en une phrase : « +25 Dommages et +15 % Critique ».
+pub fn dons_en_clair<'a>(dons: impl IntoIterator<Item = &'a Don>) -> String {
+    dons.into_iter().map(Don::en_clair).collect::<Vec<_>>().join(" et ")
+}
+
+/// Le bonus que ce tour donne à qui se tient dans la zone d'une de ses attaques, et le nom de
+/// cette attaque.
+pub fn don_d_attaque<'a>(rang: &'a Rang, tour: &[AttaqueJouee]) -> Option<(&'a Don, &'a str)> {
+    rang.dons.iter().find_map(|d| {
+        let attaque = rang.attaques.iter().find(|a| a.sort.is_some() && a.sort == d.attaque)?;
+        tour.iter().any(|a| a.nom == attaque.nom).then_some((d, attaque.nom.as_str()))
+    })
 }
 
 /// Une attaque de l'invocation : ses effets au format DofusBook (code,
@@ -73,6 +154,8 @@ pub struct Attaque {
     pub nom: String,
     pub cibles: String,
     pub effets: Vec<(String, u8, i32, i32, i32, i32)>,
+    #[serde(default)]
+    pub sort: Option<u32>,
     #[serde(default)]
     pub pa: Option<u8>,
     #[serde(default)]
@@ -510,6 +593,26 @@ mod tests {
         let mut elements = [ElementStats { characteristic: 0, flat_damage: 0 }; 5];
         elements[Element::Air.index()] = ElementStats { characteristic: carac_air, flat_damage: dommages_air };
         DamageProfile { power: puissance, elements, flat_crit_damage: 100, ..Default::default() }
+    }
+
+    /// Chaque bonus du relevé se compte, et celui qu'une attaque porte part avec le tour que
+    /// l'invocation joue.
+    #[test]
+    fn chaque_don_du_releve_se_compte() {
+        let mut lus = [0, 0];
+        for i in &releve().invocations {
+            for rang in &i.rangs {
+                for d in &rang.dons {
+                    assert!(d.modificateur(1).is_some() || d.pa() != 0 || d.pm() != 0, "{} : {d:?}", i.nom);
+                    lus[usize::from(d.attaque.is_some())] += 1;
+                }
+                let tour = tour_de_l_invocation(rang, &profil(100, 0, 0), 100, rang.pa.unwrap_or(0).into(), &[]);
+                let porte = don_d_attaque(rang, &tour).is_some();
+                assert_eq!(porte, rang.dons.iter().any(|d| d.attaque.is_some()), "{}", i.nom);
+                assert!(don_d_attaque(rang, &[]).is_none(), "{} ne la lance pas", i.nom);
+            }
+        }
+        assert!(lus[0] > 20 && lus[1] > 1, "{lus:?}");
     }
 
     /// La formule sur des valeurs calculées à la main. 800 d'Agilité, 150 de

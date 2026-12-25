@@ -247,6 +247,10 @@ pub struct ResourceDef {
     /// le PA qu'il retire les tours impairs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pa_par_valeur: Vec<i8>,
+    /// Les PM que donne chaque valeur du compteur, de même. Comme `grants_mp`, seul un
+    /// combat les suit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pm_par_valeur: Vec<i8>,
     /// Le compteur reboucle : à `max`, son gain de début de tour le ramène à
     /// 1. La Dofusteuse change de caractéristique chaque tour, sur quatre.
     #[serde(default)]
@@ -261,6 +265,12 @@ pub struct ResourceDef {
     /// opening turn nobody has a previous position to be sent back to.
     #[serde(default)]
     pub gain_at_turn_end: Option<u8>,
+    /// En fin de tour, ce compteur prend la valeur de cet autre, qui garde la sienne : ce
+    /// qu'une tourelle du Steamer donne pour le tour qui suit dépend du palier où celui-ci
+    /// l'a laissée. Avec une durée, comptée du tour qui suit, il tient jusqu'à son terme
+    /// quand l'autre retombe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copies_at_turn_end: Option<String>,
 
     /// The spell whose effect list carries this state's damage figures: a state
     /// deals damage without being cast.
@@ -311,6 +321,7 @@ impl ResourceDef {
             && self.modifies_damage.is_empty()
             && self.paliers.is_empty()
             && self.pa_par_valeur.is_empty()
+            && self.pm_par_valeur.is_empty()
             && self.poussees_par_tour.is_empty())
             || self.grants_ap.is_some()
             || self.grants_mp.is_some()
@@ -2086,6 +2097,10 @@ impl Ruleset {
             (duree.is_some_and(|d| d.turns > 0) && r.monotone == Monotone::Decreasing, "has a duration to outlast"),
             (bout.drains.is_some(), "drains another as it ends"),
             (
+                self.resources.iter().any(|x| est_r(&x.copies_at_turn_end) && x.monotone != r.monotone),
+                "is copied by one that follows another order",
+            ),
+            (
                 self.resources.iter().any(|x| est_r(&x.reset_at_turn_start_while) || est_r(&x.lose_at_turn_start_while)),
                 "costs another its stacks",
             ),
@@ -2165,6 +2180,7 @@ impl Ruleset {
             (
                 r.gain_per_turn.is_some()
                     || r.gain_at_turn_end.is_some()
+                    || r.copies_at_turn_end.is_some()
                     || r.gain_per_trap.is_some()
                     || self.spells.iter().flat_map(|s| &s.trap_effects).any(|e| {
                         matches!(e, Effect::Gain { resource, .. } if *resource == r.id)
@@ -2418,6 +2434,14 @@ impl Ruleset {
                         out.push(format!("resource `{}` ages in `{t}`, which does not shift", r.id));
                     }
                     Some(_) => {}
+                }
+            }
+            if let Some(t) = &r.copies_at_turn_end {
+                if !known.contains(t.as_str()) {
+                    out.push(format!("resource `{}` copies unknown resource `{t}`", r.id));
+                }
+                if r.duration.is_some() && r.max > 1 {
+                    out.push(format!("resource `{}` copies `{t}` for more than a turn: its maximum must be 1", r.id));
                 }
             }
             if let Some(l) = r.lineage {

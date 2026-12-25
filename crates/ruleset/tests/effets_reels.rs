@@ -1,13 +1,14 @@
 //! Ce que le jeu applique vraiment, confronté aux règles.
 //!
 //! `data/arbres` porte l'arbre réel de chaque sort : ses effets et ceux des
-//! sous-sorts qu'il lance, sans infobulle ni animation. Cinq contrôles :
+//! sous-sorts qu'il lance, sans infobulle ni animation. Six contrôles :
 //!
 //! 1. Tout ce qu'un sort donne au lanceur, visé seul ou parmi ses alliés, et qui
 //!    change ses dégâts ou ses PA (Puissance, dommages, dommages finaux, dégâts de
 //!    base d'un sort, critique, PA, coût, lancers, relances) est compté par les
 //!    règles de ce sort, ou assumé dans `data/arbres/ecarts-assumes.json` avec sa
-//!    raison.
+//!    raison. De même pour ce que lui donne en arrivant un monstre qu'il invoque,
+//!    compté par ces règles ou par les `dons` de `data/snapshots/invocations.json`.
 //! 2. Dans l'autre sens, tout bonus que les règles donnent au lanceur existe
 //!    parmi ces effets, du même montant et pour la même durée.
 //! 3. Toute ligne de dégâts qui ne fait que l'infobulle retrouve ses chiffres
@@ -16,6 +17,7 @@
 //!    réels de la classe : un chiffre copié d'une infobulle n'en est pas un.
 //! 5. Une vulnérabilité posée sur un ennemi (« dommages subis ») dure ce que dit
 //!    le jeu, et celles que les règles ne comptent pas sont assumées.
+//! 6. Chaque don d'une invocation existe dans le jeu, du même montant et au même palier.
 //!
 //! La liste des écarts assumés ne peut que maigrir : un écart nouveau la fait
 //! échouer, et une entrée qui n'est plus un écart aussi.
@@ -268,6 +270,54 @@ fn touche_le_lanceur(masque: &str) -> bool {
     morceaux.clone().any(|m| m == "C") || (morceaux.clone().any(|m| m == "a") && !morceaux.any(un_monstre))
 }
 
+/// Cet effet, qu'un monstre applique en arrivant, atteint-il son invocateur ? Le monstre est
+/// le lanceur (`C`) ; son invocateur, un joueur allié.
+fn touche_l_invocateur(masque: &str) -> bool {
+    let morceaux = || masque.split(',').map(str::trim);
+    let un_monstre = |m: &str| m.trim_start_matches('*').strip_prefix('F').is_some_and(|n| n.parse::<u32>().is_ok());
+    morceaux().any(|m| matches!(m, "a" | "g" | "h" | "l")) && !morceaux().any(un_monstre)
+}
+
+/// Chaque bonus qu'une invocation donne à son plus haut rang, avec son sort.
+fn dons_releves() -> Vec<(u64, Value)> {
+    let chemin = format!("{}/data/snapshots/invocations.json", racine());
+    let releve: Value = serde_json::from_str(&std::fs::read_to_string(&chemin).unwrap()).unwrap();
+    let mut out = Vec::new();
+    for i in releve["invocations"].as_array().unwrap() {
+        let haut = i["rangs"].as_array().unwrap().iter().max_by_key(|r| r["rang"].as_u64()).unwrap();
+        out.extend(haut["dons"].as_array().into_iter().flatten().map(|d| (i["sort"].as_u64().unwrap(), d.clone())));
+    }
+    out
+}
+
+/// Ce qu'une invocation donne à son invocateur tant qu'elle est là : l'effet, son montant et
+/// le palier d'une tourelle. Par sort d'invocation.
+fn dons() -> BTreeMap<u64, BTreeSet<(u32, i64, Option<u64>)>> {
+    let mut out: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
+    for (sort, d) in dons_releves().into_iter().filter(|(_, d)| d["attaque"].is_null()) {
+        let don = (d["effet"].as_u64().unwrap() as u32, d["montant"].as_i64().unwrap(), d["palier"].as_u64());
+        out.entry(sort).or_default().insert(don);
+    }
+    out
+}
+
+/// Ce que donnent à leur invocateur, en arrivant, les monstres de ce sort. L'Évolution II ou III
+/// d'une tourelle est un état qu'elle doit porter.
+fn dons_dans_le_jeu(arbre: &Arbre, sort: u32) -> BTreeSet<(u32, i64, Option<u64>)> {
+    let palier = |masque: &str| match () {
+        _ if masque.contains("*E134") => Some(2),
+        _ if masque.contains("*E135") => Some(3),
+        _ => None,
+    };
+    arbre
+        .arrivees(sort)
+        .iter()
+        .map(|a| (a.effet, a.effet.target.as_deref().unwrap_or("")))
+        .filter(|(_, masque)| touche_l_invocateur(masque))
+        .map(|(e, masque)| (e.id, i64::from(e.dice_num.unwrap_or(0)), palier(masque)))
+        .collect()
+}
+
 /// Les états que le lanceur ne porte pas dans ce calcul.
 fn etats_ecartes() -> BTreeSet<u32> {
     let assumes = ecarts_assumes();
@@ -279,6 +329,7 @@ fn etats_ecartes() -> BTreeSet<u32> {
 /// comptent, par « classe/sort ».
 fn effets_non_comptes(classes: &[Classe]) -> BTreeMap<String, BTreeSet<u32>> {
     let ecartes = etats_ecartes();
+    let dons = dons();
     let mut out: BTreeMap<String, BTreeSet<u32>> = BTreeMap::new();
     for c in classes {
         for sort in c.regles["spells"].as_array().unwrap() {
@@ -289,6 +340,13 @@ fn effets_non_comptes(classes: &[Classe]) -> BTreeMap<String, BTreeSet<u32>> {
                 let masque = a.effet.target.as_deref().unwrap_or("");
                 if touche_le_lanceur(masque) && !comptees.contains(f) {
                     out.entry(format!("{}/{}", c.nom, sort["id"].as_str().unwrap())).or_default().insert(a.effet.id);
+                }
+            }
+            for don in dons_dans_le_jeu(&c.arbre, id as u32) {
+                let Some(famille) = famille(don.0) else { continue };
+                let compte = dons.get(&id).is_some_and(|d| d.contains(&don)) || comptees.contains(famille);
+                if !compte {
+                    out.entry(format!("{}/{}", c.nom, sort["id"].as_str().unwrap())).or_default().insert(don.0);
                 }
             }
         }
@@ -324,6 +382,37 @@ fn chaque_effet_donne_au_lanceur_est_compte_ou_assume() {
     }
     assert!(fautes.is_empty(), "{} écart(s) :\n{}\n\nTout ce qui est trouvé :\n{}", fautes.len(), fautes.join("\n"),
         serde_json::to_string(&trouves).unwrap());
+}
+
+/// Ce que le relevé des invocations dit qu'elles donnent, le jeu le leur fait donner.
+#[test]
+fn chaque_don_d_une_invocation_existe_dans_le_jeu() {
+    let arbres: Vec<Arbre> = classes().into_iter().map(|c| c.arbre).collect();
+    let mut lus = 0;
+    for (sort, dons) in dons() {
+        let reels: BTreeSet<_> = arbres.iter().flat_map(|a| dons_dans_le_jeu(a, sort as u32)).collect();
+        lus += dons.len();
+        let absents: Vec<_> = dons.difference(&reels).collect();
+        assert!(absents.is_empty(), "sort {sort} : {absents:?} absents du jeu, qui donne {reels:?}");
+    }
+    assert!(lus > 8, "seulement {lus} dons lus : le contrôle ne lit plus rien");
+}
+
+/// Le bonus qu'une attaque d'invocation donne aux alliés de sa zone est un effet de cette
+/// attaque, du même montant et pour la même durée.
+#[test]
+fn chaque_don_d_une_attaque_existe_dans_le_jeu() {
+    let sous_sorts: Vec<_> = classes().into_iter().flat_map(|c| c.arbre.subspells).collect();
+    let dons: Vec<Value> = dons_releves().into_iter().map(|(_, d)| d).filter(|d| !d["attaque"].is_null()).collect();
+    assert!(!dons.is_empty(), "plus aucune attaque lue");
+    for d in dons {
+        let siens = sous_sorts.iter().filter(|s| d["attaque"] == s.id).flat_map(|s| &s.real_effects);
+        let allies: Vec<_> = siens.filter(|e| touche_l_invocateur(e.target.as_deref().unwrap_or(""))).collect();
+        let existe = allies.iter().any(|e| {
+            d["effet"] == e.id && d["montant"] == e.dice_num.unwrap_or(0) && d["duree"] == e.duration.unwrap_or(0)
+        });
+        assert!(existe, "{d} absent du jeu, où l'attaque donne {allies:?}");
+    }
 }
 
 /// Ce que ce modificateur vaut dans le jeu : les effets qui peuvent le dire, et leur montant.
