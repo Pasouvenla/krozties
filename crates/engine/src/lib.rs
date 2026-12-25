@@ -930,6 +930,8 @@ struct StateTrigger {
     /// La condition sans laquelle la détente ne part pas. Voir
     /// `StateEffect::requires`.
     requires: Option<Exigence>,
+    /// Cette condition ne tiendra jamais de la rotation.
+    eteint: bool,
     /// Le compteur dont depend le montant, quand les lignes portent des
     /// paliers. `None` pour une detente qui frappe toujours pour la meme
     /// chose, ce qui est le cas de tous les poisons du parc sauf les Toxines
@@ -949,7 +951,7 @@ impl StateTrigger {
     /// Elle frappe quelqu'un : un éclat qui ne prend que les autres ne fait rien à un ennemi
     /// seul.
     fn frappe(&self) -> bool {
-        self.lines.iter().any(|l| !l.par_cible.is_empty())
+        !self.eteint && self.lines.iter().any(|l| !l.par_cible.is_empty())
     }
 
     /// Le montant que cette detente vaut dans CET etat.
@@ -974,6 +976,7 @@ struct Spell {
     /// `removes_range`. Un masque plutôt que des chaînes, la comparaison
     /// tombant dans la boucle de recherche.
     tags: u16,
+    tags_require: Option<Exigence>,
     ap_base: u8,
     /// L'arme du build : les % de dommages d'armes au lieu de ceux des sorts.
     arme: bool,
@@ -1301,6 +1304,10 @@ trait Montants {
     /// Une charge que ce lancer arme sur ce nœud.
     fn arme(&self, _moteur: &Engine, _charge: usize) -> bool {
         true
+    }
+    /// Cet état répond-il à l'étiquette du sort lancé ?
+    fn repond(&self, sort: &Spell, detente: &StateTrigger, res: &[u8; MAX_RESOURCES]) -> bool {
+        condition_met(&sort.tags_require, res) && condition_met(&detente.requires, res)
     }
     /// Ce que vaut ici une poussée qu'un compteur inflige au début du tour.
     fn poussee_de_tour(&self, _moteur: &Engine, _compteur: usize, degats: Damage) -> Damage {
@@ -2143,6 +2150,7 @@ impl Engine {
                     state: i,
                     kind,
                     once_per_turn: effect.once_per_turn,
+                    eteint: false,
                 });
             }
         }
@@ -2279,6 +2287,16 @@ impl Engine {
                 .iter()
                 .fold(2usize, |n, &d| n.saturating_mul(radix(&resources, d)));
             spell.table = Table::de(entrees);
+        }
+
+        // Une condition que démentent des compteurs qui resteront à zéro ne tiendra jamais :
+        // l'étiquette ou l'état qui la pose ne fait rien.
+        if scenario.dominance {
+            let jamais = |e: &Option<Exigence>| {
+                e.is_some_and(|e| !e.tient(&zero) && e.compteurs().all(|r| !atteignable[r]))
+            };
+            spells.iter_mut().filter(|s| jamais(&s.tags_require)).for_each(|s| s.tags = 0);
+            state_triggers.iter_mut().for_each(|t| t.eteint = jamais(&t.requires));
         }
 
         // Un compteur que rien ne lit ne doit pas démultiplier les états : chaque
@@ -3537,7 +3555,7 @@ impl Engine {
                 };
                 if spell.tags & bit == 0
                     || next.res[trigger.state] == 0
-                    || !condition_met(&trigger.requires, &next.res)
+                    || !montants.repond(spell, trigger, &next.res)
                 {
                     continue;
                 }
@@ -4740,6 +4758,7 @@ fn compile_spell(
         id: def.id.clone(),
         name: def.name.fr.clone(),
         tags: masque,
+        tags_require: def.tags_require.as_ref().map(|c| compile_condition(c, res_index)),
         ap_base: def.ap_cost.base,
         arme: def.arme,
         can_crit: def.crit.can_crit,
@@ -5759,6 +5778,7 @@ fn compteurs_lus<'a>(
             .requires
             .into_iter()
             .flat_map(Exigence::compteurs)
+            .chain(s.tags_require.into_iter().flat_map(Exigence::compteurs))
             .chain(s.blocked_by)
             .chain(s.bloque_au_plafond)
             .chain(s.exige_surplus.into_iter().flat_map(|(a, b)| [a, b]))
@@ -6179,7 +6199,9 @@ fn compile_effect(
             on_push_damage,
             // Multiplié dans `compile_spell`, qui seul connaît les cibles.
             per_target_cap: _,
+            // Lus en combat seulement.
             in_aura: _,
+            du_glyphe: _,
             sur,
         } => Eff::Gain {
             resource: res_index[resource],

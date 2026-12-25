@@ -13,7 +13,7 @@ use std::cell::RefCell;
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use dofus_ruleset::{RequiresAt, Scope};
+use dofus_ruleset::{PoseAuSol, RequiresAt, Scope, StateEffect};
 
 use super::*;
 
@@ -86,9 +86,12 @@ pub struct Atteinte {
     pub vise: Option<usize>,
     /// Le plus proche de l'impact, sur qui se lit la part du lanceur.
     pub pilote: Option<usize>,
-    /// Ligne par ligne, puis frappe différée par frappe différée : les ennemis, et le
-    /// taux auquel elle les prend.
+    /// Ligne par ligne, puis pour ce que le sort laisse au sol : les ennemis, et le taux
+    /// auquel elle les prend.
     pub lignes: Vec<Vec<(usize, u32)>>,
+    /// En masque, les glyphes qu'il déclencherait, et ceux qu'il poserait sous le lanceur,
+    /// s'ils peuvent encore servir.
+    pub glyphes: u64,
 }
 
 /// Où part un lancer : la case visée, et celle où le sort téléporte le lanceur, s'il en
@@ -191,6 +194,51 @@ struct AuSol {
     reste: u8,
 }
 
+/// Un glyphe, tant que l'état qui le compte tient : la case que son sort a visée, et d'où.
+#[derive(Clone, Copy, Hash)]
+struct Glyphe {
+    etat: usize,
+    lanceur: Case,
+    visee: Case,
+}
+
+/// Où se pose un glyphe. `occupee` : un ennemi tient la case visée.
+pub fn case_du_glyphe(pose: PoseAuSol, lanceur: Case, visee: Case, occupee: bool) -> Case {
+    match pose {
+        PoseAuSol::LanceurSiEnnemi if occupee => lanceur,
+        PoseAuSol::LanceurSiEnnemi | PoseAuSol::CaseVisee => visee,
+    }
+}
+
+/// Un état qu'un ennemi a reçu loin du centre de sa zone : la part de ses coups qu'il prend,
+/// pour cent, tant qu'il ne le reçoit pas à nouveau.
+#[derive(Clone, Copy, Hash)]
+struct Amorti {
+    ennemi: usize,
+    etat: usize,
+    taux: u32,
+}
+
+/// D'où frappe un état : son porteur, ou la case du glyphe.
+struct Foyer {
+    lanceur: Case,
+    centre: Case,
+    porteur: Option<usize>,
+}
+
+/// Ce qu'un sort a laissé au sol et qui frappera, ou frappe déjà, qui s'y tient.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reste {
+    /// Le sort qui l'a posé.
+    pub source: String,
+    pub case: Case,
+    pub zone: Vec<Case>,
+    /// Pour un glyphe, combien de tours il tient après celui-ci ; pour une frappe
+    /// différée, combien de tours avant qu'elle tombe.
+    pub tours: u8,
+    pub differe: bool,
+}
+
 /// Ce qu'un ennemi porte, avec la part du lanceur, la même chez tous.
 #[derive(Clone, Copy, Hash)]
 struct Suivi {
@@ -234,6 +282,13 @@ pub struct Combat<'r> {
     charges: Vec<Charge>,
     /// Les compteurs que porte la cible, en masque ; les autres sont au lanceur.
     a_la_cible: Masque,
+    /// Les états qui comptent un glyphe : personne ne les porte.
+    des_glyphes: Masque,
+    /// Ce que des glyphes donnent au lanceur qui s'y tient : l'état, puis le compteur.
+    dons: Vec<(usize, usize)>,
+    /// De ces états, ceux dont un geste peut encore tirer quelque chose : le glyphe donne à
+    /// qui y passe, ou un sort le déclenche.
+    glyphes_utiles: Masque,
     /// Les compteurs qui comptent des ennemis : un par ennemi qui le porte.
     denombre: Masque,
     /// Les sorts lancés sur soi qui changent les états de chaque ennemi, en masque.
@@ -262,6 +317,8 @@ pub struct Combat<'r> {
     /// Un par ennemi, puis celui d'un lancer qui ne touche personne.
     suivis: Vec<Suivi>,
     au_sol: Vec<AuSol>,
+    glyphes: Vec<Glyphe>,
+    amortis: Vec<Amorti>,
     /// L'aura couvre tout le terrain jusqu'au tour suivant.
     aura_partout: bool,
     /// L'ennemi qui porte l'aura jusqu'au tour suivant.
@@ -287,6 +344,8 @@ pub struct Moment {
     pm_depenses: u8,
     suivis: Vec<Suivi>,
     au_sol: Vec<AuSol>,
+    glyphes: Vec<Glyphe>,
+    amortis: Vec<Amorti>,
     aura_partout: bool,
     aura_sur: Option<usize>,
 }
@@ -381,6 +440,7 @@ impl<'r> Combat<'r> {
                     Effect::Gain { resource, .. } => rang(resource).filter(|&r| {
                         let def = &regles.resources[r];
                         def.scope == Scope::Target
+                            && def.au_sol.is_none()
                             && def.while_present.iter().any(|w| matches!(w.trigger, StateTriggerDef::TurnStart))
                     }),
                     _ => None,
@@ -393,10 +453,23 @@ impl<'r> Combat<'r> {
                 })
             })
             .collect();
-        let (a_la_cible, denombre) = (masque(&|r| r.scope == Scope::Target), masque(&|r| r.capped_by_targets));
+        let a_la_cible = masque(&|r| r.scope == Scope::Target && r.au_sol.is_none());
+        let (des_glyphes, denombre) = (masque(&|r| r.au_sol.is_some()), masque(&|r| r.capped_by_targets));
         let d_un_ennemi = |id: &&str| rang(id).is_some_and(|r| a_la_cible & (1 << r) != 0);
         let change_un_ennemi = |s: &SpellDef| s.on_self && s.effects.iter().flat_map(Effect::resources).any(|id| d_un_ennemi(&id));
         let sur_chacun = sorts.iter().enumerate().fold(0, |m, (i, s)| m | u32::from(change_un_ennemi(s)) << i);
+        let mut dons = Vec::new();
+        for s in &sorts {
+            let nommes = |des_glyphes: bool| {
+                s.effects.iter().filter_map(move |e| match e {
+                    Effect::Gain { resource, du_glyphe, .. } if *du_glyphe != des_glyphes => rang(resource),
+                    _ => None,
+                })
+            };
+            for etat in nommes(true).filter(|&r| des_glyphes & (1 << r) != 0) {
+                dons.extend(nommes(false).map(|don| (etat, don)));
+            }
+        }
         let mut combat = Combat {
             lit_les_pm: lisent_les_pm(regles, &sorts),
             regles,
@@ -405,6 +478,9 @@ impl<'r> Combat<'r> {
             sorts,
             charges,
             a_la_cible,
+            des_glyphes,
+            dons,
+            glyphes_utiles: 0,
             denombre,
             sur_chacun,
             etats_du_lanceur: Map::default(),
@@ -423,11 +499,17 @@ impl<'r> Combat<'r> {
             pm_depenses: 0,
             suivis: Vec::new(),
             au_sol: Vec::new(),
+            glyphes: Vec::new(),
+            amortis: Vec::new(),
             aura_partout: false,
             aura_sur: None,
             attendu_seul: false,
             deja_chiffres: RefCell::default(),
         };
+        let utile = |r: &usize| {
+            combat.dons.iter().any(|(etat, _)| etat == r) || combat.sorts.iter().any(|s| combat.declenche(s, *r))
+        };
+        combat.glyphes_utiles = (0..regles.resources.len()).filter(utile).fold(0, |m, r| m | 1 << r) & des_glyphes;
         let moteur = combat.moteur(1, Reach::Ranged)?;
         debug_assert_eq!(moteur.spells.len(), combat.sorts.len());
         debug_assert!(moteur.spells.iter().zip(&combat.sorts).all(|(s, def)| s.effects.len() == def.effects.len()));
@@ -508,6 +590,8 @@ impl<'r> Combat<'r> {
             pm_depenses: self.pm_depenses,
             suivis: self.suivis.clone(),
             au_sol: self.au_sol.clone(),
+            glyphes: self.glyphes.clone(),
+            amortis: self.amortis.clone(),
             aura_partout: self.aura_partout,
             aura_sur: self.aura_sur,
         }
@@ -527,6 +611,8 @@ impl<'r> Combat<'r> {
             pm_depenses,
             suivis,
             au_sol,
+            glyphes,
+            amortis,
             aura_partout,
             aura_sur,
         } = moment;
@@ -541,6 +627,8 @@ impl<'r> Combat<'r> {
         self.pm_depenses = *pm_depenses;
         self.suivis.clone_from(suivis);
         self.au_sol.clone_from(au_sol);
+        self.glyphes.clone_from(glyphes);
+        self.amortis.clone_from(amortis);
         self.aura_partout = *aura_partout;
         self.aura_sur = *aura_sur;
     }
@@ -553,7 +641,8 @@ impl<'r> Combat<'r> {
         for e in &self.ennemis {
             (e.case, e.present).hash(h);
         }
-        (&self.suivis, &self.au_sol, self.aura_partout, self.aura_sur).hash(h);
+        (&self.suivis, &self.au_sol, &self.glyphes, &self.amortis).hash(h);
+        (self.aura_partout, self.aura_sur).hash(h);
     }
 
     /// Ne compte plus que l'espérance de chaque coup, sans ses jets extrêmes : ce qu'il
@@ -572,8 +661,23 @@ impl<'r> Combat<'r> {
 
     // -- où chacun se tient ----------------------------------------------------
 
+    /// Il reçoit aussitôt ce que donnent les glyphes de cette case.
     pub fn placer_le_lanceur(&mut self, case: Case) {
         self.lanceur = case;
+        self.recevoir_des_glyphes();
+    }
+
+    fn recevoir_des_glyphes(&mut self) {
+        for i in 0..self.glyphes.len() {
+            let g = self.glyphes[i];
+            if self.couvre(&g, self.lanceur) {
+                for d in 0..self.dons.len() {
+                    if self.dons[d].0 == g.etat {
+                        self.mettre(self.dons[d].1, 1);
+                    }
+                }
+            }
+        }
     }
 
     pub fn placer(&mut self, ennemi: usize, case: Case) {
@@ -702,6 +806,7 @@ impl<'r> Combat<'r> {
             coups.extend(self.frappe_au_sol(&pose, impair)?);
         }
         self.ouvert = true;
+        self.balayer();
         self.compter_les_porteurs();
         let personne = self.personne();
         for p in &mut self.par_frappe {
@@ -733,6 +838,12 @@ impl<'r> Combat<'r> {
         self.tour += 1;
         self.ouvert = false;
         Ok(())
+    }
+
+    /// Oublie les glyphes dont l'état est parti.
+    fn balayer(&mut self) {
+        let res = &self.suivis[self.ennemis.len()].noeud.res;
+        self.glyphes.retain(|g| res[g.etat] > 0);
     }
 
     // -- lancer ----------------------------------------------------------------
@@ -774,17 +885,60 @@ impl<'r> Combat<'r> {
     }
 
     /// Qui ce sort, par son rang, atteindrait sur cette case, qu'il puisse partir ou non.
-    /// Ne dépend que des places, de l'aura et de [`Combat::denombres`].
+    /// Ne dépend que des places, de l'aura et de [`Combat::denombres`] ; des glyphes au sol
+    /// aussi, pour un sort qui en déclenche.
     pub fn atteinte(&self, i: usize, vers: impl Into<Vers>) -> Atteinte {
         let vers = vers.into();
         let def = &self.sorts[i];
         let Visee { mut lignes, vise, pilote, .. } = self.viser(i, vers);
+        let ceux_du_glyphe = |g: &Glyphe| match self.zone_du_glyphe(g.etat) {
+            Some(zone) => self.dans_la_zone(zone, g.lanceur, g.visee),
+            None => self.ennemi_sur(g.visee).map(|e| (e, 100)).into_iter().collect(),
+        };
+        let mut glyphes = 0;
+        for g in self.glyphes.iter().filter(|g| self.declenche(def, g.etat) && self.couvre(g, vers.visee)) {
+            lignes.push(ceux_du_glyphe(g));
+            glyphes |= 1 << g.etat;
+        }
         for e in &def.effects {
-            if let Effect::Schedule { payload, .. } = e {
-                lignes.extend(self.atteintes(payload, self.lanceur, vers, def.on_self, None));
+            match e {
+                Effect::Schedule { payload, .. } => {
+                    lignes.extend(self.atteintes(payload, self.lanceur, vers, def.on_self, None));
+                }
+                Effect::Gain { resource, .. } => {
+                    let etat = self.regles.resources.iter().position(|r| r.id == *resource);
+                    let Some(g) = etat.and_then(|etat| self.glyphe_de(etat, vers.visee)) else { continue };
+                    lignes.push(ceux_du_glyphe(&g));
+                    glyphes |= (u64::from(self.couvre(&g, self.lanceur)) << g.etat) & self.glyphes_utiles;
+                }
+                _ => {}
             }
         }
-        Atteinte { vise, pilote: Some(pilote).filter(|&e| e != self.personne()), lignes }
+        Atteinte { vise, pilote: Some(pilote).filter(|&e| e != self.personne()), lignes, glyphes }
+    }
+
+    /// Ce sort, par son rang, déclenche-t-il des glyphes ?
+    pub fn declenche_des_glyphes(&self, i: usize) -> bool {
+        (0..self.regles.resources.len()).any(|r| self.des_glyphes & (1 << r) != 0 && self.declenche(&self.sorts[i], r))
+    }
+
+    /// Les glyphes au sol dont un geste peut encore tirer quelque chose : l'état de chacun,
+    /// et où il est.
+    pub fn glyphes_utiles(&self) -> impl Iterator<Item = (usize, Case, Case)> + '_ {
+        let utile = |g: &&Glyphe| self.glyphes_utiles & (1 << g.etat) != 0;
+        self.glyphes.iter().filter(utile).map(|g| (g.etat, g.lanceur, g.visee))
+    }
+
+    /// Ce que le lanceur tient des glyphes où il s'est tenu.
+    pub fn dons_des_glyphes(&self) -> impl Iterator<Item = usize> + '_ {
+        let res = &self.suivis[self.personne()].noeud.res;
+        self.dons.iter().map(|&(_, don)| don).filter(|&don| res[don] > 0)
+    }
+
+    /// Ce sort fait-il frapper cet état par son étiquette ?
+    fn declenche(&self, def: &SpellDef, etat: usize) -> bool {
+        let repond = |e: &StateEffect| matches!(&e.trigger, StateTriggerDef::SpellTagged { tag, .. } if def.tags.contains(tag));
+        !def.tags.is_empty() && self.regles.resources[etat].while_present.iter().any(repond)
     }
 
     /// Ce que porte chaque ennemi parmi les états qu'une ligne dénombre : elle frappe
@@ -876,6 +1030,7 @@ impl<'r> Combat<'r> {
         if let Some(cible) = lancer.compte_pour {
             self.suivis[cible].lances[i] += 1;
         }
+        self.poser_les_etats(&moteur, i, &lancer, visee);
         for p in &mut self.par_frappe {
             if moteur.spells[i].effects.iter().any(|e| matches!(e, Eff::Gain { resource, .. } if *resource == p.etat)) {
                 p.frappes = 0;
@@ -909,6 +1064,26 @@ impl<'r> Combat<'r> {
         })
     }
 
+    /// Garde où ce lancer a posé un glyphe, et à quel taux chaque ennemi de sa zone a reçu un
+    /// état.
+    fn poser_les_etats(&mut self, moteur: &Engine, i: usize, lancer: &Visee, visee: Case) {
+        for effet in &moteur.spells[i].effects {
+            let Eff::Gain { resource: etat, .. } = *effet else { continue };
+            if let Some(g) = self.glyphe_de(etat, visee) {
+                self.glyphes.retain(|g| g.etat != etat);
+                self.glyphes.push(g);
+            } else if self.sorts[i].area.is_some() && self.a_la_cible & (1 << etat) != 0 {
+                for &(ennemi, taux) in lancer.lignes.iter().flatten() {
+                    self.amortis.retain(|a| (a.ennemi, a.etat) != (ennemi, etat));
+                    if taux < 100 {
+                        self.amortis.push(Amorti { ennemi, etat, taux });
+                    }
+                }
+            }
+        }
+        self.recevoir_des_glyphes();
+    }
+
     fn essayer(
         &self,
         moteur: &Engine,
@@ -926,7 +1101,9 @@ impl<'r> Combat<'r> {
             atteints.push(self.personne());
         }
         for &e in &atteints {
-            let montants = self.montants(e, Some((i, lancer)), butees, Some(visee));
+            let premier = essai.apres.is_empty();
+            let montants =
+                SurUnEnnemi { pour_le_sol: premier, ..self.montants(e, Some((i, lancer)), butees, Some(visee)) };
             let mut avant = self.suivis[e].noeud;
             let mut cout = cout;
             // Ce que chaque ennemi donne au lanceur s'ajoute, d'un lancer payé et compté une fois.
@@ -949,9 +1126,12 @@ impl<'r> Combat<'r> {
     /// Met un compteur du lanceur à cette valeur, comme un gain de ce tour : ce qu'il
     /// tient de ses pas ou d'une poussée d'objet, qu'aucun sort ne donne.
     pub fn donner(&mut self, compteur: &str, valeur: u8) {
-        let Some(r) = self.regles.resources.iter().position(|r| r.id == compteur) else {
-            return;
-        };
+        if let Some(r) = self.regles.resources.iter().position(|r| r.id == compteur) {
+            self.mettre(r, valeur);
+        }
+    }
+
+    fn mettre(&mut self, r: usize, valeur: u8) {
         let valeur = valeur.min(self.regles.resources[r].max);
         let rang = rangs_des_cumuls(&self.regles).nth(r).flatten();
         for suivi in &mut self.suivis {
@@ -1151,15 +1331,18 @@ impl<'r> Combat<'r> {
         let sort = &self.sorts[i];
         let visee = vers.visee;
         let vise = if sort.on_self { None } else { self.ennemi_sur(visee) };
-        let lignes = self.atteintes(&sort.lines, self.lanceur, vers, sort.on_self, None);
+        let lignes = match &sort.area {
+            Some(zone) => vec![self.dans_la_zone(zone, self.lanceur, visee)],
+            None => self.atteintes(&sort.lines, self.lanceur, vers, sort.on_self, None),
+        };
         let mut touches: Vec<usize> = Vec::new();
         for &(e, _) in lignes.iter().flatten() {
             if !touches.contains(&e) {
                 touches.push(e);
             }
         }
-        // Un sort sans ligne n'atteint que la case visée.
-        if sort.lines.is_empty() {
+        // Sans ligne ni zone, un sort n'atteint que la case visée.
+        if sort.lines.is_empty() && sort.area.is_none() {
             touches.extend(vise);
         }
         touches.sort_by_key(|&e| (visee.distance(self.ennemis[e].case), e));
@@ -1175,6 +1358,14 @@ impl<'r> Combat<'r> {
             compte_pour: if sort.on_self { Some(self.personne()) } else { vise },
             touches,
         }
+    }
+
+    /// Les ennemis que cette zone prend autour de cette case, et à quel taux.
+    fn dans_la_zone(&self, zone: &AreaDef, lanceur: Case, centre: Case) -> Vec<(usize, u32)> {
+        let presents: Vec<usize> = (0..self.ennemis.len()).filter(|&e| self.atteignable(e)).collect();
+        let cases: Vec<Case> = presents.iter().map(|&e| self.ennemis[e].case).collect();
+        let touches = touches_de_la_zone(zone, lanceur, centre, &cases).unwrap_or_default();
+        touches.into_iter().map(|(rang, taux)| (presents[rang], taux)).collect()
     }
 
     /// Les ennemis que chaque ligne atteint depuis `lanceur` vers la case visée, chacun
@@ -1426,6 +1617,8 @@ impl<'r> Combat<'r> {
             poussees: butees.iter().filter(|b| b.ennemi == suivi).map(|b| (None, b.cases, b.rang)).collect(),
             bute: !butees.is_empty(),
             personne: lancer.is_some_and(|(_, l)| l.touches.is_empty()) && visee.is_some(),
+            visee,
+            pour_le_sol: suivi == self.personne(),
             au_sol: RefCell::new(Vec::new()),
             releve: RefCell::new(Vec::new()),
         }
@@ -1593,21 +1786,25 @@ impl<'r> Combat<'r> {
         FinalMultiplier::from_percents(&percents)
     }
 
-    /// Un état du porteur vient de répondre : lui d'abord, puis les ennemis que sa
-    /// zone atteint autour de lui.
+    /// Un état vient de répondre : son porteur d'abord, puis les ennemis que sa zone atteint
+    /// autour ; un glyphe prend ceux qui s'y tiennent.
     fn frappe_d_etat(
         &self,
         etat: usize,
         effet: usize,
-        porteur: usize,
+        foyer: &Foyer,
         res: &[u8; MAX_RESOURCES],
         impair: bool,
     ) -> Result<Vec<Coup>, Refus> {
         let def = &self.regles.resources[etat].while_present[effet];
-        let centre = self.ennemis[porteur].case;
-        let atteintes = self.atteintes(&def.lines, self.lanceur, centre.into(), false, Some(porteur));
-        let combien = match self.par_frappe.iter().find(|p| p.etat == etat) {
-            Some(p) => p.figees[porteur],
+        let mut atteintes = self.atteintes(&def.lines, foyer.lanceur, foyer.centre.into(), false, foyer.porteur);
+        let recu = |a: &&Amorti| Some(a.ennemi) == foyer.porteur && a.etat == etat;
+        if let Some(recu) = self.amortis.iter().find(recu) {
+            atteintes.iter_mut().flatten().for_each(|(_, taux)| *taux = *taux * recu.taux / 100);
+        }
+        let figees = self.par_frappe.iter().find(|p| p.etat == etat).zip(foyer.porteur);
+        let combien = match figees {
+            Some((p, porteur)) => p.figees[porteur],
             None => atteintes.iter().map(Vec::len).max().unwrap_or(1),
         };
         let moteur = self.moteur(combien, Reach::Ranged)?;
@@ -1706,13 +1903,8 @@ impl<'r> Combat<'r> {
             match r {
                 Relevee::Coup(c) => coups.push(c),
                 Relevee::Etat { etat, effet, res } => {
-                    let porteur = if self.a_la_cible & (1 << etat) != 0 {
-                        Some(suivi).filter(|&s| s < self.personne())
-                    } else {
-                        self.cible_du_lanceur(suivi)
-                    };
-                    if let Some(porteur) = porteur {
-                        coups.extend(self.frappe_d_etat(etat, effet, porteur, &res, impair)?);
+                    if let Some(foyer) = self.foyer(etat, suivi) {
+                        coups.extend(self.frappe_d_etat(etat, effet, &foyer, &res, impair)?);
                     }
                 }
                 Relevee::Charge(charge) => {
@@ -1724,6 +1916,45 @@ impl<'r> Combat<'r> {
             }
         }
         Ok(coups)
+    }
+
+    /// D'où frappe un état qui répond sur ce suivi.
+    fn foyer(&self, etat: usize, suivi: usize) -> Option<Foyer> {
+        if self.des_glyphes & (1 << etat) != 0 {
+            return self.glyphe(etat).map(|g| Foyer { lanceur: g.lanceur, centre: g.visee, porteur: None });
+        }
+        let porteur = if self.a_la_cible & (1 << etat) != 0 {
+            Some(suivi).filter(|&s| s < self.personne())
+        } else {
+            self.cible_du_lanceur(suivi)
+        };
+        porteur.map(|p| Foyer { lanceur: self.lanceur, centre: self.ennemis[p].case, porteur })
+    }
+
+    fn glyphe(&self, etat: usize) -> Option<&Glyphe> {
+        self.glyphes.iter().find(|g| g.etat == etat)
+    }
+
+    /// Le glyphe que poserait ce compteur, pour un sort lancé sur cette case ; `None` s'il
+    /// n'en compte pas un.
+    fn glyphe_de(&self, etat: usize, visee: Case) -> Option<Glyphe> {
+        let pose = self.regles.resources[etat].au_sol?;
+        let visee = case_du_glyphe(pose, self.lanceur, visee, self.ennemi_sur(visee).is_some());
+        Some(Glyphe { etat, lanceur: self.lanceur, visee })
+    }
+
+    /// Les cases d'un glyphe, celles de ses coups ; la seule case visée sans zone.
+    fn zone_du_glyphe(&self, etat: usize) -> Option<&AreaDef> {
+        self.regles.resources[etat].while_present.iter().flat_map(|e| &e.lines).find_map(|l| l.area.as_ref())
+    }
+
+    fn couvre(&self, glyphe: &Glyphe, case: Case) -> bool {
+        match self.zone_du_glyphe(glyphe.etat) {
+            Some(zone) => {
+                touches_de_la_zone(zone, glyphe.lanceur, glyphe.visee, &[case]).is_some_and(|t| !t.is_empty())
+            }
+            None => case == glyphe.visee,
+        }
     }
 
     /// Un état du lanceur qui frappe ne vise personne : il prend l'ennemi le plus
@@ -1775,7 +2006,44 @@ impl<'r> Combat<'r> {
 
     /// Ce que le lanceur porte.
     pub fn du_lanceur(&self) -> Vec<Porte> {
-        self.portes(self.personne(), !self.a_la_cible)
+        self.portes(self.personne(), !(self.a_la_cible | self.des_glyphes))
+    }
+
+    /// Ce qui est au sol, les glyphes d'abord.
+    pub fn restes(&self) -> Vec<Reste> {
+        let Ok(moteur) = self.moteur(1, Reach::Ranged) else { return Vec::new() };
+        let cases = |lignes: &mut dyn Iterator<Item = &LineDef>, lanceur, visee| {
+            let mut zone: Vec<Case> = Vec::new();
+            for l in lignes {
+                let siennes = l.area.as_ref().and_then(|a| cases_de_la_zone(a, lanceur, visee));
+                for c in siennes.unwrap_or_else(|| vec![visee]) {
+                    if !zone.contains(&c) {
+                        zone.push(c);
+                    }
+                }
+            }
+            zone
+        };
+        let glyphe = |g: &Glyphe| {
+            let detente = moteur.state_triggers.iter().find(|t| t.state == g.etat)?;
+            let mut lignes = self.regles.resources[g.etat].while_present.iter().flat_map(|e| &e.lines);
+            let porte = self.portes(self.personne(), 1 << g.etat);
+            Some(Reste {
+                source: detente.source.clone(),
+                case: g.visee,
+                zone: cases(&mut lignes, g.lanceur, g.visee),
+                tours: porte.first().and_then(|p| p.tours).unwrap_or(0),
+                differe: false,
+            })
+        };
+        let differee = |a: &AuSol| Reste {
+            source: moteur.schedules[a.charge].source.clone(),
+            case: a.visee,
+            zone: cases(&mut self.charges[a.charge].lignes.iter(), a.lanceur, a.visee),
+            tours: a.reste,
+            differe: true,
+        };
+        self.glyphes.iter().filter_map(glyphe).chain(self.au_sol.iter().map(differee)).collect()
     }
 
     /// Les combinaisons des Mains jouées qui comptent encore, et les tours qui leur restent.
@@ -1859,7 +2127,8 @@ fn compteurs_lus(sort: &Spell, regles: &Ruleset) -> Vec<usize> {
 
 /// Qui un lancer atteint.
 struct Visee {
-    /// Pour chaque ligne, les ennemis atteints et leur taux.
+    /// Pour chaque ligne, les ennemis atteints et leur taux ; pour un sort sans ligne, ceux
+    /// de sa zone.
     lignes: Vec<Vec<(usize, u32)>>,
     /// L'ennemi sur la case visée.
     vise: Option<usize>,
@@ -1995,6 +2264,11 @@ struct SurUnEnnemi<'c, 'r> {
     bute: bool,
     /// Le lancer n'atteint personne : ses frappes différées restent sur sa case.
     personne: bool,
+    /// La case que vise le lancer.
+    visee: Option<Case>,
+    /// Les glyphes frappent une fois par geste, quel que soit le nombre d'ennemis atteints :
+    /// est-ce sur ce suivi ?
+    pour_le_sol: bool,
     au_sol: RefCell<Vec<usize>>,
     releve: RefCell<Vec<Relevee>>,
 }
@@ -2037,7 +2311,9 @@ impl Montants for SurUnEnnemi<'_, '_> {
     }
 
     fn detente(&self, _: &Engine, detente: &StateTrigger, res: &[u8; MAX_RESOURCES], _: bool) -> Damage {
-        if self.present {
+        let glyphe = self.combat.des_glyphes & (1 << detente.state) != 0;
+        let releve = if glyphe { self.pour_le_sol } else { self.present };
+        if releve {
             self.releve.borrow_mut().push(Relevee::Etat {
                 etat: detente.state,
                 effet: detente.effect,
@@ -2089,6 +2365,8 @@ impl Montants for SurUnEnnemi<'_, '_> {
             Some(Effect::Gain { in_aura: true, .. }) => {
                 self.suivi == combat.personne() || !combat.dans_l_aura(self.suivi)
             }
+            // Le glyphe s'en charge, une fois posé.
+            Some(Effect::Gain { du_glyphe: true, .. }) => true,
             _ => false,
         }
     }
@@ -2108,6 +2386,16 @@ impl Montants for SurUnEnnemi<'_, '_> {
 
     fn poussee_de_tour(&self, _: &Engine, _: usize, _: Damage) -> Damage {
         Damage::ZERO
+    }
+
+    /// Un glyphe part quand le sort vise une de ses cases, quoi que le joueur ait déclaré.
+    fn repond(&self, sort: &Spell, detente: &StateTrigger, res: &[u8; MAX_RESOURCES]) -> bool {
+        let combat = self.combat;
+        if combat.des_glyphes & (1 << detente.state) == 0 {
+            return Tables.repond(sort, detente, res);
+        }
+        let couvre = |g: &Glyphe| self.visee.is_some_and(|c| combat.couvre(g, c));
+        combat.glyphe(detente.state).is_some_and(couvre)
     }
 }
 
@@ -2154,7 +2442,7 @@ mod tests {
             c.empreinte(&mut h);
             h.finish()
         };
-        let changer: [fn(&mut Combat); 15] = [
+        let changer: [fn(&mut Combat); 17] = [
             |c| c.par_ennemi.push(ParEnnemiTouche { compteur: 0, plafond: 1, touches: 1 }),
             |c| c.par_frappe.push(ParFrappe { compteur: 0, etat: 1, frappes: 1, figees: vec![] }),
             |c| c.tour += 1,
@@ -2168,6 +2456,8 @@ mod tests {
             |c| c.suivis[1].noeud.ap += 1,
             |c| c.suivis[1].lances[0] += 1,
             |c| c.au_sol.push(AuSol { charge: 0, lanceur: c.lanceur, visee: c.lanceur, reste: 1 }),
+            |c| c.glyphes.push(Glyphe { etat: 0, lanceur: c.lanceur, visee: c.lanceur }),
+            |c| c.amortis.push(Amorti { ennemi: 0, etat: 0, taux: 90 }),
             |c| c.aura_partout = true,
             |c| c.aura_sur = Some(1),
         ];

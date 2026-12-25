@@ -707,13 +707,12 @@ mod tests {
         assert!(ecaflip.hors.iter().all(|h| !h.sorts.contains(&"Roulette".to_string())));
     }
 
-    /// Un état que le jeu n'affiche pas ne se demande pas : Glyphes déclenchés,
-    /// de la Mise en Garde.
+    /// Un état que le jeu n'affiche pas ne se demande pas : celui du Croisement.
     #[test]
     fn un_etat_interne_ne_se_demande_pas() {
-        let feca = charger(1);
-        assert!(points_de(&feca, "Mise en Garde").iter().all(|p| !p.texte.contains("Glyphes")));
-        assert!(sortis(&feca, Raison::Interne).contains(&"Mise en Garde".to_string()));
+        let roublard = charger(13);
+        assert!(points_de(&roublard, "Croisement").is_empty());
+        assert!(sortis(&roublard, Raison::Interne).contains(&"Croisement".to_string()));
     }
 
     /// Les états d'une question : nom, posé ou retiré, et les sorts qui les

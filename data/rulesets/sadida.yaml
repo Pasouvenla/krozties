@@ -65,6 +65,7 @@ resources:
       - trigger: turn_start
         lines:
           - element: air
+            par_porteur: true
             # Ce sort ne peut pas critiquer (`can_crit: false`), et
             # sa seule ligne publiée est non critique : le moteur
             # exige une valeur ici, c'est la même.
@@ -610,6 +611,7 @@ spells:
       - "Effet 1160 : le sous-sort porte la MEME fourchette que la ligne propre et cible les Arbres ou les Poupees du lanceur. C'est la zone etendue que le texte du sort decrit, pas une frappe de plus sur la meme cible : « applique les effets dans un cercle de taille 2 »."
       - "Le poison est écrit en état posé sur la cible, qui frappe au début de chacun de nos deux tours suivants."
       - "Le sort ne frappe pas au lancer : son poison tombe deux fois."
+    area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
     lines: []
     effects:
       - effect: gain

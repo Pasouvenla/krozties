@@ -20,7 +20,7 @@ use dofus_damage::{
     SpellLine,
 };
 use dofus_engine::*;
-use dofus_ruleset::{snapshot::Snapshot, Ruleset};
+use dofus_ruleset::{snapshot::Snapshot, Condition, Ruleset};
 
 fn regles() -> Ruleset {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -48,6 +48,10 @@ fn solve(rs: &Ruleset, deck: &[&str], sur_le_glyphe: u8, horizon: u8) -> Solutio
 }
 
 fn solve_pa(rs: &Ruleset, deck: &[&str], sur_le_glyphe: u8, horizon: u8, pa: u8) -> Solution {
+    moteur(rs, deck, sur_le_glyphe, horizon, pa).solve()
+}
+
+fn moteur(rs: &Ruleset, deck: &[&str], sur_le_glyphe: u8, horizon: u8, pa: u8) -> Engine {
     let build = Build {
         name: "feca".into(),
         profile: profil(),
@@ -73,9 +77,7 @@ fn solve_pa(rs: &Ruleset, deck: &[&str], sur_le_glyphe: u8, horizon: u8, pa: u8)
         mode: Mode::Expected,
         reach: Reach::Ranged,
     };
-    Engine::new(rs, build, sc)
-        .unwrap_or_else(|e| panic!("{e}"))
-        .solve()
+    Engine::new(rs, build, sc).unwrap_or_else(|e| panic!("{e}"))
 }
 
 const GLYPHES: &[&str] = &["paturage", "refuge", "verglas", "vigie"];
@@ -433,6 +435,59 @@ fn la_mise_en_garde_donne_la_force_de_l_armure_du_refuge() {
     // Sans se tenir sur le glyphe-aura, pas d'armure : la Mise en Garde ne rend rien.
     let a_terre = solve(&rs, &["refuge", "mise_en_garde", "retour_du_baton"], 0, 4);
     assert!(coups(&a_terre, "retour_du_baton").iter().all(|&(_, _, d)| (d - base).abs() < 0.01));
+}
+
+/// La Mise en Garde déclenche les glyphes sur lesquels le lanceur déclare se tenir, celui de
+/// la Terre Brûlée comme les auras, une fois par tour à elle et à la Transhumance ; sans le
+/// réglage, elle n'en déclenche aucun.
+#[test]
+fn la_mise_en_garde_declenche_les_glyphes_ou_l_on_se_tient() {
+    let rs = regles();
+    let declenches = |deck: &[&str], sur: u8, sort: &str| -> usize {
+        let sol = solve(&rs, deck, sur, 3);
+        let lancers = sol.turns.iter().flat_map(|t| &t.casts);
+        lancers.flat_map(|c| &c.procs).filter(|(source, _)| source == sort).count()
+    };
+    for glyphe in ["terre_brulee", "refuge", "vigie"] {
+        let deck = [glyphe, "mise_en_garde"];
+        assert_eq!(declenches(&deck, 1, glyphe), 1, "{glyphe}");
+        assert_eq!(declenches(&deck, 0, glyphe), 0, "{glyphe}, sans le réglage");
+    }
+    // Trois tours laissent place à une Transhumance et une Mise en Garde : une par tour.
+    let sol = solve(&rs, &["terre_brulee", "mise_en_garde", "transhumance"], 1, 3);
+    for tour in &sol.turns {
+        let partis = tour.casts.iter().flat_map(|c| &c.procs).count();
+        assert!(partis <= 1, "tour {} : {partis} déclenchements", tour.turn);
+    }
+}
+
+/// Ce que demande l'étiquette d'un sort se juge à chaque lancer.
+#[test]
+fn une_etiquette_suit_sa_condition() {
+    let mut rs = regles();
+    let garde = rs.spells.iter_mut().find(|s| s.id == "mise_en_garde").unwrap();
+    garde.tags_require = Some(Condition::CasterHas { resource: "aura_paturage".into() });
+    let moteur = moteur(&rs, &["terre_brulee", "paturage", "mise_en_garde"], 1, 2, 12);
+    let partis = |second: [&str; 2]| {
+        let tours = [vec!["terre_brulee".to_string()], second.map(String::from).to_vec()];
+        let sol = moteur.replay(&tours).unwrap();
+        sol.turns[1].casts.iter().flat_map(|c| &c.procs).filter(|(source, _)| source == "terre_brulee").count()
+    };
+    assert_eq!(partis(["paturage", "mise_en_garde"]), 1);
+    assert_eq!(partis(["mise_en_garde", "paturage"]), 0);
+}
+
+/// Le glyphe de la Vigie est sous le lanceur : la Transhumance n'y prend la cible que si le
+/// joueur déclare se tenir sur ses glyphes.
+#[test]
+fn le_glyphe_de_la_vigie_compte_sous_le_reglage() {
+    let rs = regles();
+    let total = |deck: &[&str], sur: u8| solve(&rs, deck, sur, 1).total.as_f64();
+    let nue = total(&["vigie"], 0);
+    assert_eq!(total(&["vigie", "transhumance"], 0), nue);
+    let coup = attendu(Element::Fire, (30, 34), (36, 41), CritRate::from_percent(1));
+    let avec = total(&["vigie", "transhumance"], 1);
+    assert!((avec - nue - coup).abs() < 0.01, "{avec} contre {nue} et {coup}");
 }
 
 /// La Vigie pose son glyphe-aura sous le lanceur contre un ennemi : son armure

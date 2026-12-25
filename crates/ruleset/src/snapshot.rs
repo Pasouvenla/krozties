@@ -441,8 +441,15 @@ impl Ruleset {
                 ));
                 continue;
             };
-            let mut normal = level.normal_lines.clone();
-            let mut critical = level.critical_lines.clone();
+            // Un glyphe frappe par ce qu'il pose, sans la perte à distance du coup direct. La
+            // fiche ne dit pas son critique : `placed_critical_lines` est ce que pose un
+            // lancer critique.
+            let (mut normal, mut critical) = if resource.au_sol.is_some() && !level.placed_lines.is_empty() {
+                (level.placed_lines.clone(), Vec::new())
+            } else {
+                (level.normal_lines.clone(), level.critical_lines.clone())
+            };
+            let peut_critiquer = !critical.is_empty();
             for (i, effect) in resource.while_present.iter_mut().enumerate() {
                 for (j, line) in effect.lines.iter_mut().enumerate() {
                     let path = format!("{}.while_present[{i}].lines[{j}]", resource.id);
@@ -452,7 +459,7 @@ impl Ruleset {
                         &mut normal,
                         &mut critical,
                         &mut report,
-                        !level.critical_lines.is_empty(),
+                        peut_critiquer,
                     );
                     // La zone d'un poison ou d'un glyphe : là où le sort qui le
                     // pose frappe. Sans elle, il ne touchait qu'un ennemi.
