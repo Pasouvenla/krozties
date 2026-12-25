@@ -399,7 +399,7 @@ export async function rendre(cible, etat, { appeler }) {
     let texte = couleurs.length ? `${couleurs.join(', ')}.` : '';
     if (z) texte += phraseDeRefus(portee && portee.visee);
     // ⚠️ LE PIÈGE DU DAMIER : un sort mono-cible ne couvre QUE la case visée.
-    if (placement.ennemis.length
+    if (z && (z.cases || []).length === 1 && placement.ennemis.length
         && !placement.ennemis.some((e) => memeCase(e, placement.visee))) {
       texte += ' Ce sort sans zone ne frappe que la case visée, où personne ne se tient.';
     }
@@ -457,7 +457,9 @@ export async function rendre(cible, etat, { appeler }) {
       return;
     }
     if (!z.touches.length) {
-      hote.innerHTML = placement.ennemis.length
+      hote.innerHTML = placement.ennemis.length && z.sans_cible
+        ? '<p class="aide">Visez un ennemi : ce sort frappe autour de lui.</p>'
+        : placement.ennemis.length
         ? `<p class="aide">Sa zone (${z.cases.length} `
           + `${pluriel(z.cases.length, 'case')}) ne couvre aucun de vos ennemis.</p>`
         : '<p class="aide">Posez un ennemi dans la zone pour voir ce qu\'il prend.</p>';
@@ -502,7 +504,8 @@ export async function rendre(cible, etat, { appeler }) {
       avecEquipement() ? '' : 'niveau 200 sans équipement',
       lignee ? `lignée ${echapper(lignee.nom)}` : '',
       z.charges ? (z.unite ? `sans ${echapper(z.unite)}` : 'sans charge accumulée') : '',
-      z.plafond ? `${z.plafond} ${pluriel(z.plafond, 'cible')} au plus` : '',
+      // Ce plafond est celui du coup, pas de l'état qui frappe ensuite.
+      z.plafond && !(direct && (z.etats || []).length) ? `${z.plafond} ${pluriel(z.plafond, 'cible')} au plus` : '',
     ].filter(Boolean);
     hote.innerHTML = html
       + (conditions.length ? `<p class="aide">${majuscule(conditions.join(' · '))}</p>` : '');

@@ -708,6 +708,7 @@ spells:
     name: { fr: "Bombe Collante", en: "Sticky Bomb" }
     ap_cost: { base: 3 }
     casts_per_turn: 1
+    aim: enemy
     crit: { base_rate: 0, can_crit: false }
     note: |
       Pose une Bombe Collante sur la cible.
@@ -722,6 +723,7 @@ spells:
       - "Effet 2794 : les degats de ce sort arrivent par sous-sort, « Bombe Collante » et ce qu'il lance a son tour sur « C » : meilleur element 17-19, meilleur element 17-19. Ils sont DEJA comptes et ne s'ajoutent pas."
       - "Effet 2794 : lance aussi « Bombe Collante », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Le lancer ne frappe PAS : il pose la Bombe, et ce sont les 17-19 dans le meilleur element de l'explosion qui frappent, une fois qu'un sort d'activation la declenche. Effets 950 et 951 : la pose et le retrait de cet etat."
+      - "Le sort est toujours compté sur un ennemi : le piège qu'il pose sur une case libre n'est pas suivi."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
     effects:

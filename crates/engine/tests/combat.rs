@@ -192,6 +192,8 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
                     .filter(|s| s.lines.iter().any(|l| l.jette.is_some()))
                     .map(|s| (s.id.clone(), EnnemiJete { ennemi: 0, case: Case::new(0, 0), poussees: vec![] }))
                     .collect(),
+                arrivees: Default::default(),
+                a_portee: Default::default(),
                 poussees: Default::default(),
             };
             let visees = placement.visees.clone();
@@ -369,12 +371,22 @@ fn chaque_sort_compte_trois_ennemis_comme_la_rotation() {
         let ou = place(&rs);
         for sort in &rs.spells {
             let deck = vec![sort.id.clone()];
+            // Les états qui comptent leurs porteurs, et qui frappent depuis chacun.
+            let depuis_chacun: Vec<&str> = sort
+                .effects
+                .iter()
+                .filter_map(|e| if let Effect::Gain { resource, .. } = e { rs.resource(resource) } else { None })
+                .filter(|r| r.capped_by_targets && !r.while_present.is_empty())
+                .map(|r| r.id.as_str())
+                .collect();
             let placement = Placement {
                 lanceur: ou.lanceur,
                 visee: Case::new(0, 0),
                 ennemis: ou.ennemis.to_vec(),
                 visees: [(sort.id.clone(), visee(sort, ou.lanceur))].into_iter().collect(),
                 jets: Default::default(),
+                arrivees: Default::default(),
+                a_portee: Default::default(),
                 poussees: Default::default(),
             };
             let visees = placement.visees.clone();
@@ -397,9 +409,16 @@ fn chaque_sort_compte_trois_ennemis_comme_la_rotation() {
                     vus += 1;
                     let case = if sort.on_self { ou.lanceur } else { visees[&cast.id] };
                     // Un sort que la case refuse part sur un autre : un ennemi déjà
-                    // peint ne l'est pas deux fois.
+                    // peint ne l'est pas deux fois. De même pour un état dont on compte les
+                    // porteurs, le mieux entouré d'abord.
                     let refuse = |c: &Case| combat.permis(&cast.spell, *c) == Err(Refus::Condition);
-                    let case = std::iter::once(case).chain(ou.ennemis).find(|c| !refuse(c)).unwrap_or(case);
+                    let porte = |c: &Case| {
+                        let ennemi = ou.ennemis.iter().position(|e| e == c);
+                        let portes = ennemi.map(|e| combat.de_l_ennemi(e)).unwrap_or_default();
+                        portes.iter().any(|p| depuis_chacun.contains(&p.id.as_str()))
+                    };
+                    let mut cases = std::iter::once(case).chain(ou.ennemis);
+                    let case = cases.find(|c| !refuse(c) && !porte(c)).unwrap_or(case);
                     match combat.lancer(&cast.spell, case, &[]) {
                         Err(refus) => ecarts.push(format!("{classe}, tour {}, {} : {refus:?}", tour.turn, cast.spell)),
                         Ok(bilan) => {

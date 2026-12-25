@@ -784,6 +784,14 @@ pub struct LineDef {
     /// ennemi disponible, elle ne frappe pas (le Javelot-foudre).
     #[serde(default)]
     pub rebound_within: Option<u8>,
+    /// La ligne épargne ceux que le coup principal a déjà pris : les autres lignes du sort, ou
+    /// le porteur de l'état. Voir [`Autour`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autour: Option<Autour>,
+    /// La ligne épargne les ennemis qui portent déjà cet état : un poison qui ne se cumule
+    /// pas les prend au premier lancer du tour, et plus au suivant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epargne: Option<String>,
     /// La ligne frappe chaque ennemi du scénario, sans zone à dessiner (la
     /// Runification lancée sur soi : une rune par cible déclarée).
     #[serde(default)]
@@ -886,6 +894,18 @@ pub enum Jet {
     /// Autre chose, un Tonneau, un Bambou : il occupe la case d'impact, aucun ennemi n'y
     /// est.
     Objet,
+}
+
+/// D'où part la zone d'une ligne qui ne frappe que les autres ennemis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Autour {
+    /// De celui que le sort vise ou qui porte l'état : sans lui, rien ne part.
+    Cible,
+    /// De la case visée, même vide.
+    CaseVisee,
+    /// De la case où le sort téléporte le lanceur.
+    Arrivee,
 }
 
 impl LineDef {
@@ -1258,6 +1278,17 @@ impl Condition {
     }
 }
 
+/// À qui va l'effet d'un sort de zone. La recherche ne suit qu'un ennemi, sa cible : ce qui
+/// va aux autres ne se voit qu'en combat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sur {
+    /// À l'ennemi visé.
+    Cible,
+    /// Aux autres.
+    Autres,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "effect", rename_all = "snake_case")]
 pub enum Effect {
@@ -1302,6 +1333,9 @@ pub enum Effect {
         /// `per_target_cap`, il compte les ennemis qui y sont. Voir [`AuraDef`].
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         in_aura: bool,
+        /// À qui va le gain, de ceux que le sort touche ; à tous par défaut.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sur: Option<Sur>,
     },
     Consume {
         resource: String,
@@ -1311,6 +1345,9 @@ pub enum Effect {
         /// Sabotage du Steamer ne fait pas descendre une tourelle sous l'Évolution I.
         #[serde(default)]
         requires: Option<Condition>,
+        /// Comme celui d'un gain.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sur: Option<Sur>,
     },
     /// Retire `amount` en puisant dans ces compteurs, dans l'ordre, chacun jusqu'à
     /// zéro : la Runification se retire des runes posées ce tour, puis des plus
@@ -2819,6 +2856,7 @@ impl Ruleset {
             }
         }
         out.extend(self.defauts_de_la_main());
+        out.extend(self.defauts_des_autres(&deplies));
         // Un nom faux laisserait l'aura à sa taille de départ, autour du lanceur.
         if let Some(a) = &self.aura {
             for t in a.sizes.iter().filter(|t| self.resource(&t.resource).is_none()) {
@@ -2832,6 +2870,56 @@ impl Ruleset {
         }
         let mut vus = BTreeSet::new();
         out.retain(|m| vus.insert(m.clone()));
+        out
+    }
+
+    /// Ce qu'une ligne ou un effet pour les autres ennemis (`autour`, `sur`) ne peut pas dire.
+    fn defauts_des_autres(&self, sorts: &[SpellDef]) -> Vec<String> {
+        let mut out = Vec::new();
+        let seule = |l: &LineDef| {
+            l.rebound_within.is_none() && !l.every_target && !l.in_aura && !l.par_porteur && l.jette.is_none()
+        };
+        let mut lignes = |ou: &str, lignes: &[LineDef], permis: &[Autour]| {
+            for l in lignes {
+                if l.autour.is_some() && !seule(l) {
+                    out.push(format!("{ou}: `autour` ne se combine avec aucune autre façon de compter les ennemis"));
+                }
+                if l.autour.is_some_and(|a| !permis.contains(&a)) {
+                    out.push(format!("{ou}: cette ligne ne peut pas partir de là (`autour`)"));
+                }
+                // Leurs dégâts se calculent d'avance, sans savoir qui porte quoi.
+                if l.epargne.is_some() && !permis.contains(&Autour::CaseVisee) {
+                    out.push(format!("{ou}: seule une ligne de sort épargne des ennemis (`epargne`)"));
+                }
+            }
+        };
+        for s in sorts {
+            let ou = format!("spell `{}`", s.id);
+            lignes(&ou, &s.lines, &[Autour::Cible, Autour::CaseVisee, Autour::Arrivee]);
+            // Une frappe différée ne sait plus qui le sort a pris.
+            let differees = |e: &Effect| if let Effect::Schedule { payload, .. } = e { payload.clone() } else { Vec::new() };
+            lignes(&ou, &s.effects.iter().flat_map(differees).collect::<Vec<_>>(), &[]);
+        }
+        for r in &self.resources {
+            // Un état part de celui qui le porte.
+            let du_porteur: Vec<LineDef> = r.while_present.iter().flat_map(|e| e.lines.clone()).collect();
+            lignes(&format!("resource `{}`", r.id), &du_porteur, &[Autour::Cible]);
+        }
+        for s in sorts {
+            for etat in s.lines.iter().filter_map(|l| l.epargne.as_ref()) {
+                if !self.resource(etat).is_some_and(|r| r.scope == Scope::Target && r.capped_by_targets) {
+                    out.push(format!("spell `{}` épargne les porteurs de `{etat}`, qui ne compte pas des ennemis", s.id));
+                }
+            }
+            for e in &s.effects {
+                let (Effect::Gain { resource, sur: Some(_), .. } | Effect::Consume { resource, sur: Some(_), .. }) = e else {
+                    continue;
+                };
+                if self.resource(resource).is_some_and(|r| r.scope != Scope::Target) {
+                    out.push(format!("spell `{}`: `sur` trie des ennemis, et `{resource}` est au lanceur", s.id));
+                }
+            }
+        }
         out
     }
 

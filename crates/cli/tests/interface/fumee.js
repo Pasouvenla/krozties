@@ -276,6 +276,30 @@ try {
       .map((t) => t.textContent).filter((t) => t.includes('×')),
     quand: texte('#detailZone p.aide'),
   };
+  // L'Épidémie part de sa cible : sur une case vide, elle ne prend personne.
+  classeZone.value = '4';
+  classeZone.dispatchEvent(new Event('change'));
+  await pause(600);
+  sortZone.value = 'epidemie';
+  sortZone.dispatchEvent(new Event('change'));
+  document.querySelector('input[name=outilZone][value=visee]').click();
+  const viserZone = async (x, y) => {
+    document.querySelector(`#plateauZone polygon.case[data-x="${x}"][data-y="${y}"]`)
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await pause(1000);
+    return [texte('#etatZone'), texte('#detailZone')];
+  };
+  resultat.sansCible = { vide: await viserZone(-1, 0), pleine: await viserZone(0, 0) };
+  // Un état qui frappe à côté : le plafond du coup ne se dit pas pour lui.
+  sortZone.value = 'sournoiserie';
+  sortZone.dispatchEvent(new Event('change'));
+  resultat.sansCible.sansZone = await viserZone(-1, 0);
+  classeZone.value = '8';
+  classeZone.dispatchEvent(new Event('change'));
+  await pause(600);
+  sortZone.value = 'sentence';
+  sortZone.dispatchEvent(new Event('change'));
+  resultat.sansCible.sentence = await viserZone(0, 0);
 
   // Chaque fiche de sort se compose, pour toutes les classes, avec et
   // sans build : une constante disparue y laisserait une erreur sur toute fiche
@@ -935,6 +959,12 @@ try {
   await observer('classePortail', '6', () => document.querySelector('#sortPortail [value=bluff]'));
   await observer('sortPortail', 'bluff', () => document.querySelector('#detailPortail p.aide') && !document.querySelector('#detailPortail table'));
   resultat.fiches.outils.push(texte('#detailPortail p.aide'));
+  // L'Épidémie projetée à côté de l'ennemi : rien n'interdit de viser l'entrée.
+  app.etat.portails.ennemis = [[4, 4]];
+  await observer('classePortail', '4', () => document.querySelector('#sortPortail [value=epidemie]'));
+  await observer('sortPortail', 'epidemie', () => /autour/.test(texte('#detailPortail') || ''));
+  resultat.sansCible.portail = [texte('#etatPortails'), texte('#detailPortail')];
+  app.etat.portails.ennemis = [[3, 4]];
   app.etat.portailsClasse = 21;
   app.etat.portailsSort = 'plongeon';
   app.etat.lignee = 14;

@@ -11,12 +11,14 @@ use crate::cartes::Plateau;
 use crate::deplacement::{Butee, Contexte, Qui, Scene};
 use crate::solve::{load_ruleset, resolve_build, to_engine_build, Request};
 use dofus_engine::{
-    Case, Cast, Engine, EnnemiJete, Mode, Placement, PousseeSurLaCarte, Reach, Scenario, JETTE_UN_ENNEMI,
+    cases_de_la_zone, touches_autour, touches_de_la_zone, Case, Cast, Depart, Engine, EnnemiJete, Mode, Placement,
+    PousseeSurLaCarte, Reach, Scenario, JETTE_UN_ENNEMI,
 };
 use dofus_grid::tir::{visee_permise, Contraintes, Refus};
 use dofus_ruleset::snapshot::CastRules;
 use dofus_ruleset::{
-    Aim, AimDef, AreaDef, Condition, Critere, Effect, Jet, LineDef, MaskDef, MoveDef, MoveKind, Ruleset, Scope, SpellDef,
+    Aim, AimDef, AreaDef, Autour, Condition, Critere, Effect, Jet, LineDef, MaskDef, MoveDef, MoveKind, Ruleset, Scope,
+    SpellDef,
 };
 
 /// La portée et l'axe d'un sort, ce que le jeu montre en bleu quand on le prend
@@ -118,14 +120,87 @@ pub(crate) fn refus_de_visee(
 }
 
 /// Ce qu'un sort fait depuis le placement : la case qu'il vise, les cases de
-/// sa zone sur le sol, le rang des ennemis qu'elle touche, et les poussées qui butent.
+/// ses zones sur le sol, le rang des ennemis qu'elles touchent, et les poussées qui butent.
 pub struct Visee {
     pub case: Case,
     pub zone: Vec<Case>,
     pub touches: Vec<usize>,
     /// L'ennemi porté que le sort jette sur cette case, par son rang.
     pub jete: Option<usize>,
+    /// Où le sort téléporte le lanceur.
+    arrivee: Option<Case>,
     butees: Vec<(Vec<(u32, bool)>, Vec<Butee>)>,
+}
+
+/// Une frappe, telle qu'une visée se juge.
+struct Frappe<'a> {
+    zone: Option<&'a AreaDef>,
+    autour: Option<Autour>,
+    rebond: Option<u8>,
+    /// Ce qu'elle inflige, face aux autres frappes du sort.
+    poids: u32,
+}
+
+impl<'a> Frappe<'a> {
+    fn de(ligne: &'a LineDef) -> Frappe<'a> {
+        let jets = ligne.normal.known().and_then(|(a, b)| u32::try_from(a + b).ok());
+        Frappe {
+            zone: ligne.area.as_ref(),
+            autour: ligne.autour,
+            rebond: ligne.rebound_within,
+            poids: jets.unwrap_or(1).max(1),
+        }
+    }
+
+    fn cases(&self, depart: Depart) -> Vec<Case> {
+        let centre = self.autour.map_or(depart.visee, |a| depart.centre(a));
+        match self.zone {
+            _ if self.rebond.is_some() => Vec::new(),
+            Some(zone) => cases_de_la_zone(zone, depart.lanceur, centre).unwrap_or_default(),
+            None => vec![centre],
+        }
+    }
+}
+
+/// Les ennemis que chaque frappe d'un sort atteint, par leur rang, et à quel taux : un
+/// rebond et une ligne `autour` n'ont que ceux que les autres épargnent.
+fn atteints(frappes: &[Frappe], depart: Depart, ennemis: &[Case]) -> Vec<Vec<(usize, u32)>> {
+    let visee = depart.visee;
+    let principale = |f: &Frappe| match f.zone {
+        _ if f.autour.is_some() || f.rebond.is_some() => Vec::new(),
+        Some(zone) => touches_de_la_zone(zone, depart.lanceur, visee, ennemis).unwrap_or_default(),
+        None => ennemis.iter().position(|&e| e == visee).map(|i| (i, 100)).into_iter().collect(),
+    };
+    let mut out: Vec<Vec<(usize, u32)>> = frappes.iter().map(principale).collect();
+    let deja: BTreeSet<usize> = out.iter().flatten().map(|(i, _)| *i).collect();
+    for (f, touches) in frappes.iter().zip(&mut out) {
+        if let Some((autour, zone)) = f.autour.zip(f.zone) {
+            *touches = touches_autour(autour, zone, depart, ennemis, |i| deja.contains(&i)).unwrap_or_default();
+        } else if let Some(rayon) = f.rebond {
+            let libres = (0..ennemis.len()).filter(|i| !deja.contains(i));
+            let proche = libres.map(|i| (visee.distance(ennemis[i]), i)).min().filter(|(d, _)| *d <= rayon.into());
+            touches.extend(proche.map(|(_, i)| (i, 100)));
+        }
+    }
+    out
+}
+
+/// Les frappes d'un sort : celles de ses lignes, et celles des états et des charges qu'il
+/// laisse. Un sort qui jette se juge par ce qu'il jette, plutôt que par la Potion Magique
+/// d'un Tonneau.
+fn frappes<'a>(ruleset: &'a Ruleset, def: &'a SpellDef) -> (Vec<Frappe<'a>>, Vec<Frappe<'a>>) {
+    let jette = def.lines.iter().any(|l| l.jette.is_some());
+    let siennes = def.lines.iter().filter(|l| !jette || l.jette.is_some()).map(Frappe::de).collect();
+    let laissees = def.effects.iter().flat_map(|e| match e {
+        Effect::Gain { resource, .. } => {
+            let etat = ruleset.resource(resource).into_iter();
+            etat.flat_map(|r| r.while_present.iter().flat_map(|w| &w.lines)).collect()
+        }
+        Effect::Schedule { payload, .. } => payload.iter().collect(),
+        _ => Vec::new(),
+    });
+    // Sans zone, ce qu'il laisse vaut pareil sur chacun et ne départage rien.
+    (siennes, laissees.filter(|l| l.area.is_some()).map(Frappe::de).collect())
 }
 
 /// Sous quel nom une façon de lancer un sort range sa visée : le sien, ou l'identifiant du
@@ -167,12 +242,12 @@ fn visee_exigee(ruleset: &Ruleset, def: &SpellDef) -> Vec<AimDef> {
 /// La meilleure visée de chaque sort du deck, mode par mode, quand le joueur a
 /// posé son personnage et les ennemis : parmi les cases d'où le sort part
 /// (portée, axe, ligne de vue, case libre ou occupée selon ce qu'il exige),
-/// celle où sa zone la plus large frappe le plus, chaque ennemi compté à son
-/// taux ; sans zone, une case où se tient un ennemi. À valeur égale, celle dont
-/// les poussées butent le plus, puis la première dans l'ordre du plateau, pour
-/// que deux calculs visent pareil. Un sort qui ne touche personne d'ici n'y est
-/// pas. Un sort qui jette en a deux, quand il peut : pour l'ennemi porté, au contact
-/// du lanceur, et pour un objet.
+/// celle où ses frappes infligent le plus, celles de ce qu'il laisse comprises,
+/// chaque ennemi compté à son taux ; sans frappe, une case où se tient un ennemi. À
+/// valeur égale, celle dont les poussées butent le plus, puis la première dans l'ordre
+/// du plateau, pour que deux calculs visent pareil. Un sort qui ne touche personne d'ici
+/// n'y est pas. Un sort qui jette en a deux, quand il peut : pour l'ennemi porté, au
+/// contact du lanceur, et pour un objet.
 pub fn meilleures_visees(
     placement: &crate::solve::PlacementInput,
     ruleset: &dofus_ruleset::Ruleset,
@@ -200,36 +275,23 @@ pub fn meilleures_visees(
         if def.cibles.is_some() && def.lines.is_empty() {
             continue;
         }
-        let aire = la_plus_large(def.lines.iter()).and_then(|l| l.area.as_ref());
         let (contraintes, regles) = visee_du_sort(def, bonus_portee, &visee_exigee(ruleset, def));
-        // Le tir sur une case, réduit à ce qu'il frappe : sa zone, et les ennemis
-        // touchés avec leur taux.
-        let tirer = |v: Case, ennemis: &[Case]| -> Option<(Vec<Case>, Vec<(usize, u32)>)> {
-            match aire {
-                Some(aire) => {
-                    let t = dofus_grid::tir::tir(
-                        aire.shape,
-                        u16::from(aire.size.unwrap_or(0)),
-                        u16::from(aire.size2),
-                        pose.lanceur,
-                        v,
-                        ennemis,
-                        Contraintes::libre(0, u16::MAX),
-                    )
-                    .ok()?;
-                    let touches = t
-                        .touches
-                        .iter()
-                        .take(aire.max_targets.map_or(usize::MAX, usize::from).max(1))
-                        .map(|x| (x.indice, taux(x.crans, aire.falloff_percent, aire.falloff_steps)))
-                        .collect();
-                    Some((t.cases, touches))
-                }
-                None => {
-                    let indice = ennemis.iter().position(|&e| e == v);
-                    Some((vec![v], indice.map(|i| (i, 100)).into_iter().collect()))
-                }
+        let (mut siennes, laissees) = frappes(ruleset, def);
+        if siennes.is_empty() && laissees.is_empty() {
+            siennes.push(Frappe { zone: None, autour: None, rebond: None, poids: 1 });
+        }
+        let teleporte = siennes.iter().any(|f| f.autour == Some(Autour::Arrivee));
+        // Ce qu'un lancer sur une case y inflige, et ceux qu'il touche. Ce que le sort
+        // laisse n'est posé que sur quelqu'un, quand il a des lignes.
+        let juger = |depart: Depart, ennemis: &[Case]| -> (u32, Vec<usize>) {
+            let mut touches = atteints(&siennes, depart, ennemis);
+            if siennes.is_empty() || touches.iter().any(|t| !t.is_empty()) {
+                touches.extend(atteints(&laissees, depart, ennemis));
             }
+            let poids = siennes.iter().chain(&laissees).map(|f| f.poids);
+            let valeur = touches.iter().zip(poids).map(|(t, p)| p * t.iter().map(|(_, taux)| taux).sum::<u32>()).sum();
+            let mut vus = BTreeSet::new();
+            (valeur, touches.into_iter().flatten().map(|(i, _)| i).filter(|i| vus.insert(*i)).collect())
         };
         let viser = |jetes: &[Option<usize>]| -> Option<Visee> {
             let mut meilleure: Option<((u32, i32), Visee)> = None;
@@ -249,17 +311,19 @@ pub fn meilleures_visees(
                     if let Some(i) = jete {
                         ennemis[i] = v;
                     }
-                    let (zone, touches) = tirer(v, &ennemis).unwrap_or_default();
-                    let valeur: u32 = touches.iter().map(|(_, taux)| taux).sum();
+                    let arrivee = teleporte.then(|| arrivee(def, &plateau, pose.lanceur, v, &ennemis)).flatten();
+                    let depart = Depart { lanceur: pose.lanceur, visee: v, arrivee };
+                    let (valeur, touches) = juger(depart, &ennemis);
                     if valeur == 0 || meilleure.as_ref().is_some_and(|((m, _), _)| valeur < *m) {
                         continue;
                     }
                     let butees = poussees(def, &suivis, &plateau, pose.lanceur, v, &ennemis);
                     let butent = butees.iter().map(|(_, butees)| poids(butees)).max().unwrap_or(0);
                     if meilleure.as_ref().is_none_or(|(m, _)| (valeur, butent) > *m) {
-                        let zone = zone.into_iter().filter(|c| plateau.est_sol(*c)).collect();
-                        let touches = touches.into_iter().map(|(i, _)| i).collect();
-                        meilleure = Some(((valeur, butent), Visee { case: v, zone, touches, jete, butees }));
+                        let mut vues = BTreeSet::new();
+                        let zone = siennes.iter().chain(&laissees).flat_map(|f| f.cases(depart));
+                        let zone = zone.filter(|c| plateau.est_sol(*c) && vues.insert(*c)).collect();
+                        meilleure = Some(((valeur, butent), Visee { case: v, zone, touches, jete, arrivee, butees }));
                     }
                 }
             }
@@ -277,6 +341,12 @@ pub fn meilleures_visees(
     Ok(visees)
 }
 
+/// Où ce sort, lancé sur `visee`, téléporte le lanceur.
+fn arrivee(def: &SpellDef, plateau: &Plateau, lanceur: Case, visee: Case, ennemis: &[Case]) -> Option<Case> {
+    let ctx = Contexte { plateau, etat: &|_, _| None, aura: None, pieges: &[] };
+    Scene::nouvelle(lanceur, ennemis).jouer(&def.moves, visee, &ctx).arrivee
+}
+
 /// Une case hors de tout plateau. Personne ne bougeant, un sort qui ne touche
 /// personne d'ici y vise : sa zone n'y frappe personne, et un sort qui exige un
 /// ennemi pour cible ne part pas. Sans elle, il viserait la case du placement,
@@ -292,9 +362,15 @@ pub fn placer(
     bonus_portee: i32,
 ) -> Result<Placement, String> {
     let mut pose = placement.en_placement();
+    let plateau = Plateau::de(placement.carte, placement.damier)?;
     for def in ruleset.spells.iter().filter(|s| deck.contains(&s.id)).flat_map(SpellDef::alternatives) {
-        pose.visees.insert(cle(ruleset, &def), NULLE_PART);
-        pose.visees.insert(def.id, NULLE_PART);
+        let (contraintes, regles) = visee_du_sort(&def, bonus_portee, &visee_exigee(ruleset, &def));
+        let part = |v: Case| interdit(regles, contraintes, &plateau, pose.lanceur, v, &pose.ennemis).is_none();
+        let a_portee: Vec<Case> = pose.ennemis.iter().copied().filter(|&e| part(e)).collect();
+        for nom in [cle(ruleset, &def), def.id] {
+            pose.visees.insert(nom.clone(), NULLE_PART);
+            pose.a_portee.insert(nom, a_portee.clone());
+        }
     }
     for (def, v) in meilleures_visees(placement, ruleset, deck, bonus_portee)? {
         let nom = cle(ruleset, &def);
@@ -318,26 +394,35 @@ pub fn placer(
         if !poussees.is_empty() {
             pose.poussees.insert(nom.clone(), poussees);
         }
+        if let Some(arrivee) = v.arrivee {
+            pose.arrivees.insert(nom.clone(), arrivee);
+            pose.arrivees.insert(def.id.clone(), arrivee);
+        }
         pose.visees.insert(nom, v.case);
         pose.visees.insert(def.id, v.case);
     }
     Ok(pose)
 }
 
-/// Les cases que ce sort prend, lancé sur `visee` : sa zone la plus large, celle de ses
-/// dégâts ou, à défaut, de ses déplacements ; la seule case visée sans zone.
-pub(crate) fn zone_du_sort(ruleset: &Ruleset, def: &SpellDef, lanceur: Case, visee: Case) -> Vec<Case> {
+/// Les cases que ce sort prend : sa zone la plus large, celle de ses dégâts ou, à défaut,
+/// de ses déplacements, et celles qu'il frappe autour ; la seule case visée sans zone.
+pub(crate) fn zone_du_sort(ruleset: &Ruleset, def: &SpellDef, depart: Depart) -> Vec<Case> {
     let deplace = |e: &&MoveDef| !matches!(e.kind, MoveKind::Adjust(_) | MoveKind::Dispel { .. });
     let des_deplacements = || {
         let zones = a_plat(&def.moves).into_iter().filter(deplace).filter_map(|e| e.zone.as_ref());
         zones.max_by_key(|z| z.max_targets.unwrap_or(0))
     };
     let aire = ligne_dessinee(ruleset, def).and_then(|l| l.area.as_ref()).or_else(des_deplacements);
-    aire.and_then(|a| {
-        let taille = u16::from(a.size.unwrap_or(0));
-        dofus_grid::tir::tir(a.shape, taille, u16::from(a.size2), lanceur, visee, &[], Contraintes::libre(0, u16::MAX)).ok()
-    })
-    .map_or_else(|| vec![visee], |t| t.cases)
+    let zone = aire.and_then(|a| cases_de_la_zone(a, depart.lanceur, depart.visee));
+    avec_les_cases_autour(zone.unwrap_or_else(|| vec![depart.visee]), def, depart)
+}
+
+/// Ces cases, puis celles que les lignes `autour` du sort y ajoutent.
+fn avec_les_cases_autour(mut zone: Vec<Case>, def: &SpellDef, depart: Depart) -> Vec<Case> {
+    let mut vues: BTreeSet<Case> = zone.iter().copied().collect();
+    let autour = def.lines.iter().filter(|l| l.autour.is_some()).flat_map(|l| Frappe::de(l).cases(depart));
+    zone.extend(autour.filter(|c| vues.insert(*c)));
+    zone
 }
 
 /// Les états du jeu que les règles suivent sur le lanceur.
@@ -498,13 +583,14 @@ pub fn placement_json(
 
 /// La ligne dont la zone est la plus large : c'est elle qui décide du dessin. À
 /// zone égale, une ligne au pire élément laisse sa couleur à une autre. Un sort qui jette
-/// se dessine par ce qu'il jette, plutôt que par la Potion Magique d'un Tonneau.
+/// se dessine par ce qu'il jette, plutôt que par la Potion Magique d'un Tonneau ; une ligne
+/// `autour` ne décide que seule.
 fn la_plus_large<'a>(
     lignes: impl Iterator<Item = &'a dofus_ruleset::LineDef>,
 ) -> Option<&'a dofus_ruleset::LineDef> {
     lignes.filter(|l| l.area.is_some()).max_by_key(|l| {
         let cases = l.area.as_ref().and_then(|a| a.max_targets).unwrap_or(0);
-        (l.jette.is_some(), cases, !l.worst_element)
+        (l.jette.is_some(), l.autour.is_none(), cases, !l.worst_element)
     })
 }
 
@@ -550,65 +636,45 @@ fn element_dessine(ligne: &dofus_ruleset::LineDef, profil: &dofus_damage::Damage
 /// écrit en chiffres.
 const PLAFOND_LISIBLE: u16 = 20;
 
-/// Le taux d'une cible qui subit `crans` crans de perte. Recopie la règle du
-/// moteur, dont `taux_par_cible` est privé : un test compare les deux chemins sur
-/// toutes les zones du parc.
-fn taux(crans: u16, percent: u8, steps: u8) -> u32 {
-    if percent == 0 || steps == 0 {
-        return 100;
-    }
-    let crans = u32::from(crans).min(u32::from(steps));
-    100u32.saturating_sub(crans * u32::from(percent))
-}
-
 /// Le tir qui sert à chiffrer une zone : d'où, vers où, et sur qui.
 struct Tir<'a> {
-    lanceur: Case,
-    visee: Case,
+    depart: Depart,
     ennemis: &'a [Case],
 }
 
+/// Les fourchettes d'un coup, normale et critique.
+type Jets = (Option<(i64, i64)>, Option<(i64, i64)>);
+
 /// Ce que chaque ennemi de la zone d'une ligne prend, sa fourchette ramenée à son
-/// éloignement. Vide quand la ligne n'a pas de zone ou que la grille ne sait pas la
-/// dessiner.
-fn touches_de(
-    ligne: Option<&dofus_ruleset::LineDef>,
-    tir: &Tir,
-    normal: (i64, i64),
-    critique: Option<(i64, i64)>,
-) -> Vec<serde_json::Value> {
-    let Some(aire) = ligne.and_then(|l| l.area.as_ref()) else {
+/// éloignement. `deja` : ceux que les autres lignes du sort touchent, qu'une ligne `autour`
+/// épargne. Vide quand la ligne n'a pas de zone ou que la grille ne sait pas la dessiner.
+fn touches_de(ligne: Option<&LineDef>, tir: &Tir, deja: &[usize], (normal, critique): Jets) -> Vec<serde_json::Value> {
+    let Some((ligne, aire)) = ligne.and_then(|l| Some((l, l.area.as_ref()?))) else {
         return Vec::new();
     };
-    let Ok(t) = dofus_grid::tir::tir(
-        aire.shape,
-        u16::from(aire.size.unwrap_or(0)),
-        u16::from(aire.size2),
-        tir.lanceur,
-        tir.visee,
-        tir.ennemis,
-        Contraintes::libre(0, u16::MAX),
-    ) else {
-        return Vec::new();
+    let depart = tir.depart;
+    let (centre, touches) = match ligne.autour {
+        Some(autour) => {
+            (depart.centre(autour), touches_autour(autour, aire, depart, tir.ennemis, |i| deja.contains(&i)))
+        }
+        None => (depart.visee, touches_de_la_zone(aire, depart.lanceur, depart.visee, tir.ennemis)),
     };
-    let plafond = aire.max_targets.map_or(usize::MAX, usize::from).max(1);
-    t.touches
-        .iter()
-        .take(plafond)
-        .map(|x| {
-            let taux = taux(x.crans, aire.falloff_percent, aire.falloff_steps);
-            let echelle =
-                |(a, b): (i64, i64)| [a * i64::from(taux) / 100, b * i64::from(taux) / 100];
-            serde_json::json!({
-                "indice": x.indice,
-                "case": [x.case.x, x.case.y],
-                "eloignement": x.eloignement,
-                "taux": taux,
-                "normal": echelle(normal),
-                "critique": critique.map(echelle),
-            })
+    let un_touche = |(indice, taux): (usize, u32)| {
+        let case = tir.ennemis[indice];
+        let atteinte = ligne.autour.map_or(case, |a| depart.place(a, case));
+        let echelle = |(a, b): (i64, i64)| [a * i64::from(taux) / 100, b * i64::from(taux) / 100];
+        serde_json::json!({
+            // Le rang de l'ennemi dans la liste posée, que la page dessine sur le damier et
+            // reprend dans son tableau.
+            "indice": indice,
+            "case": [case.x, case.y],
+            "eloignement": centre.distance(atteinte),
+            "taux": taux,
+            "normal": normal.map(echelle),
+            "critique": critique.map(echelle),
         })
-        .collect()
+    };
+    touches.unwrap_or_default().into_iter().map(un_touche).collect()
 }
 
 /// Ce que les états que ce sort pose infligent à chaque coup, ennemi par
@@ -652,7 +718,7 @@ fn coups_d_etat(
                 "element": ligne.and_then(|l| element_dessine(l, profil)),
                 "critique": premier.crit_permille / 10,
                 "declencheurs": declencheurs,
-                "touches": touches_de(ligne, tir, premier.normal, premier.critical),
+                "touches": touches_de(ligne, tir, &[], (Some(premier.normal), premier.critical)),
             }))
         })
         .collect()
@@ -690,7 +756,7 @@ fn coups_differes(
                     "si": si,
                     "sous_condition": sous_condition,
                 }],
-                "touches": touches_de(ligne, tir, coup.normal, coup.critical),
+                "touches": touches_de(ligne, tir, &[], (Some(coup.normal), coup.critical)),
             })
         })
         .collect()
@@ -894,84 +960,44 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
             }));
             continue;
         };
+        let teleporte = def.lines.iter().any(|l| l.autour == Some(Autour::Arrivee));
+        let vers = |visee: Case| {
+            let arrivee = teleporte.then(|| arrivee(def, &plateau, lanceur, visee, &ennemis)).flatten();
+            Depart { lanceur, visee, arrivee }
+        };
+        // Les cases sont écrêtées au plateau : un cercle de rayon 63, la façon dont le jeu
+        // écrit « partout », ferait huit mille paires de coordonnées.
+        let zone = |depart: Depart| -> Option<Vec<[i16; 2]>> {
+            let cases = avec_les_cases_autour(cases_de_la_zone(aire, lanceur, depart.visee)?, def, depart);
+            Some(cases.into_iter().filter(|c| plateau.est_sol(*c)).map(|c| [c.x, c.y]).collect())
+        };
         // La zone qu'on obtiendrait en visant chacune de ces cases : la page
         // la dessine au survol, AVANT le clic, comme le jeu. Calculée ici et
         // non dans la page, pour que la géométrie reste en un seul endroit.
         let survol: serde_json::Map<String, serde_json::Value> = lancables
             .iter()
-            .filter_map(|&v| {
-                let t = dofus_grid::tir::tir(
-                    aire.shape,
-                    u16::from(aire.size.unwrap_or(0)),
-                    u16::from(aire.size2),
-                    lanceur,
-                    v,
-                    &[],
-                    Contraintes::libre(0, u16::MAX),
-                )
-                .ok()?;
-                let cases: Vec<[i16; 2]> =
-                    t.cases.iter().filter(|c| plateau.est_sol(**c)).map(|c| [c.x, c.y]).collect();
-                Some((format!("{},{}", v.x, v.y), serde_json::json!(cases)))
-            })
+            .filter_map(|&v| Some((format!("{},{}", v.x, v.y), serde_json::json!(zone(vers(v))?))))
             .collect();
-        let tir = dofus_grid::tir::tir(
-            aire.shape,
-            u16::from(aire.size.unwrap_or(0)),
-            u16::from(aire.size2),
-            lanceur,
-            visee,
-            &ennemis,
-            Contraintes::libre(0, u16::MAX),
-        );
-        let (cases, touches, refus) = match tir {
-            Ok(t) => {
-                let plafond = aire.max_targets.map_or(usize::MAX, usize::from).max(1);
-                let touches: Vec<serde_json::Value> = t
-                    .touches
-                    .iter()
-                    .take(plafond)
-                    .map(|x| {
-                        let taux = taux(x.crans, aire.falloff_percent, aire.falloff_steps);
-                        serde_json::json!({
-                            // Le rang de l'ennemi dans la liste posée, que la
-                            // page dessine sur le damier et reprend dans son
-                            // tableau.
-                            "indice": x.indice,
-                            "case": [x.case.x, x.case.y],
-                            "eloignement": x.eloignement,
-                            "taux": taux,
-                            "normal": base.map(|r| {
-                                [r.normal.0 * i64::from(taux) / 100,
-                                  r.normal.1 * i64::from(taux) / 100]
-                            }),
-                            "critique": base.and_then(|r| r.critical).map(|c| {
-                                [c.0 * i64::from(taux) / 100, c.1 * i64::from(taux) / 100]
-                            }),
-                        })
-                    })
-                    .collect();
-                // Les cases sont écrêtées au plateau : un cercle de
-                // rayon 63, la façon dont le jeu écrit « partout »,
-                // ferait huit mille paires de coordonnées. Le nombre
-                // annoncé reste celui de la zone entière.
-                let proches: Vec<[i16; 2]> = t
-                    .cases
-                    .iter()
-                    .filter(|c| plateau.est_sol(**c))
-                    .map(|c| [c.x, c.y])
-                    .collect();
-                (proches, touches, None)
-            }
-            // Une forme non dessinée se dit. Le silence ferait croire que le
-            // sort ne touche personne, ce qui est faux : il touche, on ne sait
-            // simplement pas où.
-            Err(e) => (Vec::new(), Vec::new(), Some(format!("{e:?}"))),
-        };
+        let depuis = Tir { depart: vers(visee), ennemis: &ennemis };
+        let mut touches = touches_de(ligne, &depuis, &[], (base.map(|r| r.normal), base.and_then(|r| r.critical)));
+        // Ceux que le sort ne frappe qu'autour prennent ce que ses lignes `autour` infligent.
+        let deja: Vec<usize> = touches.iter().filter_map(|t| t["indice"].as_u64()).map(|i| i as usize).collect();
+        let jets: Jets = moteur.damage_around(id).map_or((None, None), |(normal, critique)| (Some(normal), critique));
+        let autour: Vec<&LineDef> = def.lines.iter().filter(|l| l.autour.is_some()).collect();
+        touches.extend(autour.iter().flat_map(|l| touches_de(Some(*l), &depuis, &deja, jets)));
+        let cases = zone(depuis.depart);
+        // Une forme non dessinée se dit. Le silence ferait croire que le sort ne touche
+        // personne, ce qui est faux : il touche, on ne sait simplement pas où.
+        let refus = cases.is_none().then(|| format!("forme {} non dessinée", aire.shape));
+        let plafond = autour.iter().filter_map(|l| l.area.as_ref()).chain([aire]).try_fold(0u16, |n, a| {
+            Some(n.saturating_add(a.max_targets?))
+        });
         let element = ligne.and_then(|l| element_dessine(l, &profil));
-        let depuis = Tir { lanceur, visee, ennemis: &ennemis };
-        let mut etats = coups_d_etat(&ruleset, &moteur, &profil, id, &depuis);
-        etats.extend(coups_differes(&ruleset, &moteur, &profil, def, &depuis));
+        // Ce qu'un sort laisse n'est posé que sur ceux que ses lignes touchent, quand il en a.
+        let pose = def.lines.is_empty() || !touches.is_empty();
+        let laisse = Tir { depart: depuis.depart, ennemis: if pose { &ennemis } else { &[] } };
+        let mut etats = coups_d_etat(&ruleset, &moteur, &profil, id, &laisse);
+        etats.extend(coups_differes(&ruleset, &moteur, &profil, def, &laisse));
         sorts.push(serde_json::json!({
             "sort": id,
             "nom": def.name.fr,
@@ -981,12 +1007,14 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
             // Un plafond de plusieurs milliers est la façon dont le jeu écrit
             // « sans limite » ; l'afficher tel quel ferait « frappe au plus
             // 8 065 cibles », une phrase que personne ne peut lire.
-            "plafond": aire.max_targets.filter(|n| *n <= PLAFOND_LISIBLE),
+            "plafond": plafond.filter(|n| *n <= PLAFOND_LISIBLE),
             "degressive": aire.falloff_percent > 0 && aire.falloff_steps > 0,
             "charges": a_des_charges,
             "unite": unite,
-            "cases": cases,
+            "cases": cases.unwrap_or_default(),
             "touches": touches,
+            // Une zone qui part de la cible ne prend personne sans elle.
+            "sans_cible": autour.iter().any(|l| l.autour == Some(Autour::Cible)) && !ennemis.contains(&visee),
             // Le taux de critique du sort sur ce build, en pour cent.
             "critique": critique,
             "refus": refus,
@@ -1687,9 +1715,8 @@ mod tests {
         );
     }
 
-    /// Le test qui justifie la recopie de `taux` : le rapport des deux totaux du
-    /// moteur, avec les ennemis posés et avec un seul sur l'impact, vaut la somme des
-    /// taux que l'aperçu annonce. Les deux chemins ne partagent aucune ligne de code.
+    /// Le rapport des deux totaux du moteur, avec les ennemis posés et avec un seul sur
+    /// l'impact, vaut la somme des taux que l'aperçu annonce.
     #[test]
     fn les_taux_de_l_apercu_sont_ceux_que_le_moteur_applique() {
         // L'Épée de Iop : croix de rayon 3. Trois ennemis dedans, à zéro, une
@@ -1860,7 +1887,11 @@ mod tests {
         );
 
         // Le plafond du jeu tient quand même : au-delà, plus rien ne se perd.
-        assert_eq!((taux(4, 10, 4), taux(6, 10, 4)), (60, 60));
+        let large =
+            AreaDef { shape: 'C', size: Some(8), size2: 0, max_targets: None, falloff_percent: 10, falloff_steps: 4 };
+        let loin = [Case::new(4, 0), Case::new(6, 0)];
+        let touches = touches_de_la_zone(&large, Case::new(-1, 0), Case::new(0, 0), &loin);
+        assert_eq!(touches, Some(vec![(0, 60), (1, 60)]));
     }
 
     /// Le plafond d'ennemis tient aussi hors de la page : il vit dans
@@ -2208,5 +2239,165 @@ mod tests {
         r.build.class = 5; // Xélor
         let glas = apercu(&r);
         assert_eq!(glas["sorts"][0]["charges"], true, "{glas}");
+    }
+
+    /// Deux tours d'un sort, le lanceur et les ennemis posés sur le damier.
+    fn posee(classe: u32, sort: &str, lanceur: (i16, i16), ennemis: &[(i16, i16)]) -> Request {
+        serde_json::from_value(serde_json::json!({
+            "class": classe, "level": 200, "deck": [sort], "horizon": 2,
+            "invested": { "strength": 400, "intelligence": 400, "chance": 400, "agility": 400 },
+            "placement": { "lanceur": lanceur, "visee": ennemis[0], "ennemis": ennemis },
+        }))
+        .expect("la requête de test doit se lire")
+    }
+
+    /// Le rang de chaque ennemi d'une liste de touchés, et son taux.
+    fn taux_par_rang(touches: &serde_json::Value) -> Vec<(u64, u64)> {
+        let lire = |t: &serde_json::Value| (t["indice"].as_u64().unwrap(), t["taux"].as_u64().unwrap());
+        touches.as_array().unwrap().iter().map(lire).collect()
+    }
+
+    /// Un glyphe ou une charge en zone se vise là où il prend le plus d'ennemis ; ce qui se
+    /// colle à l'un d'eux, sur lui.
+    #[test]
+    fn ce_qu_un_sort_laisse_se_vise_ou_il_frappe_le_plus() {
+        let visee = |classe, sort: &str, lanceur, ennemis: &[(i16, i16)]| {
+            let r = rotation(&posee(classe, sort, lanceur, ennemis));
+            let v = &r["placement"]["sorts"][sort];
+            (!v.is_null()).then(|| (case(&v["visee"]), v["touches"].as_array().unwrap().len()))
+        };
+        let groupe = [(-3, 4), (0, 0), (1, 2), (2, 1), (1, 1)];
+        for (classe, sort, touches) in [
+            (1, "terre_brulee", 4),
+            (1, "terre_battue", 4),
+            (1, "vallee", 4),
+            (1, "prairie", 4),
+            (1, "defiance", 3),
+            (20, "eclipse", 4),
+        ] {
+            assert_eq!(visee(classe, sort, (-3, 0), &groupe).unwrap().1, touches, "{sort}");
+        }
+        // Ces sorts frappent leur cible d'abord : elle décide, puis celles que l'état prendra.
+        for (classe, sort) in [(5, "gousset"), (15, "flibuste"), (7, "cryotherapie"), (9, "fleche_detonante")] {
+            let (vise, touches) = visee(classe, sort, (-3, 0), &groupe).unwrap();
+            assert_eq!((vise, touches), (Case::new(1, 1), 4), "{sort}");
+        }
+        // Entre deux ennemis à trois cases l'un de l'autre, une bombe n'en atteint qu'un.
+        let (vise, touches) = visee(13, "bombe_collante", (1, -3), &[(0, 0), (3, 0)]).unwrap();
+        assert!(vise == Case::new(0, 0) || vise == Case::new(3, 0));
+        assert_eq!(touches, 1);
+        // Une case trop loin : personne à qui laisser l'état, même s'il atteindrait l'ennemi.
+        assert!(visee(15, "flibuste", (-4, 0), &[(3, 0)]).is_some());
+        assert!(visee(15, "flibuste", (-4, 0), &[(4, 0)]).is_none());
+    }
+
+    /// Entre deux cases, celle où le sort inflige le plus, pas celle où il touche le plus.
+    #[test]
+    fn une_visee_pese_ce_que_chaque_frappe_inflige() {
+        let mut regles = load_ruleset(8).unwrap();
+        let sentence = regles.spells.iter_mut().find(|s| s.id == "sentence").unwrap();
+        let autour = serde_json::json!({ "shape": "C", "size": 1, "max_targets": 5 });
+        sentence.lines[0].area = Some(serde_json::from_value(autour).unwrap());
+        let duel = [(3, 0), (3, 1)];
+        let trio = [(-3, 0), (-3, 2), (-5, 0)];
+        let r = posee(8, "sentence", (0, 0), &[duel.as_slice(), &trio].concat());
+        let vise = |regles: &dofus_ruleset::Ruleset| {
+            meilleures_visees(r.placement.as_ref().unwrap(), regles, &r.deck, 0).unwrap()[0].1.case
+        };
+        // Deux coups au lancer et un éclat, contre un coup et deux éclats à 90 %.
+        assert_eq!(vise(&regles), Case::new(-3, 0));
+        let etat = regles.resources.iter_mut().find(|r| r.id == "sentence").unwrap();
+        etat.while_present[0].lines[0].normal = dofus_ruleset::Maybe::Known((13, 16));
+        assert!(duel.map(|(x, y)| Case::new(x, y)).contains(&vise(&regles)));
+    }
+
+    /// Un sort qui rebondit vise celui qui a un voisin.
+    #[test]
+    fn un_rebond_compte_dans_la_visee() {
+        for cote in [1, -1] {
+            let ennemis = [(0, 4), (3 * cote, 0), (3 * cote, 2), (0, -4)];
+            let r = rotation(&posee(20, "javelot_foudre", (0, 0), &ennemis));
+            let v = &r["placement"]["sorts"]["Javelot-foudre (sur un monstre)"];
+            assert_eq!(case(&v["visee"]), Case::new(3 * cote, 0), "{v}");
+            assert_eq!(v["touches"], serde_json::json!([1, 2]));
+        }
+    }
+
+    /// Seuls les ennemis sur qui le sort part portent son état.
+    #[test]
+    fn un_etat_ne_se_pose_qu_a_portee() {
+        let r = posee(8, "sentence", (-6, 0), &[(0, 0), (1, 0), (-6, 3)]);
+        let pose = placer(r.placement.as_ref().unwrap(), &load_ruleset(8).unwrap(), &r.deck, 0).unwrap();
+        assert_eq!(pose.a_portee["sentence"], [Case::new(0, 0), Case::new(-6, 3)]);
+    }
+
+    /// Le Pendule frappe sa cible, puis les autres autour de la case où il téléporte le
+    /// lanceur : KrozZone et la rotation comptent les mêmes.
+    #[test]
+    fn le_pendule_frappe_autour_de_son_arrivee() {
+        let degats = |r: &Request| rotation(r)["turns"][1]["casts"][0]["damage"].as_f64().unwrap();
+        let seul = degats(&posee(5, "pendule", (-2, 0), &[(0, 0)]));
+        for (lanceur, ennemis, attendus) in [
+            ((-2, 0), &[(0, 0), (2, 1), (4, 0), (-3, 0)][..], &[(0, 100), (1, 100), (2, 90)][..]),
+            // Celui de la case d'arrivée prend celle du lanceur.
+            ((-2, 0), &[(0, 0), (2, 0)], &[(0, 100)]),
+            // Au contact, la cible est aussi à une case de l'arrivée, et le départ à deux.
+            ((-1, 0), &[(0, 0), (2, 0)], &[(0, 100), (1, 100)]),
+            ((-1, 0), &[(0, 0), (1, 0)], &[(0, 100), (1, 90)]),
+        ] {
+            let r = posee(5, "pendule", lanceur, ennemis);
+            let zone = apercu(&r)["sorts"][0].clone();
+            assert_eq!(taux_par_rang(&zone["touches"]), attendus, "{ennemis:?}");
+            // La perte se lit depuis l'arrivée.
+            for t in &zone["touches"].as_array().unwrap()[1..] {
+                assert_eq!(t["taux"].as_u64().unwrap(), 110 - 10 * t["eloignement"].as_u64().unwrap(), "{t}");
+            }
+            let somme = attendus.iter().map(|(_, taux)| *taux as f64 / 100.0).sum::<f64>();
+            let vu = degats(&r) / seul;
+            assert!((vu - somme).abs() < 0.01, "{ennemis:?} : {vu} contre {somme}");
+        }
+    }
+
+    /// KrozZone dit qui prend le coup, et qui prend l'éclat : tous les autres, ou tous.
+    #[test]
+    fn krozzone_separe_la_cible_des_autres() {
+        let ennemis = [(0, 0), (1, 0), (0, 2), (4, 0)];
+        let vu = |classe, sort: &str, visee: (i16, i16)| {
+            let mut r = posee(classe, sort, (-4, 0), &ennemis);
+            r.placement.as_mut().unwrap().visee = visee;
+            apercu(&r)["sorts"][0].clone()
+        };
+        let combien = |v: &serde_json::Value| v.as_array().unwrap().len();
+        let epidemie = vu(4, "epidemie", (0, 0));
+        assert_eq!(taux_par_rang(&epidemie["touches"]), [(0, 100), (1, 100), (2, 100)]);
+        assert_eq!((combien(&epidemie["cases"]), &epidemie["plafond"]), (13, &serde_json::json!(13)));
+        assert_eq!(combien(&epidemie["survol"]["0,0"]), 13);
+        assert_eq!(epidemie["touches"][1]["normal"], epidemie["touches"][0]["normal"]);
+        assert!(epidemie["touches"][1]["normal"].is_array());
+        let au_vide = vu(4, "epidemie", (-1, 0));
+        assert_eq!(combien(&au_vide["touches"]), 0);
+        assert_eq!((&au_vide["sans_cible"], &epidemie["sans_cible"]), (&true.into(), &false.into()));
+        // Rien n'interdit de l'y lancer.
+        assert!(au_vide["portee"]["visee"].is_null());
+        // La croix de deux cases, et l'anneau à trois.
+        let moulin = vu(20, "moulin_rouge", (1, 0));
+        assert_eq!(taux_par_rang(&moulin["touches"]), [(1, 100), (0, 100), (2, 100), (3, 100)]);
+        assert_eq!(combien(&moulin["cases"]), 21);
+        // L'anneau part même d'une case vide.
+        let au_vide = vu(20, "moulin_rouge", (2, 1));
+        assert_eq!(au_vide["sans_cible"], false);
+        assert_eq!(taux_par_rang(&au_vide["touches"]), [(0, 100), (2, 100), (3, 100)]);
+        for (classe, sort, eclat) in [
+            (8, "sentence", vec![(1, 100), (2, 90)]),
+            (9, "fleche_detonante", vec![(1, 100), (2, 90)]),
+            (7, "cryotherapie", vec![(0, 100), (1, 90), (2, 80)]),
+        ] {
+            let v = vu(classe, sort, (0, 0));
+            assert_eq!(taux_par_rang(&v["touches"]), [(0, 100)], "{sort}");
+            assert_eq!(taux_par_rang(&v["etats"][0]["touches"]), eclat, "{sort}");
+            // Sur une case vide, personne ne porte l'état.
+            let vide = vu(classe, sort, (0, 1));
+            assert_eq!((combien(&vide["touches"]), combien(&vide["etats"][0]["touches"])), (0, 0), "{sort}");
+        }
     }
 }

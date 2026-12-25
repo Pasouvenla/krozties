@@ -432,7 +432,9 @@ export async function rendre(cible, etat, { appeler }) {
       return;
     }
     if (!(z.touches || []).length) {
-      hote.innerHTML = plan.ennemis.length
+      hote.innerHTML = plan.ennemis.length && z.sans_cible
+        ? "<p class=\"aide\">Le sort n'arrive sur aucun ennemi : il frappe autour de sa cible.</p>"
+        : plan.ennemis.length
         ? '<p class="aide">Depuis la sortie, la zone ne couvre aucun de vos ennemis.</p>'
         : '<p class="aide">Posez un ennemi pour voir ce qu\'il prend.</p>';
       return;

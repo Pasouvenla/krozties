@@ -107,6 +107,27 @@ resources:
       jeu autorise le relancement et se contente d'annuler la maturation : le
       sort aurait perdu un lancer sur deux au lieu d'un bonus.
 
+  - id: cryotherapie
+    scope: target
+    max: 2
+    capped_by_targets: true
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    while_present:
+      - trigger: turn_start
+        # Sous-sort 25894, grade 4 : 1 % de critique de base.
+        crit_base_percent: 1
+        lines:
+          - element: water
+            critical: [17, 19]
+            normal: [14, 16]
+            repeats_per: cryotherapie
+            area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
+    note: |
+      Combien d'ennemis portent l'état Cryothérapie. Au début du tour suivant, chacun le
+      perd et l'éclat frappe en zone autour de lui, lui compris.
+
   - id: peintures
     scope: target
     max: 30
@@ -957,7 +978,7 @@ spells:
       • Applique un bouclier sur l'allié ciblé ou retire de la Fuite aux ennemis.
       • Retire les effets du sort pour soigner les alliés et occasionner des dommages Eau aux ennemis en zone si la cible perd l'état.
     assumptions:
-      - "Effet 1160, Eau 14-16 : « retire les effets du sort pour soigner », dit le texte. C'est la seconde detente de l'etat Cryotherapie, qui frappe ou soigne selon la cible, et elle demande d'avoir pose l'etat au tour precedent. Meme fourchette que la ligne propre."
+      - "Effet 1160, Eau 14-16 : la perte de l'état, au début du tour suivant, frappe les ennemis en zone autour de la cible, elle comprise. Cet éclat est compté dans l'état Cryothérapie. Une perte plus tôt dans le tour (désenvoûtement) n'est pas jouée."
       - "Effet 754, -60 Fuite sur la cible : la Fuite decide si un corps a corps se quitte, jamais ce qu'un sort inflige."
       - "Effets 950/951 : ce sort applique « {{spell,26243,2::Cryothérapie}} » (4462). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
@@ -968,6 +989,8 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+      - effect: gain
+        resource: cryotherapie
 
   - id: mot_defendu
     dofusdb_id: 25876

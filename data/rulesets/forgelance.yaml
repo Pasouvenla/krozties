@@ -1036,6 +1036,11 @@ spells:
       - element: fire
         critical: unknown
         normal: unknown
+      # L'anneau à trois cases, autour de la croix.
+      - element: fire
+        critical: unknown
+        normal: unknown
+        autour: case_visee
     # La Lance ne conditionne pas le lancer, elle en change la cible : armé, le
     # sort frappe autour du lanceur ; désarmé, il frappe depuis la Lance, avec les
     # mêmes fourchettes. Au contact les deux modes touchent ; au loin, le mode

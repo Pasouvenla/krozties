@@ -733,9 +733,18 @@ spells:
       - "Effet 1160 : lance aussi « <color=#e6893d>État Saoul :</color> », « <color=#e6893d>État Sobre :</color> », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
+      # Sobre, la cible seule.
       - element: earth
-        critical: unknown
-        normal: unknown
+        critical: [19, 21]
+        normal: [15, 17]
+        area: { shape: P, size: 1, max_targets: 1, falloff_percent: 10, falloff_steps: 4 }
+        active_at: { resource: saoul, exactly: 0 }
+      # Saoul, en zone autour d'elle.
+      - element: earth
+        critical: [19, 21]
+        normal: [15, 17]
+        area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
+        active_at: { resource: saoul, exactly: 1 }
     effects:
       - effect: damage
 

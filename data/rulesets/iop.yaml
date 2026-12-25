@@ -67,28 +67,25 @@ resources:
 
   - id: sentence
     scope: target
-    max: 1
+    max: 3
+    capped_by_targets: true
     default: 0
     monotone: increasing
-    duration:
-      turns: 0
-      refresh: on_apply
-      on_expire: reset_to_default
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
     while_present:
       - trigger: turn_start
+        # Sous-sort 13155, grade 2 : 1 % de critique de base.
+        crit_base_percent: 1
         lines:
           - element: fire
             critical: [32, 36]
             normal: [26, 30]
-        note: |
-          L'infobulle dit « à la fin du tour de la cible », ce qui, pour une
-          recherche par tours, tombe au même endroit que le début du nôtre. « En zone
-          autour d'elle » n'exclut pas la cible : ce que pose ce genre de sort est une
-          glyphe, qui frappe toute entité présente, la cible d'origine comprise.
-
-          Les deux fourchettes sont celles de l'instantané pour le sort 13147 : 13-16
-          (34-38 en critique) est le coup immédiat, porté par le sort, et 26-30
-          (32-36) ce que l'état inflige, porté ici.
+            repeats_per: sentence
+            autour: cible
+            area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
+    note: |
+      Combien d'ennemis portent l'état Sentence. À la fin de son tour, chacun éclate une
+      fois sur les autres ennemis en zone autour de lui, sans se blesser.
 
   - id: elan_divin
     scope: caster
@@ -980,9 +977,7 @@ spells:
         normal: unknown
     assumptions:
       - "Effets 950/951 : ce sort applique « Sentence » (657). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : les degats de ce sort arrivent par sous-sort, « Sentence » sur « a,A » : Feu 26-30. Ils sont DEJA comptes et ne s'ajoutent pas."
-      - "Le mécanisme est écrit : 13-16 au lancer et 26-30 à la fin du tour de la cible (« Ennemi - Fin de tour », durée 1). Il ne reste que le script de classe, sans effet chiffrable."
-      - "Les deux fourchettes Feu sont deux effets distincts, tous deux modélisés : 13-16 est le coup immédiat, 26-30 est ce que l'état Sentence inflige à la fin du tour de la cible. « En zone autour d'elle » n'exclut pas la cible : c'est une glyphe, elle frappe tout ce qui s'y trouve."
+      - "Effet 1160, Feu 26-30 : l'éclat de fin de tour frappe les autres ennemis en zone autour de la cible, jamais elle (cercle de rayon 2 sans son centre). Il est compté dans l'état Sentence ; contre un seul ennemi, il ne touche personne."
     effects:
       - effect: damage
       - effect: gain

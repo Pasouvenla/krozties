@@ -203,6 +203,8 @@ struct Visable {
     /// Les ennemis atteints, un bit chacun.
     touches: u64,
     butees: Vec<Butee>,
+    /// Où il téléporte le lanceur.
+    arrivee: Option<Case>,
     /// Où il fait entrer quelqu'un, quand un sort du deck pose des pièges.
     entrees: Vec<(Qui, Case)>,
     /// Il fait partir un piège.
@@ -392,8 +394,9 @@ fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32]
             lignes.extend(payload);
         }
     }
+    let de_l_arrivee = |l: &LineDef| l.autour == Some(dofus_ruleset::Autour::Arrivee);
     let d_une_ligne = |l: &&LineDef| {
-        if l.invocation.is_some() || l.every_target || l.in_aura || !l.repeats_per.is_empty() {
+        if l.invocation.is_some() || l.every_target || l.in_aura || !l.repeats_per.is_empty() || de_l_arrivee(l) {
             i16::MAX
         } else {
             etendue(l.area.as_ref()).max(l.rebound_within.map_or(0, i16::from))
@@ -429,7 +432,8 @@ fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32]
                 _ => true,
             }),
         bouge,
-        a_jouer: (pieges && bouge && seul_piege(def).is_none())
+        a_jouer: def.lines.iter().any(de_l_arrivee)
+            || (pieges && bouge && seul_piege(def).is_none())
             || etapes.iter().any(|e| {
                 regle(e) || matches!(e.kind, MoveKind::Push { hurts: true, .. } | MoveKind::CasterBack { .. })
             }),
@@ -617,7 +621,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
             p.combat.porter(None);
             p.combat.placer(e, case);
         }
-        let a = p.combat.atteinte(i, case);
+        let a = p.combat.atteinte(i, Vers { visee: case, arrivee: suites.arrivee });
         let ennemis = a.lignes.iter().flatten().map(|&(e, _)| e).chain(a.vise).chain(butees.iter().map(|b| b.ennemi));
         let touches = ennemis.chain(pieges_touchent(&suites)).fold(0, |m, e| m | 1 << (e % 64));
         let atteinte = empreinte(&(&a, &butees, &suites.reglages, &suites.pieges));
@@ -629,6 +633,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
             pilote: a.pilote,
             touches,
             butees,
+            arrivee: suites.arrivee,
             entrees: entrees.flat_map(|d| d.cases.iter().map(|&c| (d.qui, c))).collect(),
             declenche: !suites.pieges.is_empty(),
         }
@@ -1138,7 +1143,8 @@ impl<'a, 'r> Recherche<'a, 'r> {
             self.partie.combat.porter(None);
             self.partie.combat.placer(e, v.case);
         }
-        let coups = self.partie.combat.estimer(i, v.case, &v.butees).unwrap_or_default();
+        let vers = Vers { visee: v.case, arrivee: v.arrivee };
+        let coups = self.partie.combat.estimer(i, vers, &v.butees).unwrap_or_default();
         if let Some(r) = retour {
             self.partie.reprendre(&r);
         }
@@ -1640,7 +1646,12 @@ mod tests {
             let mut mieux = vec![Damage::ZERO; r.fiches.len()];
             let mut avec_pieges = Damage::ZERO;
             for (sort, case) in r.possibles() {
+                let jete = r.partie.jete(&r.partie.combat.sorts()[sort]);
+                let touches = r.visable(sort, case, jete).touches;
+                r.partie.reprendre(&retour);
                 let (_, fait) = r.partie.lancer(&r.fiches[sort].nom, case).unwrap();
+                let mut siens = fait.coups.iter().filter(|c| c.origine == Origine::Lancer);
+                assert!(siens.all(|c| touches & 1 << c.ennemi != 0), "{} en {case:?}", r.fiches[sort].nom);
                 mieux[sort] = mieux[sort].max(r.somme(&fait.coups[..fait.du_sort]));
                 avec_pieges = avec_pieges.max(r.somme(&fait.coups[fait.du_sort..]));
                 r.partie.reprendre(&retour);
@@ -1657,6 +1668,12 @@ mod tests {
         // Un même sort, deux voisins, et devant chacun un autre piège.
         let deck = ["piege_fangeux", "piege_sournois", "peur"];
         au_hasard(&demande(4, &[], &deck, (0, 0), &[(1, 0), (0, 1)]), 60, offertes);
+        // Le Pendule, qui part au deuxième tour, prend ceux que le lanceur trouve en arrivant.
+        let d = lue(&demande(5, &[], &["pendule"], (0, 0), &[(2, 0), (0, 2), (0, 5)]));
+        let table = Table::dresser(&d.requete).unwrap();
+        let mut partie = table.ouvrir().unwrap().0;
+        partie.finir().unwrap();
+        offertes(&mut Recherche::nouvelle(partie, &Places::default(), &d));
     }
 
     /// Ce que trouve la recherche ne dépend pas du nombre de fils.
@@ -1819,7 +1836,8 @@ mod tests {
             fiche(&s, &[], &regles, &[], false).rayon
         };
         assert_eq!(rayon(|_| ()), 0);
-        let partout: [fn(&mut SpellDef); 4] = [
+        let partout: [fn(&mut SpellDef); 5] = [
+            |s| s.lines[0].autour = Some(dofus_ruleset::Autour::Arrivee),
             |s| s.lines[0].every_target = true,
             |s| s.lines[0].in_aura = true,
             |s| s.lines[0].repeats_per = vec!["feu".into()],
@@ -2009,15 +2027,16 @@ mod tests {
         assert!(au_mieux(&d) > 0.0);
     }
 
-    /// Un sort qui vaut partout pareil part à côté du piège qui tient la première case.
+    /// Une bombe se colle à quelqu'un : à une case de trop, elle ne sert à rien.
     #[test]
-    fn une_case_piegee_en_laisse_d_autres() {
-        let mut d = demande(13, &[], &["piege_magnetique", "bombe_collante", "detonateur"], (0, 0), &[(7, 0)]);
-        d["sur_place"] = json!(true);
-        for case in [[-1, 0], [0, -1]] {
-            d["gestes"] = json!([{ "geste": "lancer", "sort": "piege_magnetique", "case": case }]);
-            assert!(au_mieux(&d) > 0.0);
-        }
+    fn une_bombe_ne_se_colle_pas_a_une_case_vide() {
+        let mieux = |x: i16| {
+            let mut d = demande(13, &[], &["bombe_collante", "detonateur"], (0, 0), &[(x, 0)]);
+            d["sur_place"] = json!(true);
+            au_mieux(&d)
+        };
+        assert!(mieux(6) > 0.0);
+        assert_eq!(mieux(7), 0.0);
     }
 
     /// Un piège qui reste au sol ne vaut rien, et celui qui ne blesse personne ne se pose pas.

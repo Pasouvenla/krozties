@@ -37,9 +37,9 @@ pub use dofus_grid::Case;
 use poker::{DuTour, Jeu, Jouees, Poker};
 use table::Table;
 use dofus_ruleset::{
-    AreaDef, Aim, AtCap, BaseBonus, Condition, Critere, DamageModifier, Effect, Jet, LineDef, Maybe,
+    AreaDef, Aim, AtCap, Autour, BaseBonus, Condition, Critere, DamageModifier, Effect, Jet, LineDef, Maybe,
     Monotone, OnExpire, Refresh, RequiresAt, ResourceIs, Ruleset, Scope, SpellDef,
-    StateTrigger as StateTriggerDef,
+    StateTrigger as StateTriggerDef, Sur,
 };
 
 /// A small multiply-xor hasher for solver states.
@@ -140,6 +140,12 @@ pub struct Placement {
     /// L'ennemi porté que jette chaque sort, sous les mêmes noms : la case de `visees` est
     /// alors celle d'un objet jeté. Un sort absent n'a personne à jeter.
     pub jets: HashMap<String, EnnemiJete>,
+    /// La case où chaque sort téléporte le lanceur avant de frapper autour de lui, sous les
+    /// mêmes noms ; un sort absent le laisse à sa place.
+    pub arrivees: HashMap<String, Case>,
+    /// Les ennemis que chaque sort peut viser d'ici, sous les mêmes noms : ceux qu'un état
+    /// posé sur plusieurs peut marquer. Un sort absent les atteint tous.
+    pub a_portee: HashMap<String, Vec<Case>>,
     /// Les poussées de chaque sort qui butent depuis sa case visée, par
     /// identifiant : seules elles font des dommages de poussée. Un sort absent
     /// ne pousse personne contre rien.
@@ -192,6 +198,10 @@ pub enum Cibles {
         visees: HashMap<String, Case>,
         /// L'ennemi que jette chaque sort, et la case où il tombe.
         jets: HashMap<String, (usize, Case)>,
+        /// La case où chaque sort téléporte le lanceur.
+        arrivees: HashMap<String, Case>,
+        /// Les ennemis que chaque sort peut viser.
+        a_portee: HashMap<String, Vec<Case>>,
     },
 }
 
@@ -215,6 +225,8 @@ impl Cibles {
                 ennemis: p.ennemis.clone(),
                 visees: p.visees.clone(),
                 jets: p.jets.iter().map(|(nom, j)| (nom.clone(), (j.ennemi, j.case))).collect(),
+                arrivees: p.arrivees.clone(),
+                a_portee: p.a_portee.clone(),
             },
             None => Cibles::Declarees {
                 combien: scenario.targets,
@@ -224,8 +236,12 @@ impl Cibles {
     }
 
     /// Les cibles telles qu'un sort les voit : sa propre case visée, au premier de ces
-    /// noms qui en a une, et l'ennemi qu'il jette, seul de son espèce.
+    /// noms qui en a une, l'ennemi qu'il jette, la case où il emmène le lanceur et les
+    /// ennemis à sa portée, seuls de leur espèce.
     pub fn pour(&self, noms: &[&str]) -> Cibles {
+        fn seul<T: Clone>(noms: &[&str], tous: &HashMap<String, T>) -> HashMap<String, T> {
+            noms.iter().find_map(|n| tous.get_key_value(*n)).map(|(n, x)| (n.clone(), x.clone())).into_iter().collect()
+        }
         match self {
             Cibles::Placees {
                 lanceur,
@@ -233,15 +249,34 @@ impl Cibles {
                 ennemis,
                 visees,
                 jets,
+                arrivees,
+                a_portee,
             } => Cibles::Placees {
                 lanceur: *lanceur,
                 visee: noms.iter().find_map(|n| visees.get(*n)).copied().unwrap_or(*visee),
                 ennemis: ennemis.clone(),
                 visees: HashMap::new(),
-                jets: noms.iter().find_map(|n| jets.get_key_value(*n)).map(|(n, j)| (n.clone(), *j)).into_iter().collect(),
+                jets: seul(noms, jets),
+                arrivees: seul(noms, arrivees),
+                a_portee: seul(noms, a_portee),
             },
             declarees => declarees.clone(),
         }
+    }
+
+    /// Les mêmes, chaque ennemi à portée visé à son tour ; rien sans placement.
+    fn sur_chacun(&self) -> Vec<Cibles> {
+        let Cibles::Placees { ennemis, a_portee, .. } = self else {
+            return Vec::new();
+        };
+        let sur = |case: &Case| {
+            let mut ici = self.clone();
+            if let Cibles::Placees { visee, .. } = &mut ici {
+                *visee = *case;
+            }
+            ici
+        };
+        a_portee.values().next().unwrap_or(ennemis).iter().map(sur).collect()
     }
 
     /// Combien d'ennemis le scénario met en jeu, toutes zones confondues : non le
@@ -291,7 +326,7 @@ impl Cibles {
 ///
 /// Le cas `l` est à part et c'est la grille qui le dit : la ligne depuis le
 /// lanceur n'a pas de longueur propre, la sienne est la distance de tir.
-fn cases_de_la_zone(area: &AreaDef, lanceur: Case, visee: Case) -> Option<Vec<Case>> {
+pub fn cases_de_la_zone(area: &AreaDef, lanceur: Case, visee: Case) -> Option<Vec<Case>> {
     let taille = u16::from(area.size.unwrap_or(0));
     let taille2 = u16::from(area.size2);
     dofus_grid::tir::tir(
@@ -621,6 +656,10 @@ struct Line {
     tirage: Option<Tirage>,
     /// Voir `LineDef::jette`.
     jette: Option<Jet>,
+    /// Voir `LineDef::autour` : elle ne frappe que les autres ennemis.
+    autour: bool,
+    /// Voir `LineDef::epargne`.
+    epargne: Option<usize>,
 }
 
 impl Line {
@@ -634,6 +673,7 @@ impl Line {
         lus.extend(self.while_all.iter().flat_map(|(rs, _)| rs));
         lus.extend(self.active_at.iter().flat_map(|(rs, ..)| rs));
         lus.extend(self.combinaison.iter().flat_map(|(poker, _)| poker.compteurs()));
+        lus.extend(self.epargne);
         lus
     }
 }
@@ -753,11 +793,14 @@ enum Eff {
         si_critique: bool,
         /// Seulement quand une poussée du lancer bute.
         si_bute: bool,
+        /// Voir `Effect::Gain::sur`.
+        sur: Option<Sur>,
     },
     Consume {
         resource: usize,
         amount: u8,
         requires: Option<Exigence>,
+        sur: Option<Sur>,
     },
     /// Retire `amount` en puisant dans ces compteurs, dans l'ordre. Quand
     /// `zone` est vrai, `amount` vaut le nombre d'ennemis que la zone du sort
@@ -903,6 +946,12 @@ struct StateTrigger {
 }
 
 impl StateTrigger {
+    /// Elle frappe quelqu'un : un éclat qui ne prend que les autres ne fait rien à un ennemi
+    /// seul.
+    fn frappe(&self) -> bool {
+        self.lines.iter().any(|l| !l.par_cible.is_empty())
+    }
+
     /// Le montant que cette detente vaut dans CET etat.
     fn damage(&self, res: &[u8], odd: bool) -> Damage {
         let table = if odd {
@@ -1244,9 +1293,10 @@ trait Montants {
     fn ferme(&self, _moteur: &Engine, _compteur: usize) -> bool {
         false
     }
-    /// Un gain de ce lancer, le `_effet`-ième de ses effets, qui n'a pas lieu.
-    fn sans_gain(&self, _effet: usize) -> bool {
-        false
+    /// Un gain ou une dépense de ce lancer, le `_effet`-ième de ses effets, qui n'a pas
+    /// lieu ici. `sur` : à qui il va.
+    fn sans_effet(&self, _effet: usize, sur: Option<Sur>) -> bool {
+        sur == Some(Sur::Autres)
     }
     /// Une charge que ce lancer arme sur ce nœud.
     fn arme(&self, _moteur: &Engine, _charge: usize) -> bool {
@@ -1993,19 +2043,21 @@ impl Engine {
                     _ => 0,
                 };
                 let mut missing = Vec::new();
-                let lines: Vec<Line> = effect
-                    .lines
-                    .iter()
-                    .enumerate()
-                    .map(|(j, l)| {
-                        // Une ligne en pourcentage de vie n'a pas de fourchette.
-                        if l.critical.known().is_none() && !l.sans_fourchette() {
-                            missing.push(format!("{}.while_present.lines[{j}].critical", def.id));
-                        }
-                        if l.normal.known().is_none() && scenario.mode == Mode::Expected && !l.sans_fourchette() {
-                            missing.push(format!("{}.while_present.lines[{j}].normal", def.id));
-                        }
-                        compile_line(
+                for (j, l) in effect.lines.iter().enumerate() {
+                    // Une ligne en pourcentage de vie n'a pas de fourchette.
+                    if l.critical.known().is_none() && !l.sans_fourchette() {
+                        missing.push(format!("{}.while_present.lines[{j}].critical", def.id));
+                    }
+                    if l.normal.known().is_none() && scenario.mode == Mode::Expected && !l.sans_fourchette() {
+                        missing.push(format!("{}.while_present.lines[{j}].normal", def.id));
+                    }
+                }
+                if !missing.is_empty() {
+                    return Err(EngineError::MissingData(missing));
+                }
+                let compiler = |cibles: &Cibles| -> Vec<Line> {
+                    let une = |(l, tirage): (&LineDef, Option<Tirage>)| {
+                        let mut ligne = compile_line(
                             l,
                             &res_index,
                             poker.as_ref(),
@@ -2013,21 +2065,21 @@ impl Engine {
                             l.normal.known().copied(),
                             crit_rate,
                             &build.profile,
-                            &cibles.pour(&[&source]),
+                            cibles,
                             scenario.pm_depenses,
                             build.base_mp,
                             &vie,
-                        )
-                    })
-                    .zip(tirages(&effect.lines))
-                    .map(|(mut l, t)| {
-                        l.tirage = t;
-                        l
-                    })
-                    .collect();
-                if !missing.is_empty() {
-                    return Err(EngineError::MissingData(missing));
-                }
+                        );
+                        if let Some((autour, area)) = l.autour.zip(l.area.as_ref()) {
+                            ligne.par_cible = taux_des_autres(autour, area, &[], cibles);
+                        }
+                        ligne.tirage = tirage;
+                        ligne
+                    };
+                    effect.lines.iter().zip(tirages(&effect.lines)).map(une).collect()
+                };
+                let du_sort = cibles.pour(&[&source]);
+                let lines = compiler(&du_sort);
                 // Le compteur que lisent les lignes, s'il y en a un : le montant
                 // d'une détente se tabule sur son domaine au lieu d'être figé à
                 // compteurs nuls.
@@ -2047,38 +2099,29 @@ impl Engine {
                     }
                 };
                 let etendue = palier.map_or(1, |r| usize::from(resources[r].max) + 1);
-                let mut damage_odd = Vec::with_capacity(etendue);
-                let mut damage_even = Vec::with_capacity(etendue);
-                for k in 0..etendue {
+                let chiffrer = |lines: &[Line], k: usize, mult: FinalMultiplier| {
                     let mut res = zero;
                     if let Some(r) = palier {
                         res[r] = k as u8;
                     }
-                    damage_odd.push(compute_lines(
-                        &lines,
-                        crit_rate,
-                        false,
-                        &res,
-                        odd_ambient,
-                        args.0,
-                        args.1,
-                        args.2,
-                        &resources,
-                        lancer_ambiant,
-                    ));
-                    damage_even.push(compute_lines(
-                        &lines,
-                        crit_rate,
-                        false,
-                        &res,
-                        even_ambient,
-                        args.0,
-                        args.1,
-                        args.2,
-                        &resources,
-                        lancer_ambiant,
-                    ));
+                    compute_lines(lines, crit_rate, false, &res, mult, args.0, args.1, args.2, &resources, lancer_ambiant)
+                };
+                // Un état que portent plusieurs ennemis part de chacun : de celui qui en a
+                // le plus autour de lui d'abord.
+                let mut porteurs: Vec<Vec<Line>> = Vec::new();
+                if def.capped_by_targets && palier == Some(i) {
+                    porteurs.extend(du_sort.sur_chacun().iter().map(compiler));
+                    porteurs.sort_by_key(|lines| std::cmp::Reverse(chiffrer(lines, 1, odd_ambient)));
                 }
+                let par_cran = |mult: FinalMultiplier| -> Vec<Damage> {
+                    let cumules = |k: usize| porteurs.iter().take(k).map(|l| chiffrer(l, 1, mult));
+                    let au_cran = |k: usize| match porteurs.is_empty() {
+                        true => chiffrer(&lines, k, mult),
+                        false => cumules(k).fold(Damage::ZERO, |somme, d| somme + d),
+                    };
+                    (0..etendue).map(au_cran).collect()
+                };
+                let (damage_odd, damage_even) = (par_cran(odd_ambient), par_cran(even_ambient));
                 if gains > 0 {
                     resources[i].remontees |= 1 << state_triggers.len();
                 }
@@ -3200,9 +3243,10 @@ impl Engine {
                     jusqu_a,
                     si_critique,
                     si_bute,
+                    sur,
                 } => {
                     if montants.ferme(self, *resource)
-                        || montants.sans_gain(k)
+                        || montants.sans_effet(k, *sur)
                         || (*si_bute && !montants.bute(pousse))
                     {
                         continue;
@@ -3287,8 +3331,9 @@ impl Engine {
                     resource,
                     amount,
                     requires,
+                    sur,
                 } => {
-                    if !condition_met(requires, &next.res) {
+                    if montants.sans_effet(k, *sur) || !condition_met(requires, &next.res) {
                         continue;
                     }
                     let avant = next.res[*resource];
@@ -4442,28 +4487,25 @@ fn compile_spell(
             l.tirage = tirages_du_sort[i];
         }
     }
-    // Un rebond frappe un ennemi que les AUTRES lignes n'ont pas atteint : son
-    // compte ne se lit qu'une fois toutes les lignes connues.
-    let principales: Vec<Option<&AreaDef>> = def
-        .lines
-        .iter()
-        .filter(|l| l.rebound_within.is_none())
-        .map(|l| l.area.as_ref())
-        .collect();
+    // Un rebond, une ligne `autour`, frappent des ennemis que les AUTRES lignes n'ont
+    // pas atteints : leur compte ne se lit qu'une fois toutes les lignes connues.
+    let principale = |l: &LineDef| l.rebound_within.is_none() && l.autour.is_none();
+    let principales: Vec<Option<&AreaDef>> =
+        def.lines.iter().filter(|l| principale(l)).map(|l| l.area.as_ref()).collect();
     for (line, source) in lines.iter_mut().zip(&def.lines) {
         if let Some(rayon) = source.rebound_within {
             line.par_cible = rebond(rayon, &principales, cibles);
+        } else if let Some((autour, area)) = source.autour.zip(source.area.as_ref()) {
+            line.par_cible = taux_des_autres(autour, area, &principales, cibles);
         }
     }
     // Combien d'ennemis la zone du sort atteint, pour les compteurs qui
-    // montent jusqu'à elle.
-    let zone = lines
-        .iter()
-        .zip(&def.lines)
-        .filter(|(_, source)| source.rebound_within.is_none())
-        .map(|(line, _)| line.par_cible.len())
-        .max()
-        .unwrap_or(1);
+    // montent jusqu'à elle : ceux de ses lignes, et les autres.
+    let le_plus = |garde: &dyn Fn(&LineDef) -> bool| {
+        let gardees = lines.iter().zip(&def.lines).filter(|(_, source)| garde(source));
+        gardees.map(|(line, _)| line.par_cible.len()).max()
+    };
+    let zone = le_plus(&principale).unwrap_or(1) + le_plus(&|l| l.autour.is_some()).unwrap_or(0);
 
     for effect in &def.effects {
         if let Effect::Schedule {
@@ -5073,6 +5115,8 @@ fn compute_lines(
             (sans, taux, sous_les_etats(taux, &sans, mult, profile, resistance, resources, lancer))
         });
     let mut total = Damage::ZERO;
+    // Ce que les lignes d'avant ont pris des ennemis qu'un état n'épargne pas encore.
+    let mut pris = 0;
     for line in lines {
         // Une ligne qui se repete par point de ressource ne frappe pas du tout
         // quand la ressource est a zero.
@@ -5087,7 +5131,12 @@ fn compute_lines(
         // Le plafond de cibles : la ligne ne frappe pas plus de fois que la
         // somme de ses compteurs. Vide, elle frappe toutes ses cibles, et la
         // borne vaut alors leur nombre.
-        let cibles_frappees = if line.plafond_cibles.is_empty() {
+        let cibles_frappees = if let Some(r) = line.epargne {
+            let libres = usize::from(resources[r].max.saturating_sub(res[r])).saturating_sub(pris);
+            let frappees = line.par_cible.len().min(libres);
+            pris += frappees;
+            frappees
+        } else if line.plafond_cibles.is_empty() {
             line.par_cible.len()
         } else {
             line.plafond_cibles
@@ -5429,7 +5478,12 @@ fn extreme_element(profile: &DamageProfile, haut: bool) -> Element {
 /// Les ennemis que cette zone atteint, du plus proche de l'impact au plus
 /// lointain, chacun avec son rang dans `ennemis` et le taux auquel il la prend.
 /// `None` quand la grille ne sait pas dessiner cette forme.
-fn touches_de_la_zone(area: &AreaDef, lanceur: Case, visee: Case, ennemis: &[Case]) -> Option<Vec<(usize, u32)>> {
+pub fn touches_de_la_zone(
+    area: &AreaDef,
+    lanceur: Case,
+    visee: Case,
+    ennemis: &[Case],
+) -> Option<Vec<(usize, u32)>> {
     let touches = dofus_grid::tir::touches(
         area.shape,
         u16::from(area.size.unwrap_or(0)),
@@ -5552,38 +5606,11 @@ fn rebond(rayon: u8, principales: &[Option<&AreaDef>], cibles: &Cibles) -> Vec<u
     else {
         return declare();
     };
-    let libre = || dofus_grid::tir::Contraintes::libre(0, u16::MAX);
-    let mut atteints = vec![false; ennemis.len()];
-    for zone in principales {
-        match zone {
-            // Une ligne sans zone frappe la case visée.
-            None => {
-                for (i, e) in ennemis.iter().enumerate() {
-                    if e == visee {
-                        atteints[i] = true;
-                    }
-                }
-            }
-            Some(a) => {
-                let Ok(t) = dofus_grid::tir::tir(
-                    a.shape,
-                    u16::from(a.size.unwrap_or(0)),
-                    u16::from(a.size2),
-                    *lanceur,
-                    *visee,
-                    ennemis,
-                    libre(),
-                ) else {
-                    // Une zone que la grille ne dessine pas : on retombe sur
-                    // le régime déclaré, comme les lignes elles-mêmes.
-                    return declare();
-                };
-                for x in t.touches {
-                    atteints[x.indice] = true;
-                }
-            }
-        }
-    }
+    // Une zone que la grille ne dessine pas : on retombe sur le régime déclaré, comme les
+    // lignes elles-mêmes.
+    let Some(atteints) = deja_pris(principales, *lanceur, *visee, ennemis) else {
+        return declare();
+    };
     let Ok(cercle) = dofus_grid::tir::tir(
         'C',
         u16::from(rayon),
@@ -5591,7 +5618,7 @@ fn rebond(rayon: u8, principales: &[Option<&AreaDef>], cibles: &Cibles) -> Vec<u
         *lanceur,
         *visee,
         ennemis,
-        libre(),
+        dofus_grid::tir::Contraintes::libre(0, u16::MAX),
     ) else {
         return declare();
     };
@@ -5600,6 +5627,99 @@ fn rebond(rayon: u8, principales: &[Option<&AreaDef>], cibles: &Cibles) -> Vec<u
     } else {
         Vec::new()
     }
+}
+
+/// Les ennemis que ces lignes prennent, par leur rang : ceux de leur zone, ou celui de la
+/// case visée. `None` quand la grille ne sait pas dessiner l'une d'elles.
+fn deja_pris(lignes: &[Option<&AreaDef>], lanceur: Case, visee: Case, ennemis: &[Case]) -> Option<Vec<bool>> {
+    let mut pris: Vec<bool> = vec![false; ennemis.len()];
+    for zone in lignes {
+        match zone {
+            None => ennemis.iter().zip(&mut pris).filter(|(e, _)| **e == visee).for_each(|(_, p)| *p = true),
+            Some(a) => {
+                for (rang, _) in touches_de_la_zone(a, lanceur, visee, ennemis)? {
+                    pris[rang] = true;
+                }
+            }
+        }
+    }
+    Some(pris)
+}
+
+/// Le taux auquel la prennent ceux que les autres lignes ont épargnés, le plus proche
+/// d'abord. `principales` : la zone de ces autres lignes, `None` pour la case visée ; vide
+/// quand c'est un état qui frappe, son porteur au centre.
+///
+/// Sans placement, les ennemis déclarés que les autres lignes n'ont pas pris sont dans la
+/// zone, du plus proche au plus lointain, tant qu'elle a de la place.
+fn taux_des_autres(autour: Autour, area: &AreaDef, principales: &[Option<&AreaDef>], cibles: &Cibles) -> Vec<u32> {
+    let plafond = usize::from(area.max_targets.unwrap_or(u16::MAX).max(1));
+    let declare = |etalement: u32| -> Vec<u32> {
+        let pris = principales.iter().map(|a| taux_par_cible(*a, cibles).len()).max().unwrap_or(1);
+        let crans = |rang: usize| (rang as u32 * etalement).saturating_sub(area.size2.into());
+        (pris..usize::from(cibles.nombre())).take(plafond).map(|rang| taux_a(area, crans(rang))).collect()
+    };
+    let (lanceur, visee, ennemis, arrivees) = match cibles {
+        Cibles::Declarees { etalement, .. } => return declare(u32::from(*etalement)),
+        Cibles::Placees { lanceur, visee, ennemis, arrivees, .. } => (*lanceur, *visee, ennemis, arrivees),
+    };
+    let depart = Depart { lanceur, visee, arrivee: arrivees.values().next().copied() };
+    let touches = deja_pris(principales, lanceur, visee, ennemis)
+        .and_then(|pris| touches_autour(autour, area, depart, ennemis, |rang| pris[rang]));
+    match touches {
+        Some(touches) => touches.into_iter().map(|(_, taux)| taux).collect(),
+        None => declare(0),
+    }
+}
+
+/// D'où part un sort, et où il téléporte le lanceur, s'il le fait.
+#[derive(Clone, Copy, Debug)]
+pub struct Depart {
+    pub lanceur: Case,
+    pub visee: Case,
+    pub arrivee: Option<Case>,
+}
+
+impl Depart {
+    /// Le centre d'une zone `autour`.
+    pub fn centre(self, autour: Autour) -> Case {
+        match autour {
+            Autour::Cible | Autour::CaseVisee => self.visee,
+            Autour::Arrivee => self.arrivee.unwrap_or(self.lanceur),
+        }
+    }
+
+    /// Où elle trouve l'ennemi qui se tenait sur cette case : celui de la case où le lanceur
+    /// arrive a pris la sienne.
+    pub fn place(self, autour: Autour, case: Case) -> Case {
+        if autour == Autour::Arrivee && case == self.centre(autour) {
+            self.lanceur
+        } else {
+            case
+        }
+    }
+}
+
+/// Les ennemis qu'une zone `autour` atteint, du plus proche de son centre au plus lointain,
+/// chacun par son rang et avec le taux auquel il la prend : ni ceux que les autres lignes
+/// ont `pris`, ni celui dont elle part. `None` quand la grille ne sait pas la dessiner.
+pub fn touches_autour(
+    autour: Autour,
+    area: &AreaDef,
+    depart: Depart,
+    ennemis: &[Case],
+    pris: impl Fn(usize) -> bool,
+) -> Option<Vec<(usize, u32)>> {
+    let Depart { lanceur, visee, .. } = depart;
+    if autour == Autour::Cible && visee != lanceur && !ennemis.contains(&visee) {
+        return Some(Vec::new());
+    }
+    let restent: Vec<usize> = (0..ennemis.len())
+        .filter(|&rang| !pris(rang) && !(autour == Autour::Cible && ennemis[rang] == visee))
+        .collect();
+    let cases: Vec<Case> = restent.iter().map(|&rang| depart.place(autour, ennemis[rang])).collect();
+    let touches = touches_de_la_zone(area, lanceur, depart.centre(autour), &cases)?;
+    Some(touches.into_iter().map(|(k, taux)| (restent[k], taux)).collect())
 }
 
 /// La case visée ne porte pas ce que le sort exige.
@@ -5685,7 +5805,7 @@ fn compteurs_lus<'a>(
             lus[r] = true;
         }
     }
-    for t in triggers {
+    for t in triggers.iter().filter(|t| t.frappe()) {
         lus[t.state] = true;
         if let TriggerKind::Consumed(r) = t.kind {
             lus[r] = true;
@@ -5979,6 +6099,8 @@ fn compile_line(
         // La liste entière le dit : `tirages`, une fois ses lignes compilées.
         tirage: None,
         jette: line.jette,
+        autour: line.autour.is_some(),
+        epargne: line.epargne.as_ref().map(|r| res_index[r]),
     }
 }
 
@@ -6058,6 +6180,7 @@ fn compile_effect(
             // Multiplié dans `compile_spell`, qui seul connaît les cibles.
             per_target_cap: _,
             in_aura: _,
+            sur,
         } => Eff::Gain {
             resource: res_index[resource],
             // Remplacé par la taille de la zone dans `compile_spell`, qui seul
@@ -6072,15 +6195,18 @@ fn compile_effect(
             jusqu_a: *up_to_zone,
             si_critique: *on_critical,
             si_bute: *on_push_damage,
+            sur: *sur,
         },
         Effect::Consume {
             resource,
             amount,
             requires,
+            sur,
         } => Eff::Consume {
             requires: requires.as_ref().map(|c| compile_condition(c, res_index)),
             resource: res_index[resource],
             amount: *amount,
+            sur: *sur,
         },
         Effect::ConsumeAcross {
             resources,
@@ -7659,11 +7785,13 @@ impl Engine {
         let Some(spell) = self.spells.iter().find(|s| s.id == spell_id) else {
             return Vec::new();
         };
+        // Ce que prend la cible : une ligne `autour` ne la frappe pas.
+        let lignes: Vec<Line> = spell.lines.iter().filter(|l| !l.autour).cloned().collect();
         // A spell with no damage line of its own gets no table. The Xelor's
         // Aiguille is the case: it carries `lines: []` and hits through the
         // state it applies, so a table would read "Dégâts 0 - 0" where the
         // honest answer is that the damage is not the spell's own.
-        if !spell.lines.iter().any(|l| l.normal.is_some() || l.brut.is_some_and(|v| v > 0)) {
+        if !lignes.iter().any(|l| l.normal.is_some() || l.brut.is_some_and(|v| v > 0)) {
             return Vec::new();
         }
 
@@ -7675,10 +7803,9 @@ impl Engine {
         // pas une charge.
         let cartes: Vec<usize> = self.poker.iter().flat_map(|p| p.compteurs()).collect();
         // Ce que le lanceur jette non plus : la table dit l'ennemi jeté.
-        let jetes = spell.lines.iter().filter(|l| l.jette.is_some()).flat_map(|l| &l.active_at);
+        let jetes = lignes.iter().filter(|l| l.jette.is_some()).flat_map(|l| &l.active_at);
         let jetes: Vec<usize> = jetes.flat_map(|(rs, ..)| rs.iter().copied()).collect();
-        let lus: Vec<usize> = spell
-            .lines
+        let lus: Vec<usize> = lignes
             .iter()
             .flat_map(|l| {
                 l.per_resource
@@ -7699,35 +7826,7 @@ impl Engine {
         let maillons: Vec<usize> = suite.filter(|r| lus.contains(r)).collect();
         let par_maillon = maillons.len() > 1 && maillons.iter().all(|&r| self.resources[r].max == 1);
 
-        let odd = self.turn_is_odd(0);
-        let lancer = CastContext {
-            delivery: if spell.arme { Delivery::Weapon } else { Delivery::Spell },
-            reach: reach_for(spell.range, self.scenario.reach),
-        };
-        let context = FinalMultiplier::for_cast(&self.build.profile, &self.scenario.resistance, lancer);
-        let percents: Vec<u32> = self
-            .build
-            .modifiers
-            .iter()
-            .filter(|m| m.when != When::EvenTurns)
-            .map(|m| m.percent)
-            .collect();
-        let mult = FinalMultiplier::from_percents(&percents).and(context);
-        // Les compteurs au départ du combat : ceux que le joueur déclare et que la
-        // rotation repose à chaque tour (la Bellaura d'une lignée), les autres à
-        // leur défaut. Ils lèvent chaque ligne comme dans la rotation.
-        let depart = self.initial_state().res;
-        let taux = taux_sous_les_etats(spell.crit_rate, spell.can_crit, &depart, &self.resources);
-        let etats = sous_les_etats(
-            taux,
-            &depart,
-            mult,
-            &self.build.profile,
-            &self.scenario.resistance,
-            &self.resources,
-            lancer,
-        );
-
+        let (etats, depart) = self.au_premier_lancer(spell);
         let max_charges = if par_maillon { maillons.len() as u8 } else { propre.map_or(0, |r| self.resources[r].max) };
         let table: Vec<DamageRow> = (0..=max_charges)
             .map(|charges| {
@@ -7738,8 +7837,7 @@ impl Engine {
                     res[r] = charges;
                 }
                 let (normal, critical, by_element) =
-                    self.fourchettes(&spell.lines, spell.crit_rate != CritRate::NEVER, &etats, &res);
-                let _ = odd;
+                    self.fourchettes(&lignes, spell.crit_rate != CritRate::NEVER, &etats, &res);
                 DamageRow {
                     charges,
                     resource: propre.map(|r| self.resources[r].label.clone()),
@@ -7753,6 +7851,49 @@ impl Engine {
             return Vec::new();
         }
         table
+    }
+
+    /// Ce que prend, sans charge, un ennemi que seule une ligne `autour` du sort atteint :
+    /// la fourchette normale, et la critique si elle peut l'être.
+    pub fn damage_around(&self, spell_id: &str) -> Option<((i64, i64), Option<(i64, i64)>)> {
+        let spell = self.spells.iter().find(|s| s.id == spell_id)?;
+        let lignes: Vec<Line> = spell.lines.iter().filter(|l| l.autour).cloned().collect();
+        let (etats, depart) = self.au_premier_lancer(spell);
+        let (normal, critical, by_element) =
+            self.fourchettes(&lignes, spell.crit_rate != CritRate::NEVER, &etats, &depart);
+        (!by_element.is_empty()).then_some((normal, critical))
+    }
+
+    /// Le contexte d'un lancer de ce sort au premier tour, et les compteurs au départ du
+    /// combat : ceux que le joueur déclare et que la rotation repose à chaque tour (la
+    /// Bellaura d'une lignée), les autres à leur défaut. Ils lèvent chaque ligne comme dans
+    /// la rotation.
+    fn au_premier_lancer(&self, spell: &Spell) -> (SousLesEtats, [u8; MAX_RESOURCES]) {
+        let lancer = CastContext {
+            delivery: if spell.arme { Delivery::Weapon } else { Delivery::Spell },
+            reach: reach_for(spell.range, self.scenario.reach),
+        };
+        let context = FinalMultiplier::for_cast(&self.build.profile, &self.scenario.resistance, lancer);
+        let percents: Vec<u32> = self
+            .build
+            .modifiers
+            .iter()
+            .filter(|m| m.when != When::EvenTurns)
+            .map(|m| m.percent)
+            .collect();
+        let mult = FinalMultiplier::from_percents(&percents).and(context);
+        let depart = self.initial_state().res;
+        let taux = taux_sous_les_etats(spell.crit_rate, spell.can_crit, &depart, &self.resources);
+        let etats = sous_les_etats(
+            taux,
+            &depart,
+            mult,
+            &self.build.profile,
+            &self.scenario.resistance,
+            &self.resources,
+            lancer,
+        );
+        (etats, depart)
     }
 }
 
@@ -7791,6 +7932,16 @@ mod coups_d_etat {
     /// Puissance, caractéristiques, dommages, pourcentages, et deux
     /// multiplicateurs, dont un des tours impairs seulement.
     pub(crate) fn banc(rs: &Ruleset, deck: &[String], horizon: u8, dominance: bool) -> Result<Engine, EngineError> {
+        banc_sur(1, rs, deck, horizon, dominance)
+    }
+
+    fn banc_sur(
+        targets: u8,
+        rs: &Ruleset,
+        deck: &[String],
+        horizon: u8,
+        dominance: bool,
+    ) -> Result<Engine, EngineError> {
         let build = Build {
             name: "banc".into(),
             profile: DamageProfile {
@@ -7834,7 +7985,7 @@ mod coups_d_etat {
                 .filter(|r| r.declared_by_player && r.default == 0)
                 .map(|r| (r.id.clone(), r.max))
                 .collect(),
-            targets: 1,
+            targets,
             starting_turn_is_odd: true,
             resistance: Resistance::NONE,
             budgets: vec![],
@@ -7877,8 +8028,9 @@ mod coups_d_etat {
             if deck.is_empty() {
                 continue;
             }
-            let moteur = banc(&rs, &deck, 1, true).unwrap_or_else(|e| panic!("{classe} : {e}"));
-            for id in &deck {
+            let sur = |n| banc_sur(n, &rs, &deck, 1, true).unwrap_or_else(|e| panic!("{classe} : {e}"));
+            let (seul, a_deux) = (sur(1), sur(2));
+            for (id, moteur) in deck.iter().flat_map(|id| [(id, &seul), (id, &a_deux)]) {
                 let table = moteur.state_damage_table(id);
                 assert!(!table.is_empty(), "{classe} : {id} pose un état qui frappe, sans coup");
                 for row in table {
@@ -7891,6 +8043,13 @@ mod coups_d_etat {
                                 && moteur.resources[t.state].label == row.state
                         })
                         .expect("la ligne vient d'une détente");
+                    // Un éclat autour du porteur a besoin d'un autre ennemi, que les autres
+                    // coups compteraient en plus.
+                    let autour = t.lines.iter().any(|l| l.autour);
+                    if autour != std::ptr::eq(moteur, &a_deux) {
+                        assert!(!autour || t.damage_odd.iter().all(|d| *d == Damage::ZERO), "{classe} : {id}");
+                        continue;
+                    }
                     let k = t.palier.map_or(0, |r| {
                         if r == t.state {
                             1

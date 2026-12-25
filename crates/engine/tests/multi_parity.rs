@@ -236,8 +236,8 @@ fn the_delayed_payload_resolves() {
 }
 
 /// Des dégâts tombent avant qu'un seul sort ne soit lancé, ce que la recherche
-/// à l'intérieur d'un tour ne voit jamais : le tic de début de tour de la
-/// Sentence du Iop.
+/// à l'intérieur d'un tour ne voit jamais : l'éclat de la Sentence du Iop, qui
+/// frappe le second ennemi depuis le premier.
 #[test]
 fn the_state_ticks_before_anything_is_cast() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -270,7 +270,7 @@ fn the_state_ticks_before_anything_is_cast() {
         etalement: 0,
         placement: None,
         etats_declares: vec![],
-        targets: 1,
+        targets: 2,
         starting_turn_is_odd: true,
         resistance: Resistance::NONE,
         budgets: vec![],
