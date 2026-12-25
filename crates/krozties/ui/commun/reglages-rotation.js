@@ -49,8 +49,8 @@ export function reglagesRotation(etat) {
       pousseesBloquees: false,
       cibles: 1,
       etalement: 0,
-      /// Chercher sur tous les sorts à la fois, au lieu des deux passes : plus
-      /// long, rarement meilleur.
+      /// Chercher la meilleure rotation jusqu'au bout : plus long, rarement
+      /// meilleur.
       exhaustif: false,
       /// Ce que le joueur déclare de sa situation, par identifiant de réglage.
       etats: {},

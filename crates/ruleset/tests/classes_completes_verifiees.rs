@@ -37,6 +37,7 @@ const COMPLETES: &[(&str, u32)] = &[
     ("zobal", 14),
     ("cra", 9),
     ("eniripsa", 7),
+    ("ecaflip", 6),
 ];
 
 fn racine() -> String {

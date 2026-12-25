@@ -406,6 +406,12 @@ fn chaque_outil_s_affiche_sans_erreur() {
     assert_eq!(r["fiches"]["erreurs"], serde_json::json!([]), "{}", r["fiches"]);
     assert!(r["fiches"]["composees"].as_u64().unwrap_or(0) > 900, "{}", r["fiches"]["composees"]);
     assert_eq!(r["fiches"]["minuscules"], serde_json::json!([]), "{}", r["fiches"]);
+    let selon_la_main = "Dégâts selon les Cartes dans la Main";
+    assert_eq!(r["fiches"]["main"], serde_json::json!([selon_la_main]));
+    assert_eq!(
+        r["fiches"]["outils"],
+        serde_json::json!([format!("1 ennemi dans la zone. {selon_la_main}."), format!("{selon_la_main}.")])
+    );
     // Les objets de classe d'un Crâ : ce qu'ils changent se lit sur la fiche de
     // l'objet et dans l'infobulle du sort.
     assert_eq!(
@@ -464,6 +470,8 @@ fn chaque_outil_s_affiche_sans_erreur() {
             "apresF8": "1",
             "tour": "T2",
             "liste": true,
+            "etiquettes": 2,
+            "deborde": false,
             "pied": ["F8", "Maj+F9", "F7"],
         }),
         "{r}"

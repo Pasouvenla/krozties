@@ -16,6 +16,7 @@
 
 pub mod combat;
 mod howard;
+mod poker;
 mod table;
 #[cfg(test)]
 mod un_tour;
@@ -24,6 +25,7 @@ mod vagues;
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::Arc;
 
 pub use dofus_damage::Reach;
 
@@ -32,10 +34,12 @@ use dofus_damage::{
     Delivery, Element, FinalMultiplier, Resistance, SpellLine, SCALE,
 };
 pub use dofus_grid::Case;
+use poker::{DuTour, Jeu, Jouees, Poker};
 use table::Table;
 use dofus_ruleset::{
     AreaDef, Aim, AtCap, BaseBonus, Condition, Critere, DamageModifier, Effect, LineDef, Maybe,
-    Monotone, OnExpire, Refresh, RequiresAt, Ruleset, Scope, SpellDef, StateTrigger as StateTriggerDef,
+    Monotone, OnExpire, Refresh, RequiresAt, ResourceIs, Ruleset, Scope, SpellDef,
+    StateTrigger as StateTriggerDef,
 };
 
 /// A small multiply-xor hasher for solver states.
@@ -541,6 +545,8 @@ struct Line {
     /// dernier se repete.
     steps: Vec<(usize, Vec<i32>)>,
     while_resource: Vec<(usize, i32)>,
+    /// Ajouté tant que ces compteurs sont tous là.
+    while_all: Vec<(Vec<usize>, i32)>,
     /// La ligne frappe une fois par point de ces ressources, additionnees.
     /// Vide, elle frappe une fois tout court.
     repeats_per: Vec<usize>,
@@ -554,24 +560,32 @@ struct Line {
     /// La Runification sur soi déclenche ses runes, pas ses ennemis : à deux
     /// runes vivantes et trois ennemis, elle frappe deux fois.
     plafond_cibles: Vec<usize>,
-    /// La ligne ne frappe qu'à ces valeurs EXACTES, toutes à la fois. Chaque
-    /// condition somme un ou plusieurs compteurs. Sert aux paliers qui changent
-    /// de largeur et ne peuvent donc pas s'écrire en bonus de base.
-    active_at: Vec<(Vec<usize>, u8)>,
-    /// Le groupe de paliers qui s'excluent, et le palier de cette ligne, tous
-    /// deux ramenés à un indice à la compilation. Un seul palier par groupe
-    /// frappe : le premier déclaré dont les conditions tiennent.
-    ///
-    /// Sans lui, la Main de l'Ecaflip paierait deux fois. Quatre cartes d'une
-    /// couleur chacune sont un Carré Couleurs ; si ce sont aussi Valet, Dame,
-    /// Roi et As, c'est en plus une Suite Royale Couleurs. Le jeu n'en joue
-    /// qu'une, la meilleure.
-    groupe: Option<(usize, usize)>,
+    /// La ligne ne frappe que si toutes ces conditions tiennent. Chacune somme un
+    /// ou plusieurs compteurs. Sert aux paliers qui changent de largeur et ne
+    /// peuvent donc pas s'écrire en bonus de base.
+    active_at: Vec<(Vec<usize>, Comparaison, u8)>,
+    /// La combinaison que doit tenir la Main, par son rang.
+    combinaison: Option<(Arc<Poker>, usize)>,
     /// Des dégâts en pourcentage de vie, déjà chiffrés : la valeur BRUTE, que
     /// seules les résistances réduisent. Aucune fourchette ne s'applique alors.
     brut: Option<i32>,
     /// Voir `LineDef::tirage`.
     tirage: Option<Tirage>,
+}
+
+impl Line {
+    /// Les compteurs dont dépendent ses dégâts. Il n'en manque aucun : une table de
+    /// dégâts ne varie qu'avec eux.
+    fn lus(&self) -> Vec<usize> {
+        let mut lus: Vec<usize> = self.per_resource.iter().chain(&self.while_resource).map(|(r, _)| *r).collect();
+        lus.extend(self.steps.iter().map(|(r, _)| *r));
+        lus.extend(self.per_resource_gated.iter().flat_map(|(r, garde, _)| [*r, *garde]));
+        lus.extend(self.repeats_per.iter().chain(&self.plafond_cibles));
+        lus.extend(self.while_all.iter().flat_map(|(rs, _)| rs));
+        lus.extend(self.active_at.iter().flat_map(|(rs, ..)| rs));
+        lus.extend(self.combinaison.iter().flat_map(|(poker, _)| poker.compteurs()));
+        lus
+    }
 }
 
 /// La part d'une ligne dans son tirage (`LineDef::tirage`).
@@ -726,6 +740,19 @@ enum Eff {
     },
     /// Le tour du lanceur s'arrete : plus aucun PA.
     FinDuTour,
+    /// Joue toute la Main, pleine s'il le faut.
+    JoueLaMain {
+        pleine: bool,
+    },
+    /// Pioche une carte de cette couleur, puis les joue toutes s'il y en avait une.
+    JoueUneCouleur {
+        couleur: u16,
+        pioche: u16,
+    },
+    Defausse,
+    ReprendLaTable {
+        au_tour_suivant: bool,
+    },
     /// La relance de ces sorts retombe a zero. Le masque des sorts compiles se
     /// resout une fois tout le deck compile : un sort peut en nommer un qui le
     /// suit.
@@ -949,6 +976,7 @@ pub struct State {
     /// Les etats a tick de debut de tour dont la duree s'acheve : encore la
     /// pour le tick, retires juste apres. Voir `advance`.
     expiring: u32,
+    jouees: Jouees,
 }
 
 /// Ce que chaque compteur à durée par cumul a pris ce tour-ci, un quartet chacun.
@@ -1037,6 +1065,7 @@ struct Node {
     /// repartent dans le tour meme, et `fired` ne garde que les lancers qui
     /// ont suivi la remise.
     remises: u32,
+    main: DuTour,
 }
 
 impl std::hash::Hash for Node {
@@ -1056,7 +1085,7 @@ impl std::hash::Hash for Node {
                 paire(u32::from_le_bytes(self.pending), self.ap_bonus_claimed),
             ],
             [paire(self.applied, self.fired), paire(self.arming, self.state_proc)],
-            [paire(self.gain_proc, self.remises), u64::from(self.frais.0)],
+            [paire(self.gain_proc, self.remises), paire(self.frais.0, self.main.empreinte())],
         ]));
     }
 }
@@ -1093,6 +1122,7 @@ struct Outcome {
     arming: u32,
     /// Voir `Node::remises`.
     remises: u32,
+    main: DuTour,
 }
 
 /// Ce qu'un lancer laisse : le nœud d'après, ses dégâts, et pour la rotation
@@ -1345,6 +1375,7 @@ pub struct Engine {
     gating_mask: u32,
     /// Les compteurs qu'un autre remplit en glissant à la fin du tour.
     glissement_cibles: u32,
+    poker: Option<Arc<Poker>>,
     stats: Counters,
     /// Le nombre de nœuds au-delà duquel la recherche renonce, `u64::MAX` sans
     /// budget. Voir [`Engine::sous_budget`].
@@ -1560,13 +1591,23 @@ impl Engine {
                 build.deck.len(),
             )));
         }
-        let etats_du_lanceur = porteurs_d_etats(ruleset, Scope::Caster);
+        let reprend = |e: &Effect| matches!(e, Effect::TakeBackTable { .. });
+        let poker = Poker::new(
+            ruleset,
+            &res_index,
+            &resources,
+            defs.iter().flat_map(|d| d.alternatives()).any(|d| d.effects.iter().any(reprend)),
+            scenario.poussees_bloquees || scenario.placement.is_some() || !scenario.dominance,
+        )
+        .map(Arc::new);
+        let etats_du_lanceur = porteurs_d_etats(ruleset, Scope::Caster, poker.as_ref());
         for def in defs {
             let debut = spells.len();
             for alt in def.alternatives() {
                 let mut sort = compile_spell(
                     &alt,
                     &res_index,
+                    poker.as_ref(),
                     &mut budget_names,
                     &mut schedule_specs,
                     &mut tag_names,
@@ -1834,7 +1875,6 @@ impl Engine {
                     _ => 0,
                 };
                 let mut missing = Vec::new();
-                let mut paliers = Paliers::default();
                 let lines: Vec<Line> = effect
                     .lines
                     .iter()
@@ -1850,7 +1890,7 @@ impl Engine {
                         compile_line(
                             l,
                             &res_index,
-                            &mut paliers,
+                            poker.as_ref(),
                             l.critical.known().copied(),
                             l.normal.known().copied(),
                             crit_rate,
@@ -1870,31 +1910,10 @@ impl Engine {
                 if !missing.is_empty() {
                     return Err(EngineError::MissingData(missing));
                 }
-                // Le compteur dont les lignes lisent le palier, s'il y en a
-                // un : le montant d'une détente se tabule sur le domaine du
-                // compteur au lieu d'être figé à compteurs nuls, où une ligne
-                // sous `active_at` ne serait jamais active. Les bonus de base
-                // comptent aussi (`while_resource`, `per_resource`, `steps`).
-                let mut compteurs: Vec<usize> = lines
-                    .iter()
-                    .flat_map(|l| {
-                        l.active_at
-                            .iter()
-                            .flat_map(|(rs, _)| rs.iter().copied())
-                            .chain(l.while_resource.iter().map(|(r, _)| *r))
-                            .chain(l.per_resource.iter().map(|(r, _)| *r))
-                            .chain(l.steps.iter().map(|(r, _)| *r))
-                            // Deux noms, donc deux compteurs : une detente qui
-                            // en porterait un tomberait sur la limite d'un seul
-                            // palier, avec un message, plutot que de rendre zero
-                            // en silence.
-                            .chain(l.per_resource_gated.iter().flat_map(|(r, g, _)| [*r, *g]))
-                            // Et la répétition par cran : deux Vertèbres, deux
-                            // poisons. Sans elle, la table se lirait à zéro
-                            // répétition.
-                            .chain(l.repeats_per.iter().copied())
-                    })
-                    .collect();
+                // Le compteur que lisent les lignes, s'il y en a un : le montant
+                // d'une détente se tabule sur son domaine au lieu d'être figé à
+                // compteurs nuls.
+                let mut compteurs: Vec<usize> = lines.iter().flat_map(Line::lus).collect();
                 compteurs.sort_unstable();
                 compteurs.dedup();
                 let palier = match compteurs.len() {
@@ -2005,6 +2024,13 @@ impl Engine {
             })
             .collect();
 
+        // Ce que donnent les Mains, dès qu'un sort en joue.
+        let joue = |e: &Eff| matches!(e, Eff::JoueLaMain { .. } | Eff::JoueUneCouleur { .. });
+        let donnes: Vec<usize> = poker
+            .iter()
+            .filter(|_| spells.iter().any(|s| s.effects.iter().any(joue)))
+            .flat_map(|p| p.donnes())
+            .collect();
         // Un état qui ne peut JAMAIS monter ne mérite pas une dimension dans
         // les tables de dégâts. Elles sont denses, produit des domaines de
         // leurs dépendances : quatre compteurs à six crans que personne ne pose
@@ -2018,6 +2044,7 @@ impl Engine {
                     || r.gain_at_turn_end > 0
                     || declares.iter().any(|(d, v)| *d == i && *v > 0)
                     || schedules.iter().any(|s| s.grants.is_some_and(|(g, _)| g == i))
+                    || donnes.contains(&i)
                     // Une bascule pose son compteur à un aussi : le Berserk du
                     // Sacrieur n'a qu'elle.
                     || spells.iter().any(|s| {
@@ -2048,35 +2075,7 @@ impl Engine {
         }
 
         for spell in &mut spells {
-            let mut deps: Vec<usize> = spell
-                .lines
-                .iter()
-                .flat_map(|l| {
-                    l.per_resource
-                        .iter()
-                        .chain(l.while_resource.iter())
-                        .map(|(r, _)| *r)
-                        // Les paliers comptent aussi : sans eux, la table de
-                        // degats ne varie pas avec la ressource et le bonus ne
-                        // se voit jamais, meme applique.
-                        .chain(l.steps.iter().map(|(r, _)| *r))
-                        // Et la répétition par pose au sol : sans elle, la
-                        // table de la Cadence du Roublard resterait de
-                        // taille un, lue à « zéro bombe ».
-                        .chain(l.repeats_per.iter().copied())
-                        // Le plafond de cibles aussi : la Runification sur soi
-                        // frappe une fois par rune vivante, et sans lui sa
-                        // table se lisait toujours a l'entree « aucune rune ».
-                        .chain(l.plafond_cibles.iter().copied())
-                        // Le compteur et sa garde, pour la même raison : la
-                        // Muselière de l'Ouginak monte par ennemi au contact
-                        // « si la cible est la Proie », et sans la Proie ici
-                        // sa table se lirait toujours à « pas de Proie ».
-                        .chain(l.per_resource_gated.iter().flat_map(|(r, g, _)| [*r, *g]))
-                        .chain(l.active_at.iter().flat_map(|(rs, _)| rs.iter().copied()))
-                        .collect::<Vec<_>>()
-                })
-                .collect();
+            let mut deps: Vec<usize> = spell.lines.iter().flat_map(Line::lus).collect();
             // A state that changes every spell's damage is a dependency of
             // every spell, whether or not that spell mentions it.
             deps.extend(
@@ -2086,9 +2085,8 @@ impl Engine {
                     .filter(|(i, r)| r.change_les_lignes() && atteignable[*i])
                     .map(|(i, _)| i),
             );
-            // Des cartes tirées au hasard parmi ce que le sort lit : leur
-            // compteur en est aussi, et ses entrées se lisent à la moyenne des
-            // tirages (`moyenner_les_tirages`).
+            // Des cartes tirées au hasard parmi ce que le sort lit : leur compteur
+            // en est aussi, voir `en_moyenne`.
             let tirages: Vec<usize> = resources
                 .iter()
                 .enumerate()
@@ -2124,7 +2122,8 @@ impl Engine {
         // tout, et un test compare.
         while scenario.dominance {
             let cherches = spells.iter().filter(|s| !(s.vain && scenario.prune_spells));
-            let lus = compteurs_lus(cherches, &resources, &schedules, &state_triggers);
+            let lus = compteurs_lus(cherches, &resources, &schedules, &state_triggers, poker.as_deref());
+            let une_carte = poker.iter().flat_map(|p| p.compteurs()).any(|r| lus[r]);
             for spell in &mut spells {
                 spell.effects.retain(|e| match e {
                     // Un gain qui donne des PA ou use un budget compte, lu ou non.
@@ -2138,6 +2137,7 @@ impl Engine {
                     | Eff::Reset { resource, .. }
                     | Eff::Toggle { resource } => lus[*resource],
                     Eff::ConsumeAcross { resources, .. } => resources.iter().any(|r| lus[*r]),
+                    Eff::Defausse | Eff::ReprendLaTable { .. } => une_carte,
                     _ => true,
                 });
             }
@@ -2250,6 +2250,7 @@ impl Engine {
             cooldown_mask,
             gating_mask,
             glissement_cibles,
+            poker,
             declares,
             stats: Counters::default(),
             budget: std::sync::atomic::AtomicU64::new(u64::MAX),
@@ -2354,17 +2355,9 @@ impl Engine {
     /// Les dégâts d'une entrée, sur les seuls compteurs que son indice porte.
     #[cold]
     fn calculer_l_entree(&self, spell: &Spell, index: usize, odd: bool) -> Damage {
-        let res = decode(index, &spell.damage_deps, &self.resources);
-        let tirage = spell
-            .damage_deps
-            .iter()
-            .find(|&&d| res[d] > 0 && !self.resources[d].tirage_parmi.is_empty());
-        if let Some(&t) = tirage {
-            return self.moyenne_du_tirage(spell, &res, t, odd);
-        }
         compute_damage(
             spell,
-            &res,
+            &decode(index, &spell.damage_deps, &self.resources),
             spell.mult[usize::from(odd)],
             &self.build.profile,
             self.scenario.mode,
@@ -2372,25 +2365,6 @@ impl Engine {
             &self.resources,
             spell.lancer,
         )
-    }
-
-    /// Une entrée où des cartes tirées au hasard attendent dans le compteur `t`
-    /// ([`dofus_ruleset::ResourceDef::random_among`]) : la moyenne, sur chaque
-    /// carte que le premier tirage peut donner, de l'entrée qui la tient avec un
-    /// tirage de moins. Une carte déjà à son plafond ne s'ajoute pas ; une carte
-    /// que le sort ne lit pas laisse son entrée telle quelle.
-    fn moyenne_du_tirage(&self, spell: &Spell, res: &[u8; MAX_RESOURCES], t: usize, odd: bool) -> Damage {
-        let parmi = &self.resources[t].tirage_parmi;
-        let somme: i64 = parmi
-            .iter()
-            .map(|&c| {
-                let mut apres = *res;
-                apres[t] -= 1;
-                apres[c] = (apres[c] + 1).min(self.resources[c].max);
-                self.entree(spell, encode(&spell.damage_deps, &self.resources, &apres), odd).0
-            })
-            .sum();
-        Damage(somme / parmi.len() as i64)
     }
 
     // -- within a turn ------------------------------------------------------
@@ -2410,6 +2384,7 @@ impl Engine {
             if opened.pending[i] == 1 {
                 damage += montants.charge(self, i, odd);
                 if let Some((r, amount)) = schedule.grants {
+                    let amount = self.piochees(r, amount, &opened.res);
                     opened.res[r] = (opened.res[r] + amount).min(self.resources[r].max);
                     // Un gain differe vit a partir du tour ou il arrive : sans
                     // ce minuteur, la Puissance de l'Age d'Or, qui arrive au
@@ -2484,6 +2459,13 @@ impl Engine {
             }
         }
         (damage, opened)
+    }
+
+    /// Ce que ce gain ajoute au compteur, son plafond mis à part : une carte ne se pioche que
+    /// si la Main a de la place.
+    #[inline(always)]
+    fn piochees(&self, compteur: usize, combien: u8, res: &[u8; MAX_RESOURCES]) -> u8 {
+        self.poker.as_ref().map_or(combien, |p| p.piochees(compteur, combien, res))
     }
 
     /// Les poussées que des compteurs infligent d'eux-mêmes au début du tour,
@@ -2628,6 +2610,7 @@ impl Engine {
             state_proc: 0,
             gain_proc: 0,
             remises: 0,
+            main: DuTour::depuis(&state.jouees),
         }
     }
 
@@ -2640,26 +2623,35 @@ impl Engine {
     /// dominées sont écartées : triées par dégâts d'abord, une fin ne peut être dominée
     /// que par une fin déjà gardée.
     fn turn_outcomes(&self, state: &State, odd: bool) -> Fins {
-        self.fins_du_tour(state, odd, false)
+        self.fins_du_tour(state, odd, false, TOUS)
     }
 
     /// [`Self::turn_outcomes`], ou au dernier tour du combat sa seule meilleure fin : ce
-    /// qu'elle laisse ne sert plus.
-    fn fins_du_tour(&self, state: &State, odd: bool, dernier: bool) -> Fins {
-        self.fins_deja_cherchees(state, odd, dernier, true).expect("un tour attendu se trouve")
+    /// qu'elle laisse ne sert plus. `noeuds` : voir [`Tour::noeuds`].
+    fn fins_du_tour(&self, state: &State, odd: bool, dernier: bool, noeuds: usize) -> Fins {
+        self.fins_deja_cherchees(state, odd, dernier, noeuds, true).expect("un tour attendu se trouve")
     }
 
     /// Les fins de ce tour, cherchées si elles ne l'ont pas été. `None` si un autre fil s'en
     /// charge et qu'on ne l'attend pas.
-    fn fins_deja_cherchees(&self, state: &State, odd: bool, dernier: bool, attendre: bool) -> Option<Fins> {
+    fn fins_deja_cherchees(
+        &self,
+        state: &State,
+        odd: bool,
+        dernier: bool,
+        noeuds: usize,
+        attendre: bool,
+    ) -> Option<Fins> {
         let cle = (
             State {
                 timer: [0; MAX_RESOURCES],
                 cooldown: state.cooldown.map(|c| c.min(1)),
+                jouees: state.jouees.pour_ce_tour(),
                 ..*state
             },
             odd,
             dernier,
+            noeuds,
         );
         // Le verrou n'est tenu que le temps de lire ou de prendre une place.
         let place = match self.outcomes_cache.lock().expect("cache lock").entry(cle) {
@@ -2672,7 +2664,7 @@ impl Engine {
         // Calculé sur la clé et non sur l'état reçu : quel que soit celui des
         // variantes qui remplit la place en premier, le résultat est le même.
         let fins = place.get_or_init(|| {
-            let (fins, compte) = self.compute_turn_outcomes(&cle.0, odd, dernier);
+            let (fins, compte) = self.compute_turn_outcomes(&cle.0, odd, dernier, noeuds);
             self.stats.ajouter(&compte);
             std::sync::Arc::new(fins)
         });
@@ -2686,8 +2678,9 @@ impl Engine {
         state: &State,
         odd: bool,
         dernier: bool,
+        noeuds: usize,
     ) -> (Vec<(Damage, Outcome, u8)>, Stats) {
-        let tour = Tour { ouvert: state, odd, dernier };
+        let tour = Tour { ouvert: state, odd, dernier, noeuds };
         self.retenir(self.explorer(&tour, self.start_node(state), (Damage::ZERO, 0), None))
     }
 
@@ -2712,14 +2705,29 @@ impl Engine {
         }
 
         let before = found.len();
-        let mut kept: Vec<(Damage, Outcome, u8)> = Vec::with_capacity(found.len());
-        for (damage, outcome, lancers) in found {
-            if !kept.iter().any(|(_, k, _)| self.state_dominates(k, &outcome)) {
-                kept.push((damage, outcome, lancers));
+        // Une Main laisse des milliers de fins, dont peu se comparent.
+        let mut familles: Map<Outcome, Vec<Outcome>> = Map::default();
+        found.retain(|(_, fin, _)| {
+            let gardees = familles.entry(self.famille(fin)).or_default();
+            let garde = !gardees.iter().any(|k| self.state_dominates(k, fin));
+            if garde {
+                gardees.push(*fin);
+            }
+            garde
+        });
+        compte.dominated = (before - found.len()) as u64;
+        (found, compte)
+    }
+
+    /// Ce que deux fins de tour ont de pareil dès que l'une écarte l'autre.
+    fn famille(&self, fin: &Outcome) -> Outcome {
+        let mut pareil = Outcome { main: fin.main.ce_qui_reste(), ..Outcome::default() };
+        for (i, r) in self.resources.iter().enumerate() {
+            if r.monotone == Monotone::None {
+                pareil.res[i] = fin.res[i];
             }
         }
-        compte.dominated = (before - kept.len()) as u64;
-        (kept, compte)
+        pareil
     }
 
     /// Tout ce que le tour peut faire depuis ce nœud, déjà atteint par ces dégâts et ces
@@ -2739,7 +2747,10 @@ impl Engine {
         self.simplifier(&mut depart, tour.dernier);
         let mut niveaux: Vec<Map<Node, Acquis>> = Vec::new();
         noter(&mut niveaux, self.niveau(&depart), depart, acquis);
-        while let Some(noeuds) = niveaux.iter_mut().rfind(|n| !n.is_empty()).map(std::mem::take) {
+        while let Some(mut noeuds) = niveaux.iter_mut().rfind(|n| !n.is_empty()).map(std::mem::take) {
+            if noeuds.len() > tour.noeuds {
+                restreindre(&mut noeuds, tour.noeuds);
+            }
             for (node, acquis) in noeuds {
                 if let Some(ouverts) = &mut ouverts {
                     garder(ouverts, node, acquis);
@@ -2904,17 +2915,10 @@ impl Engine {
 
     /// Rebuild one turn's cast sequence. Runs once per turn on the winning
     /// path, so it searches that turn again rather than sharing the cached one.
-    fn turn_plan(
-        &self,
-        state: &State,
-        odd: bool,
-        dernier: bool,
-        wanted: &Outcome,
-    ) -> (Damage, Vec<Cast>, i16) {
-        let tour = Tour { ouvert: state, odd, dernier };
-        let depart = self.start_node(state);
-        let lancers = self.retrouver(&tour, depart, (Damage::ZERO, 0), wanted);
-        let (node, damage, casts) = self.jouer(&tour, depart, &lancers).expect("un tour trouvé se rejoue");
+    fn turn_plan(&self, tour: &Tour, wanted: &Outcome) -> (Damage, Vec<Cast>, i16) {
+        let depart = self.start_node(tour.ouvert);
+        let lancers = self.retrouver(tour, depart, (Damage::ZERO, 0), wanted);
+        let (node, damage, casts) = self.jouer(tour, depart, &lancers).expect("un tour trouvé se rejoue");
         (damage, casts, node.ap)
     }
 
@@ -2936,6 +2940,7 @@ impl Engine {
             node.carry = 0;
             node.applied = 0;
             node.arming = 0;
+            node.main.oublier_la_suite();
         }
         tous == FERME
     }
@@ -2949,8 +2954,12 @@ impl Engine {
     /// Ce qu'un tour arrêté à ce nœud laisse au suivant.
     #[inline(always)]
     fn issue(&self, node: &Node) -> Outcome {
+        let mut res = node.res;
+        if let Some(poker) = &self.poker {
+            poker.oublier(&mut res);
+        }
         Outcome {
-            res: node.res,
+            res,
             frais: node.frais,
             carry: node.carry,
             applied: node.applied & self.duration_mask,
@@ -2958,6 +2967,7 @@ impl Engine {
             pending: node.pending,
             arming: node.arming,
             remises: node.remises & self.cooldown_mask,
+            main: node.main.issue(),
         }
     }
 
@@ -3077,7 +3087,7 @@ impl Engine {
                     let monte = if *jusqu_a {
                         next.res[*resource].max(*amount)
                     } else {
-                        next.res[*resource].saturating_add(*amount)
+                        next.res[*resource].saturating_add(self.piochees(*resource, *amount, &next.res))
                     };
                     next.res[*resource] = monte.min(self.resources[*resource].max);
                     next.applied |= 1 << resource;
@@ -3217,6 +3227,34 @@ impl Engine {
                     next.ap = 0;
                     if recording {
                         notes.push("termine le tour".to_string());
+                    }
+                }
+                Eff::JoueLaMain { .. } | Eff::JoueUneCouleur { .. } => {
+                    let jeu = self.poker.as_ref().and_then(|p| match eff {
+                        Eff::JoueUneCouleur { couleur, pioche } => {
+                            p.jouer_la_couleur(&mut next.res, &mut next.main, *couleur, *pioche)
+                        }
+                        _ => p.jouer(&mut next.res, &mut next.main, matches!(eff, Eff::JoueLaMain { pleine: true })),
+                    });
+                    if recording {
+                        notes.extend(jeu.map(|jeu| match jeu {
+                            Jeu::Combinaison(id) => format!("joue {id}"),
+                            Jeu::AuHasard => "joue une Main au hasard".to_string(),
+                            Jeu::Rien if matches!(eff, Eff::JoueUneCouleur { .. }) => "joue sa couleur".to_string(),
+                            Jeu::Rien => "joue sans combinaison".to_string(),
+                        }));
+                    }
+                }
+                Eff::Defausse => {
+                    if let Some(p) = &self.poker {
+                        p.defausser(&mut next.res);
+                    }
+                }
+                Eff::ReprendLaTable { au_tour_suivant } => {
+                    if *au_tour_suivant {
+                        next.main.revient = true;
+                    } else if let Some(p) = &self.poker {
+                        p.reprendre(&mut next.res, &mut next.main);
                     }
                 }
                 // Les sorts remis repartent dans le tour ; leurs lancers
@@ -3380,6 +3418,7 @@ impl Engine {
             carry: outcome.carry,
             pending: outcome.pending,
             expiring: 0,
+            jouees: Jouees::default(),
         };
         // Les etats que l'expiration d'un autre pose, poses apres la boucle :
         // la cible peut etre plus bas dans la liste, et la boucle lui
@@ -3516,6 +3555,9 @@ impl Engine {
                 s.res[i] = (s.res[i] + resource.gain_at_turn_end).min(resource.max);
             }
         }
+        if let Some(poker) = &self.poker {
+            s.jouees = poker.tour_suivant(&previous.jouees, &outcome.main, &mut s.res);
+        }
         s
     }
 
@@ -3556,6 +3598,9 @@ impl Engine {
             return false;
         }
         if a.carry < b.carry {
+            return false;
+        }
+        if self.poker.as_ref().is_some_and(|p| !p.domine(&a.main, &b.main)) {
             return false;
         }
         self.resources.iter().enumerate().all(|(i, r)| {
@@ -3619,8 +3664,12 @@ impl Engine {
     }
 
     fn hors_budget(&self) -> bool {
+        self.travail() > self.budget.load(Ordering::Relaxed)
+    }
+
+    fn travail(&self) -> u64 {
         let fait = self.stats();
-        fait.nodes + Self::ARRIVEE * fait.reached > self.budget.load(Ordering::Relaxed)
+        fait.nodes + Self::ARRIVEE * fait.reached
     }
 
     /// Un arrêt demandé, ou le budget dépassé.
@@ -3635,18 +3684,23 @@ impl Engine {
             .expect("une résolution non annulable rend toujours un résultat")
     }
 
-    /// Une bonne rotation, vite, quand la meilleure coûterait trop : au plus `largeur`
-    /// états se gardent par tour. `None` comme [`Self::solve_annulable`].
-    pub fn solve_approchee(&self, largeur: usize) -> Option<Solution> {
-        self.suivre(|depart| self.approcher(depart, true, largeur))
+    /// Une bonne rotation, vite, quand la meilleure coûterait trop : la recherche garde
+    /// d'autant plus d'états que ce travail le permet, compté comme
+    /// [`Self::sous_budget`]. `None` comme [`Self::solve_annulable`].
+    pub fn solve_approchee(&self, travail: u64) -> Option<Solution> {
+        self.suivre(Self::NOEUDS, |depart| self.approcher(depart, true, travail))
     }
 
     fn resoudre(&self, annulable: bool) -> Option<Solution> {
-        self.suivre(|depart| self.derouler(0, depart, annulable, true))
+        self.suivre(TOUS, |depart| self.derouler(0, depart, annulable, true))
     }
 
     /// La rotation que cette recherche trouve depuis le début du combat.
-    fn suivre(&self, recherche: impl FnOnce(Vec<vagues::Depart>) -> Option<vagues::Chemin>) -> Option<Solution> {
+    fn suivre(
+        &self,
+        noeuds: usize,
+        recherche: impl FnOnce(Vec<vagues::Depart>) -> Option<vagues::Chemin>,
+    ) -> Option<Solution> {
         ARRET.oublier();
         AVANCEMENT.demarre(u32::from(self.scenario.horizon));
         let chemin = recherche(vec![(self.initial_state(), Damage::ZERO, 0)]);
@@ -3654,33 +3708,43 @@ impl Engine {
         let chemin = chemin?;
         Some(Solution {
             total: chemin.total,
-            turns: self.raconter(0, &chemin.tours),
-            inter_turn_states: chemin.etats,
+            turns: self.raconter(0, &chemin.tours, noeuds),
+            inter_turn_states: chemin.etats(),
         })
     }
 
     /// Les tours d'un chemin, à partir du tour `depuis` : leurs lancers se retrouvent une
-    /// fois par tour, sur le chemin gagnant seulement.
-    fn raconter(&self, depuis: u8, tours: &[(State, Outcome)]) -> Vec<TurnPlan> {
-        (depuis..)
-            .zip(tours)
-            .map(|(turn, (state, outcome))| {
-                let odd = self.turn_is_odd(turn);
-                let (opening_damage, opened) = self.turn_start(state, odd);
-                let dernier = turn + 1 == self.scenario.horizon;
-                let (damage, casts, ap_left) = self.turn_plan(&opened, odd, dernier, outcome);
-                TurnPlan {
-                    turn: turn + 1,
-                    odd,
-                    opening_damage,
-                    opening_sources: self.turn_start_sources(state, odd),
-                    opening: self.turn_start_notes(state, odd),
-                    damage,
-                    casts,
-                    ap_left,
-                }
-            })
-            .collect()
+    /// fois par tour, sur le chemin gagnant seulement. `noeuds` : ceux qu'a ouverts la
+    /// recherche.
+    fn raconter(&self, depuis: u8, tours: &[(State, Outcome)], noeuds: usize) -> Vec<TurnPlan> {
+        self.raconter_chacun(tours.len(), |i| {
+            let turn = depuis + i as u8;
+            let (state, issue) = &tours[i];
+            let tour = Tour { ouvert: state, odd: self.turn_is_odd(turn), dernier: turn + 1 == self.scenario.horizon, noeuds };
+            self.raconter_le_tour(turn + 1, &tour, issue)
+        })
+    }
+
+    /// Retrouver un tour garde tous ses nœuds en mémoire : quatre à la fois, pas plus.
+    fn raconter_chacun(&self, combien: usize, un: impl Fn(usize) -> TurnPlan + Sync) -> Vec<TurnPlan> {
+        partager(combien, self.fils().min(4), |i, _| Some(un(i))).unwrap_or_default()
+    }
+
+    /// Le tour qui part de cet état, encore fermé, et finit ainsi.
+    fn raconter_le_tour(&self, turn: u8, tour: &Tour, issue: &Outcome) -> TurnPlan {
+        let (state, odd) = (tour.ouvert, tour.odd);
+        let (opening_damage, opened) = self.turn_start(state, odd);
+        let (damage, casts, ap_left) = self.turn_plan(&Tour { ouvert: &opened, ..*tour }, issue);
+        TurnPlan {
+            turn,
+            odd,
+            opening_damage,
+            opening_sources: self.turn_start_sources(state, odd),
+            opening: self.turn_start_notes(state, odd),
+            damage,
+            casts,
+            ap_left,
+        }
     }
 
     /// Rejoue une rotation donnée, tour par tour : les lancers de chaque tour
@@ -3721,7 +3785,7 @@ impl Engine {
         opened: &State,
         odd: bool,
     ) -> Result<(Node, Damage, Vec<Cast>), String> {
-        let tour = Tour { ouvert: opened, odd, dernier: false };
+        let tour = Tour { ouvert: opened, odd, dernier: false, noeuds: TOUS };
         self.jouer(&tour, self.start_node(opened), &self.indices(t, lancers)?)
             .map_err(|rang| ne_peut_pas_partir(t, rang, lancers))
     }
@@ -3806,7 +3870,7 @@ impl Engine {
         for (r, v) in compteurs {
             node.res[r] = v;
         }
-        let tour = Tour { ouvert: &opened, odd, dernier: false };
+        let tour = Tour { ouvert: &opened, odd, dernier: false, noeuds: TOUS };
         let faits = (damage, u8::try_from(casts.len()).unwrap_or(u8::MAX));
         let (issues, _) = self.retenir(self.explorer(&tour, node, faits, None));
         let departs = issues
@@ -3831,12 +3895,12 @@ impl Engine {
             casts,
             ap_left: node.ap,
         });
-        let ensuite = self.raconter(turn + 1, &suite.tours);
+        let ensuite = self.raconter(turn + 1, &suite.tours, TOUS);
         for tour in &ensuite {
             solution.total += tour.opening_damage + tour.damage;
         }
         solution.turns.extend(ensuite);
-        solution.inter_turn_states = suite.etats;
+        solution.inter_turn_states = suite.etats();
         Ok(solution)
     }
 
@@ -3890,7 +3954,12 @@ struct Tour<'a> {
     ouvert: &'a State,
     odd: bool,
     dernier: bool,
+    /// Ceux qui s'ouvrent au plus à chaque niveau de PA : [`TOUS`], sauf dans une recherche
+    /// approchée.
+    noeuds: usize,
 }
+
+const TOUS: usize = usize::MAX;
 
 /// Les dégâts et les lancers qui ont mené quelque part dans un tour.
 type Acquis = (Damage, u8);
@@ -3928,6 +3997,31 @@ fn noter(niveaux: &mut Vec<Map<Node, Acquis>>, niveau: usize, node: Node, acquis
         niveaux.resize_with(niveau + 1, Map::default);
     }
     garder(&mut niveaux[niveau], node, acquis)
+}
+
+/// Ne laisse que tant de nœuds à un niveau.
+fn restreindre(noeuds: &mut Map<Node, Acquis>, combien: usize) {
+    let mut tries: Vec<(Node, Acquis)> = noeuds.drain().collect();
+    tries.sort_by_key(|(_, (degats, lancers))| (std::cmp::Reverse(*degats), *lancers));
+    repartir(&mut tries, combien, |(node, _)| node.res);
+    noeuds.extend(tries);
+}
+
+/// Garde tant d'éléments d'une liste triée : une moitié au seul mérite, l'autre partagée entre
+/// les groupes.
+fn repartir<T, G: std::hash::Hash + Eq>(tries: &mut Vec<T>, combien: usize, groupe: impl Fn(&T) -> G) {
+    let groupes: Map<G, ()> = tries.iter().map(|e| (groupe(e), ())).collect();
+    let chacun = combien.div_ceil(groupes.len().max(1));
+    let mut premiers = combien / 2;
+    let mut gardes: Map<G, usize> = Map::default();
+    tries.retain(|e| {
+        let deja = gardes.entry(groupe(e)).or_default();
+        *deja += 1;
+        let premier = premiers > 0;
+        premiers -= usize::from(premier);
+        premier || *deja <= chacun
+    });
+    tries.truncate(combien);
 }
 
 /// Plus de dégâts, ou autant en moins de lancers.
@@ -4017,9 +4111,8 @@ enum Porteur {
     /// `(r, true)` quand le compteur `r` vaut au moins un, `(r, false)` quand
     /// il vaut zéro.
     Compteur(usize, bool),
-    /// Quand l'un de ces paliers tient : chacun est une liste de sommes de
-    /// compteurs, chacune à sa valeur exacte, comme une ligne `active_at`.
-    Paliers(Vec<Vec<(Vec<usize>, u8)>>),
+    /// Quand une combinaison tient en main.
+    MainGagnante(Arc<Poker>),
 }
 
 impl Porteur {
@@ -4032,29 +4125,20 @@ impl Porteur {
                     res[*r] == 0
                 }
             }
-            Porteur::Paliers(paliers) => paliers.iter().any(|palier| {
-                palier.iter().all(|(compteurs, attendu)| {
-                    compteurs.iter().map(|r| u32::from(res[*r])).sum::<u32>()
-                        == u32::from(*attendu)
-                })
-            }),
+            Porteur::MainGagnante(poker) => poker.gagnante(res),
         }
     }
 
     fn lus(&self, v: &mut Vec<usize>) {
         match self {
             Porteur::Compteur(r, _) => v.push(*r),
-            Porteur::Paliers(paliers) => v.extend(
-                paliers
-                    .iter()
-                    .flat_map(|p| p.iter().flat_map(|(rs, _)| rs.iter().copied())),
-            ),
+            Porteur::MainGagnante(poker) => v.extend(poker.compteurs()),
         }
     }
 }
 
 /// Quels compteurs disent quels états du jeu, sur le lanceur ou sur la cible.
-fn porteurs_d_etats(ruleset: &Ruleset, scope: Scope) -> Map<u32, Vec<Porteur>> {
+fn porteurs_d_etats(ruleset: &Ruleset, scope: Scope, poker: Option<&Arc<Poker>>) -> Map<u32, Vec<Porteur>> {
     let mut etats: Map<u32, Vec<Porteur>> = Map::default();
     for (i, r) in ruleset.resources.iter().enumerate().filter(|(_, r)| r.scope == scope) {
         for (liste, si_present) in [(&r.game_states, true), (&r.game_states_when_zero, false)] {
@@ -4063,44 +4147,9 @@ fn porteurs_d_etats(ruleset: &Ruleset, scope: Scope) -> Map<u32, Vec<Porteur>> {
             }
         }
     }
-    if scope == Scope::Target {
-        return etats;
-    }
-    // Ceux que porte un groupe de paliers : présents dès que l'un tient.
-    let rang = |id: &str| ruleset.resources.iter().position(|r| r.id == id);
-    for t in &ruleset.tier_states {
-        let paliers: Vec<Vec<(Vec<usize>, u8)>> = ruleset
-            .spells
-            .iter()
-            .flat_map(SpellDef::alternatives)
-            .flat_map(|s| s.lines)
-            .filter_map(|l| l.active_at)
-            .filter(|a| a.group.as_deref() == Some(t.group.as_str()))
-            .map(|a| {
-                a.conditions()
-                    .iter()
-                    .map(|c| (c.resources().iter().filter_map(|r| rang(r)).collect(), c.exactly))
-                    .collect()
-            })
-            .collect();
-        // Une carte tirée au hasard parmi ce que les paliers lisent peut en
-        // faire tenir un : l'état passe pour posé tant qu'elle attend, et
-        // la table de dégâts en compte la moyenne.
-        let lus: Vec<usize> = paliers
-            .iter()
-            .flat_map(|p| p.iter().flat_map(|(rs, _)| rs.iter().copied()))
-            .collect();
-        let tirages: Vec<usize> = ruleset
-            .resources
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| r.random_among.iter().filter_map(|c| rang(c)).any(|c| lus.contains(&c)))
-            .map(|(i, _)| i)
-            .collect();
-        for e in &t.game_states {
-            let porteurs = etats.entry(*e).or_default();
-            porteurs.push(Porteur::Paliers(paliers.clone()));
-            porteurs.extend(tirages.iter().map(|&r| Porteur::Compteur(r, true)));
+    if let (Scope::Caster, Some(poker), Some(main)) = (scope, poker, &ruleset.hand) {
+        for e in &main.game_states {
+            etats.entry(*e).or_default().push(Porteur::MainGagnante(Arc::clone(poker)));
         }
     }
     etats
@@ -4160,6 +4209,7 @@ fn tag_bit(tags: &mut Vec<String>, nom: &str) -> Result<u16, EngineError> {
 fn compile_spell(
     def: &SpellDef,
     res_index: &HashMap<String, usize>,
+    poker: Option<&Arc<Poker>>,
     budgets: &mut Vec<String>,
     schedules: &mut Vec<ScheduleSpec>,
     tags: &mut Vec<String>,
@@ -4188,7 +4238,6 @@ fn compile_spell(
     };
 
     let mut lines = Vec::new();
-    let mut paliers = Paliers::default();
     let tirages_du_sort = tirages(&def.lines);
     for (i, line) in def.lines.iter().enumerate() {
         let critical = line.critical.known().copied();
@@ -4207,7 +4256,7 @@ fn compile_spell(
         lines.push(compile_line(
             line,
             res_index,
-            &mut paliers,
+            poker,
             critical,
             normal,
             crit_rate,
@@ -4327,32 +4376,29 @@ fn compile_spell(
                             )
                         })
                         .collect(),
-                    lines: {
-                        let mut paliers = Paliers::default();
-                        payload
-                            .iter()
-                            .map(|l| {
-                                compile_line(
-                                    l,
-                                    res_index,
-                                    &mut paliers,
-                                    l.critical.known().copied(),
-                                    l.normal.known().copied(),
-                                    crit_rate,
-                                    &build.profile,
-                                    cibles,
-                                    pm_depenses,
-                                    build.base_mp,
-                                    vie,
-                                )
-                            })
-                            .zip(tirages(payload))
-                            .map(|(mut l, t)| {
-                                l.tirage = t;
-                                l
-                            })
-                            .collect()
-                    },
+                    lines: payload
+                        .iter()
+                        .map(|l| {
+                            compile_line(
+                                l,
+                                res_index,
+                                poker,
+                                l.critical.known().copied(),
+                                l.normal.known().copied(),
+                                crit_rate,
+                                &build.profile,
+                                cibles,
+                                pm_depenses,
+                                build.base_mp,
+                                vie,
+                            )
+                        })
+                        .zip(tirages(payload))
+                        .map(|(mut l, t)| {
+                            l.tirage = t;
+                            l
+                        })
+                        .collect(),
                     crit_rate,
                     grants: None,
                     requires_at_turn_end: match requires_at {
@@ -4407,7 +4453,7 @@ fn compile_spell(
                     requires: requires.as_ref().map(|c| compile_condition(c, res_index)),
                 }
             } else {
-                let mut eff = compile_effect(e, res_index, budgets);
+                let mut eff = compile_effect(e, res_index, poker, budgets);
                 match &mut eff {
                     Eff::Gain {
                         amount,
@@ -4831,22 +4877,15 @@ fn compute_lines(
             (sans, taux, sous_les_etats(taux, &sans, mult, profile, resistance, resources, lancer))
         });
     let mut total = Damage::ZERO;
-    let gagnants = paliers_gagnants(lines, res);
     for line in lines {
-        // Une ligne de palier ne frappe qu'a son cran, ni en dessous ni
-        // au-dessus : c'est ce qui distingue des paliers de largeurs
-        // differentes d'un simple bonus qui decalerait la fourchette. Et quand
-        // les paliers se chevauchent, seul le vainqueur du groupe frappe.
-        if !ligne_active(line, res, &gagnants) {
-            continue;
-        }
         // Une ligne qui se repete par point de ressource ne frappe pas du tout
         // quand la ressource est a zero.
         let repetitions = repetitions(line, res);
         if repetitions == 0 {
             continue;
         }
-        let Some(une) = une_cible_de_la_ligne(line, res, crit_rate, &etats, mode) else {
+        let une = en_moyenne(line, res, resources, |r| une_cible_de_la_ligne(line, r, crit_rate, &etats, mode));
+        let Some(une) = une else {
             continue;
         };
         // Le plafond de cibles : la ligne ne frappe pas plus de fois que la
@@ -4862,8 +4901,8 @@ fn compute_lines(
                 .min(line.par_cible.len())
         };
         let une_autre = match &autres {
-            Some((sans, taux, etats_autres)) if cibles_frappees > 1 => {
-                une_cible_de_la_ligne(line, sans, *taux, etats_autres, mode).unwrap_or(une)
+            Some((sans, taux, etats)) if cibles_frappees > 1 => {
+                en_moyenne(line, sans, resources, |r| une_cible_de_la_ligne(line, r, *taux, etats, mode)).unwrap_or(une)
             }
             _ => une,
         };
@@ -4883,6 +4922,82 @@ fn compute_lines(
     total
 }
 
+/// Des cartes tirées au hasard et pas encore connues ([`dofus_ruleset::ResourceDef::random_among`]).
+struct EnAttente<'a> {
+    compteur: usize,
+    combien: u8,
+    parmi: &'a [usize],
+}
+
+impl EnAttente<'_> {
+    fn dans<'a>(resources: &'a [Resource], res: &[u8; MAX_RESOURCES]) -> Option<EnAttente<'a>> {
+        let (compteur, r) = resources.iter().enumerate().find(|(i, r)| res[*i] > 0 && !r.tirage_parmi.is_empty())?;
+        Some(EnAttente { compteur, combien: res[compteur], parmi: &r.tirage_parmi })
+    }
+
+    /// Combien de façons de les tirer, toutes aussi probables.
+    fn tirages(&self) -> i64 {
+        (self.parmi.len() as i64).pow(self.combien.into())
+    }
+
+    /// Ce que ces lignes peuvent y gagner : les compteurs, et combien de tirages y mènent.
+    fn issues<'l>(
+        &self,
+        lignes: impl IntoIterator<Item = &'l Line>,
+        res: &[u8; MAX_RESOURCES],
+    ) -> Vec<([u8; MAX_RESOURCES], i64)> {
+        let mut lues: Vec<usize> = lignes.into_iter().flat_map(Line::lus).filter(|r| self.parmi.contains(r)).collect();
+        lues.retain(|r| res[*r] == 0);
+        lues.sort_unstable();
+        lues.dedup();
+        let au_plus = usize::from(self.combien).min(lues.len());
+        // Combien de tirages donnent telles n cartes lues et aucune autre : la n-ième
+        // différence des tirages qui s'en tiennent à certaines d'entre elles.
+        let autres = self.parmi.len() - lues.len();
+        let mut parmi: Vec<i64> = (0..=au_plus).map(|n| ((autres + n) as i64).pow(self.combien.into())).collect();
+        let mut exactement = Vec::with_capacity(parmi.len());
+        while let Some(n) = parmi.first() {
+            exactement.push(*n);
+            parmi = parmi.windows(2).map(|w| w[1] - w[0]).collect();
+        }
+        let mut depart = *res;
+        depart[self.compteur] = 0;
+        let mut issues = vec![(depart, 0)];
+        for r in lues {
+            for i in 0..issues.len() {
+                let (mut avec, n) = issues[i];
+                if n < au_plus {
+                    avec[r] = 1;
+                    issues.push((avec, n + 1));
+                }
+            }
+        }
+        issues.into_iter().map(|(res, n)| (res, exactement[n])).filter(|(_, n)| *n > 0).collect()
+    }
+}
+
+/// Ce qu'une ligne frappe d'après `une`, ou rien si ses conditions ne tiennent pas. Des
+/// cartes tirées au hasard comptent pour la moyenne de ce qu'elles peuvent être.
+fn en_moyenne(
+    line: &Line,
+    res: &[u8; MAX_RESOURCES],
+    resources: &[Resource],
+    une: impl Fn(&[u8; MAX_RESOURCES]) -> Option<Damage>,
+) -> Option<Damage> {
+    let Some(attente) = EnAttente::dans(resources, res) else {
+        return if ligne_active(line, res) { une(res) } else { None };
+    };
+    // Une combinaison ne lit aucune carte à part : ses dégâts sont les mêmes d'un tirage à l'autre.
+    let issues = match &line.combinaison {
+        Some((poker, rang)) if conditions_de_la_ligne(line, res) => vec![(*res, poker.tirages(res, *rang))],
+        Some(_) => Vec::new(),
+        None => attente.issues([line], res).into_iter().filter(|(r, _)| ligne_active(line, r)).collect(),
+    };
+    let frappent = issues.iter().filter(|(_, n)| *n > 0).filter_map(|(r, n)| Some(une(r)?.0 * n));
+    let somme = frappent.reduce(|a, b| a + b)?;
+    Some(Damage(somme / attente.tirages()))
+}
+
 /// Ce que les compteurs ajoutent aux dégâts de base d'une ligne. Un palier « tant que
 /// l'état est là » compte une fois, quel que soit le nombre de crans.
 fn bonus_de_base(line: &Line, res: &[u8; MAX_RESOURCES]) -> i32 {
@@ -4900,7 +5015,9 @@ fn bonus_de_base(line: &Line, res: &[u8; MAX_RESOURCES]) -> i32 {
         })
         .sum::<i32>();
     let presents = line.while_resource.iter().map(|(r, a)| if res[*r] > 0 { *a } else { 0 }).sum::<i32>();
-    par_cran + gardes + paliers + presents
+    let reunis = |(rs, _): &&(Vec<usize>, i32)| rs.iter().all(|r| res[*r] > 0);
+    let ensemble = line.while_all.iter().filter(reunis).map(|(_, a)| *a).sum::<i32>();
+    par_cran + gardes + paliers + presents + ensemble
 }
 
 /// Ce qu'une ligne inflige à une cible, sous les états `etats` et au taux
@@ -5253,37 +5370,6 @@ fn visee_refusee(aim: Option<Aim>, cibles: &Cibles) -> bool {
     }
 }
 
-/// Les groupes de paliers rencontres a la compilation, et leur ordre.
-///
-/// Le nom d'un groupe et celui d'un palier ne servent qu'a les rapprocher entre
-/// lignes ; le solveur, lui, compare des indices. L'ordre d'apparition EST la
-/// priorite : le premier palier declare qui tient l'emporte, ce qui met la
-/// hierarchie des combinaisons dans le ruleset et non dans ce fichier.
-#[derive(Default)]
-struct Paliers {
-    groupes: Vec<(String, Vec<String>)>,
-}
-
-impl Paliers {
-    fn index(&mut self, groupe: &str, palier: &str) -> (usize, usize) {
-        let g = match self.groupes.iter().position(|(n, _)| n == groupe) {
-            Some(i) => i,
-            None => {
-                self.groupes.push((groupe.to_string(), Vec::new()));
-                self.groupes.len() - 1
-            }
-        };
-        let t = match self.groupes[g].1.iter().position(|n| n == palier) {
-            Some(i) => i,
-            None => {
-                self.groupes[g].1.push(palier.to_string());
-                self.groupes[g].1.len() - 1
-            }
-        };
-        (g, t)
-    }
-}
-
 /// Les compteurs dont la valeur change quelque chose : un lancer permis ou
 /// interdit, un coût, des dégâts, une charge, un état qui frappe.
 ///
@@ -5294,9 +5380,13 @@ fn compteurs_lus<'a>(
     resources: &[Resource],
     schedules: &[Schedule],
     triggers: &[StateTrigger],
+    poker: Option<&Poker>,
 ) -> [bool; MAX_RESOURCES] {
     let mut lus = [false; MAX_RESOURCES];
+    // Une Main jouée se lit toute.
+    let mut main_lue = false;
     for s in spells {
+        main_lue |= s.effects.iter().any(|e| matches!(e, Eff::JoueLaMain { .. } | Eff::JoueUneCouleur { .. }));
         let lecteurs = s
             .requires
             .into_iter()
@@ -5358,6 +5448,10 @@ fn compteurs_lus<'a>(
         if let Some(r) = t.palier {
             lus[r] = true;
         }
+    }
+    // La place qu'elle a pour une carte lue dépend de toutes les autres.
+    if let Some(p) = poker.filter(|p| main_lue || p.compteurs().any(|r| lus[r])) {
+        p.compteurs().for_each(|r| lus[r] = true);
     }
     for (i, r) in resources.iter().enumerate() {
         // Un état dont la fin rend des sorts compte, même que rien ne lit.
@@ -5457,50 +5551,23 @@ fn repetitions(line: &Line, res: &[u8]) -> i64 {
     line.repeats_per.iter().map(|r| i64::from(res[*r])).sum()
 }
 
-/// Toutes les conditions de la ligne tiennent-elles ?
-///
-/// Chacune somme un ou plusieurs compteurs et exige un total exact. Une somme
-/// d'un seul compteur, c'est le palier ordinaire.
-fn condition_tient(line: &Line, res: &[u8]) -> bool {
-    line.active_at.iter().all(|(compteurs, attendu)| {
-        compteurs.iter().map(|r| u32::from(res[*r])).sum::<u32>() == u32::from(*attendu)
-    })
+/// Cette ligne frappe-t-elle, vu l'état des compteurs ?
+fn ligne_active(line: &Line, res: &[u8; MAX_RESOURCES]) -> bool {
+    conditions_de_la_ligne(line, res)
+        && line.combinaison.as_ref().is_none_or(|(poker, rang)| poker.combinaison(res) == Some(*rang))
 }
 
-/// Le palier vainqueur de chaque groupe : le PREMIER declare dont toutes les
-/// conditions tiennent.
-///
-/// Rend une table vide quand aucune ligne n'appartient a un groupe, ce qui est
-/// le cas de tous les sorts sauf la Rekop de l'Ecaflip : le cout est alors nul.
-fn paliers_gagnants(lines: &[Line], res: &[u8]) -> Vec<Option<usize>> {
-    let combien = lines
-        .iter()
-        .filter_map(|l| l.groupe)
-        .map(|(g, _)| g + 1)
-        .max()
-        .unwrap_or(0);
-    let mut out = vec![None; combien];
-    for line in lines {
-        let Some((g, t)) = line.groupe else { continue };
-        // Deja un palier au moins aussi prioritaire : rien a gagner.
-        if out[g].is_some_and(|deja| deja <= t) {
-            continue;
-        }
-        if condition_tient(line, res) {
-            out[g] = Some(t);
-        }
-    }
-    out
+/// Ses conditions, sa combinaison mise à part.
+fn conditions_de_la_ligne(line: &Line, res: &[u8; MAX_RESOURCES]) -> bool {
+    let somme = |compteurs: &[usize]| compteurs.iter().fold(0u8, |n, r| n.saturating_add(res[*r]));
+    line.active_at.iter().all(|(compteurs, comparaison, seuil)| comparaison.tient(somme(compteurs), *seuil))
 }
 
-/// Cette ligne frappe-t-elle, vu l'etat des compteurs et le palier vainqueur ?
-fn ligne_active(line: &Line, res: &[u8], gagnants: &[Option<usize>]) -> bool {
-    if !condition_tient(line, res) {
-        return false;
-    }
-    match line.groupe {
-        Some((g, t)) => gagnants[g] == Some(t),
-        None => true,
+/// Comment se compare un total, et à quoi.
+fn comparaison(c: &ResourceIs) -> (Comparaison, u8) {
+    match (c.exactly, c.at_least) {
+        (Some(n), _) => (Comparaison::Exactement, n),
+        (None, n) => (Comparaison::AuMoins, n.unwrap_or(0)),
     }
 }
 
@@ -5508,7 +5575,7 @@ fn ligne_active(line: &Line, res: &[u8], gagnants: &[Option<usize>]) -> bool {
 fn compile_line(
     line: &LineDef,
     res_index: &HashMap<String, usize>,
-    paliers: &mut Paliers,
+    poker: Option<&Arc<Poker>>,
     critical: Option<(i32, i32)>,
     normal: Option<(i32, i32)>,
     crit_rate: CritRate,
@@ -5522,6 +5589,7 @@ fn compile_line(
     let mut per_resource_gated = Vec::new();
     let mut steps = Vec::new();
     let mut while_resource = Vec::new();
+    let mut while_all = Vec::new();
     // Ce qui ne depend d'aucune ressource et se replie dans la fourchette.
     let mut fixe = 0i32;
     let par_cible = if line.every_target {
@@ -5593,6 +5661,9 @@ fn compile_line(
                 res_index[resource],
                 magnitude(*amount, *critical_amount, crit_rate),
             )),
+            BaseBonus::WhileAll { resources, amount } => {
+                while_all.push((resources.iter().map(|r| res_index[r]).collect(), *amount));
+            }
         }
     }
     // Le Zénith du Iop : sa seconde ligne vaut au prorata des PM restants,
@@ -5624,6 +5695,7 @@ fn compile_line(
         per_resource,
         steps,
         while_resource,
+        while_all,
         repeats_per: line.repeats_per.iter().map(|r| res_index[r]).collect(),
         plafond_cibles: line
             .targets_capped_by
@@ -5633,24 +5705,19 @@ fn compile_line(
         par_cible,
         active_at: line
             .active_at
-            .as_ref()
-            .map(|a| {
-                a.conditions()
-                    .iter()
-                    .map(|c| {
-                        (
-                            c.resources().iter().map(|r| res_index[*r]).collect(),
-                            c.exactly,
-                        )
-                    })
-                    .collect()
+            .iter()
+            .flat_map(|a| a.conditions())
+            .map(|c| {
+                let (comparaison, seuil) = comparaison(&c);
+                (c.resources().iter().map(|r| res_index[*r]).collect(), comparaison, seuil)
             })
-            .unwrap_or_default(),
-        groupe: line
+            .collect(),
+        // Le chargement du fichier refuse une combinaison inconnue.
+        combinaison: line
             .active_at
             .as_ref()
-            .and_then(|a| Some((a.group.as_ref()?, a.tier.as_ref()?)))
-            .map(|(g, t)| paliers.index(g, t)),
+            .and_then(|a| a.combination.as_ref())
+            .and_then(|id| poker.and_then(|p| Some((Arc::clone(p), p.rang(id)?)))),
         brut: line.percent_of_life.map(|p| vie.degats(&p)),
         // La liste entière le dit : `tirages`, une fois ses lignes compilées.
         tirage: None,
@@ -5708,9 +5775,11 @@ fn budget_index(budgets: &mut Vec<String>, name: &str) -> usize {
 fn compile_effect(
     e: &Effect,
     res_index: &HashMap<String, usize>,
+    poker: Option<&Arc<Poker>>,
     budgets: &mut Vec<String>,
 ) -> Eff {
     let mut budget_index = |name: &String| budget_index(budgets, name);
+    let cartes = |ids: &[String]| poker.map_or(0, |p| p.masque(ids.iter().map(|id| res_index[id])));
     match e {
         // Traités en amont par `compile_spell`, qui seul tient le registre des
         // charges en attente.
@@ -5785,6 +5854,13 @@ fn compile_effect(
             resource: res_index[resource],
         },
         Effect::EndTurn => Eff::FinDuTour,
+        Effect::PlayHand { only_full, cards, .. } if cards.is_empty() => Eff::JoueLaMain { pleine: *only_full },
+        Effect::PlayHand { cards, drawing, .. } => Eff::JoueUneCouleur {
+            couleur: cartes(cards),
+            pioche: cartes(drawing.as_slice()),
+        },
+        Effect::DiscardHand => Eff::Defausse,
+        Effect::TakeBackTable { next_turn } => Eff::ReprendLaTable { au_tour_suivant: *next_turn },
         Effect::ResetCooldowns { spells, requires } => Eff::RemiseDesRelances {
             sorts: spells.clone(),
             masque: 0,
@@ -6035,7 +6111,7 @@ pub struct LoopNode {
 type Fins = std::sync::Arc<Vec<(Damage, Outcome, u8)>>;
 
 /// Les tours déjà cherchés. Une place vide est celle d'un tour qu'un fil cherche.
-type OutcomeCache = Map<(State, bool, bool), std::sync::Arc<std::sync::OnceLock<Fins>>>;
+type OutcomeCache = Map<(State, bool, bool, usize), std::sync::Arc<std::sync::OnceLock<Fins>>>;
 
 /// A walk through the between-turn graph: each step is the state it starts from
 /// and the end-of-turn outcome chosen there.
@@ -6157,6 +6233,10 @@ pub enum GaveUp {
 }
 
 impl SteadyState {
+    fn sans_boucle(gave_up: GaveUp, states: usize, edges: usize) -> SteadyState {
+        SteadyState { opener: Vec::new(), cycle: Vec::new(), per_turn: (0, 1), states, edges, gave_up: Some(gave_up) }
+    }
+
     /// Damage per turn, for display.
     pub fn per_turn_value(&self) -> f64 {
         self.per_turn.0 as f64 / f64::from(self.per_turn.1) / SCALE as f64
@@ -6201,6 +6281,9 @@ impl Engine {
         // au-delà du plafond d'états : la boucle y renonce, et `states` ne dit
         // alors qu'un minimum (les pages écrivent « plus de »).
         let entier = self.chauffer(Self::MAX_CYCLE_STATES, Self::MAX_CYCLE_EDGES);
+        if self.hors_budget() {
+            return SteadyState::sans_boucle(GaveUp::TooMuchWork, 0, 0);
+        }
         // Karp tant qu'il tient, comme avant : ses boucles n'ont pas bougé.
         // Howard au-delà, qui trouve la même moyenne, les tests les
         // confrontant sur les petits graphes.
@@ -6212,6 +6295,39 @@ impl Engine {
             }
         }
         self.boucle_howard()
+    }
+
+    /// [`Self::steady_state`], qui renonce au-delà de ce travail, compté comme
+    /// [`Self::sous_budget`].
+    pub fn steady_state_sous(&self, travail: u64) -> SteadyState {
+        self.budget.store(self.travail().saturating_add(travail), Ordering::Relaxed);
+        let boucle = self.steady_state();
+        self.sans_budget();
+        boucle
+    }
+
+    /// Une bonne boucle, quand la meilleure coûterait trop : rejouée sans fin, elle frappe au
+    /// moins ce qu'elle annonce.
+    pub fn boucle_approchee(&self, travail: u64) -> SteadyState {
+        let Some(boucle) = self.boucler(travail) else {
+            return SteadyState::sans_boucle(GaveUp::NotConverged, 0, 0);
+        };
+        let depuis = |tours: &[(State, Outcome)], combien: usize| -> Vec<TurnPlan> {
+            self.raconter_chacun(tours.len(), |i| {
+                let (state, issue) = &tours[i];
+                let odd = self.turn_is_odd((combien + i) as u8);
+                let tour = Tour { ouvert: state, odd, dernier: false, noeuds: Self::NOEUDS_DE_BOUCLE };
+                self.raconter_le_tour((i + 1) as u8, &tour, issue)
+            })
+        };
+        SteadyState {
+            opener: depuis(&boucle.ouverture, 0),
+            cycle: depuis(&boucle.cycle, boucle.ouverture.len()),
+            per_turn: (boucle.degats.0, boucle.cycle.len() as u32),
+            states: boucle.etats,
+            edges: 0,
+            gave_up: None,
+        }
     }
 
     /// La boucle par Howard, sur tout graphe sous [`Self::MAX_CYCLE_STATES`]
@@ -6227,17 +6343,9 @@ impl Engine {
 
     /// [`Self::steady_state_howard`] sur un cache déjà chauffé.
     fn boucle_howard(&self) -> SteadyState {
-        let renoncer = |gave_up, states, edges| SteadyState {
-            opener: Vec::new(),
-            cycle: Vec::new(),
-            per_turn: (0, 1),
-            states,
-            edges,
-            gave_up: Some(gave_up),
-        };
         let g = match self.graphe_compact(Self::MAX_CYCLE_STATES, Self::MAX_CYCLE_EDGES) {
             Ok(g) => g,
-            Err((gave_up, states, edges)) => return renoncer(gave_up, states, edges),
+            Err((gave_up, states, edges)) => return SteadyState::sans_boucle(gave_up, states, edges),
         };
         let (states, edges) = (g.noeuds.len(), g.vers.len());
         let graphe = howard::Graphe {
@@ -6246,7 +6354,7 @@ impl Engine {
             poids: &g.poids,
         };
         let Some((pol, eta)) = howard::howard(&graphe, Self::MAX_HOWARD_ITERATIONS) else {
-            return renoncer(GaveUp::NotConverged, states, edges);
+            return SteadyState::sans_boucle(GaveUp::NotConverged, states, edges);
         };
         // La politique suivie depuis le départ : l'ouverture, puis la boucle
         // où elle entre. Le premier nœud revu ferme la boucle.
@@ -6555,32 +6663,18 @@ impl Engine {
 
     /// Turn a walk through the graph into readable turns.
     fn plan_path(&self, path: &[(LoopNode, Outcome)]) -> Vec<TurnPlan> {
-        path.iter()
-            .enumerate()
-            .map(|(i, (node, outcome))| {
-                let (opening_damage, opened) = self.turn_start(&node.state, node.odd);
-                let opening = self.turn_start_notes(&node.state, node.odd);
-                let opening_sources = self.turn_start_sources(&node.state, node.odd);
-                let (damage, casts, ap_left) = self.turn_plan(&opened, node.odd, false, outcome);
-                TurnPlan {
-                    turn: (i + 1) as u8,
-                    odd: node.odd,
-                    opening_damage,
-                    opening_sources,
-                    opening,
-                    damage,
-                    casts,
-                    ap_left,
-                }
-            })
-            .collect()
+        self.raconter_chacun(path.len(), |i| {
+            let (node, issue) = &path[i];
+            let tour = Tour { ouvert: &node.state, odd: node.odd, dernier: false, noeuds: TOUS };
+            self.raconter_le_tour((i + 1) as u8, &tour, issue)
+        })
     }
 }
 
 /// L'avancement de la recherche en cours, pour l'interface. Un seul compteur
 /// pour tout le processus suffit : il ne sert qu'à dessiner une barre,
 /// l'interface ne lance jamais deux résolutions, et rien de ce que le moteur
-/// calcule n'en dépend. Écrit par [`Engine::warm`], lu par l'application.
+/// calcule n'en dépend. Écrit par la recherche, lu par l'application.
 pub static AVANCEMENT: Avancement = Avancement::NEUF;
 
 /// La demande d'arrêt de la recherche en cours : un calcul peut durer des
@@ -6715,7 +6809,7 @@ impl Engine {
                 if travail.len() == lot {
                     lot = lot.saturating_mul(2);
                 }
-                if self.chercher_les_tours(travail, false, fils, false, false).is_none() {
+                if self.chercher_les_tours(travail, false, TOUS, fils, false, false).is_none() {
                     return false;
                 }
                 for (etat, odd) in travail {
@@ -6744,6 +6838,7 @@ impl Engine {
         &self,
         travail: &[(State, bool)],
         dernier: bool,
+        noeuds: usize,
         fils: usize,
         annulable: bool,
         suivi: bool,
@@ -6759,7 +6854,7 @@ impl Engine {
                 }
                 let (etat, odd) = reste[i];
                 let (_, ouvert) = self.turn_start(&etat, odd);
-                let fait = self.fins_deja_cherchees(&ouvert, odd, dernier, attendre).is_some();
+                let fait = self.fins_deja_cherchees(&ouvert, odd, dernier, noeuds, attendre).is_some();
                 if fait && suivi {
                     AVANCEMENT.un_de_plus();
                 }
@@ -6997,10 +7092,8 @@ impl Engine {
         // Chaque ligne active : son élément, son tirage, ses fourchettes
         // normale et critique.
         let mut coups: Vec<(Element, Option<(usize, usize)>, Option<(i64, i64)>, Option<(i64, i64)>)> = Vec::new();
-        let gagnants = paliers_gagnants(lines, res);
         for line in lines {
-            // Meme regle que dans le solveur, pour les deux.
-            if !ligne_active(line, res, &gagnants) {
+            if !ligne_active(line, res) {
                 continue;
             }
             // Une ligne qui se repete par point de ressource ne frappe
@@ -7271,7 +7364,7 @@ impl Engine {
     /// computed damage after characteristics, damage bonuses, multipliers and
     /// resistance, normal and critical side by side. Charges are enumerated over
     /// the spell's own stack, the resource its lines read; a spell without one
-    /// gets a single row.
+    /// gets a single row. A spell that strikes in none of them gets no table.
     pub fn damage_table(&self, spell_id: &str) -> Vec<DamageRow> {
         let Some(spell) = self.spells.iter().find(|s| s.id == spell_id) else {
             return Vec::new();
@@ -7288,7 +7381,9 @@ impl Engine {
         // enumerated; a build-wide buff belongs to the build, not to the row.
         // `while_resource` compte au même titre que les deux autres : le
         // Carnavalo du Zobal a deux lignes, 24-28 « Lanceur sans
-        // Psychopathe » et 39-43 « Lanceur sous Psychopathe ».
+        // Psychopathe » et 39-43 « Lanceur sous Psychopathe ». Une carte en main n'est
+        // pas une charge.
+        let cartes: Vec<usize> = self.poker.iter().flat_map(|p| p.compteurs()).collect();
         let lus: Vec<usize> = spell
             .lines
             .iter()
@@ -7300,8 +7395,9 @@ impl Engine {
                     .chain(l.while_resource.iter().map(|(r, _)| *r))
                     .chain(l.repeats_per.iter().copied())
                     .chain(l.plafond_cibles.iter().copied())
-                    .chain(l.active_at.iter().flat_map(|(rs, _)| rs.iter().copied()))
+                    .chain(l.active_at.iter().flat_map(|(rs, ..)| rs.iter().copied()))
             })
+            .filter(|r| !cartes.contains(r))
             .collect();
         let propre = lus.first().copied();
         // Un lancer qui passe d'un compteur à l'autre vaut une charge à chaque tour où le
@@ -7340,7 +7436,7 @@ impl Engine {
         );
 
         let max_charges = if par_maillon { maillons.len() as u8 } else { propre.map_or(0, |r| self.resources[r].max) };
-        (0..=max_charges)
+        let table: Vec<DamageRow> = (0..=max_charges)
             .map(|charges| {
                 let mut res = depart;
                 if par_maillon {
@@ -7359,7 +7455,11 @@ impl Engine {
                     by_element,
                 }
             })
-            .collect()
+            .collect();
+        if table.iter().all(|r| r.by_element.is_empty()) {
+            return Vec::new();
+        }
+        table
     }
 }
 

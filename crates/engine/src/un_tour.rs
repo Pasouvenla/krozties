@@ -28,7 +28,7 @@ fn enumerer(
 
 /// Un PA rendu une fois par tour, un coût qui baisse, des lancers en plus, deux modes d'un même
 /// sort, un interdit et une relance remise dans le tour : chacun rouvre ou ferme un sort en
-/// cours de tour.
+/// cours de tour. Et des Mains où l'ordre des sorts dit quelle carte entre.
 const CHOISIS: &[(&str, &[&str])] = &[
     ("xelor", &["gelure", "petrification", "regulateur", "rouage"]),
     ("xelor", &["compte_goutte", "engrenage", "petrification", "souvenir"]),
@@ -40,13 +40,18 @@ const CHOISIS: &[(&str, &[&str])] = &[
     ("steamer", &["ancrage", "harponneuse", "maree"]),
     ("feca", &["terre_brulee", "terre_battue", "vallee", "prairie"]),
     ("forgelance", &["holmgang", "javelot_foudre", "eclipse"]),
+    ("ecaflip", &["topkaj", "reflexes", "yams", "pile_ou_face", "rekop"]),
+    ("ecaflip", &["topkaj", "reflexes", "blakjak", "bonne_pioche", "redistribution"]),
+    ("ecaflip", &["yams", "baraka", "bluff", "bonne_etoile", "tout_ou_rien"]),
+    ("ecaflip", &["pile_ou_face", "topkaj", "kraps", "jass", "bluff"]),
 ];
 
 /// Chaque tour rend toutes les fins possibles, chacune par sa meilleure suite, et cette suite
-/// se retrouve. Il n'ouvre aucun nœud deux fois.
+/// se retrouve. Il n'ouvre aucun nœud deux fois. Borné, il en ouvre tant par niveau de PA, et
+/// ne trouve rien d'impossible.
 #[test]
 fn un_tour_trouve_ce_que_l_enumeration_trouve() {
-    let (mut fautes, mut compares, mut reunis) = (Vec::new(), 0, 0);
+    let (mut fautes, mut compares, mut reunis, mut bornes) = (Vec::new(), 0, 0, 0);
     chaque_deck(CHOISIS, 8, 5, |classe, rs, deck| {
         let moteur = moteur(rs, deck, true);
         // Le premier tour, puis des tours où des relances courent et où des charges volent.
@@ -62,7 +67,7 @@ fn un_tour_trouve_ce_que_l_enumeration_trouve() {
             let mut depart = moteur.start_node(&ouvert);
             depart.ap = depart.ap.min(9);
             for dernier in [false, true] {
-                let tour = Tour { ouvert: &ouvert, odd, dernier };
+                let tour = Tour { ouvert: &ouvert, odd, dernier, noeuds: TOUS };
                 let (mut attendues, mut reste) = (Map::default(), 4_000);
                 if !enumerer(&moteur, &tour, depart, (Damage::ZERO, 0), &mut attendues, &mut reste) {
                     continue;
@@ -79,6 +84,16 @@ fn un_tour_trouve_ce_que_l_enumeration_trouve() {
                 let essayes: usize = ouverts.keys().map(partent).sum();
                 assert_eq!(trouve.visites, essayes as u64, "{ou} : un nœud rouvert");
                 reunis += usize::from(trouve.revus > 0);
+
+                let borne = Tour { noeuds: 6, ..tour };
+                let mut ouverts = Map::default();
+                let trouve = moteur.explorer(&borne, depart, (Damage::ZERO, 0), Some(&mut ouverts));
+                let mut niveaux: Map<usize, usize> = Map::default();
+                ouverts.keys().for_each(|n| *niveaux.entry(moteur.niveau(n)).or_default() += 1);
+                assert!(niveaux.values().all(|n| *n <= 6), "{ou} : {niveaux:?}");
+                bornes += usize::from(niveaux.values().any(|n| *n == 6));
+                let possible = |fin: &Outcome, acquis: Acquis| attendues.get(fin).is_some_and(|m| !bat(acquis, *m));
+                assert!(trouve.fins.iter().all(|(fin, acquis)| possible(fin, *acquis)), "{ou}");
                 for (fin, acquis) in &attendues {
                     let lancers = moteur.retrouver(&tour, depart, (Damage::ZERO, 0), fin);
                     let (node, degats, casts) = moteur.jouer(&tour, depart, &lancers).expect("la suite se joue");
@@ -89,4 +104,5 @@ fn un_tour_trouve_ce_que_l_enumeration_trouve() {
     });
     assert!(fautes.is_empty(), "{}", fautes.join("\n"));
     assert!(compares >= 300 && reunis >= 100, "{compares} tours comparés, {reunis} où deux suites se rejoignent");
+    assert!(bornes >= 100, "{bornes} tours bornés seulement");
 }

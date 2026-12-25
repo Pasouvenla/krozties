@@ -149,9 +149,9 @@ pub struct ResourceDef {
     #[serde(default)]
     pub une_cible: bool,
     /// Des tirages au hasard : chaque point de ce compteur est une carte tirée
-    /// uniformément parmi ces compteurs-là, invisible à la rotation ; une carte à son
-    /// plafond ne s'ajoute pas. Les dégâts comptent la moyenne sur tous les tirages,
-    /// et la rotation choisit sans connaître la carte (les pioches de l'Ecaflip).
+    /// uniformément parmi ces compteurs-là, de 0 à 1, invisible à la rotation ; une carte
+    /// déjà là ne s'ajoute pas. Les dégâts comptent la moyenne sur tous les tirages, et la
+    /// rotation choisit sans connaître la carte (les pioches de l'Ecaflip).
     #[serde(default)]
     pub random_among: Vec<String>,
     #[serde(default)]
@@ -823,6 +823,21 @@ impl LineDef {
     pub fn sans_fourchette(&self) -> bool {
         self.percent_of_life.is_some()
     }
+
+    /// La fourchette que l'infobulle donne à cette ligne : la sienne, sauf quand elle ne
+    /// frappe que par ses bonus (le Bluff), du plus petit d'entre eux à leur somme.
+    pub fn fourchette_affichee(&self, (bas, haut): (i32, i32)) -> (i32, i32) {
+        let ajouts = || {
+            self.base_bonus.iter().filter_map(|b| match b {
+                BaseBonus::PerResource { amount, .. } | BaseBonus::WhileAll { amount, .. } => Some(*amount),
+                _ => None,
+            })
+        };
+        match (&self.normal, ajouts().min()) {
+            (Maybe::Known((0, 0)), Some(moindre)) => (bas + moindre, haut + ajouts().sum::<i32>()),
+            _ => (bas, haut),
+        }
+    }
 }
 
 /// Des dégâts en pourcentage d'une vie du lanceur.
@@ -869,18 +884,10 @@ where
 /// Le cran auquel une ligne frappe, et elle seule.
 ///
 /// ```yaml
-/// active_at: { resource: devorante, exactly: 2 }        # un seul compteur
-/// active_at:                                            # plusieurs, et un vainqueur
-///   group: main_gagnante
-///   tier: carre_as
-///   all_of:
-///     - { resource: cartes_as, exactly: 4 }
+/// active_at: { resource: devorante, exactly: 2 }                      # un compteur
+/// active_at: { all_of: [{ sum_of: [a, b], at_least: 1 }] }            # une somme
+/// active_at: { combination: carre_as }                                # une Main
 /// ```
-///
-/// `group` sert aux paliers qui se chevauchent (une Main du Poker de l'Ecaflip
-/// peut être à la fois une Suite Royale et un Carré Couleurs) : le premier palier
-/// déclaré dont les conditions tiennent gagne, et toutes ses lignes frappent.
-/// L'ordre de déclaration est la priorité.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ActiveAt {
     /// Forme courte : un seul compteur, à une valeur exacte.
@@ -893,30 +900,28 @@ pub struct ActiveAt {
     /// Forme longue : toutes ces conditions à la fois.
     #[serde(default)]
     pub all_of: Vec<ResourceIs>,
-    /// Le groupe de paliers qui s'excluent. Absent, la ligne frappe dès que ses
-    /// conditions tiennent, sans regarder les autres.
+    /// La combinaison que tient la Main pleine ([`HandDef`]), et aucune autre.
     #[serde(default)]
-    pub group: Option<String>,
-    /// Le palier auquel cette ligne appartient, au sein du groupe.
-    #[serde(default)]
-    pub tier: Option<String>,
+    pub combination: Option<String>,
 }
 
 impl ActiveAt {
-    /// Les conditions, quelle que soit l'écriture employée.
+    /// Les conditions, quelle que soit l'écriture employée, celle d'une combinaison mise à
+    /// part.
     pub fn conditions(&self) -> Vec<ResourceIs> {
         match (&self.resource, self.exactly) {
             (Some(r), Some(n)) => vec![ResourceIs {
                 resource: Some(r.clone()),
                 sum_of: Vec::new(),
-                exactly: n,
+                exactly: Some(n),
+                at_least: None,
             }],
             _ => self.all_of.clone(),
         }
     }
 }
 
-/// Un compteur, ou une somme de compteurs, à une valeur exacte.
+/// Un compteur, ou une somme de compteurs, à une valeur exacte ou au moins à celle-ci.
 ///
 /// ```yaml
 /// - { resource: devorante, exactly: 2 }
@@ -931,7 +936,10 @@ pub struct ResourceIs {
     pub resource: Option<String>,
     #[serde(default)]
     pub sum_of: Vec<String>,
-    pub exactly: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exactly: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_least: Option<u8>,
 }
 
 impl ResourceIs {
@@ -941,6 +949,11 @@ impl ResourceIs {
             Some(r) => vec![r.as_str()],
             None => self.sum_of.iter().map(String::as_str).collect(),
         }
+    }
+
+    /// Dit-elle un total, et un seul ?
+    fn is_bounded(&self) -> bool {
+        self.exactly.is_some() != self.at_least.is_some()
     }
 }
 
@@ -1044,6 +1057,23 @@ pub enum BaseBonus {
         #[serde(default)]
         critical_amount: Option<i32>,
     },
+    /// `amount` flat while every one of these resources is present: a Royal Flush in hand.
+    WhileAll { resources: Vec<String>, amount: i32 },
+}
+
+impl BaseBonus {
+    /// Les compteurs que ce bonus lit.
+    pub fn resources(&self) -> Vec<&str> {
+        match self {
+            BaseBonus::Steps { resource, .. }
+            | BaseBonus::PerResource { resource, .. }
+            | BaseBonus::WhileResource { resource, .. }
+            | BaseBonus::PerExtraTargetWhile { resource, .. } => vec![resource],
+            BaseBonus::PerResourceGated { resource, gated_by, .. } => vec![resource, gated_by],
+            BaseBonus::WhileAll { resources, .. } => resources.iter().map(String::as_str).collect(),
+            BaseBonus::PerExtraTarget { .. } | BaseBonus::PerMpUsed { .. } => Vec::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1241,6 +1271,28 @@ pub enum Effect {
     /// Termine le tour du lanceur : plus rien ne part après ce lancer, et ses PA
     /// restants sont perdus (le Holmgang du Forgelance).
     EndTurn,
+    /// Joue la Main ([`HandDef`]) : sa combinaison compte, et ses cartes passent sur la
+    /// Table à la place de celles qui y étaient.
+    PlayHand {
+        /// Rien ne se joue à moins d'une Main pleine.
+        #[serde(default)]
+        only_full: bool,
+        /// Ces cartes-là seulement, si l'une y était avant la pioche ; toutes sinon.
+        #[serde(default)]
+        cards: Vec<String>,
+        /// Celle d'entre elles qui se pioche d'abord.
+        #[serde(default)]
+        drawing: Option<String>,
+    },
+    /// Vide la Main, cartes tirées comprises.
+    DiscardHand,
+    /// Les cartes de la Table reviennent en main à la place des autres, et ne donnent plus
+    /// rien. Une Table vide n'y change rien.
+    TakeBackTable {
+        /// Au début du tour suivant.
+        #[serde(default)]
+        next_turn: bool,
+    },
     /// Une ressource qui arrive au début d'un tour à venir (la Fuite du Temps du
     /// Xélor, effet 1100 avec `delay: 1`) : le Téléfrag n'existe pas dans le tour du
     /// lancer. Distinct de `Schedule`, qui porte des dégâts.
@@ -1278,6 +1330,26 @@ pub enum Effect {
         #[serde(default)]
         requires: Option<Condition>,
     },
+}
+
+impl Effect {
+    /// Les compteurs que cet effet nomme pour les changer.
+    fn resources(&self) -> Vec<&str> {
+        match self {
+            Effect::Gain { resource, .. }
+            | Effect::Consume { resource, .. }
+            | Effect::Reset { resource, .. }
+            | Effect::Toggle { resource }
+            | Effect::ScheduleGain { resource, .. } => vec![resource],
+            Effect::ConsumeAcross { resources, .. } => resources.iter().map(String::as_str).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Joue-t-il, vide-t-il ou reprend-il la Main ?
+    pub(crate) fn touche_la_main(&self) -> bool {
+        matches!(self, Effect::PlayHand { .. } | Effect::DiscardHand | Effect::TakeBackTable { .. })
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1575,9 +1647,8 @@ pub struct Ruleset {
     /// et que le joueur peut donc écarter.
     #[serde(default)]
     pub costly: Vec<CostlyDef>,
-    /// Les états du jeu que porte un palier de groupe plutôt qu'un compteur.
-    #[serde(default)]
-    pub tier_states: Vec<TierStateDef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hand: Option<HandDef>,
     /// Les états que lisent des conditions de lancement et qu'aucun compteur
     /// ne représente, chacun avec la raison pour laquelle la rotation ne le
     /// produit pas.
@@ -1639,17 +1710,6 @@ pub struct PushDef {
     pub caster: Option<Critere>,
     #[serde(default)]
     pub zone: Option<AreaDef>,
-}
-
-/// Un état du jeu présent quand l'un des paliers d'un groupe tient : la Main
-/// Gagnante de l'Ecaflip (5554), que la Rekop exige, se lit sur les paliers du
-/// groupe `main_gagnante`.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct TierStateDef {
-    pub group: String,
-    pub game_states: Vec<u32>,
-    #[serde(default)]
-    pub note: Option<String>,
 }
 
 /// Un état qu'une condition de lancement lit et que la rotation ne produit pas :
@@ -1804,6 +1864,19 @@ impl Ruleset {
                 sort.ap_cost.increased_by = None;
             }
         }
+        // Une Main sans cartes ne se joue pas, et aucune combinaison n'y tient.
+        if allege.cartes().iter().any(|c| ecartees.contains(c.as_str())) {
+            allege.hand = None;
+            let frappe = |l: &LineDef| l.active_at.as_ref().is_none_or(|a| a.combination.is_none());
+            for s in &mut allege.spells {
+                s.lines.retain(frappe);
+                s.effects.retain(|e| !e.touche_la_main());
+                for m in &mut s.modes {
+                    m.lines.retain(frappe);
+                    m.effects.retain(|e| !e.touche_la_main());
+                }
+            }
+        }
         allege
     }
 
@@ -1838,6 +1911,47 @@ impl Ruleset {
                 s.mode_name = None;
             }
         }
+    }
+
+    /// Retire les compteurs qui resteraient à zéro tout le combat : aucun sort de ce deck
+    /// ne les nomme, rien d'autre ne les remplit ni ne les lit. Le moteur a un plafond de
+    /// compteurs, et ceux des objets et des invocations y cherchent leur place.
+    pub fn pour_le_deck(&mut self, deck: &[String]) {
+        let vit_seul = |r: &&ResourceDef| {
+            r.default > 0
+                || r.declared_by_player
+                || r.gain_per_turn.is_some()
+                || r.gain_at_turn_end.is_some()
+                || r.gain_per_trap.is_some()
+                || !r.game_states.is_empty()
+                || !r.game_states_when_zero.is_empty()
+        };
+        let sorts: Vec<&SpellDef> = self.spells.iter().filter(|s| deck.contains(&s.id)).collect();
+        let mut gardes = self.compteurs_nommes(&(sorts, &self.hand, &self.aura, &self.lineages));
+        gardes.extend(self.resources.iter().filter(vit_seul).map(|r| r.id.clone()));
+        // Ce qu'un compteur gardé nomme, et ce qui le nomme : une chaîne reste entière.
+        let liens: Vec<BTreeSet<String>> = self.resources.iter().map(|r| self.compteurs_nommes(r)).collect();
+        while let Some(l) = liens.iter().find(|l| !l.is_disjoint(&gardes) && !l.is_subset(&gardes)) {
+            gardes.extend(l.iter().cloned());
+        }
+        self.resources.retain(|r| gardes.contains(&r.id));
+    }
+
+    /// Les compteurs que nomme cette part des règles ; un compteur se nomme lui-même.
+    fn compteurs_nommes(&self, regle: &impl Serialize) -> BTreeSet<String> {
+        let mut nommes = BTreeSet::new();
+        let mut a_lire = vec![serde_json::to_value(regle).expect("une règle s'écrit en JSON")];
+        while let Some(v) = a_lire.pop() {
+            match v {
+                serde_json::Value::String(s) if self.resource(&s).is_some() => {
+                    nommes.insert(s);
+                }
+                serde_json::Value::Array(l) => a_lire.extend(l),
+                serde_json::Value::Object(o) => a_lire.extend(o.into_iter().map(|(_, v)| v)),
+                _ => {}
+            }
+        }
+        nommes
     }
 
     pub fn load(path: impl AsRef<std::path::Path>) -> Result<Ruleset, LoadError> {
@@ -2199,8 +2313,22 @@ impl Ruleset {
                     Some(x) if !x.random_among.is_empty() => {
                         out.push(format!("resource `{}` draws among `{t}`, itself a draw", r.id))
                     }
+                    Some(x) if x.max != 1 || !x.modifies_damage.is_empty() || !x.paliers.is_empty() => out.push(format!(
+                        "resource `{}` draws among `{t}`, which must go from 0 to 1 and change no damage by itself",
+                        r.id
+                    )),
                     Some(_) => {}
                 }
+            }
+        }
+        if self.resources.iter().filter(|r| !r.random_among.is_empty()).count() > 1 {
+            out.push("more than one resource draws at random".into());
+        }
+        // Un tirage ne change que les dégâts d'une cible, jamais leur nombre.
+        let tirees: BTreeSet<&String> = self.resources.iter().flat_map(|r| &r.random_among).collect();
+        for s in self.spells.iter().flat_map(SpellDef::alternatives) {
+            if s.lines.iter().flat_map(|l| l.repeats_per.iter().chain(&l.targets_capped_by)).any(|r| tirees.contains(r)) {
+                out.push(format!("spell `{}` counts its strikes on a card drawn at random", s.id));
             }
         }
         // Les compteurs dont la perte déclenche quelque chose.
@@ -2299,35 +2427,22 @@ impl Ruleset {
                 }
             }
             for line in &s.lines {
-                for b in &line.base_bonus {
-                    match b {
-                        BaseBonus::PerResource { resource, .. }
-                        | BaseBonus::WhileResource { resource, .. }
-                        | BaseBonus::PerExtraTargetWhile { resource, .. }
-                        | BaseBonus::Steps { resource, .. } => check(resource, &ctx, &mut out),
-                        // Deux noms a verifier, pas un : la garde est une
-                        // ressource comme le compteur.
-                        BaseBonus::PerResourceGated {
-                            resource, gated_by, ..
-                        } => {
-                            check(resource, &ctx, &mut out);
-                            check(gated_by, &ctx, &mut out);
-                        }
-                        // Ne nomment aucune ressource : ils lisent un réglage
-                        // du scénario, pas un état du combat.
-                        BaseBonus::PerExtraTarget { .. } | BaseBonus::PerMpUsed { .. } => {}
-                    }
+                for r in line.base_bonus.iter().flat_map(BaseBonus::resources) {
+                    check(r, &ctx, &mut out);
                 }
                 if let Some(a) = &line.active_at {
                     let conditions = a.conditions();
-                    if conditions.is_empty() {
+                    if conditions.is_empty() == a.combination.is_none() {
                         out.push(format!(
-                            "{}: active_at ne dit a quoi la ligne repond : il faut soit \
-                             `resource` et `exactly`, soit `all_of`",
+                            "{}: active_at dit a quoi la ligne repond d'une seule facon : \
+                             `resource` et `exactly`, `all_of` ou `combination`",
                             s.id
                         ));
                     }
                     for c in &conditions {
+                        if !c.is_bounded() {
+                            out.push(format!("{}: une condition de active_at veut `exactly` ou `at_least`", s.id));
+                        }
                         if c.resources().is_empty() {
                             out.push(format!(
                                 "{}: une condition de active_at ne nomme ni `resource` \
@@ -2338,16 +2453,6 @@ impl Ruleset {
                         for r in c.resources() {
                             check(r, &ctx, &mut out);
                         }
-                    }
-                    // Un palier sans groupe frappe des que ses conditions
-                    // tiennent ; un groupe sans palier ne saurait pas quelles
-                    // lignes font partie du meme cran. Les deux vont ensemble.
-                    if a.group.is_some() != a.tier.is_some() {
-                        out.push(format!(
-                            "{}: active_at porte `group` sans `tier` ou l'inverse ; \
-                             les deux vont ensemble",
-                            s.id
-                        ));
                     }
                 }
             }
@@ -2445,18 +2550,7 @@ impl Ruleset {
                 out.push(format!("spell `{}` deals damage but has no lines", s.id));
             }
         }
-        // Un état porté par un groupe sans palier ne serait jamais présent, et
-        // le sort qui l'exige jamais lancé, sans que rien ne le dise.
-        for t in &self.tier_states {
-            let connu = self.spells.iter().flat_map(SpellDef::alternatives).any(|s| {
-                s.lines.iter().any(|l| {
-                    l.active_at.as_ref().and_then(|a| a.group.as_deref()) == Some(t.group.as_str())
-                })
-            });
-            if !connu {
-                out.push(format!("tier_states : aucun palier du groupe `{}`", t.group));
-            }
-        }
+        out.extend(self.defauts_de_la_main());
         // Un nom faux laisserait l'aura à sa taille de départ, autour du lanceur.
         if let Some(a) = &self.aura {
             for t in a.sizes.iter().filter(|t| self.resource(&t.resource).is_none()) {
@@ -2641,4 +2735,7 @@ fn verifier_les_tirages(lines: &[LineDef], ctx: &str, out: &mut Vec<String>) {
 
 pub mod arbre;
 pub mod deplacements;
+mod main_de_cartes;
 pub mod snapshot;
+
+pub use main_de_cartes::{CombinationDef, HandDef, TableDef};

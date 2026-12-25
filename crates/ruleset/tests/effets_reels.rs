@@ -162,6 +162,21 @@ fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
         .filter(|r| ressources.contains_key(r))
         .map(String::from)
         .collect();
+    // Une pioche au hasard donne toutes les cartes qu'elle peut tirer, une Main jouée ce que
+    // ses cartes et ses combinaisons valent, une Table reprise ses cartes.
+    let noms = |v: &Value| v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<_>>();
+    let main = &regles["hand"];
+    let fait = |nom: &str| effets.iter().any(|e| e["effect"].as_str() == Some(nom));
+    if fait("take_back_table") {
+        gagnees.extend(main["drawn"].as_str().map(String::from));
+    }
+    if fait("play_hand") {
+        let table = main["table"].as_array().into_iter().flatten().map(|t| &t["resource"]);
+        gagnees.extend(table.chain([&main["power"], &main["suits"]]).filter_map(|r| r.as_str().map(String::from)));
+    }
+    for r in gagnees.clone() {
+        gagnees.extend(noms(&ressources[r.as_str()]["random_among"]));
+    }
     // Une ressource gagnée qui en nourrit une autre (chaîne, total) compte
     // pour elle.
     for r in gagnees.clone() {

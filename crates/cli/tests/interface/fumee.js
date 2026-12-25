@@ -306,6 +306,9 @@ try {
       }
     }
   }
+  // Un sort qui ne frappe qu'avec des cartes en main le dit.
+  fiches.innerHTML = ficheDeSort(app.etat.classes.classes.find((c) => c.id === 6).spells.find((s) => s.id === 'bluff'), {});
+  resultat.fiches.main = [...fiches.querySelectorAll('dt.pleine')].map((e) => e.textContent);
   fiches.remove();
 
   // Les objets de classe d'un Crâ : la fiche de l'objet dit ce qu'il change
@@ -579,6 +582,11 @@ try {
   // 1, F8 vers le sort suivant, Maj+F9 vers le tour 2, puis la liste et ses
   // touches.
   const suivi = JSON.parse(localStorage.getItem('krozties.compagnon') || 'null');
+  // Deux longues étiquettes au tour 2 : la liste les passe sous le nom.
+  if (suivi && suivi.tours[1]) {
+    suivi.tours[1].lancers[0].indications = ['Joue Suite Royale de Carreau', '+1 PA'];
+    localStorage.setItem('krozties.compagnon', JSON.stringify(suivi));
+  }
   const cadre = document.createElement('iframe');
   cadre.src = 'compagnon.html';
   document.body.append(cadre);
@@ -599,6 +607,8 @@ try {
     tour,
     liste: Boolean(suivi && suivi.tours[1])
       && cp.querySelectorAll('.cp-liste li').length === suivi.tours[1].lancers.length,
+    etiquettes: cp.querySelectorAll('.cp-liste li:first-child .cp-etiquette').length,
+    deborde: [...cp.querySelectorAll('.cp-liste li')].some((li) => li.scrollWidth > li.clientWidth),
     pied: [...cp.querySelectorAll('.cp-pied kbd')].map((k) => k.textContent),
   };
   // La fiche de l'écart, au tour 2 : remplie d'après le curseur, la bande des
@@ -885,6 +895,10 @@ try {
   await observer('sortChoisi', 'transfusion', () => texte('#ficheZone h4') === 'Transfusion');
   resultat.piliers.transfusion = [...document.querySelectorAll('#detailZone tbody tr, #detailZone tr')]
     .map((l) => l.lastElementChild.textContent.trim()).filter((t) => /\d/.test(t))[0];
+  // Le Bluff n'a pas de coup sans cartes : les deux outils le disent.
+  await observer('classeZone', '6', () => document.querySelector('#sortChoisi [value=bluff]'));
+  await observer('sortChoisi', 'bluff', () => texte('#ficheZone h4') === 'Bluff');
+  resultat.fiches.outils = [texte('#detailZone p.aide')];
   // KrozPortal, le même Plongeon projeté par les portails, sans puis avec elle.
   const portailsAvant = app.etat.portails;
   app.etat.portails = { eliotrope: [-1, 0], portails: [[0, 0], [3, 0], [2, 4]], entree: [0, 0], ennemis: [[3, 4]] };
@@ -899,6 +913,11 @@ try {
   };
   const projeteSans = await projete();
   resultat.meilleurElement.portail = Boolean(document.querySelector('#sortPortail [value=choeur_cristallin]'));
+  await observer('classePortail', '6', () => document.querySelector('#sortPortail [value=bluff]'));
+  await observer('sortPortail', 'bluff', () => document.querySelector('#detailPortail p.aide') && !document.querySelector('#detailPortail table'));
+  resultat.fiches.outils.push(texte('#detailPortail p.aide'));
+  app.etat.portailsClasse = 21;
+  app.etat.portailsSort = 'plongeon';
   app.etat.lignee = 14;
   const projeteAvec = await projete();
   app.etat.portails = portailsAvant;

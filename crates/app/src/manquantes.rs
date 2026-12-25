@@ -700,8 +700,7 @@ mod tests {
         assert!(sortis(&feca, Raison::Allies).contains(&"Bouclier Féca".to_string()));
         let ecaflip = charger(6);
         assert!(points_de(&ecaflip, "Roulette").is_empty());
-        let hasard = sortis(&ecaflip, Raison::Hasard);
-        assert!(hasard.contains(&"Roulette".to_string()) && hasard.contains(&"Tromperie".to_string()));
+        assert!(sortis(&ecaflip, Raison::Hasard).contains(&"Roulette".to_string()));
         assert!(sortis(&charger(4), Raison::SansIncidence).contains(&"Manigance".to_string()));
     }
 

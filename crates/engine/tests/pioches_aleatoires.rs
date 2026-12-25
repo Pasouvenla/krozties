@@ -152,8 +152,8 @@ fn la_defausse_vide_les_cartes_tirees() {
 
 /// Sur la vraie Main de l'Ecaflip : trois Dames posées puis une Bonne Pioche,
 /// la Rekop vaut la moyenne des seize Rekop où la quatrième carte est posée à
-/// la main. Les cartes se posent par des sorts ajoutés au fichier pour le
-/// test, à 0 PA.
+/// la main, une Dame déjà là n'en faisant partir aucune. Les cartes se posent
+/// par des sorts ajoutés au fichier pour le test, à 0 PA.
 #[test]
 fn la_rekop_compte_la_moyenne_de_la_bonne_pioche() {
     use dofus_ruleset::snapshot::Snapshot;
@@ -218,19 +218,10 @@ fn la_rekop_compte_la_moyenne_de_la_bonne_pioche() {
         let s = moteur.replay(&[tour]).unwrap_or_else(|e| panic!("{fin:?} : {e}"));
         s.turns[0].casts.iter().filter(|c| c.id == "rekop").map(|c| c.damage.as_f64()).sum()
     };
-    // Une Dame déjà en main tirée de nouveau ne change rien.
-    let reference: f64 = cartes
-        .iter()
-        .map(|c| {
-            let pose = format!("pose_{c}");
-            if dames.contains(&pose.as_str()) {
-                rekop(&["rekop".to_string()])
-            } else {
-                rekop(&[pose, "rekop".to_string()])
-            }
-        })
-        .sum::<f64>()
-        / 16.0;
+    // Une Dame tirée de nouveau laisse trois cartes : rien ne part.
+    assert!(moteur.replay(&[dames.iter().map(|s| s.to_string()).chain(["rekop".to_string()]).collect()]).is_err());
+    let poses = cartes.iter().map(|c| format!("pose_{c}")).filter(|p| !dames.contains(&p.as_str()));
+    let reference = poses.map(|p| rekop(&[p, "rekop".to_string()])).sum::<f64>() / 16.0;
     let tiree = rekop(&["bonne_pioche".to_string(), "rekop".to_string()]);
     assert!(reference > 0.0);
     assert!((tiree - reference).abs() < 0.01, "{tiree} contre {reference}");

@@ -6,6 +6,9 @@
 
 import { echapper, FR_ELEMENT, intervalle, majuscule, nb, pluriel } from './format.js';
 
+/// Ce que montre un sort qui ne frappe qu'avec des cartes en main : la Rekop, le Bluff.
+export const SELON_LA_MAIN = 'Dégâts selon les Cartes dans la Main';
+
 let bulle = null;
 
 /// `sort(id)` rend la fiche d'un sort en HTML, ou rien si le sort est inconnu ;
@@ -215,7 +218,7 @@ export function ficheDeSort(sortDuCatalogue, { critique, tables, certain, modifs
     + (crit.calcul ? `<span class="calcul"> · ${echapper(crit.calcul)}</span>` : '') + '</dd>'
     + (lignes
       ? `<dt class="pleine">${table ? 'Dégâts sur votre build' : 'Jet de base'}</dt>${lignes}`
-      : '<dt class="pleine">Ne frappe pas au lancer</dt>')
+      : `<dt class="pleine">${sort.selon_la_main ? SELON_LA_MAIN : 'Ne frappe pas au lancer'}</dt>`)
     + (limites.length ? `<dt>Limites</dt><dd>${echapper(majuscule(limites.join(' · ')))}</dd>` : '')
     + ((sort.sources || []).length
       ? `<dt>Équipement</dt><dd>${sort.sources.map(echapper).join('<br>')}</dd>` : '')

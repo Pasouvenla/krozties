@@ -161,8 +161,8 @@ function liste() {
   return `<div class="cp cp-liste">
     <div class="cp-tete" data-poignee><b>Tour ${position.tour + 1}</b>${recale()}<span>${t.pa} PA · ${nb(t.degats)}</span>${outils()}</div>
     <ol>${t.lancers.map((l, i) => `
-      <li class="${etat(i).trim()}" data-lancer="${i}">${icone(l)}<span class="nom">${echapper(l.nom)}</span>${
-        l.indications.map((x) => `<span class="cp-etiquette">${echapper(x)}</span>`).join('')}<span class="pa">${l.pa}</span></li>`).join('')}
+      <li class="${etat(i).trim()}" data-lancer="${i}">${icone(l)}<span class="nom">${echapper(l.nom)}${
+        l.indications.map((x) => ` <span class="cp-etiquette">${echapper(x)}</span>`).join('')}</span><span class="pa">${l.pa}</span></li>`).join('')}
     </ol>
     ${lue ? `<div class="cp-lecture">${lue}</div>` : ''}
     <div class="cp-pied">${GESTES.map((g) => `<span><kbd>${echapper(libelle(touches[g.id]))}</kbd> ${g.court}</span>`).join('')}</div>

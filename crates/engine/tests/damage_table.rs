@@ -158,6 +158,16 @@ fn a_spell_without_lines_of_its_own_has_no_table() {
     assert!(!m.damage_table("glas").is_empty(), "le Glas en a un, lui");
 }
 
+/// A card in hand is not a charge: a spell that hits harder with it keeps a single row,
+/// and one that only hits with it has no table.
+#[test]
+fn a_card_in_hand_is_not_a_charge() {
+    let rs = ruleset("ecaflip", 6);
+    let deck = ["baraka", "fanfaronnade", "bluff", "rekop"];
+    let m = moteur(&rs, &deck);
+    assert_eq!(deck.map(|s| m.damage_table(s).len()), [1, 5, 0, 0]);
+}
+
 /// The target is taken to be above half health, always: the only reading that
 /// makes a rotation comparable across fights. The Sram's Attaque Mortelle
 /// carries both readings in the data, 43-48 above half health and 54-60 below,

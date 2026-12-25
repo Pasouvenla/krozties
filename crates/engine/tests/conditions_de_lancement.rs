@@ -138,8 +138,8 @@ fn un_etat_qui_interdit_de_lancer_ne_laisse_que_ce_qui_l_exige() {
     );
 }
 
-/// Un état porté par un palier de groupe : présent dès que l'un des paliers
-/// tient, comme la Main Gagnante de l'Ecaflip.
+/// Un état porté par une Main : présent tant qu'une combinaison y tient, comme la Main
+/// Gagnante de l'Ecaflip.
 fn banc_main() -> Ruleset {
     Ruleset::from_yaml(
         r#"
@@ -148,9 +148,22 @@ game_version: "3.1.4"
 class: test
 name: { fr: "Test", en: "Test" }
 resources:
-  - { id: carte, scope: caster, max: 3, default: 0, monotone: none }
-tier_states:
-  - { group: main, game_states: [5554] }
+  - { id: a, scope: caster, max: 1, default: 0, monotone: none }
+  - { id: b, scope: caster, max: 1, default: 0, monotone: none }
+  - { id: c, scope: caster, max: 1, default: 0, monotone: none }
+  - { id: tirees, scope: caster, max: 2, default: 0, monotone: none, random_among: [a, b, c] }
+  - { id: puissance, scope: caster, max: 40, default: 0, monotone: increasing, modifies_damage: [{ kind: characteristic, amount: 5 }] }
+  - { id: suites, scope: caster, max: 15, default: 0, monotone: none }
+hand:
+  drawn: tirees
+  size: 2
+  game_states: [5554]
+  power: puissance
+  suits: suites
+  table: []
+  combinations:
+    - { id: ab, name: { fr: "AB", en: "AB" }, power: 10, all_of: [{ sum_of: [a, b], exactly: 2 }] }
+    - { id: ac, name: { fr: "AC", en: "AC" }, power: 20, all_of: [{ sum_of: [a, c], exactly: 2 }] }
 spells:
   - id: piocher
     name: { fr: "Piocher", en: "Draw" }
@@ -159,7 +172,7 @@ spells:
     crit: { base_rate: 0, can_crit: false }
     lines: []
     effects:
-      - { effect: gain, resource: carte }
+      - { effect: gain, resource: a }
   - id: rekop
     name: { fr: "Rekop", en: "Rekop" }
     ap_cost: { base: 1 }
@@ -171,11 +184,11 @@ spells:
       - element: water
         critical: [100, 100]
         normal: [100, 100]
-        active_at: { group: main, tier: paire, all_of: [{ resource: carte, exactly: 2 }] }
+        active_at: { combination: ab }
       - element: water
         critical: [300, 300]
         normal: [300, 300]
-        active_at: { group: main, tier: brelan, all_of: [{ resource: carte, exactly: 3 }] }
+        active_at: { combination: ac }
     effects:
       - effect: damage
 "#,
@@ -184,13 +197,21 @@ spells:
 }
 
 #[test]
-fn un_etat_porte_par_un_palier_se_lit_sur_le_palier() {
+fn un_etat_porte_par_une_main_se_lit_sur_ses_combinaisons() {
     let rs = banc_main();
     let m = moteur(&rs, &["piocher", "rekop"], 4, 1);
-    assert_eq!(m.lancable("rekop", &[("carte", 0)]), Some(false));
-    assert_eq!(m.lancable("rekop", &[("carte", 1)]), Some(false));
-    assert_eq!(m.lancable("rekop", &[("carte", 2)]), Some(true));
-    assert_eq!(m.lancable("rekop", &[("carte", 3)]), Some(true));
+    for (cartes, part) in [
+        (&["a"][..], false),
+        (&["a", "b"], true),
+        (&["a", "c"], true),
+        (&["b", "c"], false),
+        // Une carte tirée au hasard peut faire la combinaison ; seule, elle ne fait pas une Main.
+        (&["a", "tirees"], true),
+        (&["tirees"], false),
+    ] {
+        let en_main: Vec<_> = cartes.iter().map(|c| (*c, 1)).collect();
+        assert_eq!(m.lancable("rekop", &en_main), Some(part), "{cartes:?}");
+    }
     // Un PA : sans Main, la ligne de base seule ne suffit pas à la lancer.
     let seul = moteur(&rs, &["piocher", "rekop"], 1, 1).solve();
     assert!(!lances(&seul).contains(&"rekop".to_string()), "{:?}", lances(&seul));

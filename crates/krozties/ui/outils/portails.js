@@ -7,6 +7,7 @@
 import { contourZone, dessiner, losange, memeCase, versEcran } from '../commun/damier.js';
 import { placer } from '../commun/etiquettes.js';
 import { COULEUR_ELEMENT, echapper, intervalle, majuscule, nb, pluriel } from '../commun/format.js';
+import { SELON_LA_MAIN } from '../commun/infobulle.js';
 import {
   HAUTEUR_POUTCH, fantome, interdit, jetonLettre, poutchs, retrait,
 } from '../commun/pions.js';
@@ -437,7 +438,9 @@ export async function rendre(cible, etat, { appeler }) {
       return;
     }
     if (z.touches.every((t) => !t.normal)) {
-      hote.innerHTML = '<p class="aide">Ce sort ne frappe pas au lancer : ses dégâts tombent plus tard.</p>';
+      const { selon_la_main: selonLaMain } = sorts.find((s) => s.id === sortChoisi) || {};
+      hote.innerHTML = `<p class="aide">${
+        selonLaMain ? SELON_LA_MAIN : 'Ce sort ne frappe pas au lancer : ses dégâts tombent plus tard'}.</p>`;
       return;
     }
     const sur = critiqueSur(z);
