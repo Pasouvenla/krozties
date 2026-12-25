@@ -10,6 +10,16 @@ class: osamodas
 name: { fr: "Osamodas", en: "Osamodas" }
 
 resources:
+  - id: souffle_du_dragonnet
+    scope: caster
+    max: 1
+    default: 0
+    declared_by_player: true
+    player_label: "Vous vous tenez dans le souffle de votre Dragonnet"
+    note: |
+      À cocher si vous vous tenez dans la zone du Souffle du Dragon que votre
+      Dragonnet lance à chaque tour : il vous donne sa Puissance pour deux tours.
+
   - id: pacte_bestial_pa
     scope: caster
     max: 1
@@ -552,6 +562,9 @@ spells:
     crit: { base_rate: 0, can_crit: false }
     note: |
       Invoque un Dragonnet maîtrisable qui peut occasionner des dommages Feu, augmenter la Puissance et repousser.
+    assumptions:
+      - "Son Souffle du Dragon donne 125 Puissance pour deux tours aux alliés de sa zone : comptés pour l'Osamodas s'il déclare s'y tenir."
+      - "Son Embrasement lui donne la même Puissance, à lui seul : ses propres dégâts ne la comptent pas."
     lines: []
     effects: []
 

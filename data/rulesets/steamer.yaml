@@ -359,7 +359,7 @@ spells:
       Pose une Tourelle offensive qui vole de la vie dans le meilleur élément du lanceur.
     assumptions:
       - "La tourelle joue son tour dans la Rotation : la meilleure combinaison de ses attaques à son palier d'Évolution, à la part transmise des caractéristiques, dès le tour qui suit sa pose. Une seule à la fois."
-      - "Effet 1160 : lance aussi « Évolutions Harponneuse », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : « Évolutions Harponneuse » porte ses paliers. Aux Évolutions II et III, elle joue après le Steamer et lui donne un bonus pour son tour suivant (Dommages, et Critique à la III) : il est supposé à 7 cases au plus, et en vue."
     lines: []
     effects: []
 
@@ -373,7 +373,7 @@ spells:
     note: |
       Pose une Tourelle défensive qui soigne.
     assumptions:
-      - "Effet 1160 : lance aussi « Évolutions Gardienne », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : « Évolutions Gardienne » porte ses paliers. À l'Évolution III, elle joue après le Steamer et lui donne un bonus pour son tour suivant (PM, suivi en combat seulement) : il est supposé à 7 cases au plus, et en vue."
     lines: []
     effects: []
 
@@ -387,7 +387,7 @@ spells:
     note: |
       Pose une Tourelle tactique qui repousse les cibles en zone.
     assumptions:
-      - "Effet 1160 : lance aussi « Évolutions Tactirelle », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : « Évolutions Tactirelle » porte ses paliers. Aux Évolutions II et III, elle joue après le Steamer et lui donne un bonus pour son tour suivant (Dommages Poussée, comptés si une poussée bute) : il est supposé à 7 cases au plus, et en vue."
     lines: []
     effects: []
 
@@ -403,7 +403,7 @@ spells:
       
       Sur un allié : augmente sa Puissance.
     assumptions:
-      - "Une tourelle offensive en jeu (Harponneuse, Foreuse) monte d'un palier, de l'Évolution I à la III, une fois par tour (« Évolution bloquée », 6094). Un mode par tourelle offensive du deck. Les soins, et la Puissance donnée à un allié, ne servent pas le lanceur seul."
+      - "Une tourelle en jeu monte d'un palier, de l'Évolution I à la III, une fois par tour (« Évolution bloquée », 6094). Un mode par tourelle du deck dont le palier change le calcul. Les soins, et la Puissance donnée à un allié, ne servent pas le lanceur seul."
       - "Effet 1160 : « Évolution II » et « Évolution III » sont les paliers de la tourelle, comptes par la Rotation (`tourelle_<sort>`)."
     lines: []
     effects: []
@@ -575,7 +575,7 @@ spells:
       
       Rétrograde les Tourelles touchées pour réduire leur temps de relance.
     assumptions:
-      - "Tourelles évoluées dans la zone : +9 de base par tourelle offensive à l'Évolution II ou III, quand le joueur déclare ses tourelles au contact de la cible (`tourelles_au_contact`), puis chacune perd un palier, jamais sous l'Évolution I. Quatre paliers : 22-25 nu, 31-34 à une tourelle, jusqu'à 49-52 à trois."
+      - "Tourelles évoluées dans la zone : +9 de base par tourelle à l'Évolution II ou III, quand le joueur déclare ses tourelles au contact de la cible (`tourelles_au_contact`), puis chacune perd un palier, jamais sous l'Évolution I. Quatre paliers : 22-25 nu, 31-34 à une tourelle, jusqu'à 49-52 à trois."
       - "Effet 406, la relance des tourelles retrogradees qui se reduit : non comptee, la Rotation ne repose pas une tourelle encore en jeu."
       - "Effet 145, -N Dommages sur la cible : ce sont les DOMMAGES DE L'ADVERSAIRE qui baissent, pas ceux du lanceur. Aucun degat porte n'en depend."
       - "Effet 1160 : lance aussi « -1 Évolution », « Sabotage », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
@@ -681,7 +681,7 @@ spells:
       Pose une Tourelle offensive qui vole de la vie dans le meilleur élément du lanceur.
     assumptions:
       - "La tourelle joue son tour dans la Rotation : la meilleure combinaison de ses attaques à son palier d'Évolution, à la part transmise des caractéristiques, dès le tour qui suit sa pose. Une seule à la fois."
-      - "Effet 1160 : lance aussi « Évolutions Foreuse », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : « Évolutions Foreuse » porte ses paliers. Aux Évolutions II et III, elle joue après le Steamer et lui donne un bonus pour son tour suivant (Puissance) : il est supposé à 7 cases au plus, et en vue."
     lines: []
     effects: []
 
@@ -758,7 +758,7 @@ spells:
       
       Sur un allié : augmente sa Puissance.
     assumptions:
-      - "Une tourelle offensive en jeu, pas encore évoluée dans le tour, passe à l'Évolution III, puis redescend à la II au tour suivant. Un mode par tourelle offensive du deck. Les soins, et la Puissance donnée à un allié, ne servent pas le lanceur seul."
+      - "Une tourelle en jeu, pas encore évoluée dans le tour, passe à l'Évolution III, puis redescend à la II au tour suivant. Un mode par tourelle du deck dont le palier change le calcul. Les soins, et la Puissance donnée à un allié, ne servent pas le lanceur seul."
       - "Effets 950/951 : ce sort applique « Surtension » (2921). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 1160 : « +1 à 2 Évolutions » porte la tourelle a l'Evolution III ; « -1 Évolution », delai 1, lui retire un palier au tour suivant, apres qu'elle a joue le sien."
     lines: []
@@ -774,7 +774,7 @@ spells:
     note: |
       Pose une Tourelle défensive qui applique du bouclier.
     assumptions:
-      - "Effet 1160 : lance aussi « Évolutions Bathyscaphe », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : « Évolutions Bathyscaphe » porte ses paliers. À l'Évolution III, il joue après le Steamer et lui donne un bonus pour son tour suivant (PA) : il est supposé à 7 cases au plus, et en vue."
     lines: []
     effects: []
 
@@ -834,7 +834,7 @@ spells:
     assumptions:
       - "Effet 115, +100 % de Critique a la tourelle : NON compte, ses attaques gardent leur taux propre."
       - "Effet 1160 : le sort frappe « en zone autour d'une Tourelle », et ce sous-sort EST cette zone, Feu 33-37, la meme fourchette que sa ligne propre. Ce n'est pas une frappe de plus mais la facon dont celle-ci est portee."
-      - "Le sort frappe autour d'une tourelle et la fait évoluer d'un palier, une fois par tour ; sans tourelle en jeu, il ne part pas. Un mode par tourelle offensive du deck, et un autour d'une autre tourelle."
+      - "Le sort frappe autour d'une tourelle et la fait évoluer d'un palier, une fois par tour ; sans tourelle en jeu, il ne part pas. Un mode par tourelle du deck dont le palier change le calcul, et un autour d'une autre tourelle."
     lines:
       - element: fire
         critical: unknown

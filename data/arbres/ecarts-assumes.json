@@ -1,5 +1,5 @@
 {
-  "_lire": "Les écarts assumés entre le jeu et les règles, que tests/effets_reels.rs contrôle. « effets_non_comptes » : ce qu'un sort donne au lanceur (identifiants d'effet du jeu) et que ses règles ne comptent pas. « bonus_ecrits » : les compteurs dont le bonus au lanceur n'a pas, dans l'arbre de ses sorts, un effet du même montant et de la même durée. « infobulles » : les sorts dont une ligne d'infobulle n'a pas ses chiffres parmi les effets réels. « etats » : les états dont une fourchette écrite à la main n'existe pas parmi les effets réels de la classe. « vulnerabilites » : les « dommages subis » qu'un sort pose sur un ennemi et que ses règles ne comptent pas. « etats_ecartes » : les états que le lanceur ne porte pas dans ce calcul ; ce qui les exige ne se lit pas. Une entrée nouvelle ou périmée fait échouer le test : la liste ne peut que maigrir.",
+  "_lire": "Les écarts assumés entre le jeu et les règles, que tests/effets_reels.rs contrôle. « effets_non_comptes » : ce qu'un sort, ou une invocation en arrivant, donne au lanceur (identifiants d'effet du jeu) et que ses règles ne comptent pas. « bonus_ecrits » : les compteurs dont le bonus au lanceur n'a pas, dans l'arbre de ses sorts, un effet du même montant et de la même durée. « infobulles » : les sorts dont une ligne d'infobulle n'a pas ses chiffres parmi les effets réels. « etats » : les états dont une fourchette écrite à la main n'existe pas parmi les effets réels de la classe. « vulnerabilites » : les « dommages subis » qu'un sort pose sur un ennemi et que ses règles ne comptent pas. « etats_ecartes » : les états que le lanceur ne porte pas dans ce calcul ; ce qui les exige ne se lit pas. Une entrée nouvelle ou périmée fait échouer le test : la liste ne peut que maigrir.",
   "effets_non_comptes": {
     "cra/balise_tactique": {
       "effets": [
@@ -157,6 +157,13 @@
       ],
       "donne": "Force, Agilité, PA rendus, Chance, Intelligence, lancers par tour",
       "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+    },
+    "eniripsa/mot_d_amitie": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Fixée à la mort de l'invocation, que la rotation suppose en vie."
     },
     "eniripsa/mot_defendu": {
       "effets": [
@@ -423,13 +430,27 @@
       "donne": "dommages mêlée",
       "raison": "À trier."
     },
+    "osamodas/esprit_facetieux": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Fixée à la mort de l'invocation, que la rotation suppose en vie."
+    },
+    "osamodas/esprit_glouton": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Fixée à la mort de l'invocation, que la rotation suppose en vie."
+    },
     "osamodas/martinet": {
       "effets": [
         138,
         1172
       ],
       "donne": "Puissance, dommages finaux retirés",
-      "raison": "Les 125 Puissance viennent de l'attaque du Dragonnet : ce qu'une invocation donne à son lanceur n'est pas compté. À trier."
+      "raison": "Comptés par la Rotation : le Dragonnet donne sa Puissance au joueur qui se dit dans son souffle, et le -50 % ne touche que les attaques des invocations."
     },
     "osamodas/pacte_bestial": {
       "effets": [
@@ -479,6 +500,35 @@
       ],
       "donne": "relance fixée",
       "raison": "À trier."
+    },
+    "pandawa/bambou": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "Rendu quand le Pandawa porte ce qu'il a invoqué : la rotation ne porte que la cible ou un allié. À trier."
+    },
+    "pandawa/bambouseraie": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "Rendu quand le Pandawa porte ce qu'il a invoqué : la rotation ne porte que la cible ou un allié. À trier."
+    },
+    "pandawa/ebriete": {
+      "effets": [
+        120,
+        138
+      ],
+      "donne": "PA rendus, Puissance",
+      "raison": "Donnés quand le Pandawa porte son Tonneau : la rotation ne porte que la cible ou un allié. À trier."
+    },
+    "pandawa/ivresse": {
+      "effets": [
+        120
+      ],
+      "donne": "PA rendus",
+      "raison": "Rendu quand le Pandawa porte ce qu'il a invoqué : la rotation ne porte que la cible ou un allié. À trier."
     },
     "pandawa/main_de_pandawa": {
       "effets": [
@@ -576,14 +626,14 @@
         111
       ],
       "donne": "PA",
-      "raison": "2 PA donnés par le Bathyscaphe au dernier palier d'évolution : ce qu'une tourelle donne à son lanceur n'est pas compté. À trier."
+      "raison": "Il se lance à une case au moins et ne touche que sa case : jamais le lanceur."
     },
     "steamer/secourisme": {
       "effets": [
         111
       ],
       "donne": "PA",
-      "raison": "2 PA donnés par le Bathyscaphe au dernier palier d'évolution : ce qu'une tourelle donne à son lanceur n'est pas compté. À trier."
+      "raison": "Il se lance à une case au moins et ne touche que sa case : jamais le lanceur."
     },
     "steamer/surtension": {
       "effets": [
@@ -740,6 +790,13 @@
       "donne": "relance fixée",
       "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
     },
+    "zobal/grimace": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Fixée à la mort de l'invocation, que la rotation suppose en vie."
+    },
     "zobal/masque_de_l_hysterique": {
       "effets": [
         1036,
@@ -801,6 +858,12 @@
     },
     "ecaflip/main_suites": {
       "raison": "Somme de ce que valent, trois tours, les cartes et les combinaisons de la Main jouée : tests/main_de_cartes.rs la contrôle."
+    },
+    "enutrof/pelle_de_fortune": {
+      "raison": "Donné par la Pelle, et non par le sort : 40 à son arrivée, pour deux tours."
+    },
+    "enutrof/pelle_de_fortune_suite": {
+      "raison": "Les deux 40 de la Pelle ensemble, ceux de sa pose et ceux du début de tour suivant : elle meurt au début du troisième et les emporte."
     },
     "feca/aura_paturage": {
       "raison": "Le glyphe-aura ne vit que le tour de sa pose, là où la donnée en écrit deux."

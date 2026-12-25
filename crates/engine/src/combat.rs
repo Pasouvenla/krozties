@@ -1768,7 +1768,11 @@ impl<'r> Combat<'r> {
     pub fn pm_des_etats(&self) -> i32 {
         let res = &self.suivis[self.personne()].noeud.res;
         let etats = self.regles.resources.iter().zip(res).filter(|(r, v)| **v > 0 && r.scope == Scope::Caster);
-        etats.filter_map(|(r, _)| r.grants_mp).map(i32::from).sum()
+        let pm = |(r, v): (&dofus_ruleset::ResourceDef, &u8)| {
+            let de_ce_rang = r.pm_par_valeur.get(usize::from(*v) - 1).copied().unwrap_or(0);
+            i32::from(r.grants_mp.unwrap_or(0)) + i32::from(de_ce_rang)
+        };
+        etats.map(pm).sum()
     }
 
     /// Le lanceur porte-t-il cet état du jeu ? `None` quand aucun compteur ne le suit.

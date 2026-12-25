@@ -501,6 +501,9 @@ struct Resource {
     /// `gain_per_turn` monte des le premier tour et sans qu'on ait rien lance.
     gain_per_turn_while: Option<usize>,
     gain_at_turn_end: u8,
+    /// Le compteur dont celui-ci prend la valeur en fin de tour. Voir
+    /// [`dofus_ruleset::ResourceDef::copies_at_turn_end`].
+    copie: Option<usize>,
     /// Ce compteur ne monte qu'une fois par tour, quel que soit le nombre de
     /// sorts qui le donnent.
     gain_once_per_turn: bool,
@@ -1570,6 +1573,7 @@ impl Engine {
                 gain_per_turn: r.gain_per_turn.unwrap_or(0),
                 gain_per_turn_while: r.gain_per_turn_while.as_ref().map(|g| res_index[g]),
                 gain_at_turn_end: r.gain_at_turn_end.unwrap_or(0),
+                copie: None,
                 gain_once_per_turn: r.gain_once_per_turn,
                 grants_ap: r.grants_ap.unwrap_or(0),
                 // Résolus après la boucle : la chaîne peut viser un compteur
@@ -1608,6 +1612,7 @@ impl Engine {
             resources[i].perd_sous = r.lose_at_turn_start_while.as_ref().map(|t| res_index[t]);
             resources[i].vide = r.drains.as_ref().map(|t| res_index[t]);
             resources[i].vieillit_dans = r.ages_in.as_ref().map(|t| res_index[t]);
+            resources[i].copie = r.copies_at_turn_end.as_ref().map(|t| res_index[t]);
             resources[i].tirage_parmi = r.random_among.iter().map(|t| res_index[t]).collect();
         }
         for (r, rang) in resources.iter_mut().zip(rangs_des_cumuls(ruleset)) {
@@ -1878,11 +1883,17 @@ impl Engine {
                 let pose = |e: &Effect| matches!(e, Effect::Gain { resource, .. } if *resource == def.id);
                 ruleset.spells.iter().any(|d| d.id == s.id && d.trap_effects.iter().any(pose))
             };
-            let applicant = spells.iter().find(|s| {
+            let l_applique = |s: &&Spell| {
                 s.effects
                     .iter()
                     .any(|e| matches!(e, Eff::Gain { resource, .. } if *resource == i))
-            });
+            };
+            // De plusieurs, celui que l'état nomme.
+            let nomme = |s: &&Spell| {
+                let du_sort = |d: &SpellDef| d.id == s.id && d.dofusdb_id == def.dofusdb_source;
+                def.dofusdb_source.is_some() && ruleset.spells.iter().any(du_sort)
+            };
+            let applicant = spells.iter().filter(l_applique).find(nomme).or_else(|| spells.iter().find(l_applique));
             let applicant = applicant.or_else(|| spells.iter().find(par_son_piege));
             let crit_rate = applicant.map_or(CritRate::NEVER, |s| s.crit_rate);
             let source = applicant.map_or_else(|| def.id.clone(), |s| s.id.clone());
@@ -2125,6 +2136,10 @@ impl Engine {
                         atteignable[t] = true;
                         change = true;
                     }
+                }
+                if resources[i].copie.is_some_and(|source| atteignable[source]) && !atteignable[i] {
+                    atteignable[i] = true;
+                    change = true;
                 }
             }
             if !change {
@@ -3645,6 +3660,15 @@ impl Engine {
             if resource.gain_at_turn_end > 0 {
                 s.res[i] = (s.res[i] + resource.gain_at_turn_end).min(resource.max);
             }
+            if let Some(source) = resource.copie {
+                let copiee = outcome.res[source].min(resource.max);
+                match resource.duration {
+                    None => s.res[i] = copiee,
+                    // Posée pour le tour qui s'ouvre, comme plus haut.
+                    Some((turns, _)) if copiee > 0 => (s.res[i], s.timer[i]) = (copiee, turns + 1),
+                    Some(_) => {}
+                }
+            }
         }
         if let Some(poker) = &self.poker {
             s.jouees = poker.tour_suivant(&previous.jouees, &outcome.main, &mut s.res);
@@ -4808,6 +4832,8 @@ fn taux_sous_les_etats(
 struct SousLesEtats {
     mult: FinalMultiplier,
     profile: DamageProfile,
+    /// Le même sans aucun état : ce que l'invocateur transmet à une invocation.
+    repos: DamageProfile,
     /// Des dommages de base en plus, sur chaque ligne.
     flat_base: i32,
     resistance: Resistance,
@@ -4943,6 +4969,7 @@ fn sous_les_etats(
     SousLesEtats {
         mult,
         profile: adjusted,
+        repos: *profile,
         flat_base,
         resistance: resistance_ajustee,
         jets_au_minimum,
@@ -5199,8 +5226,8 @@ fn une_cible_de_la_ligne(
         // Le facteur propre a la ligne multiplie avec les autres %, au meme
         // arrondi ; une ligne sans critique garde son jet normal. Une attaque
         // d'invocation ne prend que la part transmise des caracteristiques,
-        // sans aucun % ni dommage critique.
-        let transmis = line.invocation.map(|f| profil_transmis(&etats.profile, f));
+        // sans aucun % ni dommage critique, ni bonus de combat de l'invocateur.
+        let transmis = line.invocation.map(|f| profil_transmis(&etats.repos, f));
         let profile = transmis.as_ref().unwrap_or(&etats.profile);
         let propre = dommages_propres(line, profile);
         let profile = propre.as_ref().unwrap_or(profile);
@@ -5636,6 +5663,13 @@ fn compteurs_lus<'a>(
             if let Some(t) = r.vide {
                 if lus[t] && !lus[i] {
                     lus[i] = true;
+                    change = true;
+                }
+            }
+            // Celui dont un compteur lu prend la valeur.
+            if let Some(source) = r.copie.filter(|_| lus[i]) {
+                if !lus[source] {
+                    lus[source] = true;
                     change = true;
                 }
             }
@@ -7299,7 +7333,7 @@ impl Engine {
                 continue;
             }
             let bonus = bonus_de_base(line, res) + etats.flat_base;
-            let transmis = line.invocation.map(|f| profil_transmis(&etats.profile, f));
+            let transmis = line.invocation.map(|f| profil_transmis(&etats.repos, f));
             let profil = transmis.as_ref().unwrap_or(&etats.profile);
             let propre = dommages_propres(line, profil);
             let profil = propre.as_ref().unwrap_or(profil);
@@ -7528,6 +7562,7 @@ impl Engine {
         SousLesEtats {
             mult,
             profile: self.build.profile,
+            repos: self.build.profile,
             flat_base: 0,
             resistance: self.scenario.resistance,
             jets_au_minimum: false,

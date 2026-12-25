@@ -22,8 +22,10 @@ def effet(action, a, b, forme=80, p1=1, p2=0, cible="A", ordre=0):
 
 
 class FauxJeu:
-    def __init__(self, niveaux):
+    def __init__(self, niveaux, monstres=()):
         self.par_grade = {(n["spellId"], n["grade"]): n for n in niveaux}
+        self.niveaux = {n["id"]: n for n in niveaux if "id" in n}
+        self.monstres = {x["id"]: x for x in monstres}
 
 
 def test_lecture_des_niveaux() -> None:
@@ -129,7 +131,35 @@ def test_effets_reels_et_sous_sorts() -> None:
         "un piege pose son sous-sort, suivi comme les autres"
     texte = m.arbre_en_texte(a)
     assert m.json.loads(texte) == a, "le texte relu rend l'arbre"
-    assert len(texte.splitlines()) == 7, "une ligne par sort et par sous-sort"
+    assert len(texte.splitlines()) == 9, "une ligne par sort et par sous-sort"
+
+
+def test_ce_que_lance_une_invocation() -> None:
+    def monstre(numero, *departs):
+        grades = [{"grade": g + 1, "startingSpellId": d} for g, d in enumerate(departs)]
+        return {"id": numero, "nameId": 1000 + numero, "grades": {"Array": grades}}
+
+    # 700 invoque 50 au grade 2, dont l'arrivee (901) invoque 51, qui lance 902 en arrivant.
+    # 52 ne lance rien.
+    niveaux = [
+        {"id": 1, "spellId": 900, "grade": 1, "effects": {"Array": [effet(99, 1, 2)]}},
+        {"id": 2, "spellId": 901, "grade": 3, "effects": {"Array": [effet(1011, 51, 0), effet(181, 52, 1)]}},
+        {"id": 3, "spellId": 902, "grade": 1, "effects": {"Array": [effet(138, 40, 0, cible="h,P")]}},
+    ]
+    brut = {"spellId": 700, "grade": 1, "effects": {"Array": [effet(181, 50, 2)]}}
+
+    class Jeu(FauxJeu):
+        sorts = {700: {"id": 700}}
+
+        def niveaux_du_sort(self, s):
+            return [brut]
+
+    jeu = Jeu(niveaux, [monstre(50, 1, 2), monstre(51, 3), monstre(52, 0)])
+    a = m.arbre(jeu, {"breed": {"id": 99}, "spells": [{"id": 700}]}, {"fr": {"1050": "Bras"}})
+    assert [(x["monster"], x["grade"], x["name"], x["starting_spell"]) for x in a["summons"]] == \
+        [(50, 2, "Bras", [901, 3]), (51, 1, "", [902, 1])]
+    assert [(x["id"], x["grade"]) for x in a["subspells"]] == [(901, 3), (902, 1)], "leurs effets avec les sous-sorts"
+    assert m.json.loads(m.arbre_en_texte(a)) == a
 
 
 def test_duree_des_effets_declenches() -> None:
@@ -271,6 +301,7 @@ if __name__ == "__main__":
     test_lecture_des_niveaux()
     test_relecture_des_textes()
     test_effets_reels_et_sous_sorts()
+    test_ce_que_lance_une_invocation()
     test_duree_des_effets_declenches()
     test_deplacements()
     test_pieges()

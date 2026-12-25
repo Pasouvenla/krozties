@@ -68,6 +68,10 @@ fn une_declaration_que_la_regle_dement_se_refuse() {
                 compteur(rs, "destin").drains = Some("elan_divin".into());
             }),
         ),
+        (
+            "is copied by one that follows another order",
+            Box::new(move |rs| compteur(rs, "precipitation_en_cours").copies_at_turn_end = sujet()),
+        ),
         ("costs another its stacks", Box::new(move |rs| compteur(rs, "destin").reset_at_turn_start_while = sujet())),
         ("costs another its stacks", Box::new(move |rs| compteur(rs, "destin").lose_at_turn_start_while = sujet())),
         (
@@ -97,6 +101,24 @@ fn une_declaration_que_la_regle_dement_se_refuse() {
         compteur(&mut rs, SUJET).monotone = Monotone::None;
         assert!(!refuse(&rs, raison), "{:?}", rs.problems());
     }
+}
+
+/// Un compteur en copie un autre, qui existe et suit le même ordre ; pour plusieurs tours, il ne
+/// dit que présent ou absent.
+#[test]
+fn une_copie_de_fin_de_tour_se_definit() {
+    let dits = |abimer: &dyn Fn(&mut ResourceDef)| {
+        let mut rs = iop();
+        compteur(&mut rs, "destin").copies_at_turn_end = Some(SUJET.into());
+        abimer(compteur(&mut rs, "destin"));
+        rs.problems()
+    };
+    let duree = compteur(&mut iop(), SUJET).duration.clone();
+    assert_eq!(dits(&|_| ()), Vec::<String>::new());
+    assert_eq!(dits(&|r| r.copies_at_turn_end = Some("inconnu".into())), ["resource `destin` copies unknown resource `inconnu`"]);
+    let pour_des_tours = |max: u8| dits(&|r| (r.duration, r.max) = (duree.clone(), max));
+    assert_eq!(pour_des_tours(1), Vec::<String>::new());
+    assert_eq!(pour_des_tours(2), ["resource `destin` copies `puissance` for more than a turn: its maximum must be 1"]);
 }
 
 const EN_MONTANT: &str = "keeps a spell from being cast as it rises";

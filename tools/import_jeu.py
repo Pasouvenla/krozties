@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import json
 import pathlib
 import re
@@ -72,6 +73,9 @@ REGLES = (
 # grade. Ce que le sous-sort fait est dans ses propres effets, que la fiche
 # range dans `subspells`.
 SOUS_SORTS = (1160, 2160, 2960, 792, 2794, 2795, 1017, 1018, 1019)
+
+# Les effets qui invoquent un monstre : `diceNum` le nomme, `diceSide` dit son grade.
+INVOQUE = (181, 405, 1008, 1011)
 
 # Les effets qui deplacent quelqu'un, `diceNum` cases pour ceux qui comptent des
 # cases.
@@ -161,6 +165,11 @@ class Jeu:
         self.sorts = {s["id"]: s for s in references(dossier / "spells.json")}
         self.niveaux = {n["id"]: n for n in references(dossier / "spell_levels.json")}
         self.par_grade = {(n["spellId"], n["grade"]): n for n in self.niveaux.values()}
+        self.dossier = dossier
+
+    @functools.cached_property
+    def monstres(self) -> dict[int, dict]:
+        return {m["id"]: m for m in references(self.dossier / "monsters.json")}
 
     def niveaux_du_sort(self, sort: dict) -> list[dict]:
         return [self.niveaux[i] for i in tableau(sort.get("spellLevels")) if i in self.niveaux]
@@ -432,9 +441,25 @@ def sous_sorts(jeu, racines: list[list[dict]], textes: dict | None) -> list[dict
     return [vus[k] for k in sorted(vus)]
 
 
+def invocations(jeu, racines: list[list[dict]], textes: dict | None) -> list[dict]:
+    """Chaque monstre que ces listes d'effets reels invoquent, une fois chacun, et le
+    sort qu'il lance en arrivant."""
+    vus: dict[tuple[int, int], dict] = {}
+    for e in (x for effets in racines for x in effets if x["id"] in INVOQUE):
+        cle = (e["dice_num"], e.get("dice_side") or 1)
+        monstre = jeu.monstres.get(cle[0], {})
+        grade = next((g for g in tableau(monstre.get("grades")) if g["grade"] == cle[1]), {})
+        depart = jeu.niveaux.get(grade.get("startingSpellId"))
+        if depart is not None:
+            nom = (textes or {}).get("fr", {}).get(str(monstre.get("nameId")), "")
+            vus[cle] = {"monster": cle[0], "grade": cle[1], "name": nom,
+                        "starting_spell": [depart["spellId"], depart["grade"]]}
+    return [vus[k] for k in sorted(vus)]
+
+
 def arbre_en_texte(a: dict) -> str:
-    """L'arbre en JSON, un sort ou un sous-sort par ligne : compact, et lisible
-    dans un diff."""
+    """L'arbre en JSON, un sort, un sous-sort ou une invocation par ligne : compact, et
+    lisible dans un diff."""
     ligne = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
     return "\n".join([
         "{" + ligne({"breed": a["breed"], "game_version": a["game_version"]})[1:-1] + ",",
@@ -442,15 +467,18 @@ def arbre_en_texte(a: dict) -> str:
         ",\n".join(ligne(x) for x in a["spells"]),
         '],"subspells":[',
         ",\n".join(ligne(x) for x in a["subspells"]),
+        '],"summons":[',
+        ",\n".join(ligne(x) for x in a["summons"]),
         "]}",
     ]) + "\n"
 
 
 def arbre(jeu, fiche: dict, textes: dict | None) -> dict:
     """Ce que chaque sort de la fiche fait vraiment, a son plus haut grade :
-    ses effets reels, et le graphe des sous-sorts qu'ils lancent. Les tests le
-    confrontent aux regles ; l'application ne le lit pas, d'ou un fichier a
-    part (`data/arbres`), que l'executable n'embarque pas."""
+    ses effets reels, le graphe des sous-sorts qu'ils lancent, et les invocations
+    avec leur sort d'arrivee. Les tests le confrontent aux regles ; l'application ne
+    le lit pas, d'ou un fichier a part (`data/arbres`), que l'executable n'embarque
+    pas."""
     sorts = []
     for s in fiche["spells"]:
         brut = jeu.sorts.get(s["id"])
@@ -459,11 +487,22 @@ def arbre(jeu, fiche: dict, textes: dict | None) -> dict:
             continue
         haut = max(niveaux, key=lambda n: n.get("grade") or 0)
         sorts.append({"id": s["id"], "grade": haut.get("grade"), "real_effects": effets_reels(tableau(haut.get("effects")))})
+    racines = [s["real_effects"] for s in sorts]
+    arrives: list[dict] = []
+    while True:
+        # Un sort d'arrivee peut invoquer a son tour.
+        departs = [{"id": SOUS_SORTS[0], "dice_num": s, "dice_side": g} for s, g in (x["starting_spell"] for x in arrives)]
+        sous = sous_sorts(jeu, [*racines, departs], textes)
+        suite = invocations(jeu, racines + [x["real_effects"] for x in sous], textes)
+        if suite == arrives:
+            break
+        arrives = suite
     return {
         "breed": fiche["breed"]["id"],
         "game_version": fiche.get("game_version"),
         "spells": sorts,
-        "subspells": sous_sorts(jeu, [s["real_effects"] for s in sorts], textes),
+        "subspells": sous,
+        "summons": arrives,
     }
 
 

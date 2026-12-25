@@ -116,6 +116,73 @@ fn un_compteur_qui_reboucle() {
     assert_eq!(par_tour(&banc(compteur, 3)), [11.0, 13.0, 11.0, 13.0, 11.0]);
 }
 
+/// Un compteur qui en copie un autre en fin de tour : ce que celui-ci valait alors compte au
+/// tour suivant, dans la limite de la copie, et lui garde sa valeur.
+#[test]
+fn une_copie_sert_au_tour_suivant() {
+    let compteurs = |max: u8| {
+        format!(
+            r#"
+  - id: parite
+    scope: caster
+    max: 3
+    default: 0
+    gain_per_turn: 1
+    cyclique: true
+  - id: copie
+    scope: caster
+    max: {max}
+    default: 0
+    copies_at_turn_end: parite
+    paliers:
+      - []
+      - [{{ kind: flat_damage, amount: 5 }}]
+      - [{{ kind: flat_damage, amount: 20 }}]
+"#
+        )
+    };
+    assert_eq!(par_tour(&banc(&compteurs(3), 3)), [10.0, 10.0, 15.0, 30.0, 10.0]);
+    assert_eq!(par_tour(&banc(&compteurs(2), 3)), [10.0, 10.0, 15.0, 15.0, 10.0]);
+}
+
+/// Une copie qui a une durée tient jusqu'à son terme quand l'autre retombe, ici dès le deuxième
+/// tour.
+#[test]
+fn une_copie_tient_jusqu_a_son_terme() {
+    let compteurs = |duree: &str| {
+        format!(
+            r#"
+  - id: horloge
+    scope: caster
+    max: 9
+    default: 0
+    gain_per_turn: 1
+  - id: source
+    scope: caster
+    max: 2
+    default: 2
+    lose_at_turn_start_while: horloge
+  - id: copie
+    scope: caster
+    max: 1
+    default: 0
+    copies_at_turn_end: source
+    {duree}
+    modifies_damage: [{{ kind: flat_damage, amount: 5 }}]
+"#
+        )
+    };
+    let pour = |turns: u8| format!("duration: {{ turns: {turns}, refresh: on_apply, on_expire: reset_to_default }}");
+    for (duree, attendu) in [
+        (String::new(), [10.0, 15.0, 10.0, 10.0, 10.0]),
+        (pour(0), [10.0, 15.0, 10.0, 10.0, 10.0]),
+        (pour(1), [10.0, 15.0, 15.0, 10.0, 10.0]),
+        (pour(2), [10.0, 15.0, 15.0, 15.0, 10.0]),
+    ] {
+        assert_eq!(par_tour(&banc(&compteurs(&duree), 3)), attendu, "{duree}");
+    }
+}
+
 /// Un tirage dont l'issue n'est pas connue : chacune compte pour ses chances, et ce qui
 /// n'en change rien aussi.
 #[test]

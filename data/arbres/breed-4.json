@@ -101,4 +101,6 @@
 {"id":28742,"grade":3,"name":"Dérobade","real_effects":[{"id":951,"value":2750,"dice_num":0,"dice_side":0,"duration":0,"delay":0,"target":"a,E2750","triggers":"I"},{"id":1103,"value":0,"dice_num":2,"dice_side":0,"duration":0,"delay":0,"target":"a,E2750","triggers":"I"}]},
 {"id":30793,"grade":1,"name":"Perquisition","real_effects":[{"id":5,"value":0,"dice_num":2,"dice_side":0,"duration":0,"delay":0,"target":"A,E6059","triggers":"I"},{"id":5,"value":0,"dice_num":2,"dice_side":0,"duration":0,"delay":0,"target":"a,E6059,e611","triggers":"I"}]},
 {"id":30793,"grade":2,"name":"Perquisition","real_effects":[{"id":1160,"value":999,"dice_num":30793,"dice_side":1,"duration":0,"delay":0,"target":"a,P,E611","triggers":"I"},{"id":951,"value":6059,"dice_num":0,"dice_side":0,"duration":0,"delay":0,"target":"a,A","triggers":"I"}]}
+],"summons":[
+
 ]}

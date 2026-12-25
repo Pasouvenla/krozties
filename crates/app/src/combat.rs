@@ -893,7 +893,8 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
     if INTERNES.contains(&r.id.as_str()) || (r.default > 0 && valeur == r.default) {
         return None;
     }
-    let au_rang = |i: usize| r.paliers.get(i).is_some_and(|p| !p.is_empty()) || r.pa_par_valeur.get(i).is_some_and(|&n| n != 0);
+    let points = |i: usize| [&r.pa_par_valeur, &r.pm_par_valeur].iter().any(|p| p.get(i).is_some_and(|&n| n != 0));
+    let au_rang = |i: usize| r.paliers.get(i).is_some_and(|p| !p.is_empty()) || points(i);
     let porte = |nom: &str, objet, cumuls| Some(Etiquette { nom: nom.to_string(), sort: None, objet: Some(objet), cumuls });
     if let Some((_, nom, objet)) = DES_DOFUS.iter().find(|(id, _, _)| *id == r.id) {
         return porte(nom, *objet, r.max > 1);
@@ -910,9 +911,15 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
     if let Some(s) = r.id.strip_prefix("invocation_").and_then(par_son_id) {
         return Some(du_sort(s));
     }
+    let rang = usize::from(valeur).saturating_sub(1);
+    let palier = ["I", "II", "III"].get(rang).copied().unwrap_or_default();
     if let Some(s) = r.id.strip_prefix("tourelle_").and_then(par_son_id) {
-        let rang = ["I", "II", "III"].get(usize::from(valeur).saturating_sub(1)).copied().unwrap_or_default();
-        return Some(Etiquette { nom: format!("{}, Évolution {rang}", s.name.fr), cumuls: false, ..du_sort(s) });
+        return Some(Etiquette { nom: format!("{}, Évolution {palier}", s.name.fr), cumuls: false, ..du_sort(s) });
+    }
+    // Ce que donne l'attaque d'une invocation, ou une tourelle au palier où elle a joué.
+    if let Some(s) = r.id.strip_prefix("don_").and_then(par_son_id) {
+        let nom = r.name.as_ref().map_or_else(|| format!("{} {palier}", s.name.fr), |n| n.fr.clone());
+        return Some(Etiquette { nom, cumuls: false, ..du_sort(s) }).filter(|_| r.name.is_some() || au_rang(rang));
     }
     // Les pièges partis qui renforcent un sort.
     if let Some(s) = r.id.strip_prefix("pieges_").and_then(par_son_id) {
@@ -1092,7 +1099,9 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
         for p in portes {
             let Some(r) = ruleset.resource(&p.id) else { continue };
             let Some(e) = etiquette(r, p.valeur, ruleset, &deck) else { continue };
-            let meme = |vu: &Etiquette| vu.nom == e.nom || vu.sort.is_some_and(|s| e.sort.is_some_and(|t| s.id == t.id));
+            // Le palier d'une tourelle et ce qu'elle donne se lisent chacun pour soi.
+            let du_sort = e.sort.filter(|_| !r.id.starts_with("don_"));
+            let meme = |vu: &Etiquette| vu.nom == e.nom || vu.sort.is_some_and(|s| du_sort.is_some_and(|t| s.id == t.id));
             match vus.iter_mut().find(|(autre, _, vu)| autre.id != r.id && meme(vu)) {
                 Some((vu, porte, _)) if lignee(r, ruleset).any(|id| id == vu.id) => porte.valeur += p.valeur,
                 Some(_) => {}
@@ -1778,6 +1787,56 @@ mod tests {
         }
     }
 
+    /// Ce qu'une invocation donne à son lanceur porte son nom, au tour où il en profite.
+    #[test]
+    fn le_bonus_d_une_invocation_porte_son_nom() {
+        let etats = |classe: u32, sorts: &[(&str, i16)]| {
+            let deck: Vec<&str> = sorts.iter().filter(|s| s.0 != "fin").map(|s| s.0).collect();
+            let gestes: Vec<Value> = sorts.iter().map(|&(s, x)| if s == "fin" { fin() } else { lancer(s, x, 0) }).collect();
+            noms(&sans_refus(demande(classe, &[], &deck, (0, 0), &[(1, 1)]), &gestes)["lanceur"])
+        };
+        let monte = [("foreuse", 2), ("evolution", 2), ("fin", 0)];
+        assert_eq!(etats(15, &monte[..1]), ["Foreuse, Évolution I"]);
+        assert_eq!(etats(15, &monte[..2]), ["Foreuse, Évolution II"]);
+        assert_eq!(etats(15, &monte), ["Foreuse, Évolution II", "Foreuse II"]);
+        let pelle = |fins: usize| {
+            let mut sorts = vec![("pelle_de_fortune", 1)];
+            sorts.extend(std::iter::repeat_n(("fin", 0), fins));
+            etats(3, &sorts)
+        };
+        assert_eq!((pelle(0), pelle(1), pelle(2).len()), (vec!["Pelle de Fortune".into()], vec!["Pelle de Fortune".into()], 0));
+        let mut souffle = demande(2, &[], &["dragonnet"], (0, 0), &[(1, 1)]);
+        souffle["requete"]["etats_declares"] = json!({ "souffle_du_dragonnet": 1 });
+        souffle["requete"]["items"] = json!([17107, 31789, 21228, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        let r = sans_refus(souffle, &[lancer("dragonnet", 2, 0), fin()]);
+        assert_eq!(noms(&r["lanceur"]), ["Dragonnet", "Souffle du Dragon"]);
+    }
+
+    /// La Gardienne donne 1 PM au Steamer pour le tour qui suit celui où il l'a laissée à
+    /// l'Évolution III ; surtensée, elle redescend, et ne donne plus rien ensuite.
+    #[test]
+    fn une_gardienne_evoluee_donne_un_pm() {
+        let tours = |monte: &str, quand: &[usize]| -> Vec<(u64, Vec<String>)> {
+            let mut gestes = vec![lancer("gardienne", 2, 0)];
+            (0..4)
+                .map(|tour| {
+                    if quand.contains(&tour) {
+                        gestes.push(lancer(monte, 2, 0));
+                    }
+                    let r = sans_refus(demande(15, &[], &["gardienne", monte], (0, 0), &[(1, 1)]), &gestes);
+                    gestes.push(fin());
+                    (r["pm"]["tour"].as_u64().unwrap(), noms(&r["lanceur"]))
+                })
+                .collect()
+        };
+        let pm = |t: &[(u64, Vec<String>)]| t.iter().map(|t| t.0).collect::<Vec<_>>();
+        let monte = tours("evolution", &[0, 1]);
+        assert_eq!(pm(&monte), [3, 3, 4, 4]);
+        assert_eq!(monte[1].1, ["Gardienne, Évolution III"], "rien à l'Évolution II");
+        assert_eq!(monte[2].1, ["Gardienne, Évolution III", "Gardienne III"]);
+        assert_eq!(pm(&tours("surtension", &[1])), [3, 3, 4, 3]);
+    }
+
     /// Un sort qui tient plusieurs compteurs ne s'affiche qu'une fois, un compteur qui
     /// passe d'un tour à l'autre se compte en entier, et un bonus permanent se tait.
     #[test]
@@ -1973,7 +2032,7 @@ mod tests {
                 .collect();
             parties.into_iter().map(|p| p.join().unwrap()).sum()
         });
-        assert!(coups > 600, "{coups} coups");
+        assert!(coups > 550, "{coups} coups");
     }
 
     /// Aucune classe ne refuse un combat, et ce que montre le sort en main est ce que

@@ -78,6 +78,7 @@ fn ce_qui_donne_ou_retire_des_cumuls_sans_lancer_se_refuse() {
             vec![
                 Box::new(|rs| sujet(rs).gain_per_turn = Some(1)),
                 Box::new(|rs| sujet(rs).gain_at_turn_end = Some(1)),
+                Box::new(move |rs| sujet(rs).copies_at_turn_end = autre()),
                 Box::new(|rs| sujet(rs).gain_per_trap = Some(1)),
                 Box::new(|rs| sort(rs).trap_effects.push(effet(r#"{"effect": "gain", "resource": "SUJET"}"#))),
             ],

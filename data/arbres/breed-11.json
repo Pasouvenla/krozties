@@ -83,5 +83,9 @@
 {"id":25851,"grade":7,"name":"Couronne d'Épines","real_effects":[{"id":1223,"value":0,"dice_num":100,"dice_side":0,"duration":0,"delay":0,"target":"A","triggers":"I"}]},
 {"id":25855,"grade":1,"name":"Pilori","real_effects":[{"id":1039,"value":0,"dice_num":10,"dice_side":0,"duration":1,"delay":0,"target":"a","triggers":"I"},{"id":950,"value":97,"dice_num":0,"dice_side":0,"duration":1,"delay":0,"target":"a,A","triggers":"I"},{"id":950,"value":4199,"dice_num":0,"dice_side":0,"duration":1,"delay":0,"target":"a,A","triggers":"I"},{"id":1160,"value":0,"dice_num":25855,"dice_side":2,"duration":0,"trigger_duration":1,"delay":0,"target":"a,A,*e5380","triggers":"DM"}]},
 {"id":25855,"grade":2,"name":"Pilori","real_effects":[{"id":406,"value":25855,"dice_num":0,"dice_side":0,"duration":0,"delay":0,"target":"a,A","triggers":"I"},{"id":1109,"value":0,"dice_num":10,"dice_side":0,"duration":0,"delay":0,"target":"C","triggers":"I"}]},
-{"id":29318,"grade":3,"name":"Absorption","real_effects":[{"id":90,"value":0,"dice_num":10,"dice_side":0,"duration":0,"delay":0,"target":"a","triggers":"I"}]}
+{"id":29318,"grade":3,"name":"Absorption","real_effects":[{"id":90,"value":0,"dice_num":10,"dice_side":0,"duration":0,"delay":0,"target":"a","triggers":"I"}]},
+{"id":29561,"grade":1,"name":"Le Sang de Sacrieur","real_effects":[{"id":792,"value":999,"dice_num":14087,"dice_side":1,"duration":0,"delay":0,"target":"l,P","triggers":"I"}]}
+],"summons":[
+{"monster":434,"grade":3,"name":"Épée Vorace","starting_spell":[29561,1]},
+{"monster":5192,"grade":2,"name":"Épée Dansante","starting_spell":[29561,1]}
 ]}

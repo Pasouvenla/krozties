@@ -203,6 +203,33 @@ resources:
       Les 10 % de dommages finaux que la Décadence lancée sur soi retire au tour
       suivant (effet 1172, délai 1).
 
+  - id: pelle_de_fortune
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    shifts_into: pelle_de_fortune_suite
+    dofusdb_source: 29755
+    modifies_damage:
+      - kind: characteristic
+        amount: 40
+    note: |
+      Les 40 Puissance que la Pelle de Fortune donne à l'Enutrof en arrivant, pour
+      deux tours (effet 138, durée 2).
+
+  - id: pelle_de_fortune_suite
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    dofusdb_source: 29755
+    modifies_damage:
+      - kind: characteristic
+        amount: 80
+    note: |
+      La Pelle posée au tour précédent : ses 40 Puissance et les 40 qu'elle redonne au
+      début du tour. Elle est détruite au début du suivant, et ses bonus avec elle.
+
 
 spells:
   - id: sac_anime
@@ -1011,6 +1038,7 @@ spells:
       
       Lorsqu'elle est attaquée par un allié, ce dernier est soigné.
     assumptions:
-      - "Effet 1160 : lance aussi « Pelle de Fortune », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "La Pelle est supposee debout jusqu'a sa destruction : personne ne la frappe."
     lines: []
-    effects: []
+    effects:
+      - { effect: gain, resource: pelle_de_fortune }
