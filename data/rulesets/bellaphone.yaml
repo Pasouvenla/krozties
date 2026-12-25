@@ -266,8 +266,7 @@ resources:
     scope: caster
     max: 1
     default: 0
-    # L'avoir déjà empêche d'en regagner un ce tour-ci.
-    monotone: none
+    monotone: increasing
     duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
     dofusdb_source: 33203
     # Effet 111, `diceNum` 1, durée 2.
@@ -421,12 +420,17 @@ spells:
       Augmente également les PA du lanceur si la cible est dans la Bellaura.
     assumptions:
       - "Effets 1160 et 792 : le sous-sort 33700 pose l'état Réminiscence (Bellaura) sur le lanceur quand la cible est dans la Bellaura, puis, grade 3, lui donne 1 PA pour deux tours et retire l'état. Toutes vos cibles sont comptées dans la Bellaura."
-      - "Sans cumul (`maxStack` 1) : un second lancer pendant que le PA tient n'en donne pas d'autre."
+      - "Sans cumul (`maxStack` 1) : un second lancer pendant que le PA tient n'en donne pas d'autre, il en fait repartir la durée."
     lines:
       - element: earth
     effects:
       - effect: damage
-      # Le PA se joue dès le tour du lancer (`ap_bonus`), puis au suivant.
+      # Le PA se joue dès le tour du lancer (`ap_bonus`), puis au suivant. Relancée sous ce PA,
+      # seule sa durée repart.
+      - effect: gain
+        resource: reminiscence_pa
+        requires: { kind: caster_has, resource: reminiscence_pa }
+        in_aura: true
       - effect: gain
         resource: reminiscence_pa
         at_cap: skip

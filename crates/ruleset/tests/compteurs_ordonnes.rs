@@ -71,6 +71,12 @@ fn une_declaration_que_la_regle_dement_se_refuse() {
         ("costs another its stacks", Box::new(move |rs| compteur(rs, "destin").reset_at_turn_start_while = sujet())),
         ("costs another its stacks", Box::new(move |rs| compteur(rs, "destin").lose_at_turn_start_while = sujet())),
         (
+            "decides what another leaves",
+            Box::new(move |rs| {
+                compteur(rs, "precipitation_en_cours").duration.as_mut().unwrap().then_gain_while = sujet();
+            }),
+        ),
+        (
             "is switched off by casting again",
             Box::new(|rs| effets_du_sort(rs).push(Effect::Toggle { resource: SUJET.into() })),
         ),
@@ -216,4 +222,99 @@ fn un_sort_qui_n_y_perd_rien_ne_dement_pas_l_ordre() {
         .modes
         .push(facon(&format!(r#""requires_more_than": {{"resource": "{SUJET}", "than": "destin"}}"#)));
     assert!(!refuse(&rs, EN_MONTANT), "{:?}", rs.problems());
+}
+
+/// Un compteur plein ne perd rien à refuser les PA que le tour lui a donnés en s'ouvrant,
+/// quand le même lancer renouvelle sa durée.
+#[test]
+fn des_pa_donnes_a_l_ouverture_ne_dementent_pas_l_ordre() {
+    let gain = |suite: &str| format!(r#"{{"effect": "gain", "resource": "{SUJET}"{suite}}}"#);
+    let sous = |clauses: &str| format!(r#", "requires": {{"kind": "all", "all": [{clauses}]}}"#);
+    let tenu = format!(r#"{{"kind": "caster_has", "resource": "{SUJET}"}}"#);
+    let plein = |amount: u8| format!(r#"{{"kind": "at_least", "scope": "caster", "resource": "{SUJET}", "amount": {amount}}}"#);
+    let (destin, elan) = (r#"{"kind": "caster_has", "resource": "destin"}"#, r#"{"kind": "caster_has", "resource": "elan_divin"}"#);
+    // Un gain d'abord, un autre refusé au plafond et ses PA, ceux de l'ouverture, et si l'ordre tombe.
+    let refus = |pa: u8, suite: &str| gain(&format!(r#", "at_cap": "skip", "ap_bonus": {{"amount": {pa}}}{suite}"#));
+    let cas: Vec<(Option<String>, String, Option<u8>, bool)> = vec![
+        (Some(gain("")), refus(2, ""), Some(2), false),
+        (Some(gain("")), refus(1, ""), Some(2), false),
+        (Some(gain("")), refus(2, ""), Some(1), true),
+        (Some(gain("")), refus(1, ""), None, true),
+        (None, refus(2, ""), Some(2), true),
+        (Some(gain(&sous(&tenu))), refus(2, ""), Some(2), false),
+        (Some(gain(&sous(&plein(1)))), refus(2, ""), Some(2), false),
+        (Some(gain(&sous(&plein(2)))), refus(2, ""), Some(2), true),
+        (Some(gain(&sous(&format!("{tenu}, {destin}")))), refus(2, &sous(destin)), Some(2), false),
+        (Some(gain(&sous(&tenu))), refus(2, &sous(destin)), Some(2), false),
+        (Some(gain(&sous(&format!("{tenu}, {destin}")))), refus(2, &sous(elan)), Some(2), true),
+        (Some(gain(&sous(&format!("{tenu}, {destin}")))), refus(2, ""), Some(2), true),
+        (Some(gain(r#", "in_aura": true"#)), refus(2, r#", "in_aura": true"#), Some(2), false),
+        (Some(gain(r#", "in_aura": true"#)), refus(2, ""), Some(2), true),
+        (Some(gain(r#", "on_critical": true"#)), refus(2, ""), Some(2), true),
+        (Some(gain(r#", "on_push_damage": true"#)), refus(2, ""), Some(2), true),
+        (Some(gain(r#", "up_to_zone": true"#)), refus(2, ""), Some(2), true),
+        (Some(gain(r#", "per_target_cap": 2"#)), refus(2, ""), Some(2), true),
+        (Some(gain(r#", "budget": "echos""#)), refus(2, ""), Some(2), true),
+        (Some(gain(r#", "at_cap": "skip""#)), refus(2, ""), Some(2), true),
+        (Some(gain("").replace(SUJET, "destin")), refus(2, ""), Some(2), true),
+    ];
+    for (avant, refuse_au_plafond, a_l_ouverture, attendu) in cas {
+        for dans_un_mode in [false, true] {
+            let mut rs = iop();
+            compteur(&mut rs, SUJET).grants_ap = a_l_ouverture;
+            let effets: Vec<Effect> =
+                avant.iter().chain([&refuse_au_plafond]).map(|e| serde_json::from_str(e).unwrap()).collect();
+            if dans_un_mode {
+                sort(&mut rs, SUJET).modes = vec![ModeDef { effects: effets, ..facon(r#""lines": []"#) }];
+                effets_du_sort(&mut rs).clear();
+            } else {
+                *effets_du_sort(&mut rs) = effets;
+            }
+            let dit = refuse(&rs, "refuses at its maximum a gain that brings more");
+            assert_eq!(dit, attendu, "{avant:?} puis {refuse_au_plafond}, {a_l_ouverture:?} : {:?}", rs.problems());
+        }
+    }
+    // Le gain qui renouvelle vient juste avant : rien n'a changé entre les deux.
+    for effets in [
+        [refus(2, ""), gain(""), gain("").replace(SUJET, "destin")],
+        [gain(""), gain("").replace(SUJET, "destin"), refus(2, "")],
+    ] {
+        let mut rs = iop();
+        compteur(&mut rs, SUJET).grants_ap = Some(2);
+        *effets_du_sort(&mut rs) = effets.iter().map(|e| serde_json::from_str(e).unwrap()).collect();
+        assert!(refuse(&rs, "refuses at its maximum a gain that brings more"), "{effets:?}");
+    }
+    // Sans durée, il n'y a que les PA à perdre.
+    let mut rs = iop();
+    compteur(&mut rs, SUJET).duration = None;
+    compteur(&mut rs, SUJET).grants_ap = Some(1);
+    refuser_au_plafond(&mut rs, Some(ApBonus { amount: 1, once_per_spell_per_turn: false }));
+    assert!(!refuse(&rs, "refuses at its maximum a gain that brings more"), "{:?}", rs.problems());
+}
+
+/// Un sort qui reprend, en l'ôtant, ce que le compteur a donné à l'ouverture du tour ne coûte
+/// rien de plus.
+#[test]
+fn reprendre_les_pa_donnes_a_l_ouverture_ne_dement_pas_l_ordre() {
+    let oter = |requires: Option<Condition>| Effect::Reset { resource: SUJET.into(), requires };
+    let sous_destin = Some(Condition::CasterHas { resource: "destin".into() });
+    for (surcout, a_l_ouverture, effet, attendu) in [
+        (2, Some(2), Some(oter(None)), false),
+        (1, Some(2), Some(oter(None)), false),
+        (2, Some(1), Some(oter(None)), true),
+        (1, None, Some(oter(None)), true),
+        (2, Some(2), None, true),
+        (2, Some(2), Some(oter(sous_destin)), true),
+        (2, Some(2), Some(Effect::Reset { resource: "destin".into(), requires: None }), true),
+    ] {
+        let mut rs = iop();
+        compteur(&mut rs, SUJET).grants_ap = a_l_ouverture;
+        let cher = sort(&mut rs, "bond");
+        cher.ap_cost.increased_by = Some(CostIncrease { resource: SUJET.into(), per_stack: surcout, ceiling: surcout });
+        cher.effects.extend(effet.clone());
+        assert_eq!(refuse(&rs, EN_MONTANT), attendu, "{surcout}, {a_l_ouverture:?}, {effet:?}");
+        // Toutes les façons de le lancer doivent l'ôter.
+        sort(&mut rs, "bond").modes = vec![facon(r#""lines": []"#)];
+        assert!(refuse(&rs, EN_MONTANT));
+    }
 }

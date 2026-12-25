@@ -175,6 +175,9 @@ fn chaque_lancer_garde_sa_duree() {
         ("enutrof", "eboulement"),
         ("enutrof", "monnaie_sonnante"),
         ("enutrof", "orpaillage"),
+        // Tous du même lancer, un par ennemi.
+        ("huppermage", "contribution_pa"),
+        ("huppermage", "contribution_puissance"),
         // L'élément de la rune.
         ("huppermage", "rune"),
         // Un cran de moins par tour sans le lancer.

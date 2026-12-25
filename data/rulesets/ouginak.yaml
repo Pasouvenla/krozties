@@ -1229,6 +1229,7 @@ spells:
       - "Effets 792/1160 : lance aussi « +1 Rage », « La Rage d'Ouginak », « Rogne », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Ce sort accumule un cran de Rage. La Rage plafonne à deux et se dépense dans l'Arcanin, qui donne 100 Puissance par cran. ⚠️ Le gain d'un cran par lancer est une hypothèse : la donnée porte le plafond, pas l'incrément."
     lines: []
+    on_self: true
     effects:
       - effect: gain
         resource: rogne_puissance

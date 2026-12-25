@@ -406,11 +406,11 @@ fn partout(cases: &[Vec<Case>]) -> impl Iterator<Item = (usize, Case)> + '_ {
     cases.iter().enumerate().flat_map(|(i, c)| c.iter().map(move |c| (i, *c)))
 }
 
-/// Où un sort de la liste frapperait, et ce qu'il y lirait.
-fn lu(c: &Combat, i: usize, case: Case) -> (Atteinte, u64) {
+/// Où un sort de la liste frapperait, et ce qu'il y lirait, chez l'ennemi qu'il pousse aussi.
+fn lu(c: &Combat, i: usize, case: Case, pousse: Option<usize>) -> (Atteinte, u64) {
     let atteinte = c.atteinte(i, case);
     let mut h = StateHash.build_hasher();
-    c.lus(i, atteinte.lignes.iter().flatten().map(|(e, _)| *e).chain(atteinte.vise), &mut h);
+    c.lus(i, atteinte.lignes.iter().flatten().map(|(e, _)| *e).chain(atteinte.vise).chain(pousse), &mut h);
     (atteinte, h.finish())
 }
 
@@ -423,7 +423,7 @@ fn les_degats_ne_suivent_que_ce_qui_se_lit() {
     };
     let pareils = |classe: &str, a: &Combat, b: &Combat, cases: &[Vec<Case>]| {
         for (i, case) in partout(cases) {
-            if lu(a, i, case) == lu(b, i, case) {
+            if lu(a, i, case, Some(0)) == lu(b, i, case, Some(0)) {
                 assert_eq!(coups(a, i, case), coups(b, i, case), "{classe}, {}", a.sorts()[i].name.fr);
                 compares.fetch_add(1, Ordering::Relaxed);
             }
@@ -435,7 +435,7 @@ fn les_degats_ne_suivent_que_ce_qui_se_lit() {
         move |classe, c, neuf, cases| {
             for (i, case) in partout(cases) {
                 let ici = coups(c, i, case);
-                match connus.entry((i, case, lu(c, i, case).1, c.aura())) {
+                match connus.entry((i, case, lu(c, i, case, Some(0)).1, c.aura())) {
                     Entry::Vacant(neuf) => drop(neuf.insert(ici)),
                     Entry::Occupied(deja) => {
                         assert_eq!(*deja.get(), ici, "{classe}, {}", c.sorts()[i].name.fr);
@@ -982,7 +982,7 @@ fn ce_que_demande_un_gain_se_lit() {
         let mut c = combat(&rs, &[sort], build(vec![]), regle, Case::new(0, 0), &[cible]);
         c.donner("premier", 1);
         c.donner("second", 1);
-        let lire = |c: &Combat| (lu(c, 0, cible).1, c.estimer(0, cible, &[]).unwrap());
+        let lire = |c: &Combat| (lu(c, 0, cible, None).1, c.estimer(0, cible, &[]).unwrap());
         let depart = c.moment();
         let avec = lire(&c);
         for (compteur, valeur) in retires {

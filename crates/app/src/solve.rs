@@ -6816,6 +6816,10 @@ mod tests {
             rejoue(&[&["reminiscence"], &["plongeon"], &["plongeon", "plongeon", "feu_sacre"]]).is_err(),
             "pas au troisième"
         );
+        assert!(
+            rejoue(&[&["reminiscence"], &["reminiscence"], &["plongeon", "plongeon", "feu_sacre"]]).is_ok(),
+            "au troisième, relancée au deuxième"
+        );
         assert!(rejoue(&[&["reminiscence", "reminiscence", "feu_sacre"]]).is_ok());
         assert!(rejoue(&[&["reminiscence", "reminiscence", "plongeon"]]).is_err(), "un seul PA pour deux lancers");
     }

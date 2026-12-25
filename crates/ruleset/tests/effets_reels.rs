@@ -1,17 +1,20 @@
 //! Ce que le jeu applique vraiment, confronté aux règles.
 //!
 //! `data/arbres` porte l'arbre réel de chaque sort : ses effets et ceux des
-//! sous-sorts qu'il lance, sans infobulle ni animation. Quatre contrôles :
+//! sous-sorts qu'il lance, sans infobulle ni animation. Cinq contrôles :
 //!
-//! 1. Tout ce qu'un sort donne au lanceur et qui change ses dégâts ou ses PA
-//!    (Puissance, dommages, dommages finaux, dégâts de base d'un sort, critique,
-//!    PA, coût, lancers, relances) est compté par les règles de ce sort, ou
-//!    assumé dans `data/arbres/ecarts-assumes.json` avec sa raison.
-//! 2. Toute ligne de dégâts qui ne fait que l'infobulle retrouve ses chiffres
+//! 1. Tout ce qu'un sort donne au lanceur, visé seul ou parmi ses alliés, et qui
+//!    change ses dégâts ou ses PA (Puissance, dommages, dommages finaux, dégâts de
+//!    base d'un sort, critique, PA, coût, lancers, relances) est compté par les
+//!    règles de ce sort, ou assumé dans `data/arbres/ecarts-assumes.json` avec sa
+//!    raison.
+//! 2. Dans l'autre sens, tout bonus que les règles donnent au lanceur existe
+//!    parmi ces effets, du même montant et pour la même durée.
+//! 3. Toute ligne de dégâts qui ne fait que l'infobulle retrouve ses chiffres
 //!    dans les vrais effets du sort, ou y est assumée.
-//! 3. Toute fourchette écrite à la main sur un état existe parmi les effets
+//! 4. Toute fourchette écrite à la main sur un état existe parmi les effets
 //!    réels de la classe : un chiffre copié d'une infobulle n'en est pas un.
-//! 4. Une vulnérabilité posée sur un ennemi (« dommages subis ») dure ce que dit
+//! 5. Une vulnérabilité posée sur un ennemi (« dommages subis ») dure ce que dit
 //!    le jeu, et celles que les règles ne comptent pas sont assumées.
 //!
 //! La liste des écarts assumés ne peut que maigrir : un écart nouveau la fait
@@ -60,7 +63,9 @@ fn famille(effet: u32) -> Option<&'static str> {
         115 => "critique",
         418 => "dommages_critiques",
         2800 | 2804 | 2812 => "domaine",
-        111 | 120 | 84 => "pa",
+        111 | 120 | 84 | 168 => "pa",
+        414 => "poussee",
+        781 | 782 => "jets",
         285 => "cout",
         290 | 291 => "lancers",
         1036 | 1045 => "relance",
@@ -78,6 +83,7 @@ fn famille_du_modificateur(kind: &str) -> &str {
         "critical_rate" => "critique",
         "critical_damage" => "dommages_critiques",
         "domain_percent" => "domaine",
+        "push_damage" => "poussee",
         autre => autre,
     }
 }
@@ -147,17 +153,19 @@ fn compteurs_lus(v: &Value, lus: &mut BTreeSet<String>) {
     }
 }
 
-/// Les familles que les règles de ce sort comptent.
-fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
-    let ressources: BTreeMap<&str, &Value> = regles["resources"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|r| (r["id"].as_str().unwrap(), r))
-        .collect();
+/// Les compteurs d'une classe, par nom.
+fn compteurs(regles: &Value) -> BTreeMap<&str, &Value> {
+    regles["resources"].as_array().unwrap().iter().map(|r| (r["id"].as_str().unwrap(), r)).collect()
+}
+
+/// Les compteurs que ce sort fait monter, et ceux qu'ils nourrissent à leur tour.
+fn compteurs_donnes(regles: &Value, sort: &Value) -> BTreeSet<String> {
+    let ressources = compteurs(regles);
     let effets = effets_du_sort(sort);
+    let donne = |e: &&&Value| matches!(e["effect"].as_str(), Some("gain" | "toggle" | "schedule_gain"));
     let mut gagnees: BTreeSet<String> = effets
         .iter()
+        .filter(donne)
         .filter_map(|e| e["resource"].as_str())
         .filter(|r| ressources.contains_key(r))
         .map(String::from)
@@ -180,10 +188,9 @@ fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
     // Une ressource gagnée qui en nourrit une autre (chaîne, total) compte
     // pour elle.
     for r in gagnees.clone() {
-        for cle in ["shifts_into", "drains"] {
-            if let Some(x) = ressources[r.as_str()][cle].as_str() {
-                gagnees.insert(x.into());
-            }
+        let x = ressources[r.as_str()];
+        for suite in [&x["shifts_into"], &x["drains"], &x["duration"]["then_gain"]] {
+            gagnees.extend(suite.as_str().map(String::from));
         }
         for (id, x) in &ressources {
             if x["ages_in"].as_str() == Some(r.as_str()) || x["drains"].as_str() == Some(r.as_str()) {
@@ -191,6 +198,14 @@ fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
             }
         }
     }
+    gagnees
+}
+
+/// Les familles que les règles de ce sort comptent.
+fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
+    let ressources = compteurs(regles);
+    let gagnees = compteurs_donnes(regles, sort);
+    let effets = effets_du_sort(sort);
     let mut fam = BTreeSet::new();
     for r in &gagnees {
         let x = ressources[r.as_str()];
@@ -198,7 +213,7 @@ fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
         for m in x["modifies_damage"].as_array().into_iter().flatten().chain(paliers) {
             fam.insert(famille_du_modificateur(m["kind"].as_str().unwrap_or("")).to_string());
         }
-        if x["grants_ap"].as_u64().unwrap_or(0) > 0 {
+        if x["grants_ap"].as_u64().unwrap_or(0) > 0 || x["pa_par_valeur"].as_array().is_some_and(|v| !v.is_empty()) {
             fam.insert("pa".into());
         }
         if x["duration"]["then_reset_cooldowns"].as_array().is_some_and(|a| !a.is_empty()) {
@@ -211,7 +226,10 @@ fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
     if effets.iter().any(|e| e["effect"].as_str() == Some("reset_cooldowns")) {
         fam.insert("relance".into());
     }
-    // Les lignes, les coûts et les lancers qui lisent une ressource gagnée.
+    // Les lignes, les coûts et les lancers qui lisent une ressource que ce sort donne, consomme
+    // ou remet à zéro.
+    let mut touchees: BTreeSet<&str> = gagnees.iter().map(String::as_str).collect();
+    touchees.extend(effets.iter().filter_map(|e| e["resource"].as_str()));
     let (mut lignes, mut couts, mut lancers) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     for s in regles["spells"].as_array().unwrap() {
         compteurs_lus(&s["lines"], &mut lignes);
@@ -224,13 +242,13 @@ fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
     let a_un_bonus_de_base = sort["lines"].as_array().into_iter().flatten().any(|l| {
         l["base_bonus"].as_array().is_some_and(|b| !b.is_empty())
     });
-    if gagnees.iter().any(|r| lignes.contains(r)) || a_un_bonus_de_base {
+    if touchees.iter().any(|r| lignes.contains(*r)) || a_un_bonus_de_base {
         fam.insert("base".into());
     }
-    if gagnees.iter().any(|r| couts.contains(r)) {
+    if touchees.iter().any(|r| couts.contains(*r)) {
         fam.insert("cout".into());
     }
-    if gagnees.iter().any(|r| lancers.contains(r)) {
+    if touchees.iter().any(|r| lancers.contains(*r)) {
         fam.insert("lancers".into());
     }
     fam
@@ -241,18 +259,34 @@ fn ecarts_assumes() -> Value {
     serde_json::from_str(&std::fs::read_to_string(&chemin).unwrap_or_else(|e| panic!("{chemin}: {e}"))).unwrap()
 }
 
+/// Cet effet atteint-il le lanceur ? `C` le nomme ; `a` vise les alliés, lui compris, sauf si
+/// le masque veut un monstre précis.
+fn touche_le_lanceur(masque: &str) -> bool {
+    let mut morceaux = masque.split(',').map(str::trim);
+    let un_monstre = |m: &str| m.trim_start_matches('*').strip_prefix('F').is_some_and(|n| n.parse::<u32>().is_ok());
+    morceaux.clone().any(|m| m == "C") || (morceaux.clone().any(|m| m == "a") && !morceaux.any(un_monstre))
+}
+
+/// Les états que le lanceur ne porte pas dans ce calcul.
+fn etats_ecartes() -> BTreeSet<u32> {
+    let assumes = ecarts_assumes();
+    let etats = assumes["etats_ecartes"].as_array().unwrap().iter().flat_map(|e| e["etats"].as_array().unwrap());
+    etats.map(|e| e.as_u64().unwrap() as u32).collect()
+}
+
 /// Les effets que chaque sort donne au lanceur sans que ses règles les
 /// comptent, par « classe/sort ».
 fn effets_non_comptes(classes: &[Classe]) -> BTreeMap<String, BTreeSet<u32>> {
+    let ecartes = etats_ecartes();
     let mut out: BTreeMap<String, BTreeSet<u32>> = BTreeMap::new();
     for c in classes {
         for sort in c.regles["spells"].as_array().unwrap() {
             let Some(id) = sort["dofusdb_id"].as_u64() else { continue };
             let comptees = familles_comptees(&c.regles, sort);
-            for a in c.arbre.atteints(id as u32) {
+            for a in c.arbre.atteints_sans(id as u32, &ecartes) {
                 let Some(f) = famille(a.effet.id) else { continue };
-                let au_lanceur = a.effet.target.as_deref().unwrap_or("").split(',').any(|j| j.trim() == "C");
-                if au_lanceur && !comptees.contains(f) {
+                let masque = a.effet.target.as_deref().unwrap_or("");
+                if touche_le_lanceur(masque) && !comptees.contains(f) {
                     out.entry(format!("{}/{}", c.nom, sort["id"].as_str().unwrap())).or_default().insert(a.effet.id);
                 }
             }
@@ -289,6 +323,108 @@ fn chaque_effet_donne_au_lanceur_est_compte_ou_assume() {
     }
     assert!(fautes.is_empty(), "{} écart(s) :\n{}\n\nTout ce qui est trouvé :\n{}", fautes.len(), fautes.join("\n"),
         serde_json::to_string(&trouves).unwrap());
+}
+
+/// Ce que ce modificateur vaut dans le jeu : les effets qui peuvent le dire, et leur montant.
+fn dans_le_jeu(m: &Value) -> Vec<(&'static [u32], i64)> {
+    let montant = |cle: &str| m[cle].as_i64().filter(|x| *x != 0);
+    // Donnée, ou volée à la cible.
+    let caracteristique: &[u32] = match m["element"].as_str() {
+        Some("earth" | "neutral") => &[118, 271],
+        Some("fire") => &[126, 269],
+        Some("water") => &[123, 266],
+        Some("air") => &[119, 268],
+        _ => &[138, 186],
+    };
+    let un = |effets: &'static [u32], cle: &str| montant(cle).map(|x| (effets, x.abs())).into_iter().collect();
+    match m["kind"].as_str().unwrap_or("") {
+        "characteristic" => montant("amount").map(|x| (caracteristique, x.abs())).into_iter().collect(),
+        "flat_damage" => un(&[112], "amount"),
+        "critical_damage" => un(&[418], "amount"),
+        "push_damage" => un(&[414], "amount"),
+        "critical_rate" => un(&[115], "percent"),
+        "domain_percent" => un(&[2800, 2804, 2812], "percent"),
+        "base_damage" => un(&[293], "amount"),
+        "final_multiplier" => montant("percent").map(|x| (&[1171, 1172][..], (x - 100).abs())).into_iter().collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Un bonus que les règles donnent au lanceur existe dans le jeu, du même montant et pour la même
+/// durée, parmi ce que fait le sort qui le donne : une ligne d'infobulle n'en est pas un.
+#[test]
+fn chaque_bonus_ecrit_existe_dans_le_jeu() {
+    let classes = classes();
+    let assumes: BTreeSet<String> =
+        ecarts_assumes()["bonus_ecrits"].as_object().unwrap().keys().cloned().collect();
+    let mut absents: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut lus = 0;
+    for c in &classes {
+        let compteurs = compteurs(&c.regles);
+        for sort in c.regles["spells"].as_array().unwrap() {
+            let Some(id) = sort["dofusdb_id"].as_u64() else { continue };
+            let reels = effets_montants_et_durees(&c.arbre, id as u32);
+            let donnes = compteurs_donnes(&c.regles, sort);
+            for r in donnes.iter().map(|r| compteurs[r.as_str()]).filter(|r| r["scope"] == "caster") {
+                let tours = tours_de(r, &c.regles);
+                let mut attendus: Vec<(&[u32], i64)> = modificateurs(r).flat_map(dans_le_jeu).collect();
+                attendus.extend(r["grants_ap"].as_i64().filter(|n| *n > 0).map(|n| (&[111, 120][..], n)));
+                for (effets, montant) in attendus {
+                    lus += 1;
+                    if !effets.iter().any(|e| reels.contains(&(*e, montant, tours))) {
+                        let faute = format!("{} : {montant}, turns {tours:?}", sort["id"].as_str().unwrap());
+                        absents.entry(format!("{}/{}", c.nom, r["id"].as_str().unwrap())).or_default().insert(faute);
+                    }
+                }
+            }
+        }
+    }
+    assert!(lus > 500, "seulement {lus} bonus lus : le contrôle ne lit plus rien");
+    let nouveaux: Vec<_> = absents.iter().filter(|(k, _)| !assumes.contains(*k)).collect();
+    let perimes: Vec<_> = assumes.iter().filter(|k| !absents.contains_key(*k)).collect();
+    assert!(
+        nouveaux.is_empty() && perimes.is_empty(),
+        "bonus du lanceur absents des effets réels du jeu, ni assumés : {nouveaux:?}\n\
+         assumés mais retrouvés, à retirer : {perimes:?}"
+    );
+}
+
+/// Leur zone, de deux ou trois cases, couvre le lanceur à toute leur portée.
+const COUVRENT_LE_LANCEUR: &[&str] = &["ecaflip/odorat", "ecaflip/roue_de_la_fortune", "forgelance/prelude_au_fer"];
+
+/// Un sort sans dégâts dont le bonus ne va qu'à l'allié visé se lance sur soi : visé ailleurs, il
+/// ne donne rien au lanceur.
+#[test]
+fn un_bonus_pour_l_allie_vise_se_lance_sur_soi() {
+    let nomme = |masque: &str| masque.split(',').any(|m| matches!(m.trim(), "C" | "c"));
+    let mut fautes = Vec::new();
+    let mut lus = 0;
+    for c in &classes() {
+        for sort in c.regles["spells"].as_array().unwrap() {
+            let Some(id) = sort["dofusdb_id"].as_u64() else { continue };
+            let portee = c.fiche.spells.iter().find(|s| u64::from(s.id) == id).and_then(|s| s.levels.last()?.range);
+            let sans_ligne = sort["lines"].as_array().is_none_or(Vec::is_empty);
+            if !sans_ligne || portee.is_none_or(|[_, max]| max == Some(0)) || compteurs_donnes(&c.regles, sort).is_empty() {
+                continue;
+            }
+            let au_vise = c.arbre.atteints(id as u32).iter().any(|a| {
+                let masque = a.effet.target.as_deref().unwrap_or("");
+                famille(a.effet.id).is_some()
+                    && a.conditions.iter().chain([&masque]).all(|m| touche_le_lanceur(m) && !nomme(m))
+            });
+            let sur_soi = |v: &Value| v["on_self"].as_bool() == Some(true);
+            if au_vise {
+                lus += 1;
+                let cle = format!("{}/{}", c.nom, sort["id"].as_str().unwrap());
+                let dit = sur_soi(sort) || sort["modes"].as_array().into_iter().flatten().any(sur_soi);
+                if dit == COUVRENT_LE_LANCEUR.contains(&cle.as_str()) {
+                    fautes.push(cle);
+                }
+            }
+        }
+    }
+    assert!(lus >= 10, "seulement {lus} sorts contrôlés : le contrôle ne lit plus rien");
+    assert!(fautes.is_empty(), "sans `on_self`, ou avec alors que sa zone suffit : {fautes:?}");
 }
 
 /// L'effet de dégâts du jeu d'une ligne de fiche.
@@ -398,24 +534,43 @@ fn chaque_fourchette_d_etat_ecrite_existe_dans_le_jeu() {
     );
 }
 
-/// Les vulnérabilités qu'un sort pose sur un ennemi, pièges et glyphes compris :
-/// `(pourcentage, tours)`, 63 tours valant sans limite.
-fn vulnerabilites(arbre: &Arbre, sort: u32) -> BTreeSet<(i64, i64)> {
+/// Tout ce qu'un sort finit par faire, sous-sorts lancés, pièges et glyphes compris.
+fn effets_de(arbre: &Arbre, sort: u32) -> Vec<&PlacedEffect> {
     let mut pile: Vec<&PlacedEffect> =
         arbre.spells.iter().filter(|s| s.id == sort).flat_map(|s| &s.real_effects).collect();
-    let (mut vus, mut out) = (BTreeSet::new(), BTreeSet::new());
+    let (mut vus, mut out) = (BTreeSet::new(), Vec::new());
     while let Some(e) = pile.pop() {
-        let valeur = i64::from(e.dice_num.unwrap_or(0));
-        let ennemis = e.target.as_deref().unwrap_or("").split(',').any(|j| j.trim() == "A");
-        if e.id == 1163 && valeur > 100 && ennemis {
-            out.insert((valeur, i64::from(e.trigger_duration.unwrap_or(0))));
-        }
+        out.push(e);
         let pose = matches!(e.id, 400 | 401 | 402 | 1091 | 1165)
-            .then(|| (valeur as u32, e.dice_side.map_or(1, |g| g.max(1)) as u8));
+            .then(|| (e.dice_num.unwrap_or(0) as u32, e.dice_side.map_or(1, |g| g.max(1)) as u8));
         let Some(cle) = sous_sort_lance(e).or(pose).filter(|c| vus.insert(*c)) else { continue };
         pile.extend(arbre.subspells.iter().filter(|s| (s.id, s.grade) == cle).flat_map(|s| &s.real_effects));
     }
     out
+}
+
+/// Ces effets, leur montant et les tours qu'ils tiennent après celui de la pose. Le jeu range le
+/// montant en `dice_num` ou en `value`, et une fourchette compte aussi pour sa moyenne. Un effet
+/// différé tient aussi jusqu'au tour où il part.
+fn effets_montants_et_durees(arbre: &Arbre, sort: u32) -> BTreeSet<(u32, i64, Option<i64>)> {
+    let apres = |tours: i64| (0..63).contains(&tours).then_some((tours - 1).max(0));
+    let mut out = BTreeSet::new();
+    for e in effets_de(arbre, sort) {
+        let [bas, haut, valeur] = [e.dice_num, e.dice_side, e.value].map(|m| i64::from(m.unwrap_or(0)));
+        let [duree, attente] = [e.duration, e.delay].map(|t| i64::from(t.unwrap_or(0)));
+        for montant in [bas, valeur, (bas + haut) / 2] {
+            out.extend([apres(duree), apres(duree + attente)].map(|tours| (e.id, montant, tours)));
+        }
+    }
+    out
+}
+
+/// Les vulnérabilités qu'un sort pose sur un ennemi, pièges et glyphes compris :
+/// `(pourcentage, tours)`, 63 tours valant sans limite.
+fn vulnerabilites(arbre: &Arbre, sort: u32) -> BTreeSet<(i64, i64)> {
+    let ennemis = |e: &&PlacedEffect| e.target.as_deref().unwrap_or("").split(',').any(|j| j.trim() == "A");
+    let reels = effets_de(arbre, sort).into_iter().filter(|e| e.id == 1163 && e.dice_num > Some(100)).filter(ennemis);
+    reels.map(|e| (i64::from(e.dice_num.unwrap()), i64::from(e.trigger_duration.unwrap_or(0)))).collect()
 }
 
 /// Ce qu'un compteur change aux dégâts, à chacun de ses paliers.
@@ -425,13 +580,14 @@ fn modificateurs(r: &Value) -> impl Iterator<Item = &Value> {
 }
 
 /// Combien de tours ce compteur tient après celui de la pose, en passant s'il le faut
-/// d'un compteur à l'autre : `None`, sans fin.
+/// d'un compteur à l'autre, ou par la chaîne qui le fait vieillir : `None`, sans fin.
 fn tours_de(r: &Value, regles: &Value) -> Option<i64> {
-    let suivant = |r: &Value| {
-        let id = r["shifts_into"].as_str()?;
+    let lie = |r: &Value, lien: &str| {
+        let id = r[lien].as_str()?;
         regles["resources"].as_array()?.iter().find(|x| x["id"] == id)
     };
-    match suivant(r) {
+    let suivant = |r: &Value| lie(r, "shifts_into");
+    match suivant(lie(r, "ages_in").unwrap_or(r)) {
         Some(s) => Some(std::iter::successors(Some(s), |r| suivant(r)).count() as i64),
         None => r["duration"]["turns"].as_i64(),
     }

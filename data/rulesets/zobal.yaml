@@ -987,6 +987,7 @@ spells:
     assumptions:
       - "Effets 950/951 : ce sort applique « Pesanteur » (7). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
     lines: []
+    on_self: true
     effects:
       - effect: gain
         resource: nevrose_puissance

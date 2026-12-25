@@ -222,6 +222,32 @@ resources:
       effet 1163 à 115, donc +15 %, ce tour et le suivant. Le renvoi aux ennemis
       en zone (effet 1223, 30 %) n'est pas modélisé.
 
+  - id: precipitation_en_cours
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    duration:
+      turns: 0
+      refresh: on_apply
+      on_expire: reset_to_default
+      then_gain: precipitation_contrecoup
+    dofusdb_source: 13114
+    note: |
+      Le tour où la Précipitation est lancée sur soi : ses 5 PA se jouent aussitôt, et sa fin
+      pose le contrecoup.
+
+  - id: precipitation_contrecoup
+    scope: caster
+    max: 1
+    default: 0
+    monotone: decreasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 13114
+    pa_par_valeur: [-3]
+    note: |
+      Les 3 PA que la Précipitation retire au tour suivant (effet 168, délai 1).
+
 states_outside_model:
   # Etats que lisent des conditions de lancement et qu'aucun compteur ne
   # represente : le moteur les tient pour ABSENTS.
@@ -387,17 +413,18 @@ spells:
     initial_cooldown: 1
     crit: { base_rate: 0, can_crit: false }
     note: |
-      Augmente les PA de l'allié ciblé et lui applique l'état Affaibli.
+      Augmente les PA de l'allié ciblé et lui applique l'état Précipité, l'empêchant d'utiliser son arme.
       Retire des PA non esquivables à cet allié au tour suivant.
       
       L'état n'est pas appliqué sur le lanceur.
     assumptions:
-      - "Effets 950/951 : ce sort applique « Affaibli » (42). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
+      - "Lancée sur soi : 5 PA de plus ce tour (effet 111), 3 de moins au suivant (effet 168, délai 1). L'état Précipité (151) épargne le lanceur (masque « g »)."
     lines: []
-    open_questions:
-      - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 111, +5 PA : va a l'ALLIE CIBLE, et le texte precise que « l'etat n'est pas applique sur le lanceur ». Le plus gros gain de PA du parc, et il ne vaut rien en solo."
-    effects: []
+    on_self: true
+    effects:
+      - effect: gain
+        resource: precipitation_en_cours
+        ap_bonus: { amount: 5 }
 
   - id: couperet
     dofusdb_id: 13115
@@ -472,6 +499,7 @@ spells:
     note: |
       Augmente la Puissance et les Dommages Poussée de la cible.
     lines: []
+    on_self: true
     effects:
       - effect: gain
         resource: puissance
@@ -855,6 +883,7 @@ spells:
     assumptions:
       - "Effets 950/951 : ce sort applique « Intaclable » (96). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
     lines: []
+    on_self: true
     open_questions:
       - "Effet 138, +20 Puissance : va a l'ALLIE CIBLE, et par PM utilise. L'allie et les PM, deux raisons de ne rien valoir ici."
       - "Effet 406 : le sort retire SES PROPRES effets, ceux qu'il vient de poser. Aucun d'eux n'est compte ici, l'annulation n'a donc rien a annuler et ne coute rien."

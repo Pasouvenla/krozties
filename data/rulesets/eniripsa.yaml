@@ -25,9 +25,20 @@ resources:
       la Puissance de l'allié ciblé et lui applique un bouclier et l'état
       Encouragé. » Effet 138 à 150 sur la cible « a » ; le lanceur peut se cibler
       lui-même, sa portée minimale étant de zéro. « Le cumul est partagé entre
-      les Encouragements » : ce bonus ne s'additionne pas à celui d'un autre sort
-      d'Encouragement, aucun autre n'étant écrit ici. Le bouclier et la Fée
-      Galvanisante ne sont pas comptés.
+      les Encouragements » : un autre Encouragement le retire (effet 406). Le
+      bouclier et la Fée Galvanisante ne sont pas comptés.
+  - id: mot_stimulant_pa
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 25742
+    grants_ap: 2
+    note: |
+      Les 2 PA du Mot Stimulant, lancé sur soi, pour deux tours (effet 111,
+      durée 2) : ceux du tour du lancer sont rendus aussitôt, ceux du suivant
+      l'ouvrent. Un autre Encouragement les retire (effet 406) : il les paie.
   - id: moquerie
     scope: caster
     max: 3
@@ -235,15 +246,29 @@ spells:
       - "Effet 1160 : lance aussi « Invoque une Fée Stimulante », « Mot Stimulant », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Les invocations de ce sort ne sont pas modélisées : ce calculateur résout une rotation à un seul lanceur."
     lines: []
+    on_self: true
     open_questions:
       - "Effets 950/951 : ce sort applique « {{spell,26209,1::Encouragé}} » (4157), lu par Bosquet Enchanté, Mot de Solidarité. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
-      - "Effet 111 (PA) : le gain va a l'ALLIE CIBLE, pas au lanceur, et ce solveur ne resout qu'un lanceur seul. Rien a ecrire ici, et ce n'est pas un trou : le sort vaut zero en duel parce que le jeu ne donne rien au Cra qui le lance."
-    effects: []
+    effects:
+      # Un seul Encouragement à la fois (effet 406). Relancé sous ses propres PA, il les retire
+      # et les rend : seule la durée repart.
+      - effect: reset
+        resource: mot_galvanisant_puissance
+      - effect: gain
+        resource: mot_stimulant_pa
+        requires: { kind: caster_has, resource: mot_stimulant_pa }
+      - effect: gain
+        resource: mot_stimulant_pa
+        ap_bonus: { amount: 2 }
+        at_cap: skip
 
   - id: mot_de_jouvence
     dofusdb_id: 25743
     name: { fr: "Mot de Jouvence", en: "Word of Youth" }
-    ap_cost: { base: 2 }
+    ap_cost:
+      base: 2
+      # Il retire les 2 PA du Mot Stimulant (effet 406).
+      increased_by: { resource: mot_stimulant_pa, per_stack: 2, ceiling: 2 }
     casts_per_turn: 1
     crit: { base_rate: 0, can_crit: false }
     note: |
@@ -257,14 +282,23 @@ spells:
       - "Les invocations de ce sort ne sont pas modélisées : ce calculateur résout une rotation à un seul lanceur."
       - "La réduction de durée des effets n'est pas modélisée : aucun buff ennemi n'est simulé, et les états posés ici vivent leur durée déclarée."
     lines: []
+    on_self: true
     open_questions:
       - "Effets 950/951 : ce sort applique « {{spell,26209,1::Encouragé}} » (4157), lu par Bosquet Enchanté, Mot de Solidarité. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
-    effects: []
+    effects:
+      # Un seul Encouragement à la fois (effet 406).
+      - effect: reset
+        resource: mot_stimulant_pa
+      - effect: reset
+        resource: mot_galvanisant_puissance
 
   - id: mot_vivifiant
     dofusdb_id: 25744
     name: { fr: "Mot Vivifiant", en: "Life-Giving Word" }
-    ap_cost: { base: 2 }
+    ap_cost:
+      base: 2
+      # Il retire les 2 PA du Mot Stimulant (effet 406).
+      increased_by: { resource: mot_stimulant_pa, per_stack: 2, ceiling: 2 }
     casts_per_turn: 1
     crit: { base_rate: 0, can_crit: false }
     note: |
@@ -277,15 +311,24 @@ spells:
       - "Effet 1160 : lance aussi « Invoque une Fée Vivifiante », « Mot Vivifiant », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Les invocations de ce sort ne sont pas modélisées : ce calculateur résout une rotation à un seul lanceur."
     lines: []
+    on_self: true
     open_questions:
       - "Effets 950/951 : ce sort applique « {{spell,26209,1::Encouragé}} » (4157), lu par Bosquet Enchanté, Mot de Solidarité. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
       - "Effet 752 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-    effects: []
+    effects:
+      # Un seul Encouragement à la fois (effet 406).
+      - effect: reset
+        resource: mot_stimulant_pa
+      - effect: reset
+        resource: mot_galvanisant_puissance
 
   - id: mot_galvanisant
     dofusdb_id: 25745
     name: { fr: "Mot Galvanisant", en: "Galvanising Word" }
-    ap_cost: { base: 2 }
+    ap_cost:
+      base: 2
+      # Il retire les 2 PA du Mot Stimulant (effet 406).
+      increased_by: { resource: mot_stimulant_pa, per_stack: 2, ceiling: 2 }
     casts_per_turn: 1
     crit: { base_rate: 0, can_crit: false }
     note: |
@@ -298,9 +341,13 @@ spells:
       - "Effet 1160 : lance aussi « Invoque une Fée Galvanisante », « Mot Galvanisant », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Les invocations de ce sort ne sont pas modélisées : ce calculateur résout une rotation à un seul lanceur."
     lines: []
+    on_self: true
     open_questions:
       - "Effets 950/951 : ce sort applique « {{spell,26209,1::Encouragé}} » (4157), lu par Bosquet Enchanté, Mot de Solidarité. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
     effects:
+      # Un seul Encouragement à la fois (effet 406).
+      - effect: reset
+        resource: mot_stimulant_pa
       - effect: gain
         resource: mot_galvanisant_puissance
 

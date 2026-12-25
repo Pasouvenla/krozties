@@ -494,6 +494,9 @@ struct Resource {
     /// L'etat que l'expiration de celui-ci pose pour le tour qui suit. Voir
     /// [`dofus_ruleset::DurationDef::then_gain`].
     puis: Option<usize>,
+    /// Le compteur sans lequel cette expiration ne pose rien. Voir
+    /// [`dofus_ruleset::DurationDef::then_gain_while`].
+    puis_sous: Option<usize>,
     /// Ce compteur retombe au debut de chaque tour ou cet etat-la tient, apres
     /// les effets de debut de tour. Voir
     /// [`dofus_ruleset::ResourceDef::reset_at_turn_start_while`].
@@ -1509,6 +1512,7 @@ impl Engine {
                 glisse_vers: None,
                 remontees: 0,
                 puis: None,
+                puis_sous: None,
                 remis_sous: None,
                 perd_sous: None,
                 vide: None,
@@ -1530,11 +1534,9 @@ impl Engine {
 
         for (i, r) in ruleset.resources.iter().enumerate() {
             resources[i].glisse_vers = r.shifts_into.as_ref().map(|t| res_index[t]);
-            resources[i].puis = r
-                .duration
-                .as_ref()
-                .and_then(|d| d.then_gain.as_ref())
-                .map(|t| res_index[t]);
+            let duree = r.duration.as_ref();
+            resources[i].puis = duree.and_then(|d| d.then_gain.as_ref()).map(|t| res_index[t]);
+            resources[i].puis_sous = duree.and_then(|d| d.then_gain_while.as_ref()).map(|t| res_index[t]);
             resources[i].remis_sous = r.reset_at_turn_start_while.as_ref().map(|t| res_index[t]);
             resources[i].perd_sous = r.lose_at_turn_start_while.as_ref().map(|t| res_index[t]);
             resources[i].vide = r.drains.as_ref().map(|t| res_index[t]);
@@ -3468,7 +3470,7 @@ impl Engine {
             if !expire {
                 continue;
             }
-            if let Some(t) = r.puis {
+            if let Some(t) = r.puis.filter(|_| r.puis_sous.is_none_or(|c| outcome.res[c] > 0)) {
                 if s.res[i] > 0 {
                     suites[t] = suites[t].saturating_add(1);
                 }
@@ -5514,10 +5516,10 @@ fn compteurs_lus<'a>(
     loop {
         let mut change = false;
         for (i, r) in resources.iter().enumerate() {
-            if let Some(t) = r.puis {
-                if lus[t] && !lus[i] {
-                    lus[i] = true;
-                    change = true;
+            if r.puis.is_some_and(|t| lus[t]) {
+                for lu in [Some(i), r.puis_sous].into_iter().flatten() {
+                    change |= !lus[lu];
+                    lus[lu] = true;
                 }
             }
         }

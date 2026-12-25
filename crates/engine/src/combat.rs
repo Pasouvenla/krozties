@@ -222,6 +222,8 @@ pub struct Combat<'r> {
     a_la_cible: u32,
     /// Les compteurs qui comptent des ennemis : un par ennemi qui le porte.
     denombre: u32,
+    /// Les sorts lancés sur soi qui changent les états de chaque ennemi, en masque.
+    sur_chacun: u32,
     /// Quels compteurs disent quels états du jeu, sur le lanceur et sur un ennemi.
     etats_du_lanceur: Map<u32, Vec<Porteur>>,
     etats_d_un_ennemi: Map<u32, Vec<Porteur>>,
@@ -373,6 +375,10 @@ impl<'r> Combat<'r> {
                 })
             })
             .collect();
+        let (a_la_cible, denombre) = (masque(&|r| r.scope == Scope::Target), masque(&|r| r.capped_by_targets));
+        let d_un_ennemi = |id: &&str| rang(id).is_some_and(|r| a_la_cible & (1 << r) != 0);
+        let change_un_ennemi = |s: &SpellDef| s.on_self && s.effects.iter().flat_map(Effect::resources).any(|id| d_un_ennemi(&id));
+        let sur_chacun = sorts.iter().enumerate().fold(0, |m, (i, s)| m | u32::from(change_un_ennemi(s)) << i);
         let mut combat = Combat {
             lit_les_pm: lisent_les_pm(regles, &sorts),
             regles,
@@ -380,8 +386,9 @@ impl<'r> Combat<'r> {
             scenario,
             sorts,
             charges,
-            a_la_cible: masque(&|r| r.scope == Scope::Target),
-            denombre: masque(&|r| r.capped_by_targets),
+            a_la_cible,
+            denombre,
+            sur_chacun,
             etats_du_lanceur: Map::default(),
             etats_d_un_ennemi: porteurs_d_etats(regles, Scope::Target, None),
             par_ennemi,
@@ -834,7 +841,7 @@ impl<'r> Combat<'r> {
             .iter()
             .find(|(e, _)| *e == lancer.pilote)
             .map(|(_, n)| *n)
-            .unwrap_or(apres[0].1);
+            .unwrap_or(apres[apres.len() - 1].1);
         for (e, noeud) in apres {
             self.suivis[e].noeud = noeud;
         }
@@ -890,10 +897,22 @@ impl<'r> Combat<'r> {
     ) -> Result<Essai, Refus> {
         let impair = self.impair();
         let mut essai = Essai::default();
-        let atteints = if lancer.touches.is_empty() { vec![self.personne()] } else { lancer.touches.clone() };
+        let sur_chacun = self.est_sur_chacun(i);
+        let mut atteints = if sur_chacun { self.permis_par(moteur, i) } else { lancer.touches.clone() };
+        if atteints.is_empty() {
+            atteints.push(self.personne());
+        }
         for &e in &atteints {
             let montants = self.montants(e, Some((i, lancer)), butees, Some(visee));
-            let fait = moteur.appliquer(&montants, i, &self.suivis[e].noeud, cout, impair, false);
+            let mut avant = self.suivis[e].noeud;
+            let mut cout = cout;
+            // Ce que chaque ennemi donne au lanceur s'ajoute, d'un lancer payé et compté une fois.
+            if let Some((_, deja)) = essai.apres.last().filter(|_| sur_chacun) {
+                self.part_du_lanceur(moteur, deja, &mut avant);
+                avant.used[i] -= 1;
+                cout = 0;
+            }
+            let fait = moteur.appliquer(&montants, i, &avant, cout, impair, false);
             if e == lancer.pilote {
                 essai.posees = montants.au_sol.take();
             }
@@ -1073,8 +1092,26 @@ impl<'r> Combat<'r> {
         Ok(atteints.iter().enumerate().filter(|(_, (e, _))| self.ennemis[*e].present).map(coup).collect())
     }
 
+    /// Ce sort, lancé sur soi, change-t-il les états de chaque ennemi ?
+    fn est_sur_chacun(&self, i: usize) -> bool {
+        self.sur_chacun & (1 << i) != 0
+    }
+
+    /// Les ennemis dont l'état permet ce sort, du plus proche du lanceur au plus lointain.
+    fn permis_par(&self, moteur: &Engine, i: usize) -> Vec<usize> {
+        let permet = |&e: &usize| {
+            self.atteignable(e) && moteur.conditions_tiennent(&moteur.spells[i], &self.suivis[e].noeud.res)
+        };
+        let mut ennemis: Vec<usize> = (0..self.ennemis.len()).filter(permet).collect();
+        ennemis.sort_by_key(|&e| (self.lanceur.distance(self.ennemis[e].case), e));
+        ennemis
+    }
+
     /// Combien d'ennemis comptent les bonus de ce lancer.
     fn ennemis_comptes(&self, i: usize, lancer: &Visee) -> usize {
+        if self.est_sur_chacun(i) {
+            return 1;
+        }
         let lit = |b: &BaseBonus, compteur: usize| {
             matches!(b, BaseBonus::PerExtraTargetWhile { resource, .. } if *resource == self.regles.resources[compteur].id)
         };
@@ -1273,7 +1310,8 @@ impl<'r> Combat<'r> {
         if sort.schedule.is_some_and(|s| noeud.pending[s] > 0) {
             return Err(Refus::EnAttente);
         }
-        if !moteur.conditions_tiennent(sort, &noeud.res) {
+        let un_ennemi_permet = || self.est_sur_chacun(i) && !self.permis_par(moteur, i).is_empty();
+        if !moteur.conditions_tiennent(sort, &noeud.res) && !un_ennemi_permet() {
             return Err(Refus::Condition);
         }
         Ok(reste)
@@ -1347,6 +1385,9 @@ impl<'r> Combat<'r> {
         visee: Option<Case>,
     ) -> SurUnEnnemi<'c, 'r> {
         let present = self.ennemis.get(suivi).is_some_and(|e| e.present);
+        // Un sort qui part sur chacun à son tour a chaque ennemi pour première cible.
+        let premier = lancer.is_some_and(|(i, _)| self.est_sur_chacun(i));
+        let rang = |rang: usize| if premier { 0 } else { rang };
         SurUnEnnemi {
             combat: self,
             suivi,
@@ -1356,7 +1397,7 @@ impl<'r> Combat<'r> {
             taux: lancer.map_or_else(Vec::new, |(_, l)| {
                 l.lignes
                     .iter()
-                    .map(|t| t.iter().enumerate().find(|(_, (e, _))| *e == suivi).map(|(rang, (_, taux))| (rang, *taux)))
+                    .map(|t| t.iter().enumerate().find(|(_, (e, _))| *e == suivi).map(|(k, (_, taux))| (rang(k), *taux)))
                     .collect()
             }),
             poussees: butees.iter().filter(|b| b.ennemi == suivi).map(|b| self.poussee_qui_bute(b)).collect(),

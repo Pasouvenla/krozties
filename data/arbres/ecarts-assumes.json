@@ -1,5 +1,5 @@
 {
-  "_lire": "Les écarts assumés entre le jeu et les règles, que tests/effets_reels.rs contrôle. « effets_non_comptes » : ce qu'un sort donne au lanceur (identifiants d'effet du jeu) et que ses règles ne comptent pas. « infobulles » : les sorts dont une ligne d'infobulle n'a pas ses chiffres parmi les effets réels. « etats » : les états dont une fourchette écrite à la main n'existe pas parmi les effets réels de la classe. « vulnerabilites » : les « dommages subis » qu'un sort pose sur un ennemi et que ses règles ne comptent pas. Une entrée nouvelle ou périmée fait échouer le test : la liste ne peut que maigrir.",
+  "_lire": "Les écarts assumés entre le jeu et les règles, que tests/effets_reels.rs contrôle. « effets_non_comptes » : ce qu'un sort donne au lanceur (identifiants d'effet du jeu) et que ses règles ne comptent pas. « bonus_ecrits » : les compteurs dont le bonus au lanceur n'a pas, dans l'arbre de ses sorts, un effet du même montant et de la même durée. « infobulles » : les sorts dont une ligne d'infobulle n'a pas ses chiffres parmi les effets réels. « etats » : les états dont une fourchette écrite à la main n'existe pas parmi les effets réels de la classe. « vulnerabilites » : les « dommages subis » qu'un sort pose sur un ennemi et que ses règles ne comptent pas. « etats_ecartes » : les états que le lanceur ne porte pas dans ce calcul ; ce qui les exige ne se lit pas. Une entrée nouvelle ou périmée fait échouer le test : la liste ne peut que maigrir.",
   "effets_non_comptes": {
     "cra/balise_tactique": {
       "effets": [
@@ -8,13 +8,26 @@
       "donne": "Puissance",
       "raison": "Les 40 Puissance dépendent de ce que subit la Balise invoquée : les invocations ne sont pas simulées."
     },
+    "cra/fleche_du_jugement": {
+      "effets": [
+        186
+      ],
+      "donne": "Puissance retirée",
+      "raison": "Il se lance à trois cases au moins et ne touche que sa case : jamais le lanceur."
+    },
+    "cra/fleches_amoureuses": {
+      "effets": [
+        138
+      ],
+      "donne": "Puissance",
+      "raison": "Il faut un autre joueur, que ce calcul ne simule pas."
+    },
     "ecaflip/bluff": {
       "effets": [
-        120,
-        1171
+        120
       ],
-      "donne": "PA rendus, dommages finaux",
-      "raison": "Une carte tirée au hasard et déjà en main rend 1 PA : la Main se compte en moyenne, ce PA non. Le reste : seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
+      "donne": "PA rendus",
+      "raison": "Une carte tirée au hasard et déjà en main rend 1 PA : la Main se compte en moyenne, ce PA non."
     },
     "ecaflip/bonne_etoile": {
       "effets": [
@@ -22,22 +35,6 @@
       ],
       "donne": "PA rendus",
       "raison": "Une carte tirée au hasard et déjà en main rend 1 PA : la Main se compte en moyenne, ce PA non."
-    },
-    "ecaflip/bonne_pioche": {
-      "effets": [
-        1171
-      ],
-      "donne": "dommages finaux",
-      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
-    },
-    "ecaflip/chateau_de_cartes": {
-      "effets": [
-        120,
-        293,
-        1171
-      ],
-      "donne": "PA rendus, dégâts de base d'un sort, dommages finaux",
-      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "ecaflip/neuf_vies": {
       "effets": [
@@ -48,12 +45,10 @@
     },
     "ecaflip/odorat": {
       "effets": [
-        120,
-        293,
-        1171
+        111
       ],
-      "donne": "PA rendus, dégâts de base d'un sort, dommages finaux",
-      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
+      "donne": "PA",
+      "raison": "3 PA au tour suivant, et 2 PM ce tour. À trier."
     },
     "ecaflip/pile_ou_face": {
       "effets": [
@@ -63,38 +58,32 @@
       "donne": "PA, PA rendus",
       "raison": "Lancé sur soi seulement : 1 PA rendu, et 1 de plus sous Pile, tiré au hasard. La rotation le lance sur un ennemi."
     },
-    "ecaflip/redistribution": {
-      "effets": [
-        1171
-      ],
-      "donne": "dommages finaux",
-      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
-    },
     "ecaflip/roue_de_la_fortune": {
       "effets": [
-        120,
-        1171
+        781
       ],
-      "donne": "PA rendus, dommages finaux",
-      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
+      "donne": "jets au minimum",
+      "raison": "Des coups critiques sûrs ce tour, les jets au minimum le tour suivant. À trier."
     },
     "ecaflip/roulette": {
       "effets": [
-        120
-      ],
-      "donne": "PA rendus",
-      "raison": "Il rembourse le lancer, qui ne donne qu'un effet au hasard, à tout le monde."
-    },
-    "ecaflip/seconde_chance": {
-      "effets": [
+        111,
+        112,
+        115,
+        118,
+        119,
         120,
-        1171
+        123,
+        126,
+        414,
+        418
       ],
-      "donne": "PA rendus, dommages finaux",
-      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
+      "donne": "PA, dommages, critique, Force, Agilité, PA rendus, Chance, Intelligence, dommages de poussée, dommages critiques",
+      "raison": "Le lancer se rembourse, et ne donne qu'un effet parmi vingt-deux, au hasard, à tout le monde."
     },
     "ecaflip/tarot_d_ecaflip": {
       "effets": [
+        111,
         115,
         118,
         119,
@@ -102,21 +91,13 @@
         123,
         126,
         138,
-        285,
         293,
-        1171
+        414,
+        782,
+        2812
       ],
-      "donne": "critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, coût en PA réduit, dégâts de base d'un sort, dommages finaux",
+      "donne": "PA, critique, Force, Agilité, PA rendus, Chance, Intelligence, Puissance, dégâts de base d'un sort, dommages de poussée, jets au maximum, dommages aux sorts",
       "raison": "Selon l'arcane tiré au hasard, que la rotation ne choisit pas."
-    },
-    "ecaflip/tromperie": {
-      "effets": [
-        120,
-        285,
-        1171
-      ],
-      "donne": "PA rendus, coût en PA réduit, dommages finaux",
-      "raison": "Seulement sous un arcane du Tarot, tiré au hasard, que la rotation ne choisit pas."
     },
     "eliotrope/entraide": {
       "effets": [
@@ -282,10 +263,11 @@
     "eniripsa/mot_malicieux": {
       "effets": [
         111,
-        120
+        120,
+        186
       ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+      "donne": "PA, PA rendus, Puissance retirée",
+      "raison": "Ce sort ne donne ses PA qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées. Le retrait de Puissance vise la cible, qui n'est jamais le lanceur : portée minimale de 1."
     },
     "eniripsa/mot_rituel": {
       "effets": [
@@ -354,10 +336,11 @@
     "eniripsa/pinceau_tribal": {
       "effets": [
         111,
-        120
+        120,
+        414
       ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+      "donne": "PA, PA rendus, dommages de poussée",
+      "raison": "Ce sort ne donne ses PA qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées. Les 30 Dommages Poussée se comptent par allié Peint : aucun allié n'est simulé."
     },
     "eniripsa/sanglots": {
       "effets": [
@@ -381,6 +364,20 @@
       ],
       "donne": "Puissance",
       "raison": "Les 50 Puissance montent par entité hors de la zone : le placement n'est pas simulé."
+    },
+    "enutrof/boite_a_outils": {
+      "effets": [
+        111
+      ],
+      "donne": "PA",
+      "raison": "Il se lance à une cases au moins et ne touche que sa case : jamais le lanceur."
+    },
+    "feca/bastion": {
+      "effets": [
+        138
+      ],
+      "donne": "Puissance",
+      "raison": "Il faut être frappé en mêlée ou désenvoûté : l'ennemi ne joue pas."
     },
     "forgelance/eclipse": {
       "effets": [
@@ -423,13 +420,24 @@
       "donne": "Puissance, dégâts de base d'un sort",
       "raison": "Selon les états élémentaires de la cible : à trier."
     },
+    "huppermage/stalagmite": {
+      "effets": [
+        1172
+      ],
+      "donne": "dommages finaux retirés",
+      "raison": "Il se lance à une cases au moins et ne touche que sa case : jamais le lanceur."
+    },
     "huppermage/sublimation": {
       "effets": [
+        118,
+        119,
+        123,
+        126,
         138,
         293
       ],
-      "donne": "Puissance, dégâts de base d'un sort",
-      "raison": "Selon les états élémentaires de la cible : à trier."
+      "donne": "Force, Agilité, Chance, Intelligence, Puissance, dégâts de base d'un sort",
+      "raison": "50 dans l'élément de chaque attaque portée à l'ennemi, et l'état élémentaire qu'elle lui donne : à trier."
     },
     "huppermage/supernova": {
       "effets": [
@@ -437,13 +445,6 @@
         293
       ],
       "donne": "Puissance, dégâts de base d'un sort",
-      "raison": "Selon les états élémentaires de la cible : à trier."
-    },
-    "huppermage/tribut": {
-      "effets": [
-        111
-      ],
-      "donne": "PA",
       "raison": "Selon les états élémentaires de la cible : à trier."
     },
     "iop/vertu": {
@@ -462,10 +463,18 @@
     },
     "osamodas/martinet": {
       "effets": [
+        138,
         1172
       ],
-      "donne": "dommages finaux retirés",
-      "raison": "À trier."
+      "donne": "Puissance, dommages finaux retirés",
+      "raison": "Les 125 Puissance viennent de l'attaque du Dragonnet : ce qu'une invocation donne à son lanceur n'est pas compté. À trier."
+    },
+    "osamodas/pacte_bestial": {
+      "effets": [
+        1171
+      ],
+      "donne": "dommages finaux",
+      "raison": "Compté par la Rotation, qui insère au lancer le sacrifice des invocations du deck."
     },
     "ouginak/aboiement": {
       "effets": [
@@ -508,6 +517,13 @@
       ],
       "donne": "relance fixée",
       "raison": "À trier."
+    },
+    "pandawa/main_de_pandawa": {
+      "effets": [
+        186
+      ],
+      "donne": "Puissance retirée",
+      "raison": "Il se lance à une cases au moins et ne touche que sa case : jamais le lanceur."
     },
     "roublard/etoupille": {
       "effets": [
@@ -558,6 +574,13 @@
       "donne": "PA rendus",
       "raison": "Ce sort ne les donne qu'en visant une Tourelle : le placement des Tourelles n'est pas simulé."
     },
+    "steamer/evolution": {
+      "effets": [
+        138
+      ],
+      "donne": "Puissance",
+      "raison": "Il se lance à une cases au moins et ne touche que sa case : jamais le lanceur."
+    },
     "steamer/gouvernail": {
       "effets": [
         120
@@ -585,6 +608,27 @@
       ],
       "donne": "dégâts de base d'un sort",
       "raison": "Ce sort ne les donne qu'en visant une Tourelle : le placement des Tourelles n'est pas simulé."
+    },
+    "steamer/sauvetage": {
+      "effets": [
+        111
+      ],
+      "donne": "PA",
+      "raison": "2 PA donnés par le Bathyscaphe au dernier palier d'évolution : ce qu'une tourelle donne à son lanceur n'est pas compté. À trier."
+    },
+    "steamer/secourisme": {
+      "effets": [
+        111
+      ],
+      "donne": "PA",
+      "raison": "2 PA donnés par le Bathyscaphe au dernier palier d'évolution : ce qu'une tourelle donne à son lanceur n'est pas compté. À trier."
+    },
+    "steamer/surtension": {
+      "effets": [
+        138
+      ],
+      "donne": "Puissance",
+      "raison": "Il se lance à une cases au moins et ne touche que sa case : jamais le lanceur."
     },
     "xelor/clepsydre": {
       "effets": [
@@ -783,6 +827,35 @@
       "raison": "À trier."
     }
   },
+  "bonus_ecrits": {
+    "ecaflip/main_critique": {
+      "raison": "Somme de ce que valent, trois tours, les cartes et les combinaisons de la Main jouée : tests/main_de_cartes.rs la contrôle."
+    },
+    "ecaflip/main_poussee": {
+      "raison": "Somme de ce que valent, trois tours, les cartes et les combinaisons de la Main jouée : tests/main_de_cartes.rs la contrôle."
+    },
+    "ecaflip/main_puissance": {
+      "raison": "Somme de ce que valent, trois tours, les cartes et les combinaisons de la Main jouée : tests/main_de_cartes.rs la contrôle."
+    },
+    "ecaflip/main_suites": {
+      "raison": "Somme de ce que valent, trois tours, les cartes et les combinaisons de la Main jouée : tests/main_de_cartes.rs la contrôle."
+    },
+    "feca/aura_paturage": {
+      "raison": "Le glyphe-aura ne vit que le tour de sa pose, là où la donnée en écrit deux."
+    },
+    "huppermage/bonus_agilite": {
+      "raison": "La Runification et la Manifestation déclenchent les runes posées par d'autres sorts : l'arbre ne les rattache pas. Chacune donne 50 pour trois tours (sous-sort 32420)."
+    },
+    "huppermage/bonus_chance": {
+      "raison": "La Runification et la Manifestation déclenchent les runes posées par d'autres sorts : l'arbre ne les rattache pas. Chacune donne 50 pour trois tours (sous-sort 32420)."
+    },
+    "huppermage/bonus_force": {
+      "raison": "La Runification et la Manifestation déclenchent les runes posées par d'autres sorts : l'arbre ne les rattache pas. Chacune donne 50 pour trois tours (sous-sort 32420)."
+    },
+    "huppermage/bonus_intelligence": {
+      "raison": "La Runification et la Manifestation déclenchent les runes posées par d'autres sorts : l'arbre ne les rattache pas. Chacune donne 50 pour trois tours (sous-sort 32420)."
+    }
+  },
   "infobulles": {
     "ecaflip/rekop": {
       "raison": "L'infobulle résume en 8-20 ce que le jeu applique par main gagnante (8, 12, 14, 16, 20 et le meilleur élément) : les règles portent ces valeurs-là."
@@ -824,5 +897,40 @@
       ],
       "raison": "Selon l'arcane tiré au hasard (la Justice), que la rotation ne choisit pas."
     }
-  }
+  },
+  "etats_ecartes": [
+    {
+      "etats": [
+        6079,
+        6080,
+        6081,
+        6082,
+        6083,
+        6084,
+        6085,
+        6086,
+        6087,
+        6088,
+        6089,
+        6090,
+        6096,
+        6097,
+        6098,
+        6099,
+        6100,
+        6101,
+        6102,
+        6103
+      ],
+      "noms": "Poker d'Ecaflip, vingt arcanes du Tarot",
+      "raison": "L'arcane est tiré au hasard : la rotation ne le choisit pas."
+    },
+    {
+      "etats": [
+        4188
+      ],
+      "noms": "Fiole Consommée",
+      "raison": "Le jeu le pose sur l'allié qui consomme la Fiole d'un Eniripsa : aucun allié n'est simulé."
+    }
+  ]
 }

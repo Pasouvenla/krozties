@@ -150,6 +150,18 @@ resources:
       sort projeté dans un portail ; c'est la valeur sans portail qui est écrite,
       un plancher pour un Eliotrope qui joue ses portails.
 
+  - id: coalition_pa
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 14621
+    grants_ap: 1
+    note: |
+      Le PA de la Coalition lancée sur soi, pour deux tours (effet 111, durée 2) :
+      celui du tour du lancer est rendu aussitôt, celui du suivant l'ouvre.
+
 states_outside_model:
   # Etats que lisent des conditions de lancement et qu'aucun compteur ne
   # represente : le moteur les tient pour ABSENTS.
@@ -744,6 +756,7 @@ spells:
       - "Effets 950/951 : ce sort applique « Orgueil » (6049). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 792 : lance aussi « Orgueil », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
     lines: []
+    on_self: true
     open_questions:
       - "Effet 1223 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
       - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
@@ -792,6 +805,7 @@ spells:
     assumptions:
       - "Effet 138, +100 Puissance au lanceur pendant deux tours, sur l'état `cabale_puissance` : la cible de l'effet est « a », les alliés, et le lanceur se compte parmi eux. Les alliés, eux, ne sont pas mesurés ici."
     lines: []
+    on_self: true
     open_questions:
       - "⚠️ Le bonus DOUBLE si le sort est projete dans un portail : la donnee porte 100 Puissance pour la cible « a,r » et 200 pour « a,R ». Seuls les cent sans portail sont ecrits, les portails etant du placement que ce calculateur ne simule pas. Un Eliotrope qui joue ses portails vaut donc plus que ce qui est affiche."
       - "Effet 406 : le sort retire SES PROPRES effets, ceux qu'il vient de poser. Aucun d'eux n'est compte ici, l'annulation n'a donc rien a annuler et ne coute rien."
@@ -872,11 +886,19 @@ spells:
     assumptions:
       - "Effets 950/951 : ce sort applique « Coalition » (6249). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 1160 : lance aussi « Coalition », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "⚠️ Projetée dans un portail, la Coalition rend 2 PA au lieu d'un (« a,R ») : seul celui sans portail est compté, comme pour la Cabale."
     lines: []
-    open_questions:
-      - "Effet 111 (PA) : le gain va a l'ALLIE CIBLE, pas au lanceur, et ce solveur ne resout qu'un lanceur seul. Rien a ecrire ici, et ce n'est pas un trou : le sort vaut zero en duel parce que le jeu ne donne rien au Cra qui le lance."
-      - "Effet 406 : le sort retire SES PROPRES effets, ceux qu'il vient de poser. Aucun d'eux n'est compte ici, l'annulation n'a donc rien a annuler et ne coute rien."
-    effects: []
+    on_self: true
+    effects:
+      # Relancée sous son propre PA, elle le retire et le rend (effet 406) : seule la durée
+      # repart.
+      - effect: gain
+        resource: coalition_pa
+        requires: { kind: caster_has, resource: coalition_pa }
+      - effect: gain
+        resource: coalition_pa
+        ap_bonus: { amount: 1 }
+        at_cap: skip
 
   - id: conjuration
     dofusdb_id: 14622
