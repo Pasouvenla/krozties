@@ -1587,7 +1587,7 @@ impl<'r> Combat<'r> {
         }
         vers.ap = de.ap;
         vers.used = de.used;
-        vers.ap_bonus_claimed = de.ap_bonus_claimed;
+        vers.ap_bonus_claimed = melange(de.ap_bonus_claimed, vers.ap_bonus_claimed, moteur.rendus_par_cible);
         vers.budget_used = de.budget_used;
         vers.carry = de.carry;
         vers.fired = de.fired;

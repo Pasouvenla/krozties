@@ -2029,6 +2029,19 @@ mod tests {
         }
     }
 
+    /// L'état d'un ennemi se change entre deux coups du même élément, pour les combiner.
+    #[test]
+    fn un_etat_change_entre_deux_coups_se_joue_au_mieux() {
+        for sort in ["cycle_elementaire", "courant_quadramental", "supernova"] {
+            let mut d = demande(17, &[], &[sort, "onde_sismique"], (0, 0), &[(2, 0), (6, 6)]);
+            d["sur_place"] = json!(true);
+            au_mieux(&d);
+            let suite = suite_de(&d, 100_000);
+            let lances: Vec<&str> = suite["gestes"].as_array().unwrap().iter().filter_map(|g| g["sort"].as_str()).collect();
+            assert!(lances.contains(&sort), "{lances:?}");
+        }
+    }
+
     /// Une marche se choisit parmi toutes, avec l'ennemi qu'on demande.
     #[test]
     fn une_marche_se_choisit_au_mieux() {

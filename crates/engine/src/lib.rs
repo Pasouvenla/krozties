@@ -1094,6 +1094,8 @@ struct Spell {
     lines: Vec<Line>,
     /// Ce que répondent à ses lignes les états de la cible, dans l'ordre des lignes.
     reponses: Vec<Reponse>,
+    /// Les PA qu'il rend une fois par tour le sont, en combat, pour chaque cible.
+    rendu_par_cible: bool,
     /// Resources whose value changes this spell's damage. Almost always empty:
     /// only a spell like Glas, whose base scales with a stack count, has any.
     damage_deps: Vec<usize>,
@@ -1593,6 +1595,8 @@ pub struct Engine {
     au_plus: [u8; MAX_SPELLS],
     /// Les sorts qui rendent des PA, combien, et si c'est une seule fois par tour.
     rendus: Vec<(usize, i16, bool)>,
+    /// Ceux qui les rendent une fois par cible, en combat : un bit par sort.
+    rendus_par_cible: u32,
     /// Les sorts gratuits, et le compteur que chacun monte : voir [`Spell::gratuit`].
     gratuits: Vec<(usize, usize)>,
     /// Les états dont un sort du deck fait une condition de lancer : seuls ceux-là
@@ -2538,12 +2542,13 @@ impl Engine {
             rendus: spells
                 .iter()
                 .enumerate()
-                .flat_map(|(i, s)| s.effects.iter().map(move |e| (i, e)))
-                .filter_map(|(i, e)| match e {
-                    Eff::Gain { ap_bonus: Some((pa, une_fois)), .. } => Some((i, i16::from(*pa), *une_fois)),
-                    _ => None,
+                .flat_map(|(i, s)| {
+                    let (une_fois, a_chaque_lancer) = s.pa_rendus();
+                    [(i, une_fois, true), (i, a_chaque_lancer, false)]
                 })
+                .filter(|(_, pa, _)| *pa > 0)
                 .collect(),
+            rendus_par_cible: spells.iter().enumerate().fold(0, |m, (i, s)| m | u32::from(s.rendu_par_cible) << i),
             gratuits: if scenario.dominance {
                 let gratuit = |(i, s): (usize, &Spell)| Some((i, s.gratuit(&resources, &state_triggers)?));
                 spells.iter().enumerate().filter_map(gratuit).collect()
@@ -5011,6 +5016,9 @@ fn compile_spell(
         effects,
         lines,
         reponses: Vec::new(),
+        rendu_par_cible: def.effects.iter().any(|e| {
+            matches!(e, Effect::Gain { ap_bonus: Some(b), .. } if b.per_target)
+        }),
         damage_deps: Vec::new(),
         lit: 0,
         // Posés par l'appelant, qui connaît les autres compteurs.
@@ -6646,17 +6654,30 @@ impl Spell {
         i32::from(self.cost_reduction.map_or(self.ap_base, |(_, _, plancher)| plancher.min(self.ap_base)))
     }
 
+    /// Les PA que rend ce sort une fois par tour, et ceux que rend chaque lancer. Un seul
+    /// de ses effets donne les premiers : le plus grand les borne.
+    fn pa_rendus(&self) -> (i16, i16) {
+        self.effects.iter().fold((0, 0), |(une_fois, a_chaque_lancer), effet| match effet {
+            Eff::Gain { ap_bonus: Some((pa, true)), .. } => (une_fois.max(i16::from(*pa)), a_chaque_lancer),
+            Eff::Gain { ap_bonus: Some((pa, false)), .. } => (une_fois, a_chaque_lancer + i16::from(*pa)),
+            _ => (une_fois, a_chaque_lancer),
+        })
+    }
+
+    /// Les PA que vole chaque lancer.
+    fn pa_voles(&self) -> i32 {
+        let vole = |e: &Eff| match e {
+            Eff::StealAp { amount, .. } if AP_THEFT_LANDS => i32::from(*amount),
+            _ => 0,
+        };
+        self.effects.iter().map(vole).sum()
+    }
+
     /// Le plus de PA que ce sort puisse faire gagner dans un tour, son coût déduit.
     fn pa_gagnes_au_plus(&self) -> i32 {
-        let (mut une_fois, mut a_chaque_lancer) = (0, -self.cout_au_moins());
-        for effet in &self.effects {
-            match effet {
-                Eff::Gain { ap_bonus: Some((bonus, true)), .. } => une_fois += i32::from(*bonus),
-                Eff::Gain { ap_bonus: Some((bonus, false)), .. } => a_chaque_lancer += i32::from(*bonus),
-                Eff::StealAp { amount, .. } if AP_THEFT_LANDS => a_chaque_lancer += i32::from(*amount),
-                _ => {}
-            }
-        }
+        let (une_fois, rendus) = self.pa_rendus();
+        let (une_fois, a_chaque_lancer) =
+            (i32::from(une_fois), i32::from(rendus) + self.pa_voles() - self.cout_au_moins());
         let suivants = i32::from(self.lancers_au_plus()) - 1;
         (une_fois + a_chaque_lancer + suivants * a_chaque_lancer.max(0)).max(0)
     }
@@ -6732,15 +6753,8 @@ fn prune_dominated(
         + spells
             .iter()
             .map(|s| {
-                let gained: i32 = s
-                    .effects
-                    .iter()
-                    .map(|e| match e {
-                        Eff::Gain { ap_bonus, .. } => i32::from(ap_bonus.map_or(0, |(a, _)| a)),
-                        Eff::StealAp { amount, .. } if AP_THEFT_LANDS => i32::from(*amount),
-                        _ => 0,
-                    })
-                    .sum();
+                let (une_fois, a_chaque_lancer) = s.pa_rendus();
+                let gained = i32::from(une_fois + a_chaque_lancer) + s.pa_voles();
                 let net = gained - i32::from(s.ap_base);
                 net.max(0) * i32::from(s.cast_cap)
             })

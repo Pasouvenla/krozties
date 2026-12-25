@@ -203,14 +203,21 @@ fn chaque_paire_d_elements_donne_sa_combinaison() {
         ("air", ["carbonisation", "cristallisation", "assechement"], ["feu", "eau", "terre"]),
     ];
     let mut sorts_vus = 0;
+    let mut changent_l_etat = Vec::new();
     for s in &rs.spells {
-        let Some((element, combos, autres)) = paires.iter().find(|(e, ..)| {
-            s.effects.iter().any(|x| {
-                matches!(x, Effect::Gain { resource, .. } if *resource == format!("etat_{e}"))
-            })
-        }) else {
+        let gagne = |debut: &str| {
+            s.effects.iter().any(|x| matches!(x, Effect::Gain { resource, .. } if resource.starts_with(debut)))
+        };
+        let pose = |e: &str| gagne(&format!("etat_{e}"));
+        let Some((element, combos, autres)) = paires.iter().find(|(e, ..)| pose(e)) else {
             continue;
         };
+        // Il retire l'ancien état avant de poser le nouveau.
+        if autres.iter().all(|a| pose(a)) {
+            assert!(!gagne("comb_"), "{} ne combine rien", s.id);
+            changent_l_etat.push(s.id.as_str());
+            continue;
+        }
         sorts_vus += 1;
         // Son propre état, seulement sans combinaison : elle consomme les deux.
         let pose_sans_combiner = s.effects.iter().any(|x| matches!(x,
@@ -225,6 +232,8 @@ fn chaque_paire_d_elements_donne_sa_combinaison() {
         }
     }
     assert_eq!(sorts_vus, 24, "vingt-quatre sorts élémentaires attendus");
+    changent_l_etat.sort_unstable();
+    assert_eq!(changent_l_etat, ["courant_quadramental", "cycle_elementaire"]);
     let puissance = |id: &str| {
         let r = rs.resource(id).unwrap_or_else(|| panic!("{id} absent"));
         assert_eq!(r.max, 1, "{id} : une fois au plus");
