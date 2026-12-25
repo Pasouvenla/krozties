@@ -1,7 +1,8 @@
 {
   "versions": [
     {
-      "version": "prochaine",
+      "version": "0.29.0",
+      "date": "2026-12-25",
       "rubriques": [
         {
           "titre": "Nouveautés",
