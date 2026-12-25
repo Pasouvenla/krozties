@@ -808,6 +808,25 @@ try {
   document.getElementById('cibles').value = '1';
   document.getElementById('cibles').dispatchEvent(new Event('input', { bubbles: true }));
 
+  // Un sort qui jette : le lancer qui porte nomme l'ennemi porté, le jet dit qui il jette
+  // et qui il touche. L'écart entre les ennemis se lit sur le plateau : pas de remarque.
+  const placementDuForgelance = app.etat.placement;
+  app.etat.build = { class: 12, level: 200, invested: { agility: 400 } };
+  app.etat.resolu = await appeler('resoudre', app.etat.build);
+  await app.afficher('rotation');
+  app.etat.rotation.coches = new Set(['karcham', 'propulsion']);
+  app.etat.rotation.placement = true;
+  app.etat.placement = { lanceur: [-1, 0], visee: [0, 0], ennemis: [[-2, 0], [0, 0], [-3, -1]] };
+  await app.afficher('rotation');
+  document.getElementById('calculer').click();
+  await attendre(() => texte('#lancersPlacement').includes('jette'), 60000);
+  resultat.jet = {
+    lancers: [...document.querySelectorAll('#lancersPlacement .touche')].slice(0, 2).map((t) => t.textContent.trim()),
+    sansEcart: !texte('#detailRotation').includes('entre les ennemis touchés'),
+  };
+  app.etat.placement = placementDuForgelance;
+  app.etat.rotation.placement = false;
+
   // La lignée d'un Bellaphone dont le build n'est à aucun personnage : elle se
   // choisit dans la barre, KrozZone compte sa Bellaura, le lien et le fichier
   // l'emportent, la rotation reçue la retrouve jusqu'au total, et elle suit le

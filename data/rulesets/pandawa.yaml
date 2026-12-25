@@ -134,6 +134,8 @@ resources:
       on_expire: reset_to_default
       then_gain: sorti_de_saoul
     grants_mp: -1
+    # Le même sous-sort pose l'état 1, qui empêche d'utiliser son arme.
+    prevents_weapon: true
     note: |
       L'état Saoul (498), le cœur du Pandawa. Cinq de ses sorts offensifs frappent
       plus fort sous cet état, chaque fourchette étant étiquetée « Lanceur sous
@@ -161,6 +163,7 @@ resources:
     max: 1
     default: 0
     monotone: none
+    lose_at_turn_start_while: petit_bambou_porte
     note: |
       Le Pandawa porte-t-il quelque chose ? Karcham et Chamrak le font porter
       (effet 950 sur 3, sans durée), et cinq sorts à dégâts « jettent la
@@ -168,13 +171,95 @@ resources:
 
       L'état porte le drapeau `preventsSpellCast` : tant qu'il porte, le Pandawa
       ne lance que les sorts dont la condition exige Porteur, Karcham, Chamrak et
-      les cinq qui jettent. Karcham exige une cible : la rotation porte l'ennemi
-      qu'elle frappe, ou un allié présent.
+      les cinq qui jettent.
 
-      Ce qui est porté n'est pas simulé (la cible, un allié, le Tonneau de
-      l'Ivresse ou de l'Ébriété, un Bambou) : la rotation suppose que le jet tombe
-      de façon à ce que la zone touche la cible. Porter son Tonneau rend 1 PA et le
-      jeter rend Saoul : ni l'un ni l'autre n'est compté.
+      Ce qu'il porte est l'ennemi que frappe la rotation, ou ce que dit
+      `objet_porte`.
+
+  - id: objet_porte
+    scope: caster
+    max: 3
+    default: 0
+    monotone: none
+    lose_at_turn_start_while: petit_bambou_porte
+    note: |
+      Ce que porte le Pandawa quand ce n'est pas un ennemi : 1 un Bambou, grand ou
+      petit, 2 le Tonneau de l'Ivresse, 3 celui de l'Ébriété.
+
+      Jeté, l'objet occupe la case d'impact, et l'ennemi se tient à côté. Un
+      Tonneau jeté rend Saoul, sauf sous Prohibition ; celui de l'Ébriété frappe
+      aussi autour de lui (sous-sort 25508, zone C2 percée).
+
+  - id: petit_bambou_porte
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Un Petit Bambou meurt au début du tour suivant, même porté : le Pandawa ne
+      porte alors plus rien.
+
+  - id: bambouseraie
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Les Petits Bambous de la Bambouseraie, douze au plus, à porter l'un après
+      l'autre dans le tour.
+
+  - id: bambou
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    note: |
+      Un Bambou en jeu. Le porter rend 1 PA, et il reste après le jet. Un second,
+      avec des places d'invocation en plus, n'est pas compté.
+
+  - id: ivresse
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    note: |
+      Le Tonneau de l'Ivrogne en jeu. Il ne prend pas de place d'invocation et
+      reste après le jet. Le porter rend 1 PA.
+
+  - id: ebriete
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    note: |
+      Le Tonneau de l'Éméché en jeu, comme celui de l'Ivresse.
+
+  - id: tonneau_deja_porte
+    scope: caster
+    max: 1
+    default: 0
+    monotone: decreasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Le Tonneau de l'Éméché ne donne ses effets qu'une fois par tour (sous-sort
+      12829, un lancer par tour) : la rotation ne le porte pas deux fois.
+
+  - id: puissance_du_tonneau
+    name: { fr: "Potion Magique", en: "Magic Potion" }
+    dofusdb_source: 24055
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    # Deux tours dans la donnée : celui du portage et le suivant.
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - kind: characteristic
+        amount: 50
+    note: |
+      Porter le Tonneau de l'Éméché : 50 Puissance, sauf sous Prohibition.
 
   - id: vulnerabilite_brassage
     scope: target
@@ -266,10 +351,10 @@ spells:
       Rend 1 PA au lanceur s'il porte son Tonneau.
       
       Si le Tonneau du lanceur est encore présent et que le sort est relancé, l'ancien est détruit pour laisser place au nouveau.
-    assumptions:
-      - "Effets 950 et 951, états « Saoul » (498) et « Sobre » (3531) : le régime du Pandawa. Cinq sorts offensifs portent deux fourchettes selon lui, et la ressource `saoul` décide laquelle s'applique."
     lines: []
-    effects: []
+    effects:
+      - effect: gain
+        resource: ivresse
 
   - id: picole
     dofusdb_id: 12780
@@ -448,7 +533,9 @@ spells:
       
       Les Bambous meurent au début du prochain tour du lanceur.
     lines: []
-    effects: []
+    effects:
+      - effect: gain
+        resource: bambouseraie
 
   - id: ribote
     dofusdb_id: 12786
@@ -485,6 +572,7 @@ spells:
     casts_per_target: 1
     extra_casts: { resource: varappe, per_stack: 2, cap: 2, per_target: 1 }
     crit: { base_rate: 0, can_crit: false }
+    aim: enemy
     aim_while:
       - { state: 3, aim: { max_range: 5, needs_free_cell: true, needs_taken_cell: false } }
     note: |
@@ -492,21 +580,92 @@ spells:
       
       La portée maximale du sort est augmentée lorsque le lanceur porte une cible.
     assumptions:
-      - "Effet 2960, sous-sort « Potion Magique » : deux gardes. Côté lanceur, le sous-sort ne part que sur « C,*E4029 » ou « C,*E4030 », l'état d'Ébriété, c'est-à-dire avec le Tonneau. Côté cible, chacun de ses trois paliers porte sa propre garde, « A,*E4077 », « A,*E4078 » et « A,*E4079 », pour 4-6, 6-8 et 8-10 dans le meilleur élément (sous-sort 25508). Aucun sort du parc ne pose ces cinq états : une rotation de sorts de classe seule ne peut pas déclencher cette frappe, et ses fourchettes sont les plus petites du parc."
+      - "Effet 2960, « Potion Magique » (sous-sort 25508) : part quand le Tonneau de l'Ébriété est jeté, 8-10 dans le meilleur élément au rang 3 du sort, 4-6 et 6-8 aux rangs inférieurs."
       - "Effet 2960 : lance aussi « Grande Rasade », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
-    # Porter : la condition de la donnee exige Sobre. Le jet par ce sort
-    # n'est pas ecrit, il ne frappe pas : ce sont les cinq sorts a degats qui
-    # jettent qui rendent la main.
+    # Jeter un ennemi avec ce sort ne frappe pas : la rotation ne le fait pas.
     requires: { kind: exactly, resource: porteur, amount: 0 }
     lines: []
-    open_questions:
-      - "Effets 950/951 : ce sort applique « {{spell,24243,1::Porteur}} » (3), qui porte preventsSpellCast, un drapeau qui change ce qu'une cible peut infliger ou subir. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
-      - "Effet 50 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 51 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 281 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects:
       - effect: gain
         resource: porteur
+    mode_name: { fr: "un ennemi", en: "an enemy" }
+    modes: &porter
+      - name: { fr: "le Tonneau de l'Ivresse", en: "the Drunkenness Barrel" }
+        cibles: 1
+        requires:
+          kind: all
+          all:
+            - { kind: exactly, resource: porteur, amount: 0 }
+            - { kind: caster_has, resource: ivresse }
+        effects:
+          - { effect: gain, resource: porteur, ap_bonus: { amount: 1 } }
+          - { effect: gain, resource: objet_porte, amount: 2 }
+      - name: { fr: "le Tonneau de l'Ébriété", en: "the Inebriation Barrel" }
+        cibles: 1
+        requires:
+          kind: all
+          all:
+            - { kind: exactly, resource: porteur, amount: 0 }
+            - { kind: caster_has, resource: ebriete }
+            - { kind: exactly, resource: tonneau_deja_porte, amount: 0 }
+        effects:
+          - { effect: gain, resource: porteur, ap_bonus: { amount: 1 } }
+          - { effect: gain, resource: objet_porte, amount: 3 }
+          - { effect: gain, resource: tonneau_deja_porte }
+          - effect: gain
+            resource: puissance_du_tonneau
+            requires: { kind: exactly, resource: prohibition, amount: 0 }
+      - name: { fr: "le Bambou", en: "the Bamboo" }
+        cibles: 1
+        requires:
+          kind: all
+          all:
+            - { kind: exactly, resource: porteur, amount: 0 }
+            - { kind: caster_has, resource: bambou }
+        effects:
+          - { effect: gain, resource: porteur, ap_bonus: { amount: 1 } }
+          - { effect: gain, resource: objet_porte }
+      - name: { fr: "un Petit Bambou", en: "a Small Bamboo" }
+        cibles: 12
+        requires:
+          kind: all
+          all:
+            - { kind: exactly, resource: porteur, amount: 0 }
+            - { kind: caster_has, resource: bambouseraie }
+        effects:
+          - { effect: gain, resource: porteur, ap_bonus: { amount: 1 } }
+          - { effect: gain, resource: objet_porte }
+          - { effect: gain, resource: petit_bambou_porte }
+      - name: { fr: "jeter le Tonneau", en: "throw the Barrel" }
+        # Une case libre n'a pas de limite par cible.
+        cibles: 12
+        requires:
+          kind: all
+          all:
+            - { kind: caster_has, resource: porteur }
+            - { kind: at_least, scope: caster, resource: objet_porte, amount: 2 }
+        lines:
+          - &potion_magique
+            dofusdb_source: 12826
+            best_element: true
+            critical: [8, 10]
+            normal: [8, 10]
+            sans_critique: true
+            active_at: { resource: objet_porte, exactly: 3 }
+            area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
+        effects:
+          - effect: damage
+          - &rend_saoul
+            effect: gain
+            resource: saoul
+            requires:
+              kind: all
+              all:
+                - { kind: at_least, scope: caster, resource: objet_porte, amount: 2 }
+                - { kind: exactly, resource: prohibition, amount: 0 }
+            at_cap: refresh
+          - { effect: reset, resource: objet_porte }
+          - { effect: consume, resource: porteur }
 
   - id: propulsion
     dofusdb_id: 12788
@@ -518,7 +677,7 @@ spells:
       Jette la cible, soigne les alliés, occasionne des dommages Air aux ennemis et repousse les cibles depuis le centre en zone.
       Les soins n'affectent pas le lanceur.
     assumptions:
-      - "Effet 2960, sous-sort « Potion Magique » : deux gardes. Côté lanceur, le sous-sort ne part que sur « C,*E4029 » ou « C,*E4030 », l'état d'Ébriété, c'est-à-dire avec le Tonneau. Côté cible, chacun de ses trois paliers porte sa propre garde, « A,*E4077 », « A,*E4078 » et « A,*E4079 », pour 4-6, 6-8 et 8-10 dans le meilleur élément (sous-sort 25508). Aucun sort du parc ne pose ces cinq états : une rotation de sorts de classe seule ne peut pas déclencher cette frappe, et ses fourchettes sont les plus petites du parc."
+      - "Effet 2960, « Potion Magique » (sous-sort 25508) : part quand le Tonneau de l'Ébriété est jeté, 8-10 dans le meilleur élément au rang 3 du sort, 4-6 et 6-8 aux rangs inférieurs."
       - "Effet 51, « lance une entite » : le Pandawa jette sa cible. C'est un deplacement, et ce calculateur ne simule pas la grille."
       - "Effet 2960 : lance aussi « Grande Rasade », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
@@ -527,8 +686,19 @@ spells:
       - element: air
         critical: unknown
         normal: unknown
+        jette: cible
+        active_at: { resource: objet_porte, exactly: 0 }
+      - element: air
+        critical: unknown
+        normal: unknown
+        jette: objet
+        active_at: { all_of: [{ resource: objet_porte, at_least: 1 }] }
+      - *potion_magique
     effects:
       - effect: damage
+      - *rend_saoul
+      - { effect: reset, resource: objet_porte }
+      - { effect: reset, resource: petit_bambou_porte }
       # « Jette la cible » : le Pandawa ne porte plus rien.
       - effect: consume
         resource: porteur
@@ -613,15 +783,26 @@ spells:
       Jette la cible, attire les cibles vers le centre, soigne les alliés et occasionne des dommages Feu aux ennemis en zone.
     assumptions:
       - "Effet 51, « lance une entite » : le Pandawa jette sa cible. C'est un deplacement, et ce calculateur ne simule pas la grille."
-      - "Effet 2960, sous-sort « Potion Magique » : deux gardes. Côté lanceur, le sous-sort ne part que sur « C,*E4029 » ou « C,*E4030 », l'état d'Ébriété, c'est-à-dire avec le Tonneau. Côté cible, chacun de ses trois paliers porte sa propre garde, « A,*E4077 », « A,*E4078 » et « A,*E4079 », pour 4-6, 6-8 et 8-10 dans le meilleur élément (sous-sort 25508). Aucun sort du parc ne pose ces cinq états : une rotation de sorts de classe seule ne peut pas déclencher cette frappe, et ses fourchettes sont les plus petites du parc."
+      - "Effet 2960, « Potion Magique » (sous-sort 25508) : part quand le Tonneau de l'Ébriété est jeté, 8-10 dans le meilleur élément au rang 3 du sort, 4-6 et 6-8 aux rangs inférieurs."
       - "Effet 2960 : lance aussi « Grande Rasade », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
+        jette: cible
+        active_at: { resource: objet_porte, exactly: 0 }
+      - element: fire
+        critical: unknown
+        normal: unknown
+        jette: objet
+        active_at: { all_of: [{ resource: objet_porte, at_least: 1 }] }
+      - *potion_magique
     effects:
       - effect: damage
+      - *rend_saoul
+      - { effect: reset, resource: objet_porte }
+      - { effect: reset, resource: petit_bambou_porte }
       # « Jette la cible » : le Pandawa ne porte plus rien.
       - effect: consume
         resource: porteur
@@ -868,7 +1049,7 @@ spells:
       N'affecte pas le lanceur.
     assumptions:
       - "Effet 51, « lance une entite » : le Pandawa jette sa cible. C'est un deplacement."
-      - "Effet 2960, sous-sort « Potion Magique » : deux gardes. Côté lanceur, le sous-sort ne part que sur « C,*E4029 » ou « C,*E4030 », l'état d'Ébriété, c'est-à-dire avec le Tonneau. Côté cible, chacun de ses trois paliers porte sa propre garde, « A,*E4077 », « A,*E4078 » et « A,*E4079 », pour 4-6, 6-8 et 8-10 dans le meilleur élément (sous-sort 25508). Aucun sort du parc ne pose ces cinq états : une rotation de sorts de classe seule ne peut pas déclencher cette frappe, et ses fourchettes sont les plus petites du parc."
+      - "Effet 2960, « Potion Magique » (sous-sort 25508) : part quand le Tonneau de l'Ébriété est jeté, 8-10 dans le meilleur élément au rang 3 du sort, 4-6 et 6-8 aux rangs inférieurs."
       - "Effet 2960 : lance aussi « Grande Rasade », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
@@ -876,8 +1057,19 @@ spells:
       - element: water
         critical: unknown
         normal: unknown
+        jette: cible
+        active_at: { resource: objet_porte, exactly: 0 }
+      - element: water
+        critical: unknown
+        normal: unknown
+        jette: objet
+        active_at: { all_of: [{ resource: objet_porte, at_least: 1 }] }
+      - *potion_magique
     effects:
       - effect: damage
+      - *rend_saoul
+      - { effect: reset, resource: objet_porte }
+      - { effect: reset, resource: petit_bambou_porte }
       # « Jette la cible » : le Pandawa ne porte plus rien.
       - effect: consume
         resource: porteur
@@ -914,6 +1106,7 @@ spells:
     casts_per_target: 1
     extra_casts: { resource: varappe, per_stack: 2, cap: 2, per_target: 1 }
     crit: { base_rate: 0, can_crit: false }
+    aim: enemy
     aim_while:
       - { state: 3, aim: { max_range: 3, needs_free_cell: true, needs_taken_cell: false } }
     note: |
@@ -921,21 +1114,16 @@ spells:
       
       La portée maximale du sort est augmentée et sa ligne de vue est désactivée lorsque le lanceur porte une cible.
     assumptions:
-      - "Effet 2960, sous-sort « Potion Magique » : deux gardes. Côté lanceur, le sous-sort ne part que sur « C,*E4029 » ou « C,*E4030 », l'état d'Ébriété, c'est-à-dire avec le Tonneau. Côté cible, chacun de ses trois paliers porte sa propre garde, « A,*E4077 », « A,*E4078 » et « A,*E4079 », pour 4-6, 6-8 et 8-10 dans le meilleur élément (sous-sort 25508). Aucun sort du parc ne pose ces cinq états : une rotation de sorts de classe seule ne peut pas déclencher cette frappe, et ses fourchettes sont les plus petites du parc."
+      - "Effet 2960, « Potion Magique » (sous-sort 25508) : part quand le Tonneau de l'Ébriété est jeté, 8-10 dans le meilleur élément au rang 3 du sort, 4-6 et 6-8 aux rangs inférieurs."
       - "Effet 2960 : lance aussi « Grande Rasade », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
-    # Porter : la condition de la donnee exige Sobre. Le jet par ce sort
-    # n'est pas ecrit, il ne frappe pas : ce sont les cinq sorts a degats qui
-    # jettent qui rendent la main.
+    # Jeter un ennemi avec ce sort ne frappe pas : la rotation ne le fait pas.
     requires: { kind: exactly, resource: porteur, amount: 0 }
     lines: []
-    open_questions:
-      - "Effets 950/951 : ce sort applique « {{spell,24243,1::Porteur}} » (3), qui porte preventsSpellCast, un drapeau qui change ce qu'une cible peut infliger ou subir. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
-      - "Effet 50 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 51 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 281 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects:
       - effect: gain
         resource: porteur
+    mode_name: { fr: "un ennemi", en: "an enemy" }
+    modes: *porter
 
   - id: brancard
     dofusdb_id: 12811
@@ -948,7 +1136,7 @@ spells:
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus."
       - "Effet 51, « lance une entite » : le Pandawa jette sa cible ou son Tonneau. C'est un deplacement, et ce calculateur ne simule pas la grille."
-      - "Effet 2960, sous-sort « Potion Magique » : deux gardes. Côté lanceur, le sous-sort ne part que sur « C,*E4029 » ou « C,*E4030 », l'état d'Ébriété, c'est-à-dire avec le Tonneau. Côté cible, chacun de ses trois paliers porte sa propre garde, « A,*E4077 », « A,*E4078 » et « A,*E4079 », pour 4-6, 6-8 et 8-10 dans le meilleur élément (sous-sort 25508). Aucun sort du parc ne pose ces cinq états : une rotation de sorts de classe seule ne peut pas déclencher cette frappe, et ses fourchettes sont les plus petites du parc."
+      - "Effet 2960, « Potion Magique » (sous-sort 25508) : part quand le Tonneau de l'Ébriété est jeté, 8-10 dans le meilleur élément au rang 3 du sort, 4-6 et 6-8 aux rangs inférieurs."
       - "Effets 950/951 : ce sort applique « Brancard Train » (4043) ; applique « Brancard » (2519). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effets 792/2960 : lance aussi « Brancard », « Grande Rasade », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
@@ -956,8 +1144,19 @@ spells:
       - element: earth
         critical: unknown
         normal: unknown
+        jette: cible
+        active_at: { resource: objet_porte, exactly: 0 }
+      - element: earth
+        critical: unknown
+        normal: unknown
+        jette: objet
+        active_at: { all_of: [{ resource: objet_porte, at_least: 1 }] }
+      - *potion_magique
     effects:
       - effect: damage
+      - *rend_saoul
+      - { effect: reset, resource: objet_porte }
+      - { effect: reset, resource: petit_bambou_porte }
       # « Jette la cible » : le Pandawa ne porte plus rien.
       - effect: consume
         resource: porteur
@@ -1179,17 +1378,29 @@ spells:
       Jette la cible, soigne les alliés, occasionne des dommages Eau aux ennemis et repousse les entités en zone.
     assumptions:
       - "Effet 51, « lance une entite » : le Pandawa jette sa cible ou son Tonneau. C'est un deplacement, et ce calculateur ne simule pas la grille."
-      - "Effet 2960, sous-sort « Potion Magique » : deux gardes. Côté lanceur, le sous-sort ne part que sur « C,*E4029 » ou « C,*E4030 », l'état d'Ébriété, c'est-à-dire avec le Tonneau. Côté cible, chacun de ses trois paliers porte sa propre garde, « A,*E4077 », « A,*E4078 » et « A,*E4079 », pour 4-6, 6-8 et 8-10 dans le meilleur élément (sous-sort 25508). Aucun sort du parc ne pose ces cinq états : une rotation de sorts de classe seule ne peut pas déclencher cette frappe, et ses fourchettes sont les plus petites du parc."
+      - "Effet 2960, « Potion Magique » (sous-sort 25508) : part quand le Tonneau de l'Ébriété est jeté, 8-10 dans le meilleur élément au rang 3 du sort, 4-6 et 6-8 aux rangs inférieurs."
       - "Effets 950/951 : ce sort applique « Cascade » (4229). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effets 1160/2960 : lance aussi « Cascade », « Grande Rasade », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
+      - "La zone va du Pandawa à la case visée. La donnée y ajoute les deux cases de part et d'autre de la case visée, à -10 % : elles ne sont pas comptées."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: water
         critical: unknown
         normal: unknown
+        jette: cible
+        active_at: { resource: objet_porte, exactly: 0 }
+      - element: water
+        critical: unknown
+        normal: unknown
+        jette: objet
+        active_at: { all_of: [{ resource: objet_porte, at_least: 1 }] }
+      - *potion_magique
     effects:
       - effect: damage
+      - *rend_saoul
+      - { effect: reset, resource: objet_porte }
+      - { effect: reset, resource: petit_bambou_porte }
       # « Jette la cible » : le Pandawa ne porte plus rien.
       - effect: consume
         resource: porteur
@@ -1208,7 +1419,9 @@ spells:
       
       Rend 1 PA au lanceur s'il porte un Bambou.
     lines: []
-    effects: []
+    effects:
+      - effect: gain
+        resource: bambou
 
   - id: ebriete
     dofusdb_id: 12826
@@ -1224,15 +1437,11 @@ spells:
       
       Si le Tonneau du lanceur est encore présent et que le sort est relancé, l'ancien est détruit pour laisser place au nouveau.
     assumptions:
-      - "Effet 138, la Puissance que le Tonneau donne « lorsqu'il est PORTE ». Porter son Tonneau est un geste de placement, et le sort ne le donne pas de lui-meme : il invoque le Tonneau, c'est tout."
-      - "Effets 950 et 951, états « Saoul » (498) et « Sobre » (3531) : le régime du Pandawa. Cinq sorts offensifs portent deux fourchettes selon lui, et la ressource `saoul` décide laquelle s'applique."
-      - "Sort « dans le meilleur élément du lanceur » : la ligne frappe dans l'élément où le build a le plus de caractéristique, la même fourchette valant pour les cinq éléments."
-    lines:
-      - best_element: true
-        critical: unknown
-        normal: [8, 10]
+      - "Le Tonneau ne frappe pas quand il est invoqué : ses 8 à 10 dégâts tombent quand il est jeté, par Karcham, Chamrak ou les cinq sorts qui jettent."
+    lines: []
     effects:
-      - effect: damage
+      - effect: gain
+        resource: ebriete
 
   - id: alcoshu
     dofusdb_id: 14307

@@ -527,6 +527,13 @@ fn chaque_outil_s_affiche_sans_erreur() {
         }),
         "{r}"
     );
+    // Un sort qui jette, ennemis placés : de deux ennemis au contact, celui qu'il vaut mieux
+    // jeter sur les autres est porté, jeté, puis touché le premier.
+    assert_eq!(
+        r["jet"],
+        serde_json::json!({ "lancers": ["porte 2", "jette 2 · touche 2, 1, 3"], "sansEcart": true }),
+        "{r}"
+    );
     // La lignée d'un Bellaphone sans personnage : choisie dans la barre,
     // comptée par KrozZone et KrozPortal, emportée par le lien et le fichier,
     // retrouvée à la réception avec les sorts cochés et le total, puis donnée

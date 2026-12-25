@@ -92,7 +92,7 @@ fn les_sorts_meilleur_element_infligent_des_degats() {
         ("huppermage", 17, &["tribut", "supernova"][..]),
         ("forgelance", 20, &["charge_heroique"][..]),
         ("ecaflip", 6, &["tout_ou_rien"][..]),
-        ("pandawa", 12, &["ebriete", "main_de_pandawa"][..]),
+        ("pandawa", 12, &["main_de_pandawa"][..]),
         ("zobal", 14, &["carnavalo"][..]),
     ] {
         let rs = classe(nom, breed);

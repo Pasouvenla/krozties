@@ -74,10 +74,22 @@ export async function brancher(racine, etat, { appeler, change, maxEnnemis }) {
     return bilanDuRecalage(deplace, garderLeSol(placement.ennemis, p));
   };
 
+  const lancersDe = (tour) => ((resultat && resultat.turns && resultat.turns[tour]) || {}).casts || [];
+  /// Ce que vise un lancer. Celui qui porte un ennemi prend celui du prochain jet.
+  const viseeDe = (tour, k) => {
+    const sorts = (resultat && resultat.placement && resultat.placement.sorts) || {};
+    const s = sorts[(lancersDe(tour)[k] || {}).vise];
+    if (!s || !s.porte) return s;
+    const suite = resultat.turns.slice(tour).flatMap((t, i) => t.casts.slice(i ? 0 : k + 1));
+    const jet = suite.map((c) => sorts[c.vise]).find((x) => x && x.jete !== null);
+    const rang = jet ? jet.jete : s.touches[0];
+    const ici = placement.ennemis[rang];
+    return { ...s, touches: [rang], visee: ici, zone: [ici] };
+  };
+
   function peindre() {
     const p = plateau();
-    const sorts = (resultat && resultat.placement && resultat.placement.sorts) || {};
-    const vise = survol ? sorts[survol.sort] : null;
+    const vise = survol ? viseeDe(survol.tour, survol.lancer) : null;
     const dansZone = new Set(((vise && vise.zone) || []).map((c) => `${c[0]},${c[1]}`));
     let calques = '';
     if (vise && vise.zone.length) {
@@ -116,9 +128,8 @@ export async function brancher(racine, etat, { appeler, change, maxEnnemis }) {
       hote.innerHTML = '<p class="aide">Calculez la rotation : chaque lancer dira qui il touche.</p>';
       return;
     }
-    const sorts = resultat.placement.sorts || {};
     const tour = survol ? survol.tour : 0;
-    const lancers = ((resultat.turns || [])[tour] || {}).casts || [];
+    const lancers = lancersDe(tour);
     const titre = survol
       ? `Tour ${tour + 1}, survol de ${echapper((lancers[survol.lancer] || {}).name || '')}`
       : `Tour ${tour + 1}`;
@@ -129,8 +140,10 @@ export async function brancher(racine, etat, { appeler, change, maxEnnemis }) {
       return pousse === null ? `vous ${verbe[1]} ${contre}` : `${pousse + 1} ${verbe[0]} ${contre}`;
     };
     const ligne = (c, k) => {
-      const s = sorts[c.id];
-      const touche = [s && s.touches.length ? `touche ${s.touches.map((i) => i + 1).join(', ')}` : 'ne touche personne',
+      const s = viseeDe(tour, k);
+      const touche = [
+        ...(s && s.jete !== null ? [`jette ${s.jete + 1}`] : []),
+        s && s.touches.length ? `${s.porte ? 'porte' : 'touche'} ${s.touches.map((i) => i + 1).join(', ')}` : 'ne touche personne',
         ...((s && s.butees) || []).map(bute),
       ].join(' · ');
       const icone = c.icone_objet ? `objets/${c.icone_objet}.webp` : c.dofusdb_id ? `icons/${c.dofusdb_id}.png` : null;

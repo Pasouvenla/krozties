@@ -1889,6 +1889,7 @@ fn ligne_seche(element: Element, jets: (i32, i32)) -> Line {
         combinaison: None,
         brut: None,
         tirage: None,
+        jette: None,
     }
 }
 

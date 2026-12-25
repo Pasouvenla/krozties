@@ -843,7 +843,7 @@ export async function rendre(cible, etat, { appeler }) {
           (sorts, plusieurs) => `Écarté${plusieurs ? 's' : ''} par votre position : ${sorts}.`)}
         ${alerte(r.zones_sans_plafond,
           (sorts) => `Dégâts surestimés sur plusieurs ennemis pour ${sorts}.`)}
-        ${r.targets > 1 && reglages.etalement === 0 ? alerte(r.zones_degressives,
+        ${r.targets > 1 && !r.placement && reglages.etalement === 0 ? alerte(r.zones_degressives,
           (sorts, plusieurs) => `Avec 0 case entre les ennemis touchés, ${sorts} ${
             plusieurs ? 'frappent' : 'frappe'} chaque ennemi à pleine puissance.`)
           : ''}

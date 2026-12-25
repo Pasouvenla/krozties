@@ -998,9 +998,12 @@ impl Table {
         requete.targets = Some(u8::try_from(places.ennemis.len()).unwrap_or(u8::MAX).max(1));
         let (personnage, resolved, mut regles, mut scenario, _) = preparer(&requete)?;
         scenario.prune_spells = false;
-        // La Rotation ne fait que porter avec Karcham et Chamrak ; ici, ils jettent aussi.
+        // Karcham et Chamrak n'ont ici qu'une façon de partir, qui porte puis jette : la case
+        // visée décide, et ni Tonneau ni Bambou ne tient de place sur le plateau.
         for s in regles.spells.iter_mut().filter(|s| s.moves.iter().any(|m| m.kind == MoveKind::Carry)) {
             s.requires = None;
+            s.aim = None;
+            s.modes.clear();
         }
         let mut build = to_engine_build(&requete, &resolved);
         build.name = format!("classe {}", personnage.class);
@@ -1403,6 +1406,32 @@ mod tests {
         // Tombé au contact de l'autre ennemi, il n'a pas pris sa place.
         assert_eq!(joue(d(), &[lancer("karcham", 1, 0), lancer("eau_de_vie", 4, 0)])["refus"]["motif"], "case_occupee");
         assert_eq!(refus_dans_la_barre(&sans_refus(d(), &[]), "eau_de_vie")["motif"], "condition");
+    }
+
+    /// Un Tonneau et un Bambou posés ne tiennent pas de place sur le plateau : ils ne se
+    /// portent pas, ne montrent rien et ne changent aucun coup.
+    #[test]
+    fn en_combat_un_tonneau_ne_se_porte_pas() {
+        let deck = ["ivresse", "ebriete", "bambou", "bambouseraie", "karcham", "eau_de_vie"];
+        let d = || demande(12, &[], &deck, (0, 0), &[(1, 0), (4, 0)]);
+        for pose in &deck[..4] {
+            let r = sans_refus(d(), &[lancer(pose, 0, 1)]);
+            assert_eq!((&r["lanceur"]["etats"], &r["lanceur"]["effets"]), (&json!([]), &json!([])), "{pose}");
+            assert!(coups(&r["gestes"][0], 0).is_empty(), "{pose}");
+            assert_eq!(joue(d(), &[lancer(pose, 0, 1), lancer("karcham", 0, 1)])["refus"]["motif"], "case_vide", "{pose}");
+        }
+        let jeter = [lancer("karcham", 1, 0), lancer("eau_de_vie", 3, 0)];
+        let nu = sans_refus(d(), &jeter);
+        let apres = sans_refus(d(), &[&[lancer("ebriete", 0, 1)][..], &jeter].concat());
+        assert_eq!(coups(&apres["gestes"][2], 0), coups(&nu["gestes"][1], 0));
+        assert!(!coups(&nu["gestes"][1], 1).is_empty(), "l'ennemi jeté tombe à côté de l'autre");
+        assert_eq!(nu["sorts"].as_array().unwrap().iter().filter(|s| s["id"] == "karcham").count(), 1);
+        // Tonneau posé, Karcham n'a toujours qu'une façon de partir.
+        let mut main = d();
+        main["en_main"] = json!("karcham");
+        let r = sans_refus(main, &[lancer("ebriete", 0, 1)]);
+        let vise = &r["en_main"]["vises"]["1,0"];
+        assert_eq!((&vise["refus"], &vise["facons"]), (&Value::Null, &Value::Null), "{vise}");
     }
 
     /// Les PM qu'un sort ou un état donne ou retire tiennent les tours qu'il dit, puis

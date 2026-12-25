@@ -5,15 +5,19 @@
 //! divergeraient à la première correction de forme. L'aperçu ne cherche aucune
 //! rotation : il répond à « si je lance ce sort d'ici vers là, qui prend quoi ».
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 
 use crate::cartes::Plateau;
 use crate::deplacement::{Butee, Contexte, Qui, Scene};
 use crate::solve::{load_ruleset, resolve_build, to_engine_build, Request};
-use dofus_engine::{Case, Engine, Mode, PousseeSurLaCarte, Reach, Scenario};
+use dofus_engine::{
+    Case, Cast, Engine, EnnemiJete, Mode, Placement, PousseeSurLaCarte, Reach, Scenario, JETTE_UN_ENNEMI,
+};
 use dofus_grid::tir::{visee_permise, Contraintes, Refus};
 use dofus_ruleset::snapshot::CastRules;
-use dofus_ruleset::{AimDef, AreaDef, Critere, MaskDef, MoveDef, MoveKind, Ruleset, Scope, SpellDef};
+use dofus_ruleset::{
+    Aim, AimDef, AreaDef, Condition, Critere, Effect, Jet, LineDef, MaskDef, MoveDef, MoveKind, Ruleset, Scope, SpellDef,
+};
 
 /// La portée et l'axe d'un sort, ce que le jeu montre en bleu quand on le prend
 /// en main, `None` si la donnée n'en porte pas ; et ses règles de lancement. Le bonus
@@ -114,11 +118,50 @@ pub(crate) fn refus_de_visee(
 }
 
 /// Ce qu'un sort fait depuis le placement : la case qu'il vise, les cases de
-/// sa zone sur le sol, et le rang des ennemis qu'elle touche.
+/// sa zone sur le sol, le rang des ennemis qu'elle touche, et les poussées qui butent.
 pub struct Visee {
     pub case: Case,
     pub zone: Vec<Case>,
     pub touches: Vec<usize>,
+    /// L'ennemi porté que le sort jette sur cette case, par son rang.
+    pub jete: Option<usize>,
+    butees: Vec<(Vec<(u32, bool)>, Vec<Butee>)>,
+}
+
+/// Sous quel nom une façon de lancer un sort range sa visée : le sien, ou l'identifiant du
+/// sort qui n'en a qu'une.
+fn cle(ruleset: &Ruleset, def: &SpellDef) -> String {
+    let sort = ruleset.spells.iter().find(|s| s.id == def.id);
+    if sort.is_some_and(|s| !s.modes.is_empty()) { def.name.fr.clone() } else { def.id.clone() }
+}
+
+/// La clé d'un sort qui jette un ennemi : la sienne reste à l'objet jeté.
+fn cle_du_jet(cle: &str) -> String {
+    format!("{cle} (ennemi jeté)")
+}
+
+/// La clé de `placement_json` qui dit ce que ce lancer touche, s'il touche quelqu'un.
+pub fn vise(placement: &serde_json::Value, lancer: &Cast) -> Option<String> {
+    let jette = lancer.notes.iter().any(|n| n == JETTE_UN_ENNEMI);
+    let cles = [&lancer.spell, &lancer.id].map(|nom| if jette { cle_du_jet(nom) } else { nom.clone() });
+    cles.into_iter().find(|cle| placement["sorts"].get(cle).is_some())
+}
+
+/// Ce que les états qu'exige cette façon de lancer changent à sa visée.
+fn visee_exigee(ruleset: &Ruleset, def: &SpellDef) -> Vec<AimDef> {
+    let clauses = match &def.requires {
+        Some(Condition::All { all }) => all.as_slice(),
+        seule => seule.as_slice(),
+    };
+    let exiges: BTreeSet<u32> = clauses
+        .iter()
+        .filter_map(|c| match c {
+            Condition::CasterHas { resource } => ruleset.resource(resource),
+            _ => None,
+        })
+        .flat_map(|r| r.game_states.iter().copied())
+        .collect();
+    def.aim_while.iter().filter(|a| a.held && exiges.contains(&a.state)).map(|a| a.aim).collect()
 }
 
 /// La meilleure visée de chaque sort du deck, mode par mode, quand le joueur a
@@ -128,25 +171,40 @@ pub struct Visee {
 /// taux ; sans zone, une case où se tient un ennemi. À valeur égale, celle dont
 /// les poussées butent le plus, puis la première dans l'ordre du plateau, pour
 /// que deux calculs visent pareil. Un sort qui ne touche personne d'ici n'y est
-/// pas.
+/// pas. Un sort qui jette en a deux, quand il peut : pour l'ennemi porté, au contact
+/// du lanceur, et pour un objet.
 pub fn meilleures_visees(
     placement: &crate::solve::PlacementInput,
     ruleset: &dofus_ruleset::Ruleset,
     deck: &[String],
     bonus_portee: i32,
-) -> Result<Vec<(String, Visee)>, String> {
+) -> Result<Vec<(SpellDef, Visee)>, String> {
     let pose = placement.en_placement();
     let plateau = Plateau::de(placement.carte, placement.damier)?;
     let sol = plateau.sol();
     let suivis = etats_du_lanceur(ruleset);
     let mut visees = Vec::new();
-    let sorts = ruleset.spells.iter().filter(|s| deck.contains(&s.id)).flat_map(SpellDef::alternatives);
-    for def in sorts {
+    let sorts: Vec<SpellDef> =
+        ruleset.spells.iter().filter(|s| deck.contains(&s.id)).flat_map(SpellDef::alternatives).collect();
+    // Un objet à jeter, si un sort du deck en fait porter un.
+    let monte = |compteur: &str| {
+        sorts.iter().flat_map(|s| &s.effects).any(|e| matches!(e, Effect::Gain { resource, .. } if resource == compteur))
+    };
+    let un_objet = |l: &LineDef| {
+        l.jette == Some(Jet::Objet)
+            && l.active_at.iter().flat_map(|a| a.conditions()).any(|c| c.resources().into_iter().any(&monte))
+    };
+    let au_contact = |i: &usize| pose.lanceur.distance(pose.ennemis[*i]) == 1;
+    for def in &sorts {
+        // Porter un Tonneau ou un Bambou ne vise aucun ennemi.
+        if def.cibles.is_some() && def.lines.is_empty() {
+            continue;
+        }
         let aire = la_plus_large(def.lines.iter()).and_then(|l| l.area.as_ref());
-        let (contraintes, regles) = visee_du_sort(&def, bonus_portee, &[]);
+        let (contraintes, regles) = visee_du_sort(def, bonus_portee, &visee_exigee(ruleset, def));
         // Le tir sur une case, réduit à ce qu'il frappe : sa zone, et les ennemis
         // touchés avec leur taux.
-        let tirer = |v: Case| -> Option<(Vec<Case>, Vec<(usize, u32)>)> {
+        let tirer = |v: Case, ennemis: &[Case]| -> Option<(Vec<Case>, Vec<(usize, u32)>)> {
             match aire {
                 Some(aire) => {
                     let t = dofus_grid::tir::tir(
@@ -155,7 +213,7 @@ pub fn meilleures_visees(
                         u16::from(aire.size2),
                         pose.lanceur,
                         v,
-                        &pose.ennemis,
+                        ennemis,
                         Contraintes::libre(0, u16::MAX),
                     )
                     .ok()?;
@@ -168,40 +226,53 @@ pub fn meilleures_visees(
                     Some((t.cases, touches))
                 }
                 None => {
-                    let indice = pose.ennemis.iter().position(|&e| e == v);
+                    let indice = ennemis.iter().position(|&e| e == v);
                     Some((vec![v], indice.map(|i| (i, 100)).into_iter().collect()))
                 }
             }
         };
-        let mut meilleure: Option<((u32, i32), Case)> = None;
-        for &v in &sol {
-            if interdit(regles, contraintes, &plateau, pose.lanceur, v, &pose.ennemis).is_some() {
-                continue;
+        let viser = |jetes: &[Option<usize>]| -> Option<Visee> {
+            let mut meilleure: Option<((u32, i32), Visee)> = None;
+            for &jete in jetes {
+                // Un ennemi porté ne coupe plus la vue et laisse sa case libre.
+                let en_place: Vec<Case> =
+                    (0..pose.ennemis.len()).filter(|i| Some(*i) != jete).map(|i| pose.ennemis[i]).collect();
+                for &v in &sol {
+                    if interdit(regles, contraintes, &plateau, pose.lanceur, v, &en_place).is_some() {
+                        continue;
+                    }
+                    let occupee = en_place.contains(&v);
+                    if (def.aim == Some(Aim::EmptyCell) && occupee) || (def.aim == Some(Aim::Enemy) && !occupee) {
+                        continue;
+                    }
+                    let mut ennemis = pose.ennemis.clone();
+                    if let Some(i) = jete {
+                        ennemis[i] = v;
+                    }
+                    let (zone, touches) = tirer(v, &ennemis).unwrap_or_default();
+                    let valeur: u32 = touches.iter().map(|(_, taux)| taux).sum();
+                    if valeur == 0 || meilleure.as_ref().is_some_and(|((m, _), _)| valeur < *m) {
+                        continue;
+                    }
+                    let butees = poussees(def, &suivis, &plateau, pose.lanceur, v, &ennemis);
+                    let butent = butees.iter().map(|(_, butees)| poids(butees)).max().unwrap_or(0);
+                    if meilleure.as_ref().is_none_or(|(m, _)| (valeur, butent) > *m) {
+                        let zone = zone.into_iter().filter(|c| plateau.est_sol(*c)).collect();
+                        let touches = touches.into_iter().map(|(i, _)| i).collect();
+                        meilleure = Some(((valeur, butent), Visee { case: v, zone, touches, jete, butees }));
+                    }
+                }
             }
-            let valeur: u32 = tirer(v).map_or(0, |(_, touches)| touches.iter().map(|(_, taux)| taux).sum());
-            if valeur == 0 || meilleure.is_some_and(|((m, _), _)| valeur < m) {
-                continue;
-            }
-            let butent = poussees(&def, &suivis, &plateau, pose.lanceur, v, &pose.ennemis)
-                .iter()
-                .map(|(_, butees)| poids(butees))
-                .max()
-                .unwrap_or(0);
-            if meilleure.is_none_or(|(m, _)| (valeur, butent) > m) {
-                meilleure = Some(((valeur, butent), v));
-            }
+            meilleure.map(|(_, v)| v)
+        };
+        let mut facons = Vec::new();
+        if def.lines.iter().any(|l| l.jette == Some(Jet::Cible)) {
+            facons.push((0..pose.ennemis.len()).filter(au_contact).map(Some).collect());
         }
-        if let Some((_, v)) = meilleure {
-            let (zone, touches) = tirer(v).unwrap_or_default();
-            visees.push((
-                def.id.clone(),
-                Visee {
-                    case: v,
-                    zone: zone.into_iter().filter(|c| plateau.est_sol(*c)).collect(),
-                    touches: touches.into_iter().map(|(i, _)| i).collect(),
-                },
-            ));
+        if facons.is_empty() || def.lines.iter().any(un_objet) {
+            facons.push(vec![None]);
         }
+        visees.extend(facons.iter().filter_map(|jetes: &Vec<_>| viser(jetes)).map(|v| (def.clone(), v)));
     }
     Ok(visees)
 }
@@ -212,24 +283,45 @@ pub fn meilleures_visees(
 /// sans égard pour sa portée.
 const NULLE_PART: Case = Case::new(-9000, -9000);
 
-/// La case que vise chaque sort du deck, mode par mode, pour le moteur.
-pub fn visees_au_mieux(
+/// Le placement tel que le moteur le lit : la case que vise chaque sort du deck, mode par
+/// mode, l'ennemi qu'il jette, et les poussées qui butent depuis là.
+pub fn placer(
     placement: &crate::solve::PlacementInput,
     ruleset: &dofus_ruleset::Ruleset,
     deck: &[String],
     bonus_portee: i32,
-) -> Result<HashMap<String, Case>, String> {
-    let mut visees: HashMap<String, Case> = ruleset
-        .spells
-        .iter()
-        .filter(|s| deck.contains(&s.id))
-        .flat_map(SpellDef::alternatives)
-        .map(|def| (def.id, NULLE_PART))
-        .collect();
-    for (id, v) in meilleures_visees(placement, ruleset, deck, bonus_portee)? {
-        visees.insert(id, v.case);
+) -> Result<Placement, String> {
+    let mut pose = placement.en_placement();
+    for def in ruleset.spells.iter().filter(|s| deck.contains(&s.id)).flat_map(SpellDef::alternatives) {
+        pose.visees.insert(cle(ruleset, &def), NULLE_PART);
+        pose.visees.insert(def.id, NULLE_PART);
     }
-    Ok(visees)
+    for (def, v) in meilleures_visees(placement, ruleset, deck, bonus_portee)? {
+        let nom = cle(ruleset, &def);
+        let poussees: Vec<PousseeSurLaCarte> = v
+            .butees
+            .iter()
+            .flat_map(|(etats, butees)| {
+                let criteres: Vec<Critere> =
+                    etats.iter().map(|&(etat, present)| Critere::Etat { etat, present }).collect();
+                let lanceur = (!criteres.is_empty()).then_some(Critere::Et(criteres));
+                butees.iter().flat_map(move |b| {
+                    let lanceur = lanceur.clone();
+                    b.blesses().map(move |(_, rang)| PousseeSurLaCarte { lanceur: lanceur.clone(), cases: b.cases, rang })
+                })
+            })
+            .collect();
+        if let Some(ennemi) = v.jete {
+            pose.jets.insert(nom, EnnemiJete { ennemi, case: v.case, poussees });
+            continue;
+        }
+        if !poussees.is_empty() {
+            pose.poussees.insert(nom.clone(), poussees);
+        }
+        pose.visees.insert(nom, v.case);
+        pose.visees.insert(def.id, v.case);
+    }
+    Ok(pose)
 }
 
 /// Les cases que ce sort prend, lancé sur `visee` : sa zone la plus large, celle de ses
@@ -322,41 +414,6 @@ fn poids(butees: &[Butee]) -> i32 {
     butees.iter().flat_map(|b| b.blesses().map(|(_, rang)| (b.cases << 8) >> rang.min(8))).sum()
 }
 
-/// Pour le moteur, les poussées qui butent, sort par sort, depuis la case que
-/// chacun vise.
-pub fn poussees_sur_la_carte(
-    placement: &crate::solve::PlacementInput,
-    ruleset: &Ruleset,
-    deck: &[String],
-    visees: &HashMap<String, Case>,
-) -> Result<HashMap<String, Vec<PousseeSurLaCarte>>, String> {
-    let pose = placement.en_placement();
-    let plateau = Plateau::de(placement.carte, placement.damier)?;
-    let suivis = etats_du_lanceur(ruleset);
-    let mut out = HashMap::new();
-    for def in ruleset.spells.iter().filter(|s| deck.contains(&s.id)).flat_map(SpellDef::alternatives) {
-        let Some(&visee) = visees.get(&def.id) else {
-            continue;
-        };
-        let liste: Vec<PousseeSurLaCarte> = poussees(&def, &suivis, &plateau, pose.lanceur, visee, &pose.ennemis)
-            .iter()
-            .flat_map(|(etats, butees)| {
-                let criteres: Vec<Critere> =
-                    etats.iter().map(|&(etat, present)| Critere::Etat { etat, present }).collect();
-                let lanceur = (!criteres.is_empty()).then_some(Critere::Et(criteres));
-                butees.iter().flat_map(move |b| {
-                    let lanceur = lanceur.clone();
-                    b.blesses().map(move |(_, rang)| PousseeSurLaCarte { lanceur: lanceur.clone(), cases: b.cases, rang })
-                })
-            })
-            .collect();
-        if !liste.is_empty() {
-            out.insert(def.id.clone(), liste);
-        }
-    }
-    Ok(out)
-}
-
 /// Un ennemi au contact du lanceur bute-t-il, repoussé de `cases` depuis lui :
 /// les poussées des Bottes du Cul Botté.
 pub fn bute_au_contact(placement: &crate::solve::PlacementInput, cases: u8) -> Result<bool, String> {
@@ -395,32 +452,20 @@ pub fn placement_json(
 ) -> Result<serde_json::Value, String> {
     let visees = meilleures_visees(placement, ruleset, deck, bonus_portee)?;
     let mut atteints: BTreeSet<usize> = visees.iter().flat_map(|(_, v)| v.touches.iter().copied()).collect();
-    let pose = placement.en_placement();
-    let plateau = Plateau::de(placement.carte, placement.damier)?;
-    let suivis = etats_du_lanceur(ruleset);
     // Le rang d'un ennemi ; rien pour le lanceur.
     let rang = |qui: Qui| match qui {
         Qui::Ennemi(e) => Some(e),
         Qui::Lanceur => None,
     };
-    let defs: HashMap<String, SpellDef> = ruleset
-        .spells
-        .iter()
-        .filter(|s| deck.contains(&s.id))
-        .flat_map(SpellDef::alternatives)
-        .map(|d| (d.id.clone(), d))
-        .collect();
     let sorts: serde_json::Map<String, serde_json::Value> = visees
         .iter()
-        .map(|(id, v)| {
+        .map(|(def, v)| {
             // Une ligne par poussé et par file : deux poussées du même sort qui ne
             // diffèrent que par l'état du lanceur ne se répètent pas.
             let mut vus = BTreeSet::new();
-            let butees: Vec<serde_json::Value> = defs
-                .get(id)
-                .map(|d| poussees(d, &suivis, &plateau, pose.lanceur, v.case, &pose.ennemis))
-                .unwrap_or_default()
-                .into_iter()
+            let butees: Vec<serde_json::Value> = v
+                .butees
+                .iter()
                 .flat_map(|(_, butees)| butees)
                 .filter(|b| vus.insert((b.qui, b.file.clone())))
                 .map(|b| {
@@ -433,11 +478,13 @@ pub fn placement_json(
                 })
                 .collect();
             (
-                id.clone(),
+                if v.jete.is_some() { cle_du_jet(&cle(ruleset, def)) } else { cle(ruleset, def) },
                 serde_json::json!({
                     "visee": [v.case.x, v.case.y],
                     "zone": v.zone.iter().map(|c| [c.x, c.y]).collect::<Vec<_>>(),
                     "touches": v.touches,
+                    "jete": v.jete,
+                    "porte": def.aim == Some(Aim::Enemy) && a_plat(&def.moves).iter().any(|e| e.kind == MoveKind::Carry),
                     "butees": butees,
                 }),
             )
@@ -450,13 +497,14 @@ pub fn placement_json(
 }
 
 /// La ligne dont la zone est la plus large : c'est elle qui décide du dessin. À
-/// zone égale, une ligne au pire élément laisse sa couleur à une autre.
+/// zone égale, une ligne au pire élément laisse sa couleur à une autre. Un sort qui jette
+/// se dessine par ce qu'il jette, plutôt que par la Potion Magique d'un Tonneau.
 fn la_plus_large<'a>(
     lignes: impl Iterator<Item = &'a dofus_ruleset::LineDef>,
 ) -> Option<&'a dofus_ruleset::LineDef> {
     lignes.filter(|l| l.area.is_some()).max_by_key(|l| {
         let cases = l.area.as_ref().and_then(|a| a.max_targets).unwrap_or(0);
-        (cases, !l.worst_element)
+        (l.jette.is_some(), cases, !l.worst_element)
     })
 }
 
@@ -1229,6 +1277,160 @@ mod tests {
                 Butee { qui: Qui::Ennemi(0), cases: 4, file: vec![Qui::Ennemi(1)] },
             ]
         );
+    }
+
+    /// Un tour du Pandawa posé en `moi`, douze PA, 400 dans chaque caractéristique.
+    fn pandawa(moi: (i16, i16), ennemis: &[(i16, i16)], deck: &[&str]) -> Request {
+        serde_json::from_value(serde_json::json!({
+            "class": 12, "level": 200, "horizon": 1, "deck": deck,
+            "invested": { "strength": 400, "intelligence": 400, "chance": 400, "agility": 400 },
+            "ajout": { "stat": "pa", "montant": 5 },
+            "placement": { "lanceur": moi, "visee": ennemis[0], "ennemis": ennemis },
+        }))
+        .expect("la requête de test doit se lire")
+    }
+
+    fn rotation(r: &Request) -> serde_json::Value {
+        let v: serde_json::Value = serde_json::from_str(&crate::solve::solve_json(r).unwrap()).unwrap();
+        v["rotation"].clone()
+    }
+
+    /// Les lancers rejoués dans cet ordre, et les dégâts de chacun.
+    fn rejoues(r: &Request, tour: &[&str]) -> Vec<f64> {
+        let tour = tour.iter().map(|s| s.to_string()).collect();
+        let joues = crate::solve::rejouer(r, &[tour]).unwrap_or_else(|e| panic!("{e}"));
+        joues.turns[0].casts.iter().map(|c| c.damage.as_f64()).collect()
+    }
+
+    /// Le Pandawa porte l'ennemi à son contact et le jette au milieu des autres : la case où
+    /// il se tenait est libre, il ne cache plus rien, et il prend le coup à plein. La page
+    /// sait qui part, d'où et vers où.
+    #[test]
+    fn un_ennemi_porte_se_jette_au_milieu_des_autres() {
+        for jet in ["propulsion", "pandikulation", "eau_de_vie"] {
+            let seul = rejoues(&pandawa((0, 0), &[(1, 0)], &["karcham", jet]), &["karcham", jet])[1];
+            assert!(seul > 0.0, "{jet}");
+            // Le second se tient derrière le premier : il est visible dès qu'on porte.
+            let r = rotation(&pandawa((0, 0), &[(1, 0), (2, 0)], &["karcham", jet]));
+            let coup = par_lancer(&r)[1];
+            assert!((coup / seul - 1.9).abs() < 0.01, "{jet} : {coup} contre {seul}");
+            let trois = par_lancer(&rotation(&pandawa((0, 0), &[(1, 0), (3, 1), (4, 0)], &["karcham", jet])));
+            assert!((trois[1] / seul - 2.8).abs() < 0.01, "{jet} : {trois:?}");
+
+            let sorts = r["placement"]["sorts"].as_object().unwrap();
+            let cle = format!("{jet} (ennemi jeté)");
+            assert!(sorts.len() == 2 && sorts.contains_key(&cle), "aucun objet à jeter : {sorts:?}");
+            assert_eq!((&sorts[&cle]["jete"], &sorts[&cle]["porte"]), (&serde_json::json!(0), &serde_json::json!(false)));
+            assert_eq!(sorts[&cle]["touches"], serde_json::json!([0, 1]));
+            assert_eq!((&sorts["karcham"]["jete"], &sorts["karcham"]["porte"]), (&serde_json::Value::Null, &serde_json::json!(true)));
+            assert_eq!(sorts["karcham"]["visee"], serde_json::json!([1, 0]));
+            let vises: Vec<&serde_json::Value> =
+                r["turns"][0]["casts"].as_array().unwrap().iter().map(|c| &c["vise"]).collect();
+            assert_eq!(vises, [&serde_json::json!("karcham"), &serde_json::json!(cle)]);
+        }
+        // Brancard frappe tout le couloir jusqu'à la case où l'ennemi tombe, lui compris.
+        let couloir = |ennemis: &[(i16, i16)]| rotation(&pandawa((0, 0), ennemis, &["karcham", "brancard"]));
+        let (un, deux) = (couloir(&[(1, 0)]), couloir(&[(1, 0), (3, 0)]));
+        assert_eq!(par_lancer(&deux)[1], 2.0 * par_lancer(&un)[1]);
+        assert_eq!(deux["placement"]["sorts"]["brancard (ennemi jeté)"]["touches"], serde_json::json!([0, 1]));
+        // Personne au contact : rien à porter, donc rien à jeter.
+        let loin = rotation(&pandawa((0, 0), &[(3, 0), (4, 0)], &["karcham", "propulsion"]));
+        assert_eq!(par_lancer(&loin), Vec::<f64>::new());
+        assert_eq!(loin["placement"]["sorts"], serde_json::json!({}));
+    }
+
+    /// Un Bambou ou un Tonneau se jette sur une case libre, à portée, sans ennemi au contact ;
+    /// les poser et les porter ne vise personne.
+    #[test]
+    fn un_objet_se_jette_a_cote_des_ennemis() {
+        let porter = "Karcham (le Bambou)";
+        let deck = ["bambou", "karcham", "eau_de_vie"];
+        let plein = rejoues(&pandawa((0, 0), &[(1, 0)], &deck), &["Karcham (un ennemi)", "eau_de_vie"])[1];
+        let r = pandawa((0, 0), &[(3, 0), (4, 1)], &deck);
+        let coup = rejoues(&r, &["bambou", porter, "eau_de_vie"])[2];
+        assert!((coup / plein - 1.8).abs() < 0.01, "{coup} contre {plein}");
+        let r = rotation(&r);
+        assert_eq!(par_lancer(&r).last(), Some(&coup));
+        let vises: Vec<Option<&str>> = r["turns"][0]["casts"].as_array().unwrap().iter().map(|c| c["vise"].as_str()).collect();
+        assert_eq!(vises, [None, None, Some("eau_de_vie")]);
+        let sorts = &r["placement"]["sorts"];
+        for absente in ["bambou", porter, "karcham", "Karcham (un ennemi)", "eau_de_vie (ennemi jeté)"] {
+            assert!(sorts.get(absente).is_none(), "{absente} : {sorts}");
+        }
+        assert_eq!((&sorts["eau_de_vie"]["jete"], &sorts["eau_de_vie"]["touches"]), (&serde_json::Value::Null, &serde_json::json!([0, 1])));
+        assert!(![[3, 0], [4, 1]].contains(&[0, 1].map(|i| sorts["eau_de_vie"]["visee"][i].as_i64().unwrap())));
+
+        // Avec quelqu'un au contact, chacun a sa case, et chaque lancer dit la sienne.
+        let r = pandawa((0, 0), &[(1, 0), (2, 0)], &["ebriete", "chamrak", "propulsion"]);
+        let placement = &rotation(&r)["placement"]["sorts"];
+        let cles: Vec<&String> = placement.as_object().unwrap().keys().collect();
+        assert_eq!(cles, ["Chamrak (jeter le Tonneau)", "Chamrak (un ennemi)", "propulsion", "propulsion (ennemi jeté)"]);
+        let ennemi = rejoues(&r, &["Chamrak (un ennemi)", "propulsion"])[1];
+        let objet = rejoues(&r, &["ebriete", "Chamrak (le Tonneau de l'Ébriété)", "propulsion"])[2];
+        assert!(ennemi > 0.0 && objet > 0.0 && ennemi != objet);
+    }
+
+    /// Le Tonneau jeté part aussi loin qu'un ennemi porté : six cases pour Karcham, quatre pour
+    /// Chamrak, puis deux cases d'éclat.
+    #[test]
+    fn un_tonneau_se_jette_a_la_portee_du_porteur() {
+        for (sort, nom, portee) in [("karcham", "Karcham", 6), ("chamrak", "Chamrak", 4)] {
+            let tour = ["ebriete", &format!("{nom} (le Tonneau de l'Ébriété)"), &format!("{nom} (jeter le Tonneau)")];
+            let a = |distance: i16| rejoues(&pandawa((-4, 0), &[(distance - 4, 0)], &["ebriete", sort]), &tour)[2];
+            assert!(a(portee + 2) > 0.0, "{nom}");
+            assert_eq!(a(portee + 3), 0.0, "{nom}");
+        }
+    }
+
+    /// Chaque façon de lancer a sa case : le Javelot-foudre plante la Lance sur une case libre
+    /// et rebondit sur un monstre.
+    #[test]
+    fn chaque_facon_de_lancer_vise_sa_case() {
+        for ennemis in [&[(3, 0)][..], &[(3, 0), (4, 0)], &[(2, 0), (4, 0), (5, 1)]] {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 20, "level": 200, "invested": { "chance": 400 }, "deck": ["javelot_foudre"], "horizon": 1,
+                "placement": { "lanceur": [0, 0], "visee": [0, 0], "ennemis": ennemis },
+            }))
+            .unwrap();
+            let sorts = &rotation(&r)["placement"]["sorts"];
+            let occupee = |facon: &str| {
+                let v = case(&sorts[format!("Javelot-foudre ({facon})")]["visee"]);
+                ennemis.iter().any(|&(x, y)| Case::new(x, y) == v)
+            };
+            assert_eq!((occupee("planter la Lance"), occupee("sur un monstre")), (false, true), "{ennemis:?} : {sorts}");
+        }
+    }
+
+    /// Une poussée qui bute autour d'un ennemi jeté arme l'Éternel Cauchemar comme une autre.
+    #[test]
+    fn un_jet_qui_fait_buter_arme_le_cauchemar() {
+        let tour = ["karcham", "propulsion", "karcham", "eau_de_vie"];
+        let dernier = |ennemis: &[(i16, i16)], cauchemar: bool| {
+            let mut r = pandawa((3, 0), ennemis, &["karcham", "propulsion", "eau_de_vie"]);
+            r.build.items = vec![0; 17];
+            r.build.items[11] = if cauchemar { 26066 } else { 0 };
+            rejoues(&r, &tour)[3]
+        };
+        let (au_bord, au_large) = ([(2, 0), (3, 1), (7, 0)], [(2, 0), (3, 1)]);
+        assert!(dernier(&au_bord, true) > dernier(&au_bord, false));
+        assert_eq!(dernier(&au_large, true), dernier(&au_large, false));
+    }
+
+    /// Propulsion repousse d'une case ce qui entoure l'impact, qu'on jette un ennemi ou un
+    /// objet : contre le bord, l'ennemi bute.
+    #[test]
+    fn un_jet_repousse_autour_de_l_impact() {
+        let poussee = f64::from(dofus_damage::degats_de_poussee(200, 0, 0, 1, 0));
+        let deck = ["bambou", "karcham", "propulsion"];
+        let r = pandawa((3, 0), &[(2, 0), (7, 0)], &deck);
+        let seul = rejoues(&pandawa((3, 0), &[(2, 0)], &deck), &["Karcham (un ennemi)", "propulsion"])[1];
+        let ennemi = rejoues(&r, &["Karcham (un ennemi)", "propulsion"])[1];
+        assert!((ennemi - seul * 1.9 - poussee).abs() < 1.0, "{ennemi} contre {seul}");
+        let objet = rejoues(&r, &["bambou", "Karcham (le Bambou)", "propulsion"])[2];
+        assert!((objet - seul * 0.9 - poussee).abs() < 1.0, "{objet} contre {seul}");
+        let sorts = &rotation(&r)["placement"]["sorts"];
+        let bute = serde_json::json!([{ "pousse": 1, "percute": [], "cases": 1 }]);
+        assert_eq!((&sorts["propulsion"]["butees"], &sorts["propulsion (ennemi jeté)"]["butees"]), (&bute, &bute));
     }
 
     /// Le Pandawa sobre pousse plus loin : contre le bord, chaque état donne ses

@@ -148,23 +148,26 @@ fn une_zone_ecrite_existe_dans_la_donnee() {
     for (classe, breed) in CLASSES {
         let (ecrit, _, snap) = charger(classe, *breed);
         for s in &ecrit.spells {
-            let Some(source) = s.dofusdb_id.and_then(|id| snap.spells.iter().find(|x| x.id == id)) else {
+            let zones = |id: u32| -> Vec<(char, Option<u8>, u8)> {
+                let source = snap.spells.iter().filter(|x| x.id == id);
+                source
+                    .flat_map(|x| &x.levels)
+                    .flat_map(|lv| {
+                        lv.normal_lines
+                            .iter()
+                            .chain(&lv.critical_lines)
+                            .filter_map(|l| l.zone)
+                            .chain(lv.other_effects.iter().filter_map(|e| e.zone))
+                    })
+                    .map(|z| (z.shape, z.size, z.size2))
+                    .collect()
+            };
+            let Some(id) = s.dofusdb_id.filter(|id| snap.spells.iter().any(|x| x.id == *id)) else {
                 continue;
             };
-            let zones: Vec<(char, Option<u8>, u8)> = source
-                .levels
-                .iter()
-                .flat_map(|lv| {
-                    lv.normal_lines
-                        .iter()
-                        .chain(&lv.critical_lines)
-                        .filter_map(|l| l.zone)
-                        .chain(lv.other_effects.iter().filter_map(|e| e.zone))
-                })
-                .map(|z| (z.shape, z.size, z.size2))
-                .collect();
             for (ou, l) in lignes(s) {
                 let Some(a) = &l.area else { continue };
+                let zones = zones(l.dofusdb_source.unwrap_or(id));
                 ecrites += 1;
                 let chemin = format!("{classe}: {ou}");
                 if ZONES_DE_SOUS_SORTS.iter().any(|(c, _)| *c == chemin) {

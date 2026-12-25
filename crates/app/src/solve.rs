@@ -71,6 +71,7 @@ impl PlacementInput {
                 .map(|&(x, y)| Case::new(x, y))
                 .collect(),
             visees: std::collections::HashMap::new(),
+            jets: std::collections::HashMap::new(),
             poussees: std::collections::HashMap::new(),
         }
     }
@@ -1014,6 +1015,8 @@ fn avec_les_invocations(
     // Les invocations sans attaque à jouer (coût en PA inconnu ou PA
     // insuffisants) : une seule remarque les nomme toutes.
     let mut sans_attaque: Vec<String> = Vec::new();
+    // Celles que les règles comptent sans attaque, et les places qu'elles prennent.
+    let mut statiques: Vec<(usize, u8)> = Vec::new();
     for (i, sort) in ruleset.spells.iter().enumerate() {
         if !request.deck.contains(&sort.id) {
             continue;
@@ -1034,6 +1037,8 @@ fn avec_les_invocations(
             // Celle qui ne fait que donner un bonus l'a dans les règles, sous son nom.
             if ruleset.resource(&sort.id).is_none() {
                 sans_attaque.push(sort.name.fr.clone());
+            } else if let Some(pi) = rang.pi.filter(|pi| *pi > 0) {
+                statiques.push((i, pi));
             }
             continue;
         }
@@ -1309,6 +1314,18 @@ fn avec_les_invocations(
         }
         // Ce que l'invocation joue par tour, l'encart Invocations le dit : voir
         // `invocations::invocations_du_profil`.
+    }
+    // Un Bambou occupe une place comme une autre invocation. Sa condition lit son propre
+    // compteur, que le sort monte ensuite : relancé, il remplace le premier.
+    for (i, pi) in statiques {
+        let sort = &mut ruleset.spells[i];
+        let place = effet(serde_json::json!({
+            "effect": "gain", "resource": "invocations_en_jeu", "amount": pi,
+            "requires": { "kind": "exactly", "resource": sort.id, "amount": 0 },
+        }))?;
+        sort.effects.insert(0, place);
+        sort.blocked_at_max.get_or_insert_with(|| "invocations_en_jeu".into());
+        sort.places = pi;
     }
     if pacte {
         // Les créatures en jeu au lancer : un gain par créature de chaque
@@ -2138,8 +2155,8 @@ pub(crate) fn preparer(
     let (request, bottes_butent) = match &request.placement {
         Some(p) => {
             let bonus_portee = resolved.totals.get("range").copied().unwrap_or(0);
-            let visees = crate::grille::visees_au_mieux(p, &ruleset, &request.deck, bonus_portee)?;
-            let butent = !crate::grille::poussees_sur_la_carte(p, &ruleset, &request.deck, &visees)?.is_empty();
+            let pose = crate::grille::placer(p, &ruleset, &request.deck, bonus_portee)?;
+            let butent = !pose.poussees.is_empty() || pose.jets.values().any(|j| !j.poussees.is_empty());
             sur_la_carte = Request { poussees_bloquees: butent, ..request.clone() };
             (&sur_la_carte, crate::grille::bute_au_contact(p, 2)?)
         }
@@ -2222,11 +2239,8 @@ pub(crate) fn preparer(
         // Chaque sort vise sa meilleure case depuis la position du joueur.
         placement: match &request.placement {
             Some(p) => {
-                let mut pose = p.en_placement();
                 let bonus_portee = resolved.totals.get("range").copied().unwrap_or(0);
-                pose.visees = crate::grille::visees_au_mieux(p, &ruleset, &request.deck, bonus_portee)?;
-                pose.poussees = crate::grille::poussees_sur_la_carte(p, &ruleset, &request.deck, &pose.visees)?;
-                Some(pose)
+                Some(crate::grille::placer(p, &ruleset, &request.deck, bonus_portee)?)
             }
             None => None,
         },
@@ -2941,6 +2955,7 @@ pub fn classes_json() -> Result<String, String> {
                         _ => Vec::new(),
                     }))
                     .chain(gagnees)
+                    .filter(|l| l.du_sort())
                     .collect();
                 let mut degats: Vec<String> = toutes.iter().filter_map(|l| nom(l)).collect();
                 let mut meilleur = toutes.iter().any(|l| l.best_element);
@@ -3016,7 +3031,7 @@ pub fn classes_json() -> Result<String, String> {
                     "casts_per_target": s.casts_per_target,
                     // Toutes ses lignes attendent des cartes : il n'a pas de jet de base.
                     "selon_la_main": !s.lines.is_empty() && s.lines.iter().all(|l| ruleset.attend_la_main(l)),
-                    "lines": s.lines.iter().filter(|l| !ruleset.attend_la_main(l)).map(|l| serde_json::json!({
+                    "lines": s.lines.iter().filter(|l| l.du_sort() && !ruleset.attend_la_main(l)).map(|l| serde_json::json!({
                         // `Fire`, ou l'élément que le build désigne : un
                         // `Some(Fire)` s'affichait tel quel dans la fiche.
                         "element": match l.element {
@@ -3655,6 +3670,8 @@ pub fn solve_json(request: &Request) -> Result<String, String> {
                             })).collect::<Vec<_>>(),
                             "notes": c.notes,
                             "indications": indications(&c.notes, &noms),
+                            // Sous quel nom `placement.sorts` range ce lancer.
+                            "vise": outcome.placement.as_ref().and_then(|p| crate::grille::vise(p, c)),
                         })
                     }).collect::<Vec<_>>(),
                 })
@@ -4533,6 +4550,28 @@ mod tests {
         assert_eq!(selon_la_main, [("rekop", 0), ("bluff", 0)]);
     }
 
+    /// Un sort qui jette se montre par sa propre frappe, une fois : ni celle de l'objet jeté
+    /// ni la Potion Magique du Tonneau, qui ne lui donnent pas non plus un élément.
+    #[test]
+    fn le_catalogue_montre_un_jet_une_fois() {
+        let v: serde_json::Value = serde_json::from_str(&classes_json().unwrap()).unwrap();
+        let pandawa = v["classes"].as_array().unwrap().iter().find(|c| c["id"] == 12).unwrap();
+        let dit = |id: &str| {
+            let s = pandawa["spells"].as_array().unwrap().iter().find(|s| s["id"] == id).unwrap();
+            (s["lines"].as_array().unwrap().len(), s["orientation"]["elements"].clone(), s["orientation"]["meilleur"] == true)
+        };
+        for (sort, element) in
+            [("propulsion", "Air"), ("pandikulation", "Fire"), ("eau_de_vie", "Water"), ("brancard", "Earth"), ("cascade", "Water")]
+        {
+            assert_eq!(dit(sort), (1, serde_json::json!([element]), false), "{sort}");
+        }
+        for porte in ["karcham", "chamrak", "ivresse", "bambou"] {
+            assert_eq!(dit(porte), (0, serde_json::json!([]), false), "{porte}");
+        }
+        // Le Tonneau de l'Ébriété, lui, frappe dans le meilleur élément.
+        assert_eq!(dit("ebriete"), (0, serde_json::json!([]), true));
+    }
+
     #[test]
     fn every_class_can_be_named() {
         let sans_nom: Vec<u32> = (1..=21)
@@ -5380,6 +5419,30 @@ mod tests {
         let en_jeu = regles.resources.iter().find(|r| r.id == "invocations_en_jeu").unwrap();
         assert_eq!(en_jeu.max, 3);
         assert!(notes.iter().any(|n| n == "3 points d'invocation au plus, d'après l'équipement"), "{notes:#?}");
+    }
+
+    /// Un Bambou prend une place d'invocation, comme le Chaferfu ; un Tonneau et les Petits
+    /// Bambous, aucune.
+    #[test]
+    fn un_bambou_prend_une_place_d_invocation() {
+        let chaferfu = "invocation_de_chaferfu";
+        let deck = ["bambou", "bambouseraie", "ivresse", "ebriete", chaferfu];
+        let part = |places: usize, tour: &[&str]| {
+            let mut items = vec![0u32; 17];
+            // Chacun donne une invocation de plus.
+            items[..places - 1].copy_from_slice(&[17107, 31789][..places - 1]);
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 12, "level": 200, "items": items, "deck": deck, "horizon": 2,
+                "ajout": { "stat": "pa", "montant": 5 },
+            }))
+            .unwrap();
+            // Le Chaferfu ne part pas au premier tour.
+            rejouer(&r, &tours(&[&[], tour])).is_ok()
+        };
+        assert!(part(1, &["bambou"]) && part(1, &[chaferfu]));
+        assert!(!part(1, &["bambou", chaferfu]) && !part(1, &[chaferfu, "bambou"]));
+        assert!(part(2, &["bambou", chaferfu]) && part(2, &[chaferfu, "bambou"]));
+        assert!(part(1, &["ivresse", "ebriete", chaferfu]) && part(1, &["bambouseraie", chaferfu]));
     }
 
     /// Un deck complet de l'Ecaflip, quatre Dofus à effet et deux invocations : tout tient sous

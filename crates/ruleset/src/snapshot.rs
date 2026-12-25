@@ -781,10 +781,13 @@ fn fill_line(
     if line.sans_fourchette() {
         return;
     }
+    // Un jet a deux lignes dans la fiche, l'ennemi porté (`K`) et la zone d'impact : ses
+    // deux issues lisent la seconde, qui reste au vivier.
+    let jet = line.jette.is_some();
     // Une ligne de palier (`active_at`) ne se remplit pas depuis le vivier, consommé
     // dans l'ordre : elle se repère par son cran. `authored_magnitudes` vérifie que
     // sa fourchette existe sur le sort.
-    if line.active_at.is_some() {
+    if line.active_at.is_some() && !jet {
         return;
     }
     // Une ligne qui déclare différer de l'instantané ne se remplit pas, et son
@@ -795,10 +798,11 @@ fn fill_line(
     }
     let mut zone_vue: Option<Zone> = None;
     let mut take = |pool: &mut Vec<Line>| -> Option<(i32, i32)> {
+        let porte = |l: &Line| l.target.as_deref().is_some_and(|t| t.split(',').any(|m| m == "K"));
         let at = pool
             .iter()
-            .position(|l| parse_element(&l.element) == line.element)?;
-        let l = pool.remove(at);
+            .position(|l| parse_element(&l.element) == line.element && !(jet && porte(l)))?;
+        let l = if jet { pool[at].clone() } else { pool.remove(at) };
         // La zone vient de l'instantané comme les magnitudes : elle n'est
         // jamais écrite à la main, et une ligne qui la porte déjà n'est pas
         // écrasée.
