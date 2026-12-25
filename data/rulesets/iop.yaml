@@ -270,6 +270,7 @@ spells:
     assumptions:
       - "Ce sort ne frappe pas : il téléporte le lanceur et augmente de 15 % les dommages que les ennemis en zone subissent (effet 1163, paramètre 115). C'est ce +15 % qui est compté ici."
       - "La téléportation n'est pas modélisée : ce calculateur ne simule pas la grille."
+    area: { shape: Q, size: 1, size2: 1, max_targets: 4, falloff_percent: 10, falloff_steps: 4 }
     lines: []
     effects:
       - effect: gain

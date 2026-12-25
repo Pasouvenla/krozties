@@ -148,6 +148,10 @@ pub struct ResourceDef {
     /// Sram). Sans lui, un état de cible vaut pour toutes les cibles touchées.
     #[serde(default)]
     pub une_cible: bool,
+    /// L'état est un glyphe, et voici où il se pose. En combat, il garde sa case et prend
+    /// qui s'y tient ; la rotation, dont la cible ne bouge pas, le compte sur elle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub au_sol: Option<PoseAuSol>,
     /// Des tirages au hasard : chaque point de ce compteur est une carte tirée
     /// uniformément parmi ces compteurs-là, de 0 à 1, invisible à la rotation ; une carte
     /// déjà là ne s'ajoute pas. Les dégâts comptent la moyenne sur tous les tirages, et la
@@ -593,6 +597,15 @@ pub const CRITICAL_EFFECT_THRESHOLD: i32 = 78;
 
 /// Les tours qu'un cumul peut tenir après sa pose, quand chacun a sa durée.
 pub const TOURS_PAR_CUMUL: u8 = 3;
+
+/// Où se pose un glyphe.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PoseAuSol {
+    CaseVisee,
+    /// Sous le lanceur quand un ennemi tient la case visée, sur elle sinon.
+    LanceurSiEnnemi,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StateEffect {
@@ -1336,6 +1349,10 @@ pub enum Effect {
         /// À qui va le gain, de ceux que le sort touche ; à tous par défaut.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sur: Option<Sur>,
+        /// Le glyphe que pose ce sort le donne au lanceur qui s'y tient ou qui y entre. Un
+        /// combat le lit sur les places de chacun, la rotation sur `requires`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        du_glyphe: bool,
     },
     Consume {
         resource: String,
@@ -1592,6 +1609,10 @@ pub struct SpellDef {
     /// non.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aim_while: Vec<AimWhile>,
+    /// Qui reçoit les états d'un sort sans ligne ; la case visée seule, sans elle. Un
+    /// combat le suit, la rotation non.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<AreaDef>,
     #[serde(default)]
     pub lines: Vec<LineDef>,
     #[serde(default)]
@@ -1665,6 +1686,10 @@ pub struct SpellDef {
     /// `removes_ap`, `removes_mp`. The removal itself is not modelled.
     #[serde(default)]
     pub tags: Vec<String>,
+    /// Ce qu'il faut pour que ces étiquettes comptent dans la rotation. En combat, la case
+    /// visée dit seule quels glyphes elles déclenchent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags_require: Option<Condition>,
     /// Modelling choices taken deliberately on this spell, and why: unlike an open
     /// question, the matter is settled (the Sram's Attaque Mortelle against a healthy
     /// target uses its lower range).
@@ -2857,6 +2882,7 @@ impl Ruleset {
         }
         out.extend(self.defauts_de_la_main());
         out.extend(self.defauts_des_autres(&deplies));
+        out.extend(self.defauts_au_sol(&deplies));
         // Un nom faux laisserait l'aura à sa taille de départ, autour du lanceur.
         if let Some(a) = &self.aura {
             for t in a.sizes.iter().filter(|t| self.resource(&t.resource).is_none()) {
@@ -2917,6 +2943,70 @@ impl Ruleset {
                 };
                 if self.resource(resource).is_some_and(|r| r.scope != Scope::Target) {
                     out.push(format!("spell `{}`: `sur` trie des ennemis, et `{resource}` est au lanceur", s.id));
+                }
+            }
+        }
+        out
+    }
+
+    /// Ce qu'un glyphe (`au_sol`) et la zone d'un sort sans ligne (`area`) ne peuvent pas dire.
+    fn defauts_au_sol(&self, sorts: &[SpellDef]) -> Vec<String> {
+        let mut out = Vec::new();
+        for r in self.resources.iter().filter(|r| r.au_sol.is_some()) {
+            let ou = format!("resource `{}` est un glyphe", r.id);
+            if r.scope != Scope::Target || r.max != 1 || r.default > 0 || r.duration.is_none() {
+                out.push(format!("{ou}: un état de cible, de 0 à 1, avec une durée"));
+            }
+            let part = |e: &StateEffect| matches!(e.trigger, StateTrigger::TurnStart | StateTrigger::SpellTagged { .. });
+            if r.while_present.is_empty() || !r.while_present.iter().all(part) {
+                out.push(format!("{ou}: il frappe au début du tour ou quand un sort le déclenche, et rien d'autre"));
+            }
+            // Personne ne le porte.
+            let du_porteur = |l: &LineDef| l.par_porteur || l.autour.is_some() || !l.repeats_per.is_empty();
+            let au_porteur = !(r.modifies_damage.is_empty() && r.paliers.is_empty() && r.game_states.is_empty());
+            if au_porteur || r.capped_by_targets || r.while_present.iter().flat_map(|e| &e.lines).any(du_porteur) {
+                out.push(format!("{ou}: aucun ennemi ne le porte"));
+            }
+            for s in sorts {
+                let nomme = |e: &&Effect| e.resources().contains(&r.id.as_str());
+                let pose = |e: &Effect| {
+                    matches!(
+                        e,
+                        Effect::Gain {
+                            requires: None,
+                            on_critical: false,
+                            on_push_damage: false,
+                            in_aura: false,
+                            sur: None,
+                            du_glyphe: false,
+                            ..
+                        }
+                    )
+                };
+                if !s.effects.iter().filter(nomme).all(pose) || s.trap_effects.iter().any(|e| nomme(&e)) {
+                    out.push(format!("spell `{}` ne peut que poser le glyphe `{}`, sans condition", s.id, r.id));
+                }
+            }
+        }
+        for s in sorts {
+            let nomme = |quoi: fn(&ResourceDef) -> bool| {
+                let est = |id: &str| self.resource(id).is_some_and(quoi);
+                s.effects.iter().flat_map(Effect::resources).any(est)
+            };
+            if s.area.is_some() && !(s.lines.is_empty() && nomme(|r| r.scope == Scope::Target)) {
+                out.push(format!("spell `{}` porte une `area`, qui dit qui reçoit les états d'un sort sans ligne", s.id));
+            }
+            for e in &s.effects {
+                let Effect::Gain { resource, du_glyphe: true, .. } = e else { continue };
+                let au_lanceur = self.resource(resource).is_some_and(|r| r.scope == Scope::Caster);
+                if !au_lanceur || !nomme(|r| r.au_sol.is_some()) {
+                    out.push(format!("spell `{}` ne pose aucun glyphe qui donne `{resource}` au lanceur", s.id));
+                }
+            }
+            if let Some(c) = &s.tags_require {
+                let inconnu = condition_resources(c).into_iter().any(|r| self.resource(r).is_none());
+                if s.tags.is_empty() || inconnu {
+                    out.push(format!("spell `{}` porte un `tags_require` sans étiquette, ou sur un compteur inconnu", s.id));
                 }
             }
         }

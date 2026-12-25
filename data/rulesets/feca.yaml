@@ -36,12 +36,13 @@ resources:
     default: 0
     monotone: increasing
     declared_by_player: true
-    player_label: "Tu te tiens sur ton glyphe-aura"
+    player_label: "Vous vous tenez sur vos glyphes"
     note: |
       Le glyphe-aura du Pâturage donne 10 % de dommages finaux aux alliés, et vous
       en faites partie si vous vous tenez dessus : sa portée minimale est de zéro,
       vous pouvez le poser sous vos pieds. Chaque glyphe-aura vous donne aussi
-      l'armure de son élément, que Mise en Garde change en caractéristique.
+      l'armure de son élément, que Mise en Garde change en caractéristique, et Mise
+      en Garde déclenche les glyphes sur lesquels vous vous tenez.
       Cochez si vous jouez ainsi.
 
   - id: aura_paturage
@@ -62,9 +63,10 @@ resources:
         # Dofus et de l'équipement.
         finaux: true
     note: |
-      Le glyphe-aura du Pâturage, et lui seul des trois : le Refuge porte l'effet
+      Le glyphe-aura du Pâturage, et lui seul des quatre : le Refuge porte l'effet
       1163 à 85, « Dommages subis x85% », qui protège ; le Verglas l'effet 752 à
-      50, « + 50 Fuite ». Aucun des deux ne touche aux dégâts.
+      50, « + 50 Fuite » ; la Vigie l'effet 117 à 5, de la Portée. Aucun des trois
+      ne touche aux dégâts.
 
   # Les armures élémentaires : l'état que chaque glyphe-aura donne aux alliés
   # qui s'y tiennent, lanceur compris (effet 950 de son sous-sort). Mise en
@@ -175,6 +177,7 @@ resources:
   - id: glyphe_terre_brulee
     dofusdb_source: 12985
     scope: target
+    au_sol: case_visee
     max: 1
     default: 0
     monotone: increasing
@@ -199,6 +202,7 @@ resources:
   - id: glyphe_terre_battue
     dofusdb_source: 12987
     scope: target
+    au_sol: case_visee
     max: 1
     default: 0
     monotone: increasing
@@ -222,6 +226,7 @@ resources:
   - id: glyphe_vallee
     dofusdb_source: 12990
     scope: target
+    au_sol: case_visee
     max: 1
     default: 0
     monotone: increasing
@@ -245,6 +250,7 @@ resources:
   - id: glyphe_prairie
     dofusdb_source: 12992
     scope: target
+    au_sol: case_visee
     max: 1
     default: 0
     monotone: increasing
@@ -268,6 +274,7 @@ resources:
   - id: glyphe_defiance
     dofusdb_source: 12988
     scope: target
+    au_sol: case_visee
     max: 1
     default: 0
     monotone: increasing
@@ -295,20 +302,21 @@ resources:
       Féca : le compte est le même. La Transhumance ne le déclenche pas : la
       Défiance n'est pas dans la liste de ses effets 1026.
 
-  # Les trois glyphes-auras ne frappent que déclenchés : leur ligne de dégâts
+  # Les quatre glyphes-auras ne frappent que déclenchés : leur ligne de dégâts
   # porte le masque `A,*E5260`, « si le lanceur a l'état Glyphes déclenchés »,
-  # que la Transhumance ne lui donne que le temps de ses propres effets. Leur
-  # sous-sort critique a un taux de base de 1 %, et non celui du sort.
+  # que la Transhumance et Mise en Garde ne lui donnent que le temps de leurs
+  # propres effets. Leur sous-sort critique a un taux de base de 1 %, et non celui
+  # du sort.
   #
-  # Ils ne vivent que le tour de leur pose : la Transhumance ne déclenche une
-  # aura que dans le tour où elle est posée, après elle, bien que la donnée
-  # écrive 2 sur leur pose (effet 401), d'où `turns: 0`. Un seul glyphe
-  # élémentaire partant par tour, une Transhumance ne déclenche jamais plus
-  # d'une aura.
+  # Ils ne vivent que le tour de leur pose : on ne déclenche une aura que dans le
+  # tour où elle est posée, après elle, bien que la donnée écrive 2 sur leur pose
+  # (effet 401), d'où `turns: 0`. Un seul glyphe élémentaire partant par tour, un
+  # sort ne déclenche jamais plus d'une aura.
 
   - id: glyphe_paturage
     dofusdb_source: 13013
     scope: target
+    au_sol: case_visee
     max: 1
     default: 0
     monotone: increasing
@@ -328,6 +336,7 @@ resources:
   - id: glyphe_refuge
     dofusdb_source: 13021
     scope: target
+    au_sol: case_visee
     max: 1
     default: 0
     monotone: increasing
@@ -347,6 +356,7 @@ resources:
   - id: glyphe_verglas
     dofusdb_source: 13023
     scope: target
+    au_sol: case_visee
     max: 1
     default: 0
     monotone: increasing
@@ -363,6 +373,29 @@ resources:
             critical: [37, 42]
             normal: [31, 35]
 
+  - id: glyphe_vigie
+    dofusdb_source: 13025
+    scope: target
+    au_sol: lanceur_si_ennemi
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    while_present:
+      - trigger: spell_tagged
+        tag: triggers_glyphs
+        spends: 0
+        once_per_turn: true
+        crit_base_percent: 1
+        # Il est sous le lanceur : la cible n'y est que si les deux partagent les
+        # glyphes de la rotation.
+        requires: { kind: caster_has, resource: sur_le_glyphe_aura }
+        lines:
+          # Sous-sort 29065 : 30-34, critique 36-41.
+          - element: fire
+            area: { shape: C, size: 2, max_targets: 13 }
+            critical: [36, 41]
+            normal: [30, 34]
 
   - id: pieges_declenches
     scope: caster
@@ -571,8 +604,8 @@ spells:
       Les glyphes ne peuvent être déclenchés manuellement qu'une seule fois par tour.
     assumptions:
       - "Effets 950/951 : ce sort applique « Transhumance » (5372) ; retire « Transhumance » (5372) ; applique « {{spell,29073,1::Étoile du Berger}} » (5261). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1026 : déclenche les glyphes de huit sorts sur la case ciblée, Terre Battue, Refuge, Terre Brûlée, Vigie, Vallée, Verglas, Prairie et Pâturage. Compté comme un coup de chacun de ces glyphes encore au sol, la cible se tenant dans tous : la Transhumance vise une case libre au contact de la cible, que couvrent toutes leurs zones. Le glyphe de la Vigie ne frappe pas."
-      - "Effets 950/951 : l'etat « Glyphes declenches » (5260) ne vit que le temps des effets du sort, et c'est lui qui fait frapper les glyphes-auras du Paturage, du Refuge et du Verglas, dont la ligne de degats porte `*E5260`. Ecrit en etiquette `triggers_glyphs`, que chaque glyphe declenchable ecoute."
+      - "Effet 1026 : déclenche les glyphes de huit sorts sur la case ciblée, Terre Battue, Refuge, Terre Brûlée, Vigie, Vallée, Verglas, Prairie et Pâturage. Compté comme un coup de chacun de ces glyphes encore au sol, la cible se tenant dans tous : la Transhumance vise une case libre au contact de la cible, que couvrent toutes leurs zones. Celui de la Vigie est sous le lanceur : il ne compte que si le joueur déclare se tenir sur ses glyphes."
+      - "Effets 950/951 : l'etat « Glyphes declenches » (5260) ne vit que le temps des effets du sort, et c'est lui qui fait frapper les glyphes-auras du Paturage, du Refuge, du Verglas et de la Vigie, dont la ligne de degats porte `*E5260`. Ecrit en etiquette `triggers_glyphs`, que chaque glyphe declenchable ecoute."
       - "Un glyphe ne se declenche qu'une fois par tour, dit le texte, et la donnee le porte : chaque glyphe declenche pose au lanceur un etat (5364 a 5371) que l'effet 1026 exclut. Ecrit en `once_per_turn`."
     tags: [triggers_glyphs]
     lines: []
@@ -775,10 +808,11 @@ spells:
       - "Effets 950/951 : ce sort applique « Mise en Garde » (5373) ; applique « {{spell,29073,1::Étoile du Berger}} » (5261) ; retire « Mise en Garde » (5373). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 1160 : lance aussi « Étoile du Berger », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Effets 118, 126, 123 et 119 : +200 Force, Intelligence, Chance ou Agilité pendant deux tours, chacun sous l'armure de son élément (masques `C,E5262` à `C,E5265`) : Armure Terrestre du Refuge, Incandescente de la Vigie, Aqueuse du Verglas, Venteuse du Pâturage, états que le glyphe-aura donne à qui s'y tient. Le lanceur porte l'armure du glyphe de son tour s'il se tient sur son glyphe-aura (`sur_le_glyphe_aura`), et toujours celle de la Vigie, posée sous lui contre un ennemi."
+      - "Effet 1026 : déclenche sur la case du lanceur les mêmes glyphes que la Transhumance, chacun une fois par tour à elles deux. Compté si le joueur déclare se tenir sur ses glyphes (`sur_le_glyphe_aura`), la cible s'y tenant aussi."
+      - "Effets 950/951 : l'état « Glyphes déclenchés » (5260) ne vit que le temps des effets du sort. Écrit en étiquette `triggers_glyphs`, comme pour la Transhumance."
+    tags: [triggers_glyphs]
+    tags_require: { kind: caster_has, resource: sur_le_glyphe_aura }
     lines: []
-    open_questions:
-      - "Effets 950/951 : ce sort applique « Glyphes déclenchés » (5260), lu par Pâturage, Refuge, Verglas ; retire « Glyphes déclenchés » (5260), lu par Pâturage, Refuge, Verglas. Ces etats-la portent une mecanique que ce calculateur n'ecrit pas encore : chacun demande une decision de modelisation."
-      - "Effet 1026 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects:
       - effect: gain
         resource: garde_force
@@ -905,7 +939,7 @@ spells:
       - "⚠️ La grille n'est pas simulee et ne le sera pas : c'est au joueur de dire s'il se tient sur son glyphe, avec le reglage `sur_le_glyphe_aura`. A zero, le sort rend exactement son chiffre d'avant. La portee minimale du Paturage etant de ZERO, le Feca peut poser le glyphe sous ses propres pieds, donc le bonus lui est accessible par construction et le reglage ne dit que son choix."
       - "⚠️ Le reglage vaut pour TOUTE la rotation, pas par lancer. Un Feca qui pose son glyphe, s'en eloigne, puis y revient n'est pas distingue de celui qui ne le quitte jamais."
       - "L'invocation qui accompagne le sort n'est pas modélisée : ce calculateur résout une rotation à un seul lanceur."
-      - "Le glyphe-aura frappe aussi, mais seulement déclenché : sa ligne porte `*E5260`, l'état Glyphes déclenchés que la Transhumance donne au lanceur le temps de ses effets. Compté 31-35, critique 37-42 avec 1 % de critique de base (sous-sort 29068), quand la Transhumance le déclenche dans le tour de sa pose, la cible s'y tenant. Il ne vit que ce tour-là, là où la donnée écrit 2 sur sa pose."
+      - "Le glyphe-aura frappe aussi, mais seulement déclenché : sa ligne porte `*E5260`, l'état Glyphes déclenchés que la Transhumance et Mise en Garde donnent au lanceur le temps de leurs effets. Compté 31-35, critique 37-42 avec 1 % de critique de base (sous-sort 29068), quand l'une d'elles le déclenche dans le tour de sa pose, la cible s'y tenant. Il ne vit que ce tour-là, là où la donnée écrit 2 sur sa pose."
     lines:
       - element: air
         critical: unknown
@@ -918,9 +952,11 @@ spells:
       - effect: gain
         resource: aura_paturage
         requires: { kind: caster_has, resource: sur_le_glyphe_aura }
+        du_glyphe: true
       - effect: gain
         resource: armure_venteuse
         requires: { kind: caster_has, resource: sur_le_glyphe_aura }
+        du_glyphe: true
       - effect: gain
         resource: glyphe_paturage
       - effect: gain
@@ -1072,7 +1108,7 @@ spells:
       - "Effet 1160 : lance aussi « Invoque la Lanterne du Berger », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Le glyphe-aura du Refuge ne touche pas aux dégâts infligés : il porte l'effet 1163 à 85, « Dommages subis x85% », sur les alliés (sous-sort 13032). Il protège, et ce calculateur compte ce que le lanceur inflige."
       - "L'invocation qui accompagne le sort n'est pas modélisée : ce calculateur résout une rotation à un seul lanceur."
-      - "Le glyphe-aura frappe aussi, mais seulement déclenché : sa ligne porte `*E5260`, l'état Glyphes déclenchés que la Transhumance donne au lanceur le temps de ses effets. Compté 32-36, critique 38-43 avec 1 % de critique de base (sous-sort 29067), quand la Transhumance le déclenche dans le tour de sa pose, la cible s'y tenant. Il ne vit que ce tour-là, là où la donnée écrit 2 sur sa pose."
+      - "Le glyphe-aura frappe aussi, mais seulement déclenché : sa ligne porte `*E5260`, l'état Glyphes déclenchés que la Transhumance et Mise en Garde donnent au lanceur le temps de leurs effets. Compté 32-36, critique 38-43 avec 1 % de critique de base (sous-sort 29067), quand l'une d'elles le déclenche dans le tour de sa pose, la cible s'y tenant. Il ne vit que ce tour-là, là où la donnée écrit 2 sur sa pose."
     lines:
       - element: earth
         critical: unknown
@@ -1083,6 +1119,7 @@ spells:
       - effect: gain
         resource: armure_terrestre
         requires: { kind: caster_has, resource: sur_le_glyphe_aura }
+        du_glyphe: true
       - effect: gain
         resource: glyphe_refuge
       - effect: gain
@@ -1123,7 +1160,7 @@ spells:
       - "Effet 1160 : lance aussi « Invoque la Lanterne du Berger », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
       - "Le glyphe-aura du Verglas ne touche pas aux dégâts : il porte l'effet 752 à 50, « + 50 Fuite », sur les alliés (sous-sort 13034). La Fuite décide si l'on se dégage d'un corps à corps, pas ce que frappe un sort, comme le glyphe-aura de Portée de la Vigie."
       - "L'invocation qui accompagne le sort n'est pas modélisée : ce calculateur résout une rotation à un seul lanceur."
-      - "Le glyphe-aura frappe aussi, mais seulement déclenché : sa ligne porte `*E5260`, l'état Glyphes déclenchés que la Transhumance donne au lanceur le temps de ses effets. Compté 31-35, critique 37-42 avec 1 % de critique de base (sous-sort 29066), quand la Transhumance le déclenche dans le tour de sa pose, la cible s'y tenant. Il ne vit que ce tour-là, là où la donnée écrit 2 sur sa pose."
+      - "Le glyphe-aura frappe aussi, mais seulement déclenché : sa ligne porte `*E5260`, l'état Glyphes déclenchés que la Transhumance et Mise en Garde donnent au lanceur le temps de leurs effets. Compté 31-35, critique 37-42 avec 1 % de critique de base (sous-sort 29066), quand l'une d'elles le déclenche dans le tour de sa pose, la cible s'y tenant. Il ne vit que ce tour-là, là où la donnée écrit 2 sur sa pose."
     lines:
       - element: water
         critical: unknown
@@ -1134,6 +1171,7 @@ spells:
       - effect: gain
         resource: armure_aqueuse
         requires: { kind: caster_has, resource: sur_le_glyphe_aura }
+        du_glyphe: true
       - effect: gain
         resource: glyphe_verglas
       - effect: gain
@@ -1172,8 +1210,10 @@ spells:
       Dissipe le glyphe-aura du sort précédemment posé.
     assumptions:
       - "Effets 950/951 : ce sort s'applique « Hypoglyphe » (238) à lui-même, ce qui interdit les sept autres glyphes élémentaires jusqu'à la fin du tour (`blocked_by`) : le critère de lancer de la donnée vaut « HS!238 », « le lanceur n'a pas l'état 238 », lu au lancer et non dans le masque de cible."
-      - "Effets 1160/2960 : lance aussi « Invoque la Lanterne du Berger », « Vigie », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 1160 : lance aussi « Invoque la Lanterne du Berger », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Effet 2960 : lance « Vigie » (sous-sort 13039), qui pose le glyphe-aura : sous le lanceur contre un ennemi, sur la case ciblée sinon."
       - "Le glyphe-aura de Portée n'est pas modélisé : la portée décide d'où l'on lance, pas de ce que le lancer inflige, et le placement n'est pas simulé."
+      - "Le glyphe-aura frappe aussi, mais seulement déclenché par la Transhumance ou Mise en Garde, dans le tour de sa pose : 30-34, critique 36-41 avec 1 % de critique de base (sous-sort 29065), à deux cases de son centre au plus. Contre un ennemi, il se pose sous le lanceur : compté si le joueur déclare se tenir sur ses glyphes, la cible étant alors à portée de celui-ci."
       - "L'invocation qui accompagne le sort n'est pas modélisée : ce calculateur résout une rotation à un seul lanceur."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
@@ -1185,6 +1225,9 @@ spells:
       # Contre un ennemi, le glyphe-aura se pose sous le lanceur : il s'y tient.
       - effect: gain
         resource: armure_incandescente
+        du_glyphe: true
+      - effect: gain
+        resource: glyphe_vigie
       - effect: gain
         resource: hypoglyphe
 

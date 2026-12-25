@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use dofus_engine::combat::{Butee, Combat, Coup, Ennemi, Origine, Porte, Refus, Vers};
+use dofus_engine::combat::{Butee, Combat, Coup, Ennemi, Origine, Porte, Refus, Reste, Vers};
 use dofus_engine::{Build, Case, Depart, Scenario};
 use dofus_grid::tir::Contraintes;
 use dofus_ruleset::snapshot::CastRules;
@@ -392,10 +392,18 @@ impl<'r> Partie<'r> {
 
     fn marcher(&mut self, chemin: &[Case]) -> Result<Fait, Refus> {
         let (apres, suites) = self.sur_une_copie(|scene, ctx| scene.marcher(chemin, ctx));
-        self.pas += u8::try_from(chemin.len()).unwrap_or(u8::MAX);
+        self.traverser(chemin);
         let mut fait = Fait::default();
         self.suivre(apres, suites, &mut fait)?;
         Ok(fait)
+    }
+
+    /// Compte ces pas ; un glyphe donne à qui le traverse.
+    fn traverser(&mut self, chemin: &[Case]) {
+        self.pas += u8::try_from(chemin.len()).unwrap_or(u8::MAX);
+        for &case in chemin {
+            self.combat.placer_le_lanceur(case);
+        }
     }
 
     // -- lancer ----------------------------------------------------------------
@@ -696,6 +704,23 @@ impl<'r> Partie<'r> {
             })
         };
         self.scene.pieges().iter().map(un).collect()
+    }
+
+    /// Les glyphes au sol, et les frappes différées qu'y laissent des sorts.
+    fn sol_json(&self) -> Vec<Value> {
+        let un = |r: Reste| {
+            let sort = self.regles.spells.iter().find(|s| s.id == r.source);
+            json!({
+                "sort": r.source,
+                "nom": sort.map(|s| &s.name.fr),
+                "dofusdb_id": sort.and_then(|s| s.dofusdb_id),
+                "case": paire(r.case),
+                "zone": r.zone.iter().filter(|&&c| self.plateau.est_sol(c)).map(|&c| paire(c)).collect::<Vec<_>>(),
+                "differe": r.differe,
+                "tours": r.tours,
+            })
+        };
+        self.combat.restes().into_iter().map(un).collect()
     }
 
     /// Les cases du sort pris en main, et ce qu'il ferait sur chacune.
@@ -1174,6 +1199,7 @@ pub fn combat_json(demande: &DemandeDeCombat) -> Result<String, String> {
         },
         "ennemis": ennemis,
         "pieges": partie.pieges_json(),
+        "sol": partie.sol_json(),
         "sorts": sorts,
         "marche": marche,
         "en_main": en_main,
@@ -2516,5 +2542,75 @@ mod tests {
         assert_eq!((&tour["pieges"][0]["sort"], places(&r)[1]), (&json!("piege_fangeux"), &json!([4, 0])));
         assert_eq!(coups(tour, 0).iter().map(|c| (c.0, c.1)).collect::<Vec<_>>(), [("piege_fangeux", "piege")]);
         assert_eq!(coups(&tour["debut"], 0), []);
+    }
+
+    /// Un glyphe se montre où il est posé, avec sa zone et les tours qui lui restent, et
+    /// personne ne le porte. Une frappe différée laissée au sol aussi.
+    #[test]
+    fn ce_qui_est_au_sol_se_montre() {
+        let d = || demande(1, &[], &["terre_brulee"], (0, 0), &[(4, 1), (7, 0)]);
+        let pose = [lancer("terre_brulee", 3, 0)];
+        let r = sans_refus(d(), &pose);
+        let sol = &r["sol"][0];
+        assert_eq!(r["sol"].as_array().unwrap().len(), 1);
+        let sort = (&sol["sort"], &sol["nom"], &sol["dofusdb_id"]);
+        assert_eq!(sort, (&json!("terre_brulee"), &json!("Terre Brûlée"), &json!(12985)));
+        assert_eq!((&sol["case"], &sol["tours"], &sol["differe"]), (&json!([3, 0]), &json!(1), &json!(false)));
+        assert_eq!(sol["zone"].as_array().unwrap().len(), 25);
+        for porteur in [&r["lanceur"], &r["ennemis"][0]] {
+            assert!(!noms(porteur).contains(&"Terre Brûlée".to_string()), "{porteur}");
+        }
+        assert_eq!(r["gestes"][0]["coups"], json!([]));
+
+        let r = sans_refus(d(), &[&pose[..], &[fin()]].concat());
+        let debut = &r["gestes"][1]["debut"];
+        assert_eq!(coups(debut, 0).iter().map(|c| (c.0, c.1)).collect::<Vec<_>>(), [("terre_brulee", "etat")]);
+        assert_eq!(coups(debut, 1), []);
+        assert_eq!(r["sol"][0]["tours"], 0);
+        let r = sans_refus(d(), &[&pose[..], &[fin(), fin()]].concat());
+        assert_eq!((coups(&r["gestes"][2]["debut"], 0).len(), &r["sol"]), (1, &json!([])));
+
+        // Au bord du terrain, elle s'arrête avec lui.
+        let d = demande(1, &[], &["terre_brulee"], (4, 0), &[(0, 0)]);
+        let au_bord = sans_refus(d, &[lancer("terre_brulee", 7, 0)]);
+        assert_eq!(au_bord["sol"][0]["zone"].as_array().unwrap().len(), 15);
+    }
+
+    /// Le réglage de la rotation ne décide de rien en combat : le glyphe-aura donne à qui y
+    /// passe, et à lui seul.
+    #[test]
+    fn un_glyphe_aura_donne_a_qui_le_traverse() {
+        let porte = |declare: u8, gestes: &[Value]| {
+            let mut d = demande(1, &[], &["paturage"], (0, 0), &[(6, 0)]);
+            d["requete"]["etats_declares"] = json!({ "sur_le_glyphe_aura": declare });
+            noms(&sans_refus(d, &[&[lancer("paturage", 2, 0)][..], gestes].concat())["lanceur"])
+        };
+        let hors = porte(0, &[]);
+        let dedans = porte(0, &[marcher(1, 0)]);
+        assert!(dedans.len() > hors.len(), "{hors:?} puis {dedans:?}");
+        // (1, 0) est sur le chemin de (1, 1), et reste derrière lui.
+        assert_eq!(porte(0, &[marcher(1, 1)]), dedans);
+        assert_eq!(porte(0, &[marcher(0, 1)]), hors);
+        assert_eq!((porte(1, &[]), porte(1, &[marcher(1, 0)])), (hors, dedans));
+    }
+
+    /// Le Bond, sans ligne, montre les cases où il rend vulnérable, et y laisse son état.
+    #[test]
+    fn un_sort_sans_ligne_montre_sa_zone() {
+        let mut d = demande(8, &[], &["bond"], (0, 0), &[(3, 1), (3, 2)]);
+        d["en_main"] = json!("bond");
+        let r = sans_refus(d, &[]);
+        let mut zone: Vec<(i64, i64)> = r["en_main"]["vises"]["3,0"]["zone"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| (c[0].as_i64().unwrap(), c[1].as_i64().unwrap()))
+            .collect();
+        zone.sort_unstable();
+        assert_eq!(zone, [(2, 0), (3, -1), (3, 1), (4, 0)]);
+        let d = demande(8, &[], &["bond"], (0, 0), &[(3, 1), (3, 2)]);
+        let r = sans_refus(d, &[lancer("bond", 3, 0)]);
+        let portent: Vec<bool> = [0, 1].map(|e| noms(&r["ennemis"][e]).contains(&"Bond".to_string())).to_vec();
+        assert_eq!(portent, [true, false]);
     }
 }

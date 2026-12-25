@@ -177,6 +177,8 @@ struct Fiche {
     piege: Option<PiegeLu>,
     /// Il ne part pas sur le centre d'un piège.
     evite_les_pieges: bool,
+    /// Il déclenche les glyphes de la case visée, si loin que soient ceux qu'ils prennent.
+    declenche_des_glyphes: bool,
 }
 
 /// Des cases autour d'une autre, par leur écart.
@@ -214,7 +216,7 @@ struct Visable {
 /// Ce que chaque sort permet quand chacun se tient là, lu à la demande.
 struct Place {
     cle: u64,
-    /// La même, sans les pièges au sol, s'il y en a.
+    /// La même, sans les pièges ni les glyphes au sol, s'il y en a.
     nue: Option<Arc<Place>>,
     /// Où entrer pour en faire partir un.
     piegees: HashSet<Case, StateHash>,
@@ -389,9 +391,14 @@ fn emmene_le_lanceur(e: &MoveDef) -> bool {
 /// `pieges` : un sort du deck en pose.
 fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32], pieges: bool) -> Fiche {
     let mut lignes: Vec<&LineDef> = def.lines.iter().collect();
+    let glyphe = |id: &str| regles.resource(id).filter(|r| r.au_sol.is_some());
     for e in &def.effects {
-        if let Effect::Schedule { payload, .. } = e {
-            lignes.extend(payload);
+        match e {
+            Effect::Schedule { payload, .. } => lignes.extend(payload),
+            Effect::Gain { resource, .. } => {
+                lignes.extend(glyphe(resource).iter().flat_map(|r| &r.while_present).flat_map(|w| &w.lines));
+            }
+            _ => {}
         }
     }
     let de_l_arrivee = |l: &LineDef| l.autour == Some(dofus_ruleset::Autour::Arrivee);
@@ -420,7 +427,11 @@ fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32]
         nom: def.name.fr.clone(),
         sur_soi: def.on_self,
         soi_reserve: !def.on_self && sorts.iter().any(|s| s.id == def.id && s.on_self),
-        rayon: lignes.iter().map(d_une_ligne).max().unwrap_or(0).max(etendue_des_etapes(&def.moves)),
+        rayon: lignes
+            .iter()
+            .map(d_une_ligne)
+            .fold(etendue(def.area.as_ref()), i16::max)
+            .max(etendue_des_etapes(&def.moves)),
         jette: frappe_en_jetant(def),
         sert_a_vide: etapes.iter().any(|e| regle(e) || marque_le_lanceur(e))
             || def.effects.iter().any(|e| match e {
@@ -441,6 +452,7 @@ fn fiche(def: &SpellDef, sorts: &[SpellDef], regles: &Ruleset, etats_lus: &[u32]
         pose: etapes.iter().any(|e| matches!(e.kind, MoveKind::Throw)),
         piege: None,
         evite_les_pieges: false,
+        declenche_des_glyphes: false,
     }
 }
 
@@ -493,8 +505,9 @@ impl<'a, 'r> Recherche<'a, 'r> {
             .collect();
         let mut fiches: Vec<Fiche> =
             sorts.iter().map(|s| fiche(s, &sorts, partie.regles, &etats_lus, !pieges.is_empty())).collect();
-        for (f, s) in fiches.iter_mut().zip(&sorts) {
+        for (i, (f, s)) in fiches.iter_mut().zip(&sorts).enumerate() {
             f.evite_les_pieges = partie.visee(s).1.needs_free_trap_cell;
+            f.declenche_des_glyphes = partie.combat.declenche_des_glyphes(i);
         }
         // Un ennemi en vaut un autre : ils ont les mêmes résistances.
         let present = (0..partie.combat.ennemis().len()).find(|&e| partie.scene.ennemi(e).is_some());
@@ -557,10 +570,12 @@ impl<'a, 'r> Recherche<'a, 'r> {
         }
         let nue = self.commune(h.finish(), None);
         let pieges = self.partie.scene.pieges();
-        if pieges.is_empty() {
+        let glyphes: Vec<_> = self.partie.combat.glyphes_utiles().collect();
+        if pieges.is_empty() && glyphes.is_empty() {
             return nue;
         }
-        self.commune(empreinte(&(nue.cle, pieges)), Some(nue))
+        let dons: Vec<_> = self.partie.combat.dons_des_glyphes().collect();
+        self.commune(empreinte(&(nue.cle, pieges, glyphes, dons)), Some(nue))
     }
 
     /// La place que tous les fils partagent sous cette clef.
@@ -586,9 +601,11 @@ impl<'a, 'r> Recherche<'a, 'r> {
         place
     }
 
-    /// Les pièges au sol n'y changent que les trajets qui passent par eux.
+    /// Les pièges au sol n'y changent que les trajets qui passent par eux, et les glyphes,
+    /// que les sorts qui en déclenchent.
     fn visables<'p>(&mut self, i: usize, ici: &'p Place) -> &'p [Visable] {
         match &ici.nue {
+            Some(_) if self.fiches[i].declenche_des_glyphes => ici.visables[i].get_or_init(|| self.viser(i)),
             Some(nue) if !self.fiches[i].bouge => self.visables(i, nue),
             Some(_) if self.fiches[i].evite_les_pieges => ici.visables[i].get_or_init(|| self.viser(i)),
             Some(nue) => ici.visables[i].get_or_init(|| {
@@ -687,6 +704,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
         let a_portee = |c: Case| {
             f.emmene
                 || f.piege.is_some()
+                || f.declenche_des_glyphes
                 || (f.pose && p.scene.porte().is_some())
                 || f.rayon > ZONE_VASTE
                 || corps.iter().any(|e| (e.x - c.x).abs() <= f.rayon && (e.y - c.y).abs() <= f.rayon)
@@ -702,7 +720,8 @@ impl<'a, 'r> Recherche<'a, 'r> {
     }
 
     fn frappes<'p>(&mut self, i: usize, ici: &'p Place) -> &'p [(u64, usize)] {
-        if let Some(nue) = ici.nue.as_ref().filter(|_| !self.fiches[i].bouge) {
+        let fiche = &self.fiches[i];
+        if let Some(nue) = ici.nue.as_ref().filter(|_| !fiche.bouge && !fiche.declenche_des_glyphes) {
             return self.frappes(i, nue);
         }
         ici.frappes[i].get_or_init(|| {
@@ -725,12 +744,13 @@ impl<'a, 'r> Recherche<'a, 'r> {
             .collect()
     }
 
-    /// Tout ce que ces sorts, un bit chacun, et les objets portés peuvent frapper d'ici :
-    /// deux places au même éventail se valent.
+    /// Tout ce que ces sorts, un bit chacun, et les objets portés peuvent frapper d'ici, et
+    /// ce que des glyphes ont donné : deux places au même éventail se valent.
     fn eventail(&mut self, sorts: u64) -> Eventail {
         let ici = self.place();
         let choisis = (0..self.fiches.len()).filter(|i| sorts & 1 << i != 0);
         let mut tout: Vec<u64> = choisis.flat_map(|i| self.frappes(i, &ici)).map(|&(e, _)| e).collect();
+        tout.extend(self.partie.combat.dons_des_glyphes().map(|don| empreinte(&(don, "don"))));
         if self.partie.crocobur {
             tout.extend(self.partie.au_contact().iter().map(empreinte));
         }
@@ -844,7 +864,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
         for chemin in &chemins {
             let (apres, suites) = self.partie.sur_une_copie(|scene, ctx| scene.marcher(chemin, ctx));
             self.partie.scene = apres;
-            self.partie.pas += u8::try_from(chemin.len()).unwrap_or(u8::MAX);
+            self.partie.traverser(chemin);
             self.partie.suivre_la_scene();
             let mut eventail = self.eventail(ensuite);
             eventail.extend(pieges_partis(&suites));
@@ -1073,7 +1093,7 @@ impl<'a, 'r> Recherche<'a, 'r> {
             mieux
         };
         let mut offres: Vec<Offre> = sorts.map(offre).collect();
-        if ici.nue.is_some() {
+        if !ici.piegees.is_empty() {
             self.declenchements(ici, pa, &mut offres);
         }
         offres.into()
@@ -1369,7 +1389,7 @@ fn suite(demande: &DemandeDeSuite, largeurs: &[usize], patience: Duration, fils:
 
 #[cfg(test)]
 mod tests {
-    use dofus_ruleset::{CastAt, MaskDef};
+    use dofus_ruleset::{CastAt, MaskDef, StateEffect, StateTrigger};
 
     use super::super::tests::{demande, fin, sans_refus, BOTTES, CROCOBUR, MENALT, SYLVESTRE};
     use super::*;
@@ -1450,6 +1470,9 @@ mod tests {
     fn sur_cette_table(table: &Table, d: &DemandeDeSuite, tours: usize, voir: impl Fn(&mut Recherche)) {
         let places = Places::default();
         let mut r = Recherche::nouvelle(table.ouvrir().unwrap().0, &places, d);
+        for g in &d.gestes {
+            r.partie.jouer(g).unwrap();
+        }
         let depart = r.partie.pause();
         let mut graine = 1usize;
         let mut tirer = |parmi: usize| {
@@ -1497,6 +1520,11 @@ mod tests {
         });
         // Des états qui retiennent, chez l'un ou chez l'autre.
         au_hasard(&demande(11, &[], &ENTRAVES, (0, 0), &[(3, 0), (-2, 2), (4, 4)]), 20, relire);
+        // Des glyphes, déclenchés ou traversés : la Mise en Garde attend le second tour.
+        let au_sol = ["paturage", "terre_brulee", "transhumance", "mise_en_garde"];
+        let mut d = demande(1, &[], &au_sol, (0, 0), &[(3, 0), (-2, 2), (4, 4)]);
+        d["gestes"] = json!([fin()]);
+        au_hasard(&d, 20, relire);
         // Un coup qui frappe chaque ennemi portant un état.
         let peints = ["peinture_de_guerre", "pinceau_tribal"];
         au_hasard(&demande(7, &[], &peints, (0, 0), &[(3, 0), (-2, 2), (4, 4)]), 10, relire);
@@ -1526,6 +1554,24 @@ mod tests {
             r.possibles().len()
         });
         assert!(direct > detour, "{direct} et {detour}");
+    }
+
+    /// Une marche compte le glyphe qu'elle traverse, même si elle finit ailleurs, tant que le
+    /// lanceur n'a pas ce qu'il donne.
+    #[test]
+    fn une_marche_peut_traverser_un_glyphe() {
+        let d = lue(&demande(1, &[], &["paturage", "houlette"], (0, 0), &[(2, 2)]));
+        let table = Table::dresser(&d.requete).unwrap();
+        let places = Places::default();
+        let mut r = Recherche::nouvelle(table.ouvrir().unwrap().0, &places, &d);
+        // La Houlette part dans l'axe, de (0, 2) comme de (2, 0) : le glyphe couvre le
+        // chemin du second.
+        r.partie.lancer("Pâturage", Case::new(1, -1)).unwrap();
+        let traverse = |r: &mut Recherche| r.marches().iter().any(|m| m.last() == Some(&Case::new(2, 0)));
+        assert!(traverse(&mut r));
+        r.partie.combat.donner("aura_paturage", 1);
+        r.partie.combat.donner("armure_venteuse", 1);
+        assert!(!traverse(&mut r));
     }
 
     /// Un début annonce ce que donne sa suite, rejouée depuis le départ.
@@ -1712,7 +1758,7 @@ mod tests {
     /// À dégâts égaux, ni lancer ni pas de trop.
     #[test]
     fn rien_de_trop() {
-        let s = suite_de(&demande(8, &[], &["pression", "bond"], (0, 0), &[(1, 0)]), 100);
+        let s = suite_de(&demande(8, &[], &["pression", "vertu"], (0, 0), &[(1, 0)]), 100);
         let gestes = s["gestes"].as_array().unwrap();
         assert!(!gestes.is_empty() && gestes.iter().all(|g| g["sort"] == "pression"), "{gestes:?}");
         let hors_de_portee = demande(8, &[], &["pression"], (-7, -7), &[(7, 7)]);
@@ -1741,11 +1787,23 @@ mod tests {
     }
 
     /// Ce qu'un sort fait sur une case, l'une des cases essayées le fait aussi : les coups,
-    /// les places des autres et les réglages.
+    /// ceux qui tombent d'ici au tour suivant, les places des autres, les réglages, et qui se
+    /// tient dans chaque glyphe.
     #[test]
     fn les_lancers_essayes_valent_tous_les_autres() {
         let essai = |classe: u32, deck: &[&str], ennemis: &[(i16, i16)], tours: usize| {
             let d = demande(classe, &[], deck, (0, 0), ennemis);
+            let regles = crate::solve::load_ruleset(classe).unwrap();
+            let etiquetes: Vec<&SpellDef> =
+                regles.spells.iter().filter(|s| deck.contains(&s.id.as_str()) && !s.tags.is_empty()).collect();
+            let repond = |w: &StateEffect| {
+                matches!(&w.trigger, StateTrigger::SpellTagged { tag, .. } if etiquetes.iter().any(|s| s.tags.contains(tag)))
+            };
+            let glyphe = |id: &&str| {
+                regles.resource(id).is_some_and(|r| r.au_sol.is_some() && r.while_present.iter().any(repond))
+            };
+            let pose = |s: &&SpellDef| s.effects.iter().flat_map(Effect::resources).any(|id| glyphe(&id));
+            let declenchables: Vec<String> = regles.spells.iter().filter(pose).map(|s| s.id.clone()).collect();
             au_hasard(&d, tours, |r| {
                 let retour = r.partie.pause();
                 let essayes = r.possibles();
@@ -1755,8 +1813,12 @@ mod tests {
                 }
                 let effet = |r: &mut Recherche, i: usize, case: Option<Case>| {
                     let fait = case.map(|c| r.partie.lancer(&r.fiches[i].nom, c).unwrap().1);
-                    let mut coups = [Damage::ZERO; 3];
-                    fait.iter().flat_map(|f| &f.coups).for_each(|c| coups[c.ennemi] += c.degats);
+                    let par_ennemi = |faits: &[&Fait]| {
+                        let mut coups = [Damage::ZERO; 3];
+                        faits.iter().flat_map(|f| &f.coups).for_each(|c| coups[c.ennemi] += c.degats);
+                        coups
+                    };
+                    let coups = par_ennemi(&fait.iter().collect::<Vec<_>>());
                     // L'arrivée de celui qui va où l'on vise se choisit.
                     r.partie.scene.pieges_mut().retain(|p| retour.scene.pieges().contains(p));
                     let porte = retour.scene.porte().filter(|_| r.fiches[i].pose).map(Qui::Ennemi);
@@ -1764,9 +1826,21 @@ mod tests {
                         r.partie.scene.placer(qui, Case::new(0, 0));
                         r.partie.suivre_la_scene();
                     }
-                    let effet = (i, coups, r.place().cle, empreinte(&r.partie.effets));
+                    let ici = r.place();
+                    let nue = ici.nue.as_ref().map_or(ici.cle, |n| n.cle);
+                    let (corps, lanceur) = (r.partie.corps(), r.partie.scene.lanceur());
+                    let dedans = |g: Reste| {
+                        // Sa place n'y compte pour le lanceur que si un sort le déclenche de là.
+                        let places = corps.iter().chain(Some(&lanceur).filter(|_| declenchables.contains(&g.source)));
+                        (g.source, places.map(|c| g.zone.contains(c)).collect::<Vec<_>>())
+                    };
+                    let au_sol = r.partie.combat.restes().into_iter().map(dedans);
+                    let au_sol: Vec<_> = au_sol.filter(|(_, dedans)| dedans[..corps.len()].contains(&true)).collect();
+                    let dons: Vec<usize> = r.partie.combat.dons_des_glyphes().collect();
+                    let reste = empreinte(&(nue, r.partie.scene.pieges(), au_sol, dons, &r.partie.effets));
+                    let (fin, ouverture) = r.partie.finir().unwrap();
                     r.partie.reprendre(&retour);
-                    effet
+                    (i, coups, par_ennemi(&[&fin, &ouverture]), reste)
                 };
                 let faits: HashSet<_> = essayes.iter().map(|&(i, c)| effet(r, i, Some(c))).collect();
                 // Un piège ne s'essaie que là où il peut servir : voir `poses`.
@@ -2025,6 +2099,40 @@ mod tests {
         let pose = |sort: &str, x: i16, y: i16| json!({ "geste": "lancer", "sort": sort, "case": [x, y] });
         d["gestes"] = json!([pose("piege_fangeux", 3, 0), pose("piege_sournois", 0, 3)]);
         assert!(au_mieux(&d) > 0.0);
+    }
+
+    /// Un glyphe se pose, se déclenche ou se traverse au mieux, et ce qu'un sort sans ligne
+    /// pose en zone aussi. On ne marche que sur le petit damier.
+    #[test]
+    fn les_glyphes_se_jouent_au_mieux() {
+        let contact = [(1, 0), (2, 1)];
+        let file = [(2, 0), (3, 1)];
+        let lancer = |sort: &str, x: i16, y: i16| json!({ "geste": "lancer", "sort": sort, "case": [x, y] });
+        let marcher = |x: i16, y: i16| json!({ "geste": "marcher", "case": [x, y] });
+        let essai = |classe: u32, deck: &[&str], ennemis: &[(i16, i16)], poses: &[Value], damier: u8| {
+            let mut d = demande(classe, &[], deck, (0, 0), ennemis);
+            d["requete"]["ajout"] = Value::Null;
+            d["requete"]["placement"]["damier"] = json!(damier);
+            d["gestes"] = json!(if poses.is_empty() { vec![fin()] } else { poses.to_vec() });
+            d["sur_place"] = json!(damier > 7);
+            assert!(au_mieux(&d) > 0.0, "{deck:?} n'inflige rien");
+        };
+        std::thread::scope(|s| {
+            s.spawn(|| essai(1, &["terre_brulee", "transhumance"], &file, &[], 9));
+            s.spawn(|| essai(1, &["vigie", "transhumance"], &file, &[], 9));
+            s.spawn(|| essai(1, &["paturage", "mise_en_garde"], &contact, &[], 9));
+            s.spawn(|| essai(1, &["terre_battue", "mise_en_garde"], &file, &[], 7));
+            // Un glyphe posé au tour d'avant, qu'il faut rejoindre.
+            let au_sol = [lancer("terre_brulee", 3, 1), fin()];
+            s.spawn(move || essai(1, &["terre_brulee", "mise_en_garde"], &file, &au_sol, 7));
+            // Deux glyphes sans case commune, et plus un pas à faire : le premier frappe moins
+            // fort.
+            let pas = [marcher(1, 1), marcher(1, 0)];
+            let au_sol = [&[lancer("vallee", 0, 0), fin(), lancer("terre_brulee", 5, 0)][..], &pas].concat();
+            s.spawn(move || essai(1, &["vallee", "terre_brulee", "transhumance"], &[(3, 0)], &au_sol, 11));
+            s.spawn(|| essai(10, &["miasmes"], &contact, &[], 7));
+            s.spawn(|| essai(8, &["bond", "pression"], &file, &[], 7));
+        });
     }
 
     /// Une bombe se colle à quelqu'un : à une case de trop, elle ne sert à rien.

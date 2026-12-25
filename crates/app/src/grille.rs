@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use crate::cartes::Plateau;
 use crate::deplacement::{Butee, Contexte, Qui, Scene};
 use crate::solve::{load_ruleset, resolve_build, to_engine_build, Request};
+use dofus_engine::combat::case_du_glyphe;
 use dofus_engine::{
     cases_de_la_zone, touches_autour, touches_de_la_zone, Case, Cast, Depart, Engine, EnnemiJete, Mode, Placement,
     PousseeSurLaCarte, Reach, Scenario, JETTE_UN_ENNEMI,
@@ -405,14 +406,15 @@ pub fn placer(
 }
 
 /// Les cases que ce sort prend : sa zone la plus large, celle de ses dégâts ou, à défaut,
-/// de ses déplacements, et celles qu'il frappe autour ; la seule case visée sans zone.
+/// de ce qu'il pose sur les ennemis ou de ses déplacements, et celles qu'il frappe autour ;
+/// la seule case visée sans zone.
 pub(crate) fn zone_du_sort(ruleset: &Ruleset, def: &SpellDef, depart: Depart) -> Vec<Case> {
     let deplace = |e: &&MoveDef| !matches!(e.kind, MoveKind::Adjust(_) | MoveKind::Dispel { .. });
     let des_deplacements = || {
         let zones = a_plat(&def.moves).into_iter().filter(deplace).filter_map(|e| e.zone.as_ref());
         zones.max_by_key(|z| z.max_targets.unwrap_or(0))
     };
-    let aire = ligne_dessinee(ruleset, def).and_then(|l| l.area.as_ref()).or_else(des_deplacements);
+    let aire = ligne_dessinee(ruleset, def).and_then(|l| l.area.as_ref()).or(def.area.as_ref()).or_else(des_deplacements);
     let zone = aire.and_then(|a| cases_de_la_zone(a, depart.lanceur, depart.visee));
     avec_les_cases_autour(zone.unwrap_or_else(|| vec![depart.visee]), def, depart)
 }
@@ -697,10 +699,13 @@ fn coups_d_etat(
             None => etats.push((coup.state.clone(), vec![coup])),
         }
     }
+    let Depart { lanceur, visee, .. } = tir.depart;
     etats
         .into_iter()
         .filter_map(|(etat, coups)| {
             let def = ruleset.resources.iter().find(|r| r.id == etat)?;
+            let visee = def.au_sol.map_or(visee, |p| case_du_glyphe(p, lanceur, visee, tir.ennemis.contains(&visee)));
+            let tir = Tir { depart: Depart { visee, ..tir.depart }, ennemis: tir.ennemis };
             let premier = &coups[0];
             // Un coup que rien ne compte sans un réglage de la rotation (les
             // Piliers de la Terre restés intacts) n'a pas de montant à montrer.
@@ -718,7 +723,7 @@ fn coups_d_etat(
                 "element": ligne.and_then(|l| element_dessine(l, profil)),
                 "critique": premier.crit_permille / 10,
                 "declencheurs": declencheurs,
-                "touches": touches_de(ligne, tir, &[], (Some(premier.normal), premier.critical)),
+                "touches": touches_de(ligne, &tir, &[], (Some(premier.normal), premier.critical)),
             }))
         })
         .collect()
@@ -793,7 +798,9 @@ fn declencheur(
 ) -> serde_json::Value {
     use dofus_ruleset::{Scope, StateTrigger as D};
     let porteur = |s: Scope| if s == Scope::Caster { "lanceur" } else { "cible" };
-    let (si, sous_condition) = condition_dite(ruleset, effet.requires.as_ref());
+    // Ici la place de chacun est connue : elle dit seule qui est dans un glyphe.
+    let requires = effet.requires.as_ref().filter(|_| etat.au_sol.is_none());
+    let (si, sous_condition) = condition_dite(ruleset, requires);
     let mut d = match &effet.trigger {
         // Un état de d tours frappe d fois : le dernier coup part au moment
         // où il s'en va.
@@ -2078,8 +2085,27 @@ mod tests {
         assert_eq!(coup["taux"], 100, "{coup}");
     }
 
+    /// Contre un ennemi, le glyphe de la Vigie se pose sous le lanceur : il prend ceux qui
+    /// l'entourent, et non ceux de la case visée. Leurs places étant connues, aucun réglage
+    /// de la rotation n'est demandé.
+    #[test]
+    fn le_glyphe_de_la_vigie_part_du_lanceur() {
+        let ennemis = vec![(0, 0), (1, 0), (-3, 1), (-5, 0)];
+        let pris = |visee: (i16, i16)| {
+            let vu = apercu(&sur_carte(1, "vigie", (-4, 0), visee, ennemis.clone(), None));
+            let glyphe = &vu["sorts"][0]["etats"][0];
+            assert_eq!(glyphe["etat"], "glyphe_vigie", "{vu}");
+            let d = &glyphe["declencheurs"][0];
+            assert!(d["si"].is_null() && d["sous_condition"] == false, "{d}");
+            taux_par_rang(&glyphe["touches"])
+        };
+        assert_eq!(pris((0, 0)), [(3, 100), (2, 100)]);
+        // Sur une case libre, il s'y pose.
+        assert_eq!(pris((0, 1)), [(0, 100), (1, 100)]);
+    }
+
     /// Les détentes d'un même état se réunissent, et chacune dit quand elle
-    /// part : le glyphe au début des tours ET à la Transhumance, l'Aiguille au
+    /// part : le glyphe au début des tours ET quand un sort le déclenche, l'Aiguille au
     /// début du tour ET quand la cible perd son Téléfrag.
     #[test]
     fn chaque_detente_dit_quand_elle_part() {
@@ -2088,7 +2114,7 @@ mod tests {
         assert_eq!(d.as_array().map(Vec::len), Some(2), "{d}");
         assert_eq!((&d[0]["quand"], &d[0]["coups"]), (&serde_json::json!("debut_de_tour"), &serde_json::json!(2)));
         assert_eq!(d[1]["quand"], "sort", "{d}");
-        assert_eq!(d[1]["sorts"], serde_json::json!(["Transhumance"]), "{d}");
+        assert_eq!(d[1]["sorts"], serde_json::json!(["Transhumance", "Mise en Garde"]), "{d}");
         assert_eq!(d[1]["une_fois_par_tour"], true, "{d}");
         let vu = apercu(&sur_carte(5, "aiguille", (-3, 0), (0, 0), vec![(0, 0)], None));
         let d = &vu["sorts"][0]["etats"][0]["declencheurs"];
