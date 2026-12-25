@@ -203,8 +203,13 @@ fn compteurs_des_effets(regles: &Value, effets: &[&Value]) -> BTreeSet<String> {
         let table = main["table"].as_array().into_iter().flatten().map(|t| &t["resource"]);
         gagnees.extend(table.chain([&main["power"], &main["suits"]]).filter_map(|r| r.as_str().map(String::from)));
     }
+    // Un état de la cible donne ce que ses coups font gagner.
     for r in gagnees.clone() {
-        gagnees.extend(noms(&ressources[r.as_str()]["random_among"]));
+        let x = ressources[r.as_str()];
+        gagnees.extend(noms(&x["random_among"]));
+        let coups = x["when_hit"].as_array().into_iter().flatten().flat_map(|w| w["effects"].as_array().into_iter().flatten());
+        let donnes: Vec<&Value> = coups.collect();
+        gagnees.extend(donnes.iter().filter(donne).filter_map(|e| e["resource"].as_str().map(String::from)));
     }
     // Une ressource gagnée qui en nourrit une autre (chaîne, total) compte
     // pour elle.

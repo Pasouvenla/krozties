@@ -181,6 +181,11 @@ fn chaque_lancer_garde_sa_duree() {
         ("huppermage", "contribution_puissance"),
         // L'élément de la rune.
         ("huppermage", "rune"),
+        // Tous pris dans le tour du lancer, que sa relance sépare du suivant.
+        ("huppermage", "sublimation_air"),
+        ("huppermage", "sublimation_eau"),
+        ("huppermage", "sublimation_feu"),
+        ("huppermage", "sublimation_terre"),
         // Un cran de moins par tour sans le lancer.
         ("iop", "fureur_enchainee"),
         // Le palier du poison.

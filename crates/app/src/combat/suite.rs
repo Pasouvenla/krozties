@@ -2011,6 +2011,24 @@ mod tests {
         });
     }
 
+    /// Un sort dont l'effet attend un coup passe devant ce coup.
+    #[test]
+    fn ce_qui_attend_un_coup_se_joue_au_mieux() {
+        for (classe, deck, ennemis) in [
+            (9, ["tir_percant", "fleche_du_jugement"].as_slice(), [(4, 0), (5, 2)]),
+            (18, &["aboiement", "arcanin", "carcasse"], [(1, 0), (6, 6)]),
+            (17, &["sublimation", "onde_sismique"], [(2, 0), (6, 6)]),
+        ] {
+            let mut d = demande(classe, &[], deck, (0, 0), &ennemis);
+            d["sur_place"] = json!(true);
+            au_mieux(&d);
+            let suite = suite_de(&d, 100_000);
+            let lances: Vec<&str> = suite["gestes"].as_array().unwrap().iter().filter_map(|g| g["sort"].as_str()).collect();
+            let rang = |sort| lances.iter().position(|l| *l == sort);
+            assert!(rang(deck[0]) < rang(deck[deck.len() - 1]) && rang(deck[0]).is_some(), "{lances:?}");
+        }
+    }
+
     /// Une marche se choisit parmi toutes, avec l'ennemi qu'on demande.
     #[test]
     fn une_marche_se_choisit_au_mieux() {

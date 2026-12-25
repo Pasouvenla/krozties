@@ -180,14 +180,14 @@ try {
     const votreClasse = texte('#contenu .manquantes > p.aide');
     document.querySelector('#contenu [data-onglet="classe-9"]').click();
     const carte = [...document.querySelectorAll('#contenu .carte-manquante')]
-      .find((c) => c.querySelector('.dm-sort-nom').innerText.trim() === 'Tir Perçant');
+      .find((c) => c.querySelector('.dm-sort-nom').innerText.trim() === 'Flèches Amoureuses');
     const point = carte.querySelector('.point-manquant');
     point.querySelector('[data-repondre]').click();
     const formulaire = !point.querySelector('.formulaire-point').hidden;
     point.querySelector('[data-envoyer]').click();
     await pause(50);
     const refus = point.querySelector('[id^=etat-]').innerText.trim();
-    point.querySelector('[id^=vu-]').value = '+15 % jusqu\'à la prochaine attaque';
+    point.querySelector('[id^=vu-]').value = '10 % de dommages en plus';
     point.querySelector('[data-envoyer]').click();
     await pause(50);
     const adresse = new URL(ouvertes[0]);

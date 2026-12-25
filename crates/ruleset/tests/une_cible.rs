@@ -76,7 +76,9 @@ fn une_vulnerabilite_sur_une_case_ne_vaut_que_pour_sa_cible() {
                 .filter_map(|m| m["percent"].as_i64())
                 .collect();
             if r["scope"] != "target" || pourcentages.is_empty() {
-                assert!(!une_cible, "{classe}: {} porte une_cible sans être une vulnérabilité de cible", r["id"]);
+                // Un état qui ne fait que répondre à un coup se pose aussi sur une seule cible.
+                let repond = r["when_hit"].as_array().is_some_and(|w| !w.is_empty());
+                assert!(!une_cible || repond, "{classe}: {} porte une_cible sans raison", r["id"]);
                 continue;
             }
             let id = r["id"].as_str().unwrap();

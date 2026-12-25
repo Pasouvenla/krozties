@@ -289,14 +289,6 @@ pub(crate) fn lire_question(
             reference: format!("sort {sort}, lancers par tour"),
         }]);
     }
-    if question.contains("augmente la Rage, d'un montant que la donnee ne porte pas") {
-        return Lecture::Points(vec![Point {
-            genre: Genre::Valeur,
-            texte: "La Rage gagnée à chaque lancer".into(),
-            aide: "La donnée ne porte pas ce gain, et la rotation ne le compte pas.".into(),
-            reference: format!("sort {sort}, Rage"),
-        }]);
-    }
     if let Some(id) = question
         .strip_prefix("Effet ")
         .and_then(|r| r.split_once(" non modelise. "))
@@ -598,10 +590,15 @@ mod tests {
         assert!(points_de(&sacrieur, "Mutilation").iter().all(|p| p.genre != Genre::Etat));
     }
 
-    /// Un effet non compté se dit comme dans la frise : le Tir Perçant du Crâ.
+    /// Un effet non compté se dit comme dans la frise : celui du Tir Perçant du Crâ.
     #[test]
     fn un_effet_se_dit_comme_la_frise() {
-        let p = points_de(&charger(9), "Tir Perçant");
+        let mut regles = crate::solve::load_ruleset(9).unwrap().spells;
+        let instantane = crate::solve::snapshot_for(9).unwrap();
+        assert!(points_de(&charger(9), "Tir Perçant").is_empty());
+        let tir = regles.iter_mut().find(|s| s.name.fr == "Tir Perçant").unwrap();
+        tir.open_questions.push("Effet 1163 non modelise. Essai.".into());
+        let p = points_de(&classe(9, "Crâ", &regles, &instantane.spells).unwrap(), "Tir Perçant");
         assert_eq!(p.len(), 1, "{p:#?}");
         assert_eq!(p[0].genre, Genre::Effet);
         assert_eq!(p[0].texte, "Augmente de 15 % les dommages subis par la cible, pendant 2 tours");
@@ -671,13 +668,10 @@ mod tests {
         assert!(phrases.iter().any(|x| x.contains("Armure Terrestre") && x.contains("200 Force")), "{phrases:#?}");
     }
 
-    /// Les valeurs que la donnée ne porte pas : la Rage de l'Ouginak, les
-    /// lancers par tour des Esprits de l'Osamodas.
+    /// Une valeur que la donnée ne porte pas : les lancers par tour des Esprits de
+    /// l'Osamodas.
     #[test]
     fn les_valeurs_absentes_se_relevent() {
-        let p = points_de(&charger(18), "Aboiement");
-        assert_eq!(p.len(), 1);
-        assert_eq!((p[0].genre, p[0].texte.as_str()), (Genre::Valeur, "La Rage gagnée à chaque lancer"));
         let osamodas = charger(2);
         let p = points_de(&osamodas, "Esprit Glouton");
         assert_eq!(p.len(), 1, "{p:#?}");

@@ -1,6 +1,25 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "Tir Perçant (Crâ) ajoute 15 % au prochain coup que prend sa cible, ce tour ou le suivant. Une attaque à plusieurs lignes n'en profite que sur la première.",
+            "Aboiement (Ouginak) : le premier coup de mêlée porté à sa cible pendant ce tour augmente votre Rage d'un cran.",
+            "Sublimation (Huppermage) : chaque coup porté à sa cible pendant ce tour donne 50 à la caractéristique de son élément, quatre fois au plus par élément, ce tour et le suivant. Il pose aussi son état élémentaire, et deux éléments différents génèrent une Combinaison."
+          ]
+        },
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "Les dommages subis que posent Coupe-gorge et Marque Mortuaire (Sram) ne valent que pour leur cible : la Rotation les comptait aussi sur les ennemis à qui Épidémie passe."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.29.0",
       "date": "2026-12-25",
       "rubriques": [

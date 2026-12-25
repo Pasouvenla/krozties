@@ -611,7 +611,7 @@ fn chaque_outil_s_affiche_sans_erreur() {
         "{r}"
     );
     // Les données manquantes : le Sram n'a plus rien à relever, la page le
-    // dit ; sur l'onglet du Crâ, le Tir Perçant, son formulaire, le refus d'un
+    // dit ; sur l'onglet du Crâ, les Flèches Amoureuses, leur formulaire, le refus d'un
     // envoi vide, puis l'adresse du formulaire GitHub remplie.
     assert_eq!(
         r["manquantes"],
@@ -623,9 +623,9 @@ fn chaque_outil_s_affiche_sans_erreur() {
             "adresse": {
                 "template": "donnee-manquante.yml",
                 "classe": "Crâ",
-                "sort": "Tir Perçant",
-                "observation": "+15 % jusqu'à la prochaine attaque",
-                "reference": "sort 32471, effet 1163",
+                "sort": "Flèches Amoureuses",
+                "observation": "10 % de dommages en plus",
+                "reference": "état 7010",
             },
         }),
         "{r}"

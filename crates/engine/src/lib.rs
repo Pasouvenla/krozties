@@ -547,6 +547,8 @@ struct Resource {
     /// Voir `ResourceDef::une_cible` : seule la première cible d'un coup de zone
     /// porte l'état.
     une_cible: bool,
+    /// Un coup du lanceur le retire : ses bonus ne valent que pour le premier.
+    use_au_coup: bool,
     /// Voir `ResourceDef::pa_par_valeur`.
     pa_par_valeur: Vec<i8>,
     /// Voir `ResourceDef::cyclique`.
@@ -660,11 +662,26 @@ struct Line {
     jette: Option<Jet>,
     /// Voir `LineDef::autour` : elle ne frappe que les autres ennemis.
     autour: bool,
+    /// Voir `LineDef::rebound_within` : elle en frappe un que les autres lignes n'atteignent pas.
+    rebond: bool,
     /// Voir `LineDef::epargne`.
     epargne: Option<usize>,
 }
 
 impl Line {
+    /// Sa première cible est-elle celle que vise le sort ?
+    fn vise_la_cible(&self) -> bool {
+        !self.autour && !self.rebond
+    }
+
+    /// Frappe-t-elle le `rang`-ième des ennemis qu'elle atteint, vu l'état des compteurs ?
+    fn frappe(&self, rang: usize, res: &[u8; MAX_RESOURCES]) -> bool {
+        let places = || self.plafond_cibles.iter().map(|r| usize::from(res[*r])).sum::<usize>();
+        ligne_active(self, res)
+            && repetitions(self, res) > 0
+            && (self.plafond_cibles.is_empty() || rang < places())
+    }
+
     /// Les compteurs dont dépendent ses dégâts. Il n'en manque aucun : une table de
     /// dégâts ne varie qu'avec eux.
     fn lus(&self) -> Vec<usize> {
@@ -775,6 +792,23 @@ impl Vie {
             dofus_ruleset::LifeShare::Base => i64::from(self.base.max(0)) * 100,
         };
         i32::try_from(part * i64::from(p.percent) / 10_000).unwrap_or(i32::MAX)
+    }
+}
+
+/// Ce que fait une ligne sur le porteur d'un état ([`dofus_ruleset::WhenHit`]).
+#[derive(Clone, Debug)]
+struct Reponse {
+    ligne: usize,
+    etat: usize,
+    /// Seulement de près.
+    de_pres: bool,
+    effets: Vec<Eff>,
+}
+
+impl Reponse {
+    /// Fait-elle autre chose que retirer son propre état ?
+    fn donne(&self) -> bool {
+        self.effets.iter().any(|e| !matches!(e, Eff::Reset { resource, .. } if *resource == self.etat))
     }
 }
 
@@ -1058,6 +1092,8 @@ struct Spell {
     places: i32,
     effects: Vec<Eff>,
     lines: Vec<Line>,
+    /// Ce que répondent à ses lignes les états de la cible, dans l'ordre des lignes.
+    reponses: Vec<Reponse>,
     /// Resources whose value changes this spell's damage. Almost always empty:
     /// only a spell like Glas, whose base scales with a stack count, has any.
     damage_deps: Vec<usize>,
@@ -1326,6 +1362,12 @@ trait Montants {
     /// lieu ici. `sur` : à qui il va.
     fn sans_effet(&self, _effet: usize, sur: Option<Sur>) -> bool {
         sur == Some(Sur::Autres)
+    }
+    /// Le rang de ce porteur parmi ceux que cette ligne atteint, `de_pres` s'il le faut.
+    fn rang(&self, sort: &Spell, ligne: usize, de_pres: bool) -> Option<usize> {
+        let ligne = &sort.lines[ligne];
+        let a_portee = !de_pres || sort.lancer.reach == Reach::Melee;
+        (ligne.vise_la_cible() && !ligne.par_cible.is_empty() && a_portee).then_some(0)
     }
     /// Une charge que ce lancer arme sur ce nœud.
     fn arme(&self, _moteur: &Engine, _charge: usize) -> bool {
@@ -1697,6 +1739,7 @@ impl Engine {
                 vide: None,
                 vieillit_dans: None,
                 une_cible: r.une_cible,
+                use_au_coup: r.when_hit.iter().any(|w| w.spent),
                 relances_a_l_expiration: 0,
                 tirage_parmi: Vec::new(),
                 modifiers: r.modifies_damage.iter().map(&compiler).collect(),
@@ -2238,6 +2281,31 @@ impl Engine {
             })
             .collect();
 
+        // Les états de la cible qu'un sort de ce deck pose, et ce qu'ils répondent à un coup.
+        let mut marques: Vec<(Option<Element>, Reponse)> = Vec::new();
+        for (etat, r) in ruleset.resources.iter().enumerate() {
+            let pose = |e: &Eff| matches!(e, Eff::Gain { resource, .. } if *resource == etat);
+            let declare = declares.iter().any(|(d, v)| *d == etat && *v > 0);
+            if !declare && !spells.iter().any(|s| s.effects.iter().any(pose)) {
+                continue;
+            }
+            for w in &r.when_hit {
+                let compiler = |e| compile_effect(e, &res_index, poker.as_ref(), &mut budget_names);
+                let mut effets: Vec<Eff> = w.effects.iter().map(compiler).collect();
+                effets.extend(w.spent.then_some(Eff::Reset { resource: etat, requires: None }));
+                marques.push((w.element, Reponse { ligne: 0, etat, de_pres: w.melee, effets }));
+            }
+        }
+        for spell in &mut spells {
+            let coups = spell.lines.iter().enumerate().filter(|(_, l)| l.invocation.is_none());
+            spell.reponses = coups
+                .flat_map(|(ligne, l)| {
+                    let siennes = marques.iter().filter(|(element, _)| element.is_none_or(|e| e == l.element));
+                    siennes.map(move |(_, r)| Reponse { ligne, ..r.clone() })
+                })
+                .collect();
+        }
+
         // Ce que donnent les Mains, dès qu'un sort en joue.
         let joue = |e: &Eff| matches!(e, Eff::JoueLaMain { .. } | Eff::JoueUneCouleur { .. });
         let donnes: Vec<usize> = poker
@@ -2262,7 +2330,7 @@ impl Engine {
                     // Une bascule pose son compteur à un aussi : le Berserk du
                     // Sacrieur n'a qu'elle.
                     || spells.iter().any(|s| {
-                        s.effects.iter().any(|e| {
+                        s.effects.iter().chain(s.reponses.iter().flat_map(|r| &r.effets)).any(|e| {
                             matches!(e, Eff::Gain { resource, .. } | Eff::Toggle { resource } if *resource == i)
                         })
                     })
@@ -2342,6 +2410,12 @@ impl Engine {
             };
             spells.iter_mut().filter(|s| jamais(&s.tags_require)).for_each(|s| s.tags = 0);
             state_triggers.iter_mut().for_each(|t| t.eteint = jamais(&t.requires));
+            // Ni un état qui ne répond qu'à des coups que ce sort ne porte pas.
+            for s in &mut spells {
+                let mut reponses = std::mem::take(&mut s.reponses);
+                reponses.retain(|r| Tables.rang(s, r.ligne, r.de_pres).is_some());
+                s.reponses = reponses;
+            }
         }
 
         // Un compteur que rien ne lit ne doit pas démultiplier les états : chaque
@@ -2353,23 +2427,26 @@ impl Engine {
             let cherches = spells.iter().filter(|s| !(s.vain && scenario.prune_spells));
             let lus = compteurs_lus(cherches, &resources, &schedules, &state_triggers, poker.as_deref());
             let une_carte = poker.iter().flat_map(|p| p.compteurs()).any(|r| lus[r]);
+            let compte = |e: &Eff| match e {
+                // Un gain qui donne des PA ou use un budget compte, lu ou non.
+                Eff::Gain {
+                    resource,
+                    ap_bonus: None,
+                    budget: None,
+                    ..
+                }
+                | Eff::Consume { resource, .. }
+                | Eff::Reset { resource, .. }
+                | Eff::Toggle { resource } => lus[*resource],
+                Eff::ConsumeAcross { resources, .. } => resources.iter().any(|r| lus[*r]),
+                Eff::Relances { rangs, .. } => !rangs.is_empty(),
+                Eff::Defausse | Eff::ReprendLaTable { .. } => une_carte,
+                _ => true,
+            };
             for spell in &mut spells {
-                spell.effects.retain(|e| match e {
-                    // Un gain qui donne des PA ou use un budget compte, lu ou non.
-                    Eff::Gain {
-                        resource,
-                        ap_bonus: None,
-                        budget: None,
-                        ..
-                    }
-                    | Eff::Consume { resource, .. }
-                    | Eff::Reset { resource, .. }
-                    | Eff::Toggle { resource } => lus[*resource],
-                    Eff::ConsumeAcross { resources, .. } => resources.iter().any(|r| lus[*r]),
-                    Eff::Relances { rangs, .. } => !rangs.is_empty(),
-                    Eff::Defausse | Eff::ReprendLaTable { .. } => une_carte,
-                    _ => true,
-                });
+                spell.effects.retain(compte);
+                spell.reponses.iter_mut().for_each(|r| r.effets.retain(compte));
+                spell.reponses.retain(|r| !r.effets.is_empty());
             }
             for (i, r) in resources.iter_mut().enumerate() {
                 if !lus[i] {
@@ -3318,6 +3395,14 @@ impl Engine {
             match eff {
                 Eff::Damage => {
                     cast_damage += montants.lignes(self, spell, &next.res, odd);
+                    if !spell.reponses.is_empty() {
+                        let au_coup = next.res;
+                        self.repondre_aux_coups(montants, spell, &au_coup, &mut next, |r| {
+                            if recording && self.gating_mask & (1 << r) != 0 {
+                                notes.push(format!("pose {}", self.resources[r].label));
+                            }
+                        });
+                    }
                 }
                 Eff::Gain {
                     resource,
@@ -3377,27 +3462,13 @@ impl Engine {
                     } else {
                         next.res[*resource].saturating_add(self.piochees(*resource, *amount, &next.res))
                     };
-                    next.res[*resource] = monte.min(self.resources[*resource].max);
-                    next.applied |= 1 << resource;
-                    if let Some(rang) = self.resources[*resource].cumuls {
-                        let poses = next.frais.de(rang).saturating_add(*amount);
-                        next.frais.poser(rang, poses.min(self.resources[*resource].max));
-                    }
-                    // Ce que le total a pris, et seulement cela, entre dans la
-                    // chaine qui le fait vieillir.
-                    if let Some(h) = self.resources[*resource].vieillit_dans {
-                        let pris = next.res[*resource].saturating_sub(avant);
-                        next.res[h] = next.res[h].saturating_add(pris).min(self.resources[h].max);
-                    }
+                    self.monter(&mut next, *resource, monte, *amount);
                     // Ce qui OUVRE les sorts suivants mérite d'être dit.
                     if recording
                         && self.gating_mask & (1 << resource) != 0
                         && next.res[*resource] > avant
                     {
                         notes.push(format!("pose {}", self.resources[*resource].label));
-                    }
-                    if self.resources[*resource].gain_once_per_turn {
-                        next.gain_proc |= 1 << resource;
                     }
                     if let Some(b) = budget {
                         next.budget_used[*b] += 1;
@@ -3496,11 +3567,7 @@ impl Engine {
                 }
                 Eff::Reset { resource, requires } => {
                     if condition_met(requires, &next.res) {
-                        next.res[*resource] = self.resources[*resource].default;
-                        next.state_proc &= !self.resources[*resource].remontees;
-                        if let Some(rang) = self.resources[*resource].cumuls {
-                            next.frais.poser(rang, 0);
-                        }
+                        self.remettre(&mut next, *resource);
                     }
                 }
                 // Un seul cran : le chargement du fichier le vérifie. Rendu à
@@ -3661,6 +3728,80 @@ impl Engine {
             degats: cast_damage,
             notes,
             procs,
+        }
+    }
+
+    /// Porte ce compteur à `valeur`, bornée à son maximum, par un gain de `amount`.
+    #[inline(always)]
+    fn monter(&self, node: &mut Node, compteur: usize, valeur: u8, amount: u8) {
+        let r = &self.resources[compteur];
+        let avant = node.res[compteur];
+        node.res[compteur] = valeur.min(r.max);
+        node.applied |= 1 << compteur;
+        if let Some(rang) = r.cumuls {
+            let poses = node.frais.de(rang).saturating_add(amount);
+            node.frais.poser(rang, poses.min(r.max));
+        }
+        // Ce que le total a pris, et seulement cela, entre dans la chaine qui le fait
+        // vieillir.
+        if let Some(h) = r.vieillit_dans {
+            let pris = node.res[compteur].saturating_sub(avant);
+            node.res[h] = node.res[h].saturating_add(pris).min(self.resources[h].max);
+        }
+        if r.gain_once_per_turn {
+            node.gain_proc |= 1 << compteur;
+        }
+    }
+
+    /// Rend ce compteur à sa valeur de départ.
+    #[inline(always)]
+    fn remettre(&self, node: &mut Node, compteur: usize) {
+        let r = &self.resources[compteur];
+        node.res[compteur] = r.default;
+        node.state_proc &= !r.remontees;
+        if let Some(rang) = r.cumuls {
+            node.frais.poser(rang, 0);
+        }
+    }
+
+    /// Ce que répondent à ce lancer les états du porteur, ligne par ligne. `au_coup` : les
+    /// compteurs quand il a frappé ; `dire` reçoit chaque compteur monté.
+    fn repondre_aux_coups<M: Montants>(
+        &self,
+        montants: &M,
+        spell: &Spell,
+        au_coup: &[u8; MAX_RESOURCES],
+        next: &mut Node,
+        mut dire: impl FnMut(usize),
+    ) {
+        for r in &spell.reponses {
+            let rang = || montants.rang(spell, r.ligne, r.de_pres);
+            if next.res[r.etat] == 0 || !rang().is_some_and(|k| spell.lines[r.ligne].frappe(k, au_coup)) {
+                continue;
+            }
+            for e in &r.effets {
+                match e {
+                    Eff::Gain { resource, amount, requires, .. } => {
+                        let une_fois = self.resources[*resource].gain_once_per_turn;
+                        let deja_monte = une_fois && next.gain_proc & (1 << resource) != 0;
+                        if deja_monte || montants.ferme(self, *resource) || !condition_met(requires, &next.res) {
+                            continue;
+                        }
+                        let avant = next.res[*resource];
+                        self.monter(next, *resource, avant.saturating_add(*amount), *amount);
+                        if next.res[*resource] > avant {
+                            dire(*resource);
+                        }
+                    }
+                    Eff::Consume { resource, amount, requires, .. } if condition_met(requires, &next.res) => {
+                        next.res[*resource] = next.res[*resource].saturating_sub(*amount);
+                    }
+                    Eff::Reset { resource, requires } if condition_met(requires, &next.res) => {
+                        self.remettre(next, *resource);
+                    }
+                    _ => {}
+                }
+            }
         }
     }
 
@@ -4869,6 +5010,7 @@ fn compile_spell(
         places: i32::from(def.places),
         effects,
         lines,
+        reponses: Vec::new(),
         damage_deps: Vec::new(),
         lit: 0,
         // Posés par l'appelant, qui connaît les autres compteurs.
@@ -5015,6 +5157,8 @@ fn taux_sous_les_etats(
 /// passent toutes deux par ici : un état ne s'y compte que d'une façon.
 struct SousLesEtats {
     mult: FinalMultiplier,
+    /// Le même après un premier coup, sans les états que ce coup a retirés.
+    ensuite: FinalMultiplier,
     profile: DamageProfile,
     /// Le même sans aucun état : ce que l'invocateur transmet à une invocation.
     repos: DamageProfile,
@@ -5025,6 +5169,23 @@ struct SousLesEtats {
 }
 
 impl SousLesEtats {
+    /// Ce qui multiplie cette ligne. `deja` : un coup d'avant a retiré ce qui ne valait que
+    /// pour le premier. Le facteur propre à la ligne multiplie avec les autres %, au même
+    /// arrondi ; une attaque d'invocation ne prend aucun %.
+    fn mult(&self, line: &Line, deja: bool) -> FinalMultiplier {
+        let base = match line.invocation {
+            Some(_) => FinalMultiplier::NEUTRAL,
+            None if deja => self.ensuite,
+            None => self.mult,
+        };
+        line.facteur.map_or(base, |f| base.times(f))
+    }
+
+    /// Le premier coup vaut-il autre chose que les suivants ?
+    fn premier_a_part(&self) -> bool {
+        self.mult != self.ensuite
+    }
+
     /// La fourchette que tire cette ligne, avec `bonus` de base en plus.
     fn jet(&self, line: &Line, (lo, hi): (i32, i32), bonus: i32) -> (i32, i32) {
         let hi = if self.jets_au_minimum && line.invocation.is_none() { lo } else { hi };
@@ -5046,6 +5207,7 @@ fn sous_les_etats(
     // A state's buff can land at three different stages of the pipeline, and
     // the same nominal figure is worth different amounts at each of them.
     let mut mult = mult;
+    let mut ensuite = mult;
     let mut adjusted = *profile;
     let mut flat_base = 0i32;
     let mut resistance_ajustee = *resistance;
@@ -5086,11 +5248,17 @@ fn sous_les_etats(
                     // eux, multiplient.
                     if charges > 0 {
                         let bonus = (i64::from(p) - 100) * i64::from(charges);
-                        mult = if *finaux {
-                            mult.plus_finaux(bonus)
-                        } else {
-                            mult.times(u32::try_from((100 + bonus).max(0)).unwrap_or(0))
+                        let avec = |mult: FinalMultiplier| {
+                            if *finaux {
+                                mult.plus_finaux(bonus)
+                            } else {
+                                mult.times(u32::try_from((100 + bonus).max(0)).unwrap_or(0))
+                            }
                         };
+                        mult = avec(mult);
+                        if !resource.use_au_coup {
+                            ensuite = avec(ensuite);
+                        }
                     }
                 }
                 Modifier::Characteristic(amount, critique, element) => {
@@ -5145,6 +5313,7 @@ fn sous_les_etats(
                         && portee.is_none_or(|r| r == lancer.reach)
                     {
                         mult = mult.times_bonus(pourcent * charges);
+                        ensuite = ensuite.times_bonus(pourcent * charges);
                     }
                 }
             }
@@ -5152,6 +5321,7 @@ fn sous_les_etats(
     }
     SousLesEtats {
         mult,
+        ensuite,
         profile: adjusted,
         repos: *profile,
         flat_base,
@@ -5205,6 +5375,8 @@ fn compute_lines(
             (sans, taux, sous_les_etats(taux, &sans, mult, profile, resistance, resources, lancer))
         });
     let mut total = Damage::ZERO;
+    // Une ligne d'avant a-t-elle déjà frappé la cible visée ?
+    let mut deja = false;
     // Ce que les lignes d'avant ont pris des ennemis qu'un état n'épargne pas encore.
     let mut pris = 0;
     for line in lines {
@@ -5214,9 +5386,16 @@ fn compute_lines(
         if repetitions == 0 {
             continue;
         }
-        let une = en_moyenne(line, res, resources, |r| une_cible_de_la_ligne(line, r, crit_rate, &etats, mode));
-        let Some(une) = une else {
+        let sur_la_cible = |deja: bool| {
+            en_moyenne(line, res, resources, |r| une_cible_de_la_ligne(line, r, crit_rate, &etats, mode, deja))
+        };
+        let Some(une) = sur_la_cible(deja) else {
             continue;
+        };
+        let suivante = if repetitions > 1 && !deja && etats.premier_a_part() {
+            sur_la_cible(true).unwrap_or(une)
+        } else {
+            une
         };
         // Le plafond de cibles : la ligne ne frappe pas plus de fois que la
         // somme de ses compteurs. Vide, elle frappe toutes ses cibles, et la
@@ -5235,17 +5414,24 @@ fn compute_lines(
                 .sum::<usize>()
                 .min(line.par_cible.len())
         };
+        let vise = line.vise_la_cible();
         let une_autre = match &autres {
-            Some((sans, taux, etats)) if cibles_frappees > 1 => {
-                en_moyenne(line, sans, resources, |r| une_cible_de_la_ligne(line, r, *taux, etats, mode)).unwrap_or(une)
+            Some((sans, taux, etats)) if cibles_frappees > 1 || !vise => {
+                en_moyenne(line, sans, resources, |r| une_cible_de_la_ligne(line, r, *taux, etats, mode, false))
+                    .unwrap_or(une)
             }
             _ => une,
         };
-        for _ in 0..repetitions {
+        deja |= vise && cibles_frappees > 0 && line.invocation.is_none();
+        for fois in 0..repetitions {
             // Une ligne mono-cible porte `[100]` : la boucle tourne une fois et
             // le taux ne retire rien, ce qui rend le cas courant gratuit.
             for (k, taux) in line.par_cible.iter().take(cibles_frappees).enumerate() {
-                let une = if k == 0 { une } else { une_autre };
+                let une = match (k, fois) {
+                    (0, 0) if vise => une,
+                    (0, _) if vise => suivante,
+                    _ => une_autre,
+                };
                 total += if *taux == 100 {
                     une
                 } else {
@@ -5389,13 +5575,14 @@ fn bonus_de_base(line: &Line, res: &[u8; MAX_RESOURCES]) -> i32 {
 
 /// Ce qu'une ligne inflige à une cible, sous les états `etats` et au taux
 /// `crit_rate` qu'ils donnent, une issue de tirage comptée pour sa chance ;
-/// `None` pour une ligne sans fourchette.
+/// `None` pour une ligne sans fourchette. `deja` : voir [`SousLesEtats::mult`].
 fn une_cible_de_la_ligne(
     line: &Line,
     res: &[u8; MAX_RESOURCES],
     crit_rate: CritRate,
     etats: &SousLesEtats,
     mode: Mode,
+    deja: bool,
 ) -> Option<Damage> {
     // Une ligne en pourcentage de vie est BRUTE : ni bonus de base, ni
     // fourchette, ni critique, ni multiplicateur. Seules les résistances de
@@ -5414,16 +5601,14 @@ fn une_cible_de_la_ligne(
             return None;
         };
 
-        // Le facteur propre a la ligne multiplie avec les autres %, au meme
-        // arrondi ; une ligne sans critique garde son jet normal. Une attaque
+        // Une ligne sans critique garde son jet normal. Une attaque
         // d'invocation ne prend que la part transmise des caracteristiques,
-        // sans aucun % ni dommage critique, ni bonus de combat de l'invocateur.
+        // sans dommage critique, ni bonus de combat de l'invocateur.
         let transmis = line.invocation.map(|f| profil_transmis(&etats.repos, f));
         let profile = transmis.as_ref().unwrap_or(&etats.profile);
         let propre = dommages_propres(line, profile);
         let profile = propre.as_ref().unwrap_or(profile);
-        let base = if line.invocation.is_some() { FinalMultiplier::NEUTRAL } else { etats.mult };
-        let mult = line.facteur.map_or(base, |f| base.times(f));
+        let mult = etats.mult(line, deja);
         let crit_rate = if line.sans_critique { CritRate::NEVER } else { line.crit.unwrap_or(crit_rate) };
         let critical = if line.sans_critique { shift(line.normal).unwrap_or(critical) } else { critical };
 
@@ -5857,7 +6042,8 @@ fn compteurs_lus<'a>(
             .chain(s.cost_increase.map(|(r, ..)| r))
             .chain(s.extra_casts.map(|(r, ..)| r))
             .chain(s.damage_deps.iter().copied())
-            .chain(s.effects.iter().filter_map(|e| match e {
+            .chain(s.reponses.iter().filter(|r| r.donne()).map(|r| r.etat))
+            .chain(s.effects.iter().chain(s.reponses.iter().flat_map(|r| &r.effets)).filter_map(|e| match e {
                 Eff::Gain { requires, .. }
                 | Eff::StealAp { requires, .. }
                 | Eff::CarryAp { requires, .. }
@@ -6194,6 +6380,7 @@ fn compile_line(
         tirage: None,
         jette: line.jette,
         autour: line.autour.is_some(),
+        rebond: line.rebound_within.is_some(),
         epargne: line.epargne.as_ref().map(|r| res_index[r]),
     }
 }
@@ -6398,7 +6585,9 @@ impl Spell {
         // Un retrait de PA fait frapper la marque de Monnaie Sonnante : ses propres dégâts ne
         // disent pas ce qu'il vaut.
         let declenche = |t: &StateTrigger| matches!(t.kind, TriggerKind::Tagged(tag) if self.tags & tag != 0);
-        self.effects.iter().all(|e| matches!(e, Eff::Damage)) && !triggers.iter().any(declenche)
+        self.reponses.is_empty()
+            && self.effects.iter().all(|e| matches!(e, Eff::Damage))
+            && !triggers.iter().any(declenche)
     }
 
     /// Le lancer ne coûte que ses PA.
@@ -7602,12 +7791,14 @@ impl Engine {
     /// Les fourchettes de ces lignes sur ce build, normale et critique, et
     /// leur partage par élément : le calcul d'une ligne de
     /// [`Engine::damage_table`], sorti pour servir aussi aux coups des états.
+    /// `deja` : voir [`SousLesEtats::mult`].
     fn fourchettes(
         &self,
         lines: &[Line],
         peut_crit: bool,
         etats: &SousLesEtats,
         res: &[u8; MAX_RESOURCES],
+        mut deja: bool,
     ) -> ((i64, i64), Option<(i64, i64)>, Vec<ElementRow>) {
         let mut peut_crit = peut_crit;
         // Chaque ligne active : son élément, son tirage, ses fourchettes
@@ -7632,6 +7823,7 @@ impl Engine {
                     Some((coup, coup)),
                     Some((coup, coup)),
                 ));
+                deja |= line.invocation.is_none();
                 continue;
             }
             let bonus = bonus_de_base(line, res) + etats.flat_base;
@@ -7639,36 +7831,29 @@ impl Engine {
             let profil = transmis.as_ref().unwrap_or(&etats.profile);
             let propre = dommages_propres(line, profil);
             let profil = propre.as_ref().unwrap_or(profil);
-            let base = if line.invocation.is_some() { FinalMultiplier::NEUTRAL } else { etats.mult };
-            let mult = line.facteur.map_or(base, |f| base.times(f));
-            let normale = line.normal.map(|r| {
+            // Le premier coup, puis les suivants.
+            let coups_de = |r: (i32, i32), critique: bool| {
                 let jet = etats.jet(line, r, bonus);
                 let l = SpellLine { element: line.element, normal: jet, critical: jet };
-                let (a, b) = dofus_damage::range(&l, profil, mult, false, &etats.resistance);
-                (a * repetitions, b * repetitions)
-            });
+                let un = |deja| {
+                    dofus_damage::range(&l, profil, etats.mult(line, deja), critique, &etats.resistance)
+                };
+                let ((a, b), (c, d)) = (un(deja), un(true));
+                (a + c * (repetitions - 1), b + d * (repetitions - 1))
+            };
+            let normale = line.normal.map(|r| coups_de(r, false));
             // Une ligne sans critique vaut, sur un coup critique, son jet normal.
             let sans_critique = line.sans_critique || line.crit == Some(CritRate::NEVER);
             let critique = if sans_critique { line.normal } else { line.critical };
             let critique = match critique {
-                Some(r) if peut_crit => {
-                    let jet = etats.jet(line, r, bonus);
-                    let l = SpellLine { element: line.element, normal: jet, critical: jet };
-                    let (a, b) = dofus_damage::range(
-                        &l,
-                        profil,
-                        mult,
-                        !sans_critique,
-                        &etats.resistance,
-                    );
-                    Some((a * repetitions, b * repetitions))
-                }
+                Some(r) if peut_crit => Some(coups_de(r, !sans_critique)),
                 _ => {
                     peut_crit = false;
                     None
                 }
             };
             coups.push((line.element, line.tirage.map(|t| (t.groupe, t.issue)), normale, critique));
+            deja |= line.invocation.is_none();
         }
         // Les issues d'un tirage ne s'additionnent pas : le sort n'en joue
         // qu'une. Les lignes d'une même issue, elles, partent ensemble et
@@ -7802,7 +7987,7 @@ impl Engine {
                 }
                 res[t.state] = 1;
                 let (normal, critical, by_element) =
-                    self.fourchettes(&t.lines, t.crit_rate != CritRate::NEVER, &etats, &res);
+                    self.fourchettes(&t.lines, t.crit_rate != CritRate::NEVER, &etats, &res, false);
                 StateDamageRow {
                     state: self.resources[t.state].label.clone(),
                     effect: t.effect,
@@ -7829,6 +8014,7 @@ impl Engine {
                     s.crit_rate != CritRate::NEVER,
                     &etats,
                     &[0u8; MAX_RESOURCES],
+                    false,
                 );
                 ScheduledDamageRow {
                     delay: s.delay,
@@ -7863,6 +8049,7 @@ impl Engine {
         ));
         SousLesEtats {
             mult,
+            ensuite: mult,
             profile: self.build.profile,
             repos: self.build.profile,
             flat_base: 0,
@@ -7938,7 +8125,7 @@ impl Engine {
                     res[r] = charges;
                 }
                 let (normal, critical, by_element) =
-                    self.fourchettes(&lignes, spell.crit_rate != CritRate::NEVER, &etats, &res);
+                    self.fourchettes(&lignes, spell.crit_rate != CritRate::NEVER, &etats, &res, false);
                 DamageRow {
                     charges,
                     resource: propre.map(|r| self.resources[r].label.clone()),
@@ -7961,7 +8148,7 @@ impl Engine {
         let lignes: Vec<Line> = spell.lines.iter().filter(|l| l.autour).cloned().collect();
         let (etats, depart) = self.au_premier_lancer(spell);
         let (normal, critical, by_element) =
-            self.fourchettes(&lignes, spell.crit_rate != CritRate::NEVER, &etats, &depart);
+            self.fourchettes(&lignes, spell.crit_rate != CritRate::NEVER, &etats, &depart, false);
         (!by_element.is_empty()).then_some((normal, critical))
     }
 

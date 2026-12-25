@@ -177,6 +177,25 @@ fn chacun_ne_prend_l_epidemie_qu_une_fois() {
     }
 }
 
+/// Ce que le Coupe-gorge ajoute aux dommages subis reste à son porteur : les ennemis que
+/// l'Épidémie gagne n'en prennent rien.
+#[test]
+fn une_vulnerabilite_ne_suit_pas_l_epidemie() {
+    let rs = regles("sram", 4);
+    let epidemie = |cibles, avant: &[&str]| {
+        let deck = ["coupe_gorge", "epidemie"].map(String::from).to_vec();
+        let moteur = Engine::new(&rs, Build { deck, ..build("epidemie", 12) }, declares(cibles, 0)).unwrap();
+        let tour: Vec<String> = avant.iter().chain(&["epidemie"]).map(|s| s.to_string()).collect();
+        moteur.replay(&[tour]).unwrap().turns[0].casts.last().unwrap().damage.as_f64()
+    };
+    let (seule, frappee) = (epidemie(1, &[]), epidemie(1, &["coupe_gorge"]));
+    assert!((frappee / seule - 1.1).abs() < 0.01, "{frappee} contre {seule}");
+    for cibles in 2..=4 {
+        let autres = f64::from(cibles - 1) * seule;
+        assert_eq!(epidemie(cibles, &["coupe_gorge"]), frappee + autres, "{cibles} ennemis");
+    }
+}
+
 /// Le Pendule frappe sa cible, puis les autres autour de la case où il téléporte le
 /// lanceur ; l'ennemi qui s'y tenait a pris la place du lanceur.
 #[test]

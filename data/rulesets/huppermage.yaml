@@ -462,6 +462,135 @@ resources:
       La vulnerabilite que Volcan pose sur sa cible. Tout ce qui tombe ensuite
       sur elle dans le meme tour est multiplie par 1.04.
 
+  - id: sublimation_terre
+    name: { fr: "Sublimation (Force)", en: "Sublimation (Strength)" }
+    scope: caster
+    max: 4
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - kind: characteristic
+        amount: 50
+        element: earth
+    note: |
+      Les 50 points de Force de la Sublimation (effet 118), pour deux tours, un cran par
+      coup Terre porté à l'ennemi qui a l'état. Tous se prennent dans le tour du lancer.
+
+  - id: sublimation_feu
+    name: { fr: "Sublimation (Intelligence)", en: "Sublimation (Intelligence)" }
+    scope: caster
+    max: 4
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - kind: characteristic
+        amount: 50
+        element: fire
+    note: |
+      Les 50 points d'Intelligence de la Sublimation (effet 126), pour deux tours, un cran par
+      coup Feu porté à l'ennemi qui a l'état. Tous se prennent dans le tour du lancer.
+
+  - id: sublimation_eau
+    name: { fr: "Sublimation (Chance)", en: "Sublimation (Chance)" }
+    scope: caster
+    max: 4
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - kind: characteristic
+        amount: 50
+        element: water
+    note: |
+      Les 50 points de Chance de la Sublimation (effet 123), pour deux tours, un cran par
+      coup Eau porté à l'ennemi qui a l'état. Tous se prennent dans le tour du lancer.
+
+  - id: sublimation_air
+    name: { fr: "Sublimation (Agilité)", en: "Sublimation (Agility)" }
+    scope: caster
+    max: 4
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - kind: characteristic
+        amount: 50
+        element: air
+    note: |
+      Les 50 points d'Agilité de la Sublimation (effet 119), pour deux tours, un cran par
+      coup Air porté à l'ennemi qui a l'état. Tous se prennent dans le tour du lancer.
+
+  - id: sublimation
+    scope: target
+    game_states: [6967]
+    une_cible: true
+    max: 1
+    default: 0
+    monotone: none
+    # Un tour dans la donnée : celui du lancer.
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    # Chaque coup : la caractéristique de son élément, puis son état élémentaire, avec la
+    # combinaison qu'il fait naître. Le sort qui frappe pose le sien ensuite.
+    when_hit:
+      - element: earth
+        effects:
+          - { effect: gain, resource: sublimation_terre }
+          - { effect: gain, resource: comb_eruption, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: eruption, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: comb_enlisement, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: comb_assechement, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: etat_terre, requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] } }
+          - { effect: reset, resource: etat_feu }
+          - { effect: reset, resource: etat_eau }
+          - { effect: reset, resource: etat_air }
+      - element: fire
+        effects:
+          - { effect: gain, resource: sublimation_feu }
+          - { effect: gain, resource: comb_eruption, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: eruption, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: comb_ebullition, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: comb_carbonisation, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: etat_feu, requires: { kind: none_of, none_of: [etat_terre, etat_eau, etat_air] } }
+          - { effect: reset, resource: etat_terre }
+          - { effect: reset, resource: etat_eau }
+          - { effect: reset, resource: etat_air }
+      - element: water
+        effects:
+          - { effect: gain, resource: sublimation_eau }
+          - { effect: gain, resource: comb_enlisement, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: comb_ebullition, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: comb_cristallisation, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: etat_eau, requires: { kind: none_of, none_of: [etat_terre, etat_feu, etat_air] } }
+          - { effect: reset, resource: etat_terre }
+          - { effect: reset, resource: etat_feu }
+          - { effect: reset, resource: etat_air }
+      - element: air
+        effects:
+          - { effect: gain, resource: sublimation_air }
+          - { effect: gain, resource: comb_assechement, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: comb_carbonisation, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: comb_cristallisation, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: etat_air, requires: { kind: none_of, none_of: [etat_terre, etat_feu, etat_eau] } }
+          - { effect: reset, resource: etat_terre }
+          - { effect: reset, resource: etat_feu }
+          - { effect: reset, resource: etat_eau }
+    note: |
+      L'état Sublimation (6967), sous-sort 32671.
+
 costly:
   - id: bonus_de_rune
     name: { fr: "Bonus de caractéristique des runes", en: "Rune characteristic bonus" }
@@ -1612,18 +1741,12 @@ spells:
       Peut générer des {{spell,23876,1::Combinaisons Élémentaires}}.
     assumptions:
       - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
-      - "Effet 1160 : lance aussi « Sublimation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160 : le sous-sort 32671 pose l'état Sublimation. Il ôte aussi 50 à la même caractéristique de la cible, ce qui ne change aucun chiffre ici."
+      - "Hypothèse : les poisons, les poussées, les frappes différées, les invocations et les effets d'objets ne font pas réagir l'état."
     lines: []
-    open_questions:
-      - "Effet 118 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 119 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 123 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 126 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 152 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 154 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 155 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 157 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-    effects: []
+    effects:
+      - effect: gain
+        resource: sublimation
 
   - id: propagation
     dofusdb_id: 13695

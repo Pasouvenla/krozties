@@ -366,6 +366,27 @@ resources:
       lanceur, deux tours), moins 2 % par PM utilisé (effet 2805, cumul 10),
       d'après le réglage « PM dépensés ».
 
+  - id: tir_percant
+    scope: target
+    # Posé sur une seule cible (effet 1163, zone d'une case) : la première
+    # cible d'un coup de zone le porte, pas les autres.
+    une_cible: true
+    max: 1
+    default: 0
+    monotone: increasing
+    # Deux tours dans la donnée : celui du lancer et le suivant.
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      # Effet 1163, « Dommages subis x115 % », au premier dommage direct, que
+      # l'effet 406 retire aussitôt.
+      - kind: final_multiplier
+        percent: 115
+    when_hit:
+      - spent: true
+    note: |
+      Les 15 % que le Tir Perçant ajoute au prochain coup. Une attaque à plusieurs lignes
+      n'en profite que sur la première.
+
 states_outside_model:
   # Etats que lisent des conditions de lancement et qu'aucun compteur ne
   # represente : le moteur les tient pour ABSENTS.
@@ -1039,18 +1060,17 @@ spells:
       Retire de la Puissance et occasionne des dommages Terre.
       La première attaque dépend des PM restants du lanceur.
     lines:
+      # « La première attaque dépend des PM restants du lanceur » : rien à zéro PM
+      # restant, 36-40 (43-48 en critique) à 100 %, et une proportion linéaire entre
+      # les deux, comme sur le Zénith du Iop.
+      - element: earth
+        scales_with_mp_left: true
+        differs_from_snapshot: "Effet 1016, que l'instantané range hors des lignes : il n'en porte qu'une pour cet élément, la seconde attaque."
+        critical: [43, 48]
+        normal: [36, 40]
       - element: earth
         critical: unknown
         normal: unknown
-      # La seconde ligne, celle que le texte appelle « la première attaque » et
-      # qui « dépend des PM restants du lanceur » : rien à zéro PM restant, 36-40
-      # (43-48 en critique) à 100 %, et une proportion linéaire entre les deux,
-      # comme sur le Zénith du Iop.
-      - element: earth
-        scales_with_mp_left: true
-        differs_from_snapshot: "Seconde ligne du sort, absente de l'instantane DofusDB qui n'en porte qu'une pour cet element. Les 36-40 viennent de DofusBook, groupe « 100 % des PM restants ». L'appariement par POSITION n'a donc rien a apparier, et le controle des magnitudes continue d'exiger que la fourchette existe sur ce sort."
-        critical: [43, 48]
-        normal: [36, 40]
     effects:
       - effect: gain
         resource: redemption_enchainee
@@ -1172,11 +1192,12 @@ spells:
     crit: { base_rate: 0, can_crit: false }
     note: |
       Érode la cible et augmente les dommages qu'elle subit jusqu'à la prochaine attaque.
+    assumptions:
+      - "Le bonus attend le prochain dommage direct, deux tours au plus, et part avec lui. Hypothèse : les poisons, les poussées, les frappes différées, les invocations et les effets d'objets n'en profitent pas et ne le consomment pas."
     lines: []
-    open_questions:
-      - "Effet 1163 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 406 : le sort retire SES PROPRES effets, ceux qu'il vient de poser. Aucun d'eux n'est compte ici, l'annulation n'a donc rien a annuler et ne coute rien."
-    effects: []
+    effects:
+      - effect: gain
+        resource: tir_percant
 
   - id: represailles
     dofusdb_id: 32472
