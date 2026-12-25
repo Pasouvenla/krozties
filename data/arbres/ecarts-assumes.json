@@ -389,18 +389,6 @@
       "donne": "dommages finaux retirés",
       "raison": "Il se lance à une cases au moins et ne touche que sa case : jamais le lanceur."
     },
-    "huppermage/sublimation": {
-      "effets": [
-        118,
-        119,
-        123,
-        126,
-        138,
-        293
-      ],
-      "donne": "Force, Agilité, Chance, Intelligence, Puissance, dégâts de base d'un sort",
-      "raison": "50 dans l'élément de chaque attaque portée à l'ennemi, et l'état élémentaire qu'elle lui donne : à trier."
-    },
     "huppermage/supernova": {
       "effets": [
         138,
@@ -444,13 +432,6 @@
       ],
       "donne": "dommages finaux",
       "raison": "Compté par la Rotation, qui insère au lancer le sacrifice des invocations du deck."
-    },
-    "ouginak/aboiement": {
-      "effets": [
-        1171
-      ],
-      "donne": "dommages finaux",
-      "raison": "À trier."
     },
     "ouginak/gibier": {
       "effets": [
@@ -797,12 +778,6 @@
     }
   },
   "vulnerabilites": {
-    "cra/tir_percant": {
-      "pourcentages": [
-        115
-      ],
-      "raison": "Ne sert qu'au premier coup reçu : aucun compteur ne s'use encore au coup suivant. À trier."
-    },
     "ecaflip/tarot_d_ecaflip": {
       "pourcentages": [
         115

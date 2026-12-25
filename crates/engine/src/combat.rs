@@ -1120,6 +1120,20 @@ impl<'r> Combat<'r> {
             essai.coups.extend(self.coups_releves(relevees, e, impair)?);
             essai.apres.push((e, fait.next));
         }
+        // Le lanceur ne garde que ce qu'il tient du pilote : ce que les états des autres
+        // ennemis touchés lui donnent s'y ajoute.
+        let sort = &moteur.spells[i];
+        let donne = |e: usize| sort.reponses.iter().any(|r| r.donne() && self.suivis[e].noeud.res[r.etat] > 0);
+        let autres = atteints.iter().filter(|&&e| !sur_chacun && e != lancer.pilote && donne(e));
+        for &e in autres {
+            let Some(du_pilote) = essai.apres.iter().position(|(p, _)| *p == lancer.pilote) else { break };
+            let mut noeud = self.suivis[e].noeud;
+            let au_coup = noeud.res;
+            self.part_du_lanceur(moteur, &essai.apres[du_pilote].1, &mut noeud);
+            let montants = self.montants(e, Some((i, lancer)), &[], Some(visee));
+            moteur.repondre_aux_coups(&montants, sort, &au_coup, &mut noeud, |_| {});
+            self.part_du_lanceur(moteur, &noeud, &mut essai.apres[du_pilote].1);
+        }
         Ok(essai)
     }
 
@@ -1201,6 +1215,7 @@ impl<'r> Combat<'r> {
             livraison: Delivery::Spell,
             res: noeud.res,
             une_fois: false,
+            deja: true,
         };
         let mut coups = vec![self.frapper(&moteur, &frappe, ennemi, impair).coup(ennemi, source, Origine::Piege)];
         let montants = self.montants(ennemi, None, &[], None);
@@ -1292,6 +1307,7 @@ impl<'r> Combat<'r> {
                 livraison: Delivery::Spell,
                 res: self.suivis[e].noeud.res,
                 une_fois: false,
+                deja: true,
             };
             self.frapper(&moteur, &frappe, e, self.impair()).coup(e, source, Origine::Etat)
         };
@@ -1721,6 +1737,7 @@ impl<'r> Combat<'r> {
             contexte,
         );
         let mut montant = Montant::default();
+        let mut deja = frappe.deja;
         // Les fourchettes se lisent par taux : les lignes d'un même tirage restent
         // ensemble.
         let mut par_taux: Vec<(u32, Vec<Line>)> = Vec::new();
@@ -1735,11 +1752,16 @@ impl<'r> Combat<'r> {
                 continue;
             }
             let mode = self.scenario.mode;
-            let une = |r: &[u8; MAX_RESOURCES]| une_cible_de_la_ligne(ligne, r, taux_critique, &etats, mode);
-            let Some(une) = en_moyenne(ligne, &frappe.res, &compteurs, une) else {
+            let une = |deja: bool| {
+                let sous = |r: &[u8; MAX_RESOURCES]| une_cible_de_la_ligne(ligne, r, taux_critique, &etats, mode, deja);
+                en_moyenne(ligne, &frappe.res, &compteurs, sous).map(|une| une.0 * i64::from(taux) / 100)
+            };
+            let Some(premiere) = une(deja) else {
                 continue;
             };
-            montant.attendu += Damage(une.0 * i64::from(taux) / 100 * fois);
+            let suivante = if fois > 1 && etats.premier_a_part() { une(true).unwrap_or(premiere) } else { premiere };
+            montant.attendu += Damage(premiere + suivante * (fois - 1));
+            deja |= ligne.invocation.is_none();
             if self.attendu_seul {
                 continue;
             }
@@ -1757,9 +1779,11 @@ impl<'r> Combat<'r> {
         let sous = |res: &[u8; MAX_RESOURCES]| {
             let mut normal = (0, 0);
             let mut critique = peut.then_some((0, 0));
+            let mut deja = frappe.deja;
             for (taux, lignes) in &par_taux {
                 let part = |(a, b): (i64, i64)| (a * i64::from(*taux) / 100, b * i64::from(*taux) / 100);
-                let (n, c, _) = moteur.fourchettes(lignes, peut, &etats, res);
+                let (n, c, _) = moteur.fourchettes(lignes, peut, &etats, res, deja);
+                deja |= lignes.iter().any(|l| l.invocation.is_none());
                 let n = part(n);
                 normal = (normal.0 + n.0, normal.1 + n.1);
                 critique = match (critique, c.map(part)) {
@@ -1849,6 +1873,7 @@ impl<'r> Combat<'r> {
                         livraison: Delivery::Spell,
                         res: seul,
                         une_fois: false,
+                        deja: true,
                     },
                     e,
                     impair,
@@ -1891,6 +1916,7 @@ impl<'r> Combat<'r> {
                         livraison: Delivery::Spell,
                         res: [0; MAX_RESOURCES],
                         une_fois: false,
+                        deja: true,
                     },
                     e,
                     impair,
@@ -2120,7 +2146,7 @@ fn compteurs_lus(sort: &Spell, regles: &Ruleset) -> Vec<usize> {
         let mut bonus = def.modifies_damage.iter().chain(def.paliers.iter().flatten());
         bonus.any(|m| matches!(m, DamageModifier::PushDamage { .. })).then_some(r)
     }));
-    for e in &sort.effects {
+    for e in sort.effects.iter().chain(sort.reponses.iter().flat_map(|r| &r.effets)) {
         if let Eff::Gain { requires: Some(x), .. }
         | Eff::Consume { requires: Some(x), .. }
         | Eff::Reset { requires: Some(x), .. } = e
@@ -2197,6 +2223,7 @@ fn ligne_seche(element: Element, jets: (i32, i32)) -> Line {
         tirage: None,
         jette: None,
         autour: false,
+        rebond: false,
         epargne: None,
     }
 }
@@ -2211,6 +2238,8 @@ struct Frappe<'a> {
     res: [u8; MAX_RESOURCES],
     /// Une ligne répétée par ennemi : chacun n'en prend qu'une.
     une_fois: bool,
+    /// Ni un sort ni l'arme : ce que l'ennemi doit au premier coup n'y compte pas.
+    deja: bool,
 }
 
 #[derive(Default)]
@@ -2307,6 +2336,7 @@ impl Montants for SurUnEnnemi<'_, '_> {
                 livraison: sort.lancer.delivery,
                 res,
                 une_fois: denombre.is_some(),
+                deja: false,
             },
             self.suivi,
             impair,
@@ -2379,6 +2409,12 @@ impl Montants for SurUnEnnemi<'_, '_> {
             Some(Effect::Gain { du_glyphe: true, .. }) => true,
             _ => false,
         }
+    }
+
+    fn rang(&self, _: &Spell, ligne: usize, de_pres: bool) -> Option<usize> {
+        let ennemi = self.combat.ennemis.get(self.suivi).filter(|_| self.present)?;
+        let a_portee = !de_pres || portee_du_coup(self.combat.lanceur, ennemi.case) == Reach::Melee;
+        self.taux.get(ligne).copied().flatten().filter(|_| a_portee).map(|(rang, _)| rang)
     }
 
     fn arme(&self, _: &Engine, charge: usize) -> bool {

@@ -249,6 +249,25 @@ resources:
       sorts fixée à 2 (effet 2905). Le sous-sort 13747, lancé au tour suivant,
       n'est pas lu non plus.
 
+  - id: aboiement
+    scope: target
+    game_states: [4145]
+    une_cible: true
+    max: 1
+    default: 0
+    monotone: none
+    # Un tour dans la donnée : celui du lancer.
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    when_hit:
+      - melee: true
+        spent: true
+        effects:
+          - { effect: gain, resource: forme_bestiale, requires: { kind: exactly, resource: rage, amount: 2 } }
+          - { effect: reset, resource: rage, requires: { kind: caster_has, resource: forme_bestiale } }
+          - { effect: gain, resource: rage, requires: { kind: exactly, resource: forme_bestiale, amount: 0 } }
+    note: |
+      L'état Aboiement (4145) : le prochain coup de mêlée le retire et donne un cran de Rage
+      (sous-sort 13745), comme les sorts qui « augmentent la Rage ».
 
 states_outside_model:
   # Etats que lisent des conditions de lancement et qu'aucun compteur ne
@@ -753,12 +772,12 @@ spells:
       Augmente les PM de la cible, la rend Inébranlable et lui applique l'état Aboiement :
       • Retire les états et augmente la Rage si la cible subit des dommages en mêlée.
     assumptions:
-      - "Effets 950/951 : ce sort applique « Inébranlable » (157) ; applique « Aboiement » (4145). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « +1 Rage », « Aboiement », « La Rage d'Ouginak », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 950/951 : ce sort applique « Inébranlable » (157), qui ne change aucun chiffre ici, et « Aboiement » (4145), que le prochain coup de mêlée retire en donnant un cran de Rage."
+      - "Hypothèse : les poisons, les poussées, les frappes différées, les invocations et les effets d'objets ne retirent pas l'état."
     lines: []
-    open_questions:
-      - "Ce sort augmente la Rage, d'un montant que la donnee ne porte pas : il vit dans le script de classe 1160. Le gain n'est donc pas compte, ce qui sous-estime les sorts qui la depensent."
-    effects: []
+    effects:
+      - effect: gain
+        resource: aboiement
 
   - id: lance_roquet
     dofusdb_id: 13774

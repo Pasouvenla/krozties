@@ -169,6 +169,9 @@ pub struct ResourceDef {
     /// that answers when the target loses something.
     #[serde(default)]
     pub while_present: Vec<StateEffect>,
+    /// Ce que fait un coup du lanceur sur le porteur, juste après ses dégâts.
+    #[serde(default)]
+    pub when_hit: Vec<WhenHit>,
     /// How this state changes the damage of every spell while it is up, unlike a
     /// line's `base_bonus`, which only touches the declaring spell: a Iop's Puissance
     /// raises everything.
@@ -335,6 +338,7 @@ impl ResourceDef {
     /// Change-t-il quelque chose au combat sans qu'aucun sort le lise ?
     fn agit_de_lui_meme(&self) -> bool {
         !(self.while_present.is_empty()
+            && self.when_hit.is_empty()
             && self.modifies_damage.is_empty()
             && self.paliers.is_empty()
             && self.finaux_sous.is_empty()
@@ -646,6 +650,24 @@ pub struct StateEffect {
     pub requires: Option<Condition>,
     #[serde(default)]
     pub note: Option<String>,
+}
+
+/// Ce qui arrive quand une ligne d'un sort ou de l'arme frappe le porteur d'un état. Les
+/// poisons, les poussées, les frappes différées et les invocations n'y font rien.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WhenHit {
+    /// Seulement pour un coup de mêlée.
+    #[serde(default)]
+    pub melee: bool,
+    /// Seulement pour un coup de cet élément.
+    #[serde(default)]
+    pub element: Option<Element>,
+    /// Le coup retire l'état.
+    #[serde(default)]
+    pub spent: bool,
+    /// Des gains, des dépenses et des remises à zéro, dans l'ordre.
+    #[serde(default)]
+    pub effects: Vec<Effect>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1519,6 +1541,33 @@ impl Effect {
         }
     }
 
+    /// Ne fait-il que changer un compteur, à chaque fois et partout ?
+    fn est_simple(&self) -> bool {
+        match self {
+            Effect::Gain {
+                ap_bonus: None,
+                budget: None,
+                at_cap: AtCap::Refresh,
+                up_to_zone: false,
+                on_critical: false,
+                on_push_damage: false,
+                per_target_cap: None,
+                in_aura: false,
+                du_glyphe: false,
+                sur: None,
+                ..
+            } => true,
+            Effect::Consume { sur, .. } => sur.is_none(),
+            Effect::Reset { .. } => true,
+            _ => false,
+        }
+    }
+
+    /// Retire-t-il des crans à un compteur, sans jamais en donner ?
+    fn baisse(&self) -> bool {
+        matches!(self, Effect::Consume { .. } | Effect::ConsumeAcross { .. } | Effect::Reset { .. })
+    }
+
     /// Les compteurs que cet effet nomme pour les changer.
     pub fn resources(&self) -> Vec<&str> {
         match self {
@@ -2128,6 +2177,9 @@ impl Ruleset {
     /// objets et des invocations y cherchent leur place.
     pub fn pour_le_deck(&mut self, deck: &[String]) {
         self.retirer_les_facons_fermees(deck);
+        // Un état que ce deck ne pose jamais ne répond à aucun coup.
+        let poses = self.compteurs_montes(&self.spells.iter().filter(|s| deck.contains(&s.id)).collect::<Vec<_>>());
+        self.resources.iter_mut().filter(|r| !poses.contains(&r.id)).for_each(|r| r.when_hit.clear());
         let sorts: Vec<&SpellDef> = self.spells.iter().filter(|s| deck.contains(&s.id)).collect();
         let mut gardes = self.compteurs_nommes(&(&sorts, &self.hand, &self.aura, &self.lineages), &[]);
         gardes.extend(self.resources.iter().filter(|r| r.vit_sans_sort()).map(|r| r.id.clone()));
@@ -2169,16 +2221,30 @@ impl Ruleset {
 
     /// Les compteurs qui peuvent quitter zéro quand ces sorts sont seuls à se lancer.
     fn compteurs_montes(&self, sorts: &[&SpellDef]) -> BTreeSet<String> {
-        let baisse = |e: &Effect| matches!(e, Effect::Consume { .. } | Effect::ConsumeAcross { .. } | Effect::Reset { .. });
         let effets = sorts.iter().flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
-        let montent: Vec<&Effect> = effets.filter(|e| !baisse(e)).collect();
+        let montent: Vec<&Effect> = effets.filter(|e| !e.baisse()).collect();
         let mut montes = self.compteurs_nommes(&(montent, &self.hand, &self.aura, &self.lineages), &["requires"]);
         montes.extend(self.resources.iter().filter(|r| r.vit_sans_sort()).map(|r| r.id.clone()));
-        // Un gardien ouvre ou vide un autre compteur, sans le remplir.
-        const GARDIENS: &[&str] =
-            &["lose_at_turn_start_while", "reset_at_turn_start_while", "gain_per_turn_while", "then_gain_while", "drains"];
-        self.suivre_les_chaines(&mut montes, GARDIENS);
-        montes
+        // Un gardien ouvre ou vide un autre compteur, sans le remplir. Ce que donne un coup se
+        // suit à part : seulement de l'état vers ce qu'il donne.
+        const GARDIENS: &[&str] = &[
+            "lose_at_turn_start_while",
+            "reset_at_turn_start_while",
+            "gain_per_turn_while",
+            "then_gain_while",
+            "drains",
+            "when_hit",
+        ];
+        loop {
+            self.suivre_les_chaines(&mut montes, GARDIENS);
+            let avant = montes.len();
+            let poses: Vec<&ResourceDef> = self.resources.iter().filter(|r| montes.contains(&r.id)).collect();
+            let donnes = poses.iter().flat_map(|r| &r.when_hit).flat_map(|w| &w.effects).filter(|e| !e.baisse());
+            montes.extend(donnes.flat_map(Effect::resources).map(String::from));
+            if montes.len() == avant {
+                return montes;
+            }
+        }
     }
 
     /// Ce qu'un compteur nomme, et ce qui le nomme, `sauf` par ces champs : une chaîne reste
@@ -2285,6 +2351,7 @@ impl Ruleset {
                 "is switched off by casting again",
             ),
             (self.refuse_un_gain_utile(r), "refuses at its maximum a gain that brings more"),
+            (r.when_hit.iter().any(|w| !w.effects.is_empty()), "gives something when it is hit"),
             (r.monotone == Monotone::Increasing && self.ferme_un_sort(r, true), "keeps a spell from being cast as it rises"),
             (r.monotone == Monotone::Decreasing && self.ferme_un_sort(r, false), "keeps a spell from being cast as it falls"),
         ]
@@ -2844,17 +2911,7 @@ impl Ruleset {
                 for r in condition_resources(c) {
                     check(r, &ctx, &mut out);
                 }
-                // Une conjonction plate, de trois clauses au plus : le moteur
-                // n'en compile pas davantage.
-                if let Condition::All { all } = c {
-                    if all.len() > 3 || all.iter().any(|x| matches!(x, Condition::All { .. })) {
-                        out.push(format!("{ctx}: `all` porte au plus trois conditions, sans `all` imbrique"));
-                    }
-                }
-                let vide = |c: &Condition| matches!(c, Condition::NoneOf { none_of } if none_of.is_empty());
-                if vide(c) || matches!(c, Condition::All { all } if all.iter().any(vide)) {
-                    out.push(format!("{ctx}: `none_of` ne nomme aucun compteur"));
-                }
+                verifier_la_condition(c, &ctx, &mut out);
             }
             if s.cooldown_turns.max(s.initial_cooldown) > RELANCE_MAX {
                 out.push(format!("{ctx} waits more than {RELANCE_MAX} turns"));
@@ -2928,6 +2985,7 @@ impl Ruleset {
                 out.push(format!("spell `{}` deals damage but has no lines", s.id));
             }
         }
+        out.extend(self.defauts_des_reponses(&ecoutees));
         out.extend(self.defauts_de_la_main());
         out.extend(self.defauts_des_autres(&deplies));
         out.extend(self.defauts_au_sol(&deplies));
@@ -2944,6 +3002,44 @@ impl Ruleset {
         }
         let mut vus = BTreeSet::new();
         out.retain(|m| vus.insert(m.clone()));
+        out
+    }
+
+    /// Ce que la réponse d'un état à un coup (`when_hit`) ne peut pas dire. `ecoutees` : les
+    /// compteurs dont la perte déclenche quelque chose.
+    fn defauts_des_reponses(&self, ecoutees: &BTreeSet<&str>) -> Vec<String> {
+        let mut out = Vec::new();
+        for r in self.resources.iter().filter(|r| !r.when_hit.is_empty()) {
+            let ou = format!("resource `{}`", r.id);
+            if r.scope != Scope::Target || !r.une_cible {
+                out.push(format!("{ou} answers a hit: it must be a state of a single target"));
+            }
+            let de_tous = |m: &DamageModifier| matches!(m, DamageModifier::FinalMultiplier { finaux: false, in_aura: false, .. });
+            for w in &r.when_hit {
+                if w.effects.is_empty() && !w.spent {
+                    out.push(format!("{ou} answers a hit with nothing"));
+                }
+                let par_certains = w.melee || w.element.is_some();
+                if w.spent && !r.modifies_damage.is_empty() && (par_certains || !r.modifies_damage.iter().all(de_tous)) {
+                    out.push(format!("{ou} spends its bonus on a hit: any hit must spend it, and it can only multiply damage"));
+                }
+                for e in &w.effects {
+                    if !e.est_simple() {
+                        out.push(format!("{ou} can only answer a hit with a plain `gain`, `consume` or `reset`"));
+                    }
+                    e.requires().into_iter().for_each(|c| verifier_la_condition(c, &ou, &mut out));
+                    let nommes = e.resources().into_iter().chain(e.requires().into_iter().flat_map(condition_resources));
+                    out.extend(
+                        nommes
+                            .filter(|n| self.resource(n).is_none())
+                            .map(|n| format!("{ou} answers a hit with unknown resource `{n}`")),
+                    );
+                    if e.baisse() && e.resources().iter().any(|n| ecoutees.contains(n)) {
+                        out.push(format!("{ou} answers a hit by taking from a resource another state listens to"));
+                    }
+                }
+            }
+        }
         out
     }
 
@@ -3185,6 +3281,19 @@ impl Ruleset {
             }
         }
         out
+    }
+}
+
+/// Une conjonction plate, de trois clauses au plus : le moteur n'en compile pas davantage.
+fn verifier_la_condition(c: &Condition, ctx: &str, out: &mut Vec<String>) {
+    if let Condition::All { all } = c {
+        if all.len() > 3 || all.iter().any(|x| matches!(x, Condition::All { .. })) {
+            out.push(format!("{ctx}: `all` porte au plus trois conditions, sans `all` imbrique"));
+        }
+    }
+    let vide = |c: &Condition| matches!(c, Condition::NoneOf { none_of } if none_of.is_empty());
+    if vide(c) || matches!(c, Condition::All { all } if all.iter().any(vide)) {
+        out.push(format!("{ctx}: `none_of` ne nomme aucun compteur"));
     }
 }
 

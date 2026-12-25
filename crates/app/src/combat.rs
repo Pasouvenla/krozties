@@ -957,12 +957,15 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
 
     // Ce qu'un autre compteur a pris à un tour précédent garde son nom.
     let lignee: Vec<&str> = lignee(r, regles).collect();
-    let donne = |s: &SpellDef| {
-        let effets = s.effects.iter().chain(&s.trap_effects).chain(s.modes.iter().flat_map(|m| &m.effects));
+    let gagne = |e: &Effect| {
         let sien = |id: &str| lignee.contains(&id);
-        effets.into_iter().any(|e| {
-            matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } | Effect::ScheduleGain { resource, .. } if sien(resource))
-        })
+        matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } | Effect::ScheduleGain { resource, .. } if sien(resource))
+    };
+    let donne = |s: &SpellDef| {
+        let effets = || s.effects.iter().chain(&s.trap_effects).chain(s.modes.iter().flat_map(|m| &m.effects));
+        // Un état qu'il pose le donne au premier coup, ou à chacun.
+        let poses = effets().flat_map(Effect::resources).filter_map(|id| regles.resource(id));
+        effets().any(gagne) || poses.flat_map(|p| &p.when_hit).flat_map(|w| &w.effects).any(gagne)
     };
     let lu = |s: &SpellDef| s.alternatives().iter().any(|a| lit(a, &r.id));
     // Ce que la fin d'un autre compteur pose, aucun sort ne le donne.
@@ -1966,6 +1969,26 @@ mod tests {
         assert_eq!(apres(15, &["maree"], &[("maree", 0)]).0, ["Marée Haute"]);
         // Un ennemi au contact renforce la Muselière : le plateau le montre déjà.
         assert_eq!(apres(18, &["museliere"], &[]).0, Vec::<String>::new());
+        // Ce qu'attend un coup, puis ce que ce coup a donné.
+        let attend = |classe, sort: &str, coup: &str| {
+            let deck = [sort, coup];
+            let lancers = [(sort, 1), (coup, 1)];
+            (apres(classe, &deck, &lancers[..1]).1, apres(classe, &deck, &lancers))
+        };
+        let voulu = |attente: &[&str], donne: &[&str], reste: &[&str]| {
+            let noms = |n: &[&str]| n.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+            (noms(attente), (noms(donne), noms(reste)))
+        };
+        assert_eq!(attend(9, "tir_percant", "fleche_cinglante"), voulu(&["Tir Perçant"], &[], &[]));
+        let aboie = voulu(&["Aboiement", "Inébranlable"], &["Rage"], &["Inébranlable"]);
+        assert_eq!(attend(18, "aboiement", "carcasse"), aboie);
+        let reste = ["Terre", "Sublimation", "Pesanteur"];
+        let sublime = voulu(&["Sublimation", "Pesanteur"], &["Sublimation (Force)"], &reste);
+        assert_eq!(attend(17, "sublimation", "onde_sismique"), sublime);
+        // Le bonus que donne ce coup garde l'icône du sort qui l'attendait.
+        let gestes = [lancer("sublimation", 1, 0), lancer("onde_sismique", 1, 0)];
+        let r = sans_refus(demande(17, &[], &["sublimation", "onde_sismique"], (0, 0), &[(1, 0)]), &gestes);
+        assert_eq!(r["lanceur"]["etats"][0]["dofusdb_id"], 13684);
     }
 
     /// Ce qu'un sort donne ou retire au tour d'après porte son nom, ce tour-là seulement.

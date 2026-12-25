@@ -120,14 +120,14 @@ fn le_desaccord_assume_reste_rare_et_motive() {
     //
     // * `ecaflip: topkaj` : l'instantané porte une fourchette que le jeu ne
     //   sert pas ;
-    // * `iop: zenith.lines[1]` et `cra: fleche_du_jugement.lines[1]` : la
-    //   seconde ligne, au prorata des PM restants, que l'instantané ne porte
+    // * `iop: zenith.lines[1]` et `cra: fleche_du_jugement.lines[0]` : la
+    //   ligne au prorata des PM restants, que l'instantané ne porte
     //   pas. Leurs bornes viennent de DofusBook, et le contrôle des magnitudes
     //   exige qu'elles existent sur ce sort.
     let attendues = [
         "ecaflip: topkaj",
         "iop: zenith.lines[1]",
-        "cra: fleche_du_jugement.lines[1]",
+        "cra: fleche_du_jugement.lines[0]",
     ];
     assert_eq!(
         declarations.len(),
