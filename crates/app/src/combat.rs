@@ -931,7 +931,9 @@ fn etiquette<'a>(r: &ResourceDef, valeur: u8, regles: &'a Ruleset, deck: &[&'a S
     let donne = |s: &SpellDef| {
         let effets = s.effects.iter().chain(&s.trap_effects).chain(s.modes.iter().flat_map(|m| &m.effects));
         let sien = |id: &str| lignee.contains(&id);
-        effets.into_iter().any(|e| matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } if sien(resource)))
+        effets.into_iter().any(|e| {
+            matches!(e, Effect::Gain { resource, .. } | Effect::Toggle { resource } | Effect::ScheduleGain { resource, .. } if sien(resource))
+        })
     };
     let lu = |s: &SpellDef| s.alternatives().iter().any(|a| lit(a, &r.id));
     // Ce que la fin d'un autre compteur pose, aucun sort ne le donne.
@@ -1258,6 +1260,27 @@ mod tests {
 
     fn portee<'a>(r: &'a Value, sort: &str) -> &'a Value {
         &dans_la_barre(r, sort)["portee"]
+    }
+
+    /// Le bonus que donne un sort à sa récupération vaut le tour où il revient, pas les suivants.
+    #[test]
+    fn en_combat_un_bonus_de_recuperation_ne_vaut_qu_un_tour() {
+        for (sort, attente, nom) in [("epee_du_destin", 2, "Épée du Destin"), ("colere_de_iop", 3, "Colère de Iop")] {
+            let d = || demande(8, &[], &[sort], (0, 0), &[(1, 0)]);
+            // Le premier lancer, puis un autre tant de tours plus tard.
+            let gestes = |tours: usize| [&[lancer(sort, 1, 0)][..], &vec![fin(); tours]].concat();
+            let frappe = |tours: usize| {
+                let r = sans_refus(d(), &[gestes(tours), vec![lancer(sort, 1, 0)]].concat());
+                (coups(&r["gestes"][0], 0)[0].2, coups(&r["gestes"][tours + 1], 0)[0].2)
+            };
+            let (base, plein) = frappe(attente);
+            assert!(plein > base, "{nom} : {base} puis {plein}");
+            assert_eq!(frappe(attente + 1), (base, base), "{nom}");
+            for (tours, visible) in [(attente - 1, false), (attente, true), (attente + 1, false)] {
+                let r = sans_refus(d(), &gestes(tours));
+                assert_eq!(noms(&r["lanceur"]).contains(&nom.to_string()), visible, "{nom}, {tours} tours plus tard");
+            }
+        }
     }
 
     /// Un combat rejoué d'un geste de moins redonne exactement l'état d'avant, et un

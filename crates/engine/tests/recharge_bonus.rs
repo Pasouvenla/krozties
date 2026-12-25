@@ -2,8 +2,8 @@
 //!
 //! "Les dommages du sort sont augmentés à la récupération du sort" is effect
 //! 293 with a delay equal to the relaunch interval and a duration of 1: a single
-//! bonus arriving when the spell comes back, not a stack, and it cannot arrive
-//! before a first cast because nothing has recovered yet.
+//! bonus arriving when the spell comes back, for that turn alone, not a stack. It
+//! cannot arrive before a first cast because nothing has recovered yet.
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
 use dofus_engine::*;
@@ -18,7 +18,7 @@ fn iop() -> Ruleset {
     rs
 }
 
-fn casts_of(spell: &str, deck: &[&str], horizon: u8) -> Vec<(u8, f64)> {
+fn engine(deck: &[&str], horizon: u8) -> Engine {
     let build = Build {
         name: "Iop".into(),
         profile: DamageProfile {
@@ -52,8 +52,11 @@ fn casts_of(spell: &str, deck: &[&str], horizon: u8) -> Vec<(u8, f64)> {
         mode: Mode::Expected,
         reach: Reach::Ranged,
     };
-    Engine::new(&iop(), build, sc)
-        .unwrap_or_else(|e| panic!("{e}"))
+    Engine::new(&iop(), build, sc).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn casts_of(spell: &str, deck: &[&str], horizon: u8) -> Vec<(u8, f64)> {
+    engine(deck, horizon)
         .solve()
         .turns
         .iter()
@@ -97,6 +100,30 @@ fn the_recovery_bonus_does_not_stack() {
             (fenetre[0] - fenetre[1]).abs() < 0.5,
             "casts after the first must all be equal, got {apres:?}"
         );
+    }
+}
+
+/// The bonus is there the turn the spell comes back, and gone the turn after. A late cast
+/// deals its base damage and starts the wait again.
+#[test]
+fn the_recovery_bonus_lasts_one_turn() {
+    for (spell, wait) in [("epee_du_destin", 2), ("colere_de_iop", 3)] {
+        // The damage of each cast, the first on turn 1, the others that many turns later.
+        let casts = |gaps: &[usize]| -> Vec<f64> {
+            let mut turns = vec![vec![spell.to_string()]];
+            for gap in gaps {
+                turns.resize(turns.len() + gap - 1, vec![]);
+                turns.push(vec![spell.to_string()]);
+            }
+            let played = engine(&[spell], turns.len() as u8).replay(&turns).unwrap_or_else(|e| panic!("{spell}: {e}"));
+            played.turns.iter().flat_map(|t| &t.casts).map(|c| c.damage.as_f64()).collect()
+        };
+        let on_time = casts(&[wait, wait]);
+        let (base, full) = (on_time[0], on_time[1]);
+        assert!(full > base, "{spell}: {on_time:?}");
+        assert_eq!(on_time, [base, full, full], "{spell}");
+        assert_eq!(casts(&[wait + 1, wait]), [base, base, full], "{spell}");
+        assert_eq!(casts(&[wait + 2, wait + 1]), [base, base, base], "{spell}");
     }
 }
 

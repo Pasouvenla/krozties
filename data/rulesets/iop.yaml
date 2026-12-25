@@ -58,16 +58,12 @@ resources:
     max: 1
     default: 0
     monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
     note: |
       « Les dommages du sort sont augmentés à la récupération du sort. » Effet
-      293, délai égal à l'intervalle de relance, durée 1 : un bonus unique qui
-      arrive quand le sort redevient disponible, pas un cumul. Le sort s'applique
-      la ressource en se lançant et la lit au lancer suivant : le premier lancer
-      n'a rien, tous les suivants ont le bonus, et l'intervalle de relance place
-      celui-ci au bon moment.
-
-      Vérifié en jeu : le bonus exige seulement que le sort soit de nouveau
-      disponible, et ne grossit pas à attendre davantage.
+      293, délai égal à la relance, durée 1 : le bonus arrive le tour où le sort
+      redevient disponible, et ne vaut que ce tour-là. Lancé plus tard, le sort
+      frappe à sa base, et son bonus repart pour la fois suivante.
 
   - id: sentence
     scope: target
@@ -163,16 +159,10 @@ resources:
     max: 1
     default: 0
     monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
     note: |
-      « Les dommages du sort sont augmentés à la récupération du sort. » Effet
-      293, délai égal à l'intervalle de relance, durée 1 : un bonus unique qui
-      arrive quand le sort redevient disponible, pas un cumul. Le sort s'applique
-      la ressource en se lançant et la lit au lancer suivant : le premier lancer
-      n'a rien, tous les suivants ont le bonus, et l'intervalle de relance place
-      celui-ci au bon moment.
-
-      Une mécanique distincte de celle de l'Épée du Destin : les deux sorts
-      rechargent chacun de leur côté, sans partager leur compteur.
+      Le même bonus que celui de l'Épée du Destin, sur trois tours. Les deux
+      sorts rechargent chacun de leur côté, sans partager leur compteur.
 
   - id: condamne
     scope: target
@@ -354,19 +344,17 @@ spells:
       Occasionne des dommages Feu.
       Les dommages du sort sont augmentés à la récupération du sort.
     assumptions:
-      - "Le bonus « à la récupération du sort » : 38-42 au lancer, 78-82 deux tours plus tard, soit les 40 de dégâts de base que porte la donnée (« 1 charge - Dans 2 tours 78-82 »)."
+      - "Le bonus « à la récupération du sort » : 38-42 au lancer, 78-82 deux tours plus tard, ce tour-là seulement. Lancée après, elle revient à 38-42."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
         base_bonus: [{ kind: per_resource, resource: destin, amount: 40 }]
     effects:
-      # Les degats LISENT la ressource, puis le lancer la pose pour la fois
-      # suivante. Inverser ces deux lignes donnerait le bonus des le premier
-      # lancer, alors qu'il recompense justement d'avoir attendu la recharge.
       - effect: damage
-      - effect: gain
+      - effect: schedule_gain
         resource: destin
+        delay: 2
 
   - id: massacre
     dofusdb_id: 13112
@@ -606,7 +594,7 @@ spells:
       Occasionne des dommages Terre.
       Les dommages du sort sont augmentés à la récupération du sort.
     assumptions:
-      - "Le bonus « à la récupération du sort » : 81-100 au lancer, 191-210 trois tours plus tard, soit les 110 de dégâts de base de la donnée (« 1 charge - Dans 3 tours 191-210 »)."
+      - "Le bonus « à la récupération du sort » : 81-100 au lancer, 191-210 trois tours plus tard, ce tour-là seulement. Lancée après, elle revient à 81-100."
     lines:
       - element: earth
         critical: unknown
@@ -617,8 +605,9 @@ spells:
             amount: 110
     effects:
       - effect: damage
-      - effect: gain
+      - effect: schedule_gain
         resource: colere_recuperee
+        delay: 3
 
   - id: epee_de_iop
     dofusdb_id: 13125
