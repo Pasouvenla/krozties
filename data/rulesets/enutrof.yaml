@@ -129,6 +129,80 @@ resources:
       pendant deux tours, cumul 2 : deux lancers donnent 160. Le sort coûte 2 PA
       et se lance trois fois par tour.
 
+  - id: ennemis_au_contact
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    declared_by_player: true
+    player_label: "Votre tour finit au contact d'un ennemi"
+    note: |
+      Lu par la Ruée vers l'Or.
+
+  - id: ruee_vers_l_or
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    duration:
+      turns: 0
+      refresh: on_apply
+      on_expire: reset_to_default
+      then_gain: ruee_vers_l_or_puissance
+      then_gain_while: ennemis_au_contact
+    dofusdb_source: 13342
+    note: |
+      Le tour où la Ruée vers l'Or est lancée sur soi (états 5472 et 7212). Sa fin,
+      au contact d'un ennemi, donne la Puissance du tour suivant (déclencheur TE).
+
+  - id: ruee_vers_l_or_puissance
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 13342
+    modifies_damage:
+      - kind: characteristic
+        amount: 150
+    note: |
+      Les 150 Puissance de la Ruée vers l'Or, pour le tour qui suit (effet 138,
+      délai 1, durée 1).
+
+  - id: decadence_elan
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    duration:
+      turns: 0
+      refresh: on_apply
+      on_expire: reset_to_default
+      then_gain: decadence_contrecoup
+    dofusdb_source: 13369
+    modifies_damage:
+      - kind: final_multiplier
+        percent: 110
+        finaux: true
+    note: |
+      Les 10 % de dommages finaux de la Décadence lancée sur soi, pour ce tour
+      (effet 1171, durée 1). Leur fin pose le contrecoup du tour suivant.
+
+  - id: decadence_contrecoup
+    scope: caster
+    max: 1
+    default: 0
+    monotone: decreasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 13369
+    modifies_damage:
+      - kind: final_multiplier
+        percent: 90
+        finaux: true
+    note: |
+      Les 10 % de dommages finaux que la Décadence lancée sur soi retire au tour
+      suivant (effet 1172, délai 1).
+
 
 spells:
   - id: sac_anime
@@ -161,6 +235,7 @@ spells:
     assumptions:
       - "Effets 950/951 : ce sort applique « Intaclable » (96). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
     lines: []
+    on_self: true
     open_questions:
       - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects:
@@ -342,12 +417,13 @@ spells:
       Augmente les PM de l'allié ciblé et lui applique l'état Ruée vers l'Or :
       • À la fin du tour de la cible, augmente sa Puissance au tour suivant si elle est au contact d'un ennemi et la soigne si elle est au contact d'une invocation Enutrof.
     assumptions:
-      - "Effets 950/951 : ce sort applique « Ruée vers l'Or » (5472). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Ruée vers l'Or », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Lancée sur soi : 150 Puissance au tour suivant (effet 138, délai 1) si le tour du lancer finit au contact d'un ennemi, ce que déclare le joueur ; en combat, les places le disent."
+      - "Les PM, et le soin au contact d'une invocation de l'Enutrof, ne changent aucun dégât ici."
     lines: []
-    open_questions:
-      - "Effet 138, +150 Puissance : va a l'ALLIE CIBLE, et seulement s'il finit son tour au contact d'un ennemi. Deux raisons de ne rien valoir ici, l'allie et le placement."
-    effects: []
+    on_self: true
+    effects:
+      - effect: gain
+        resource: ruee_vers_l_or
 
   - id: pelle_aurifere
     dofusdb_id: 13343
@@ -797,12 +873,18 @@ spells:
       Retire des PA aux ennemis.
       
       Sur un allié : augmente ses dommages finaux occasionnés immédiatement mais les réduit au tour suivant.
+    assumptions:
+      - "Lancée sur soi : +10 % de dommages finaux ce tour (effet 1171), -10 % au suivant (effet 1172, délai 1), qui se retrancheraient d'une Décadence relancée ce tour-là."
     lines: []
-    open_questions:
-      - "Effet 1171 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 1172 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-      - "Effet 3793 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
     effects: []
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur soi", en: "on self" }
+        on_self: true
+        lines: []
+        effects:
+          - effect: gain
+            resource: decadence_elan
 
   - id: tamisage
     dofusdb_id: 13370

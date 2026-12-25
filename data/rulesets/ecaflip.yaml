@@ -52,17 +52,6 @@ resources:
         percent: 10
         critical_percent: 21
 
-  - id: pile_ou_face_critique
-    scope: caster
-    max: 1
-    default: 0
-    monotone: increasing
-    # Pas de duree : la donnee porte -1 la ou les autres portent un nombre de
-    # tours, ce qui veut dire PERMANENT.
-    modifies_damage:
-      - kind: critical_rate
-        percent: 2
-
   # Les seize Cartes du Poker d'Ecaflip, une ressource chacune.
   #
   # Un compteur par VALEUR aurait suffi a lire un Carre, et il aurait menti :
@@ -535,7 +524,7 @@ spells:
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
       - "Les états « Pile » (5597) et « Face » (5598) ne changent AUCUN dégât. Les quatre sorts qui les lisent, Destin d'Ecaflip, Esprit Félin, Lapement et Mésaventure, s'en servent pour retirer l'aléatoire d'un déplacement ou d'un retrait de PA, jamais d'une fourchette : « Pile : l'aléatoire est supprimé pour téléporter la cible »."
       - "Effet 111, le PA rendu : le sort applique Pile OU Face au hasard, et seul Pile rend le PA. Non compté, par cohérence avec le vol de PA du Xélor, supposé ne pas aboutir plutôt que supposé réussir. Le relancer sous un état donne l'autre, si bien que deux lancers donnent le PA à coup sûr : un Ecaflip qui enchaîne vaut donc un peu plus que ce qui s'affiche."
-      - "Effet 115, +2 % de Critique permanent sur le lanceur : la donnée porte -1 en durée, là où les autres portent un nombre de tours."
+      - "Effet 115, 2 % de Critique : seule l'infobulle le porte, aucun effet réel du sort ne le donne."
     lines:
       - element: earth
         critical: unknown
@@ -545,8 +534,6 @@ spells:
         resource: carte_valet_carreau
         at_cap: refresh
       - effect: damage
-      - effect: gain
-        resource: pile_ou_face_critique
 
   - id: seconde_chance
     dofusdb_id: 12842

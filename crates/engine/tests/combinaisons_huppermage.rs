@@ -214,8 +214,8 @@ fn chaque_paire_d_elements_donne_sa_combinaison() {
         sorts_vus += 1;
         // Son propre état, seulement sans combinaison : elle consomme les deux.
         let pose_sans_combiner = s.effects.iter().any(|x| matches!(x,
-            Effect::Gain { resource, requires: Some(dofus_ruleset::Condition::Exactly { resource: r, amount: 0 }), .. }
-                if *resource == format!("etat_{element}") && r == "combinaison_ce_lancer"));
+            Effect::Gain { resource, requires: Some(dofus_ruleset::Condition::NoneOf { none_of }), .. }
+                if *resource == format!("etat_{element}") && autres.iter().all(|a| none_of.contains(&format!("etat_{a}")))));
         assert!(pose_sans_combiner, "{} repose son état après une combinaison", s.id);
         for (combo, autre) in combos.iter().zip(autres) {
             let gagne = s.effects.iter().any(|x| matches!(x,

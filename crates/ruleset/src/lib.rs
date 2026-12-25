@@ -289,6 +289,34 @@ pub struct ResourceDef {
     pub note: Option<String>,
 }
 
+impl ResourceDef {
+    /// Peut-il quitter zéro sans qu'aucun sort le remplisse, ou compter même à zéro ?
+    fn vit_sans_sort(&self) -> bool {
+        self.default > 0
+            || self.declared_by_player
+            || self.gain_per_turn.is_some()
+            || self.gain_at_turn_end.is_some()
+            || self.gain_per_trap.is_some()
+            || !self.game_states.is_empty()
+            || !self.game_states_when_zero.is_empty()
+    }
+
+    /// Change-t-il quelque chose au combat sans qu'aucun sort le lise ?
+    fn agit_de_lui_meme(&self) -> bool {
+        !(self.while_present.is_empty()
+            && self.modifies_damage.is_empty()
+            && self.paliers.is_empty()
+            && self.pa_par_valeur.is_empty()
+            && self.poussees_par_tour.is_empty())
+            || self.grants_ap.is_some()
+            || self.grants_mp.is_some()
+            || self.lineage.is_some()
+            || self.prevents_spell_cast
+            || self.prevents_weapon
+            || self.duration.as_ref().is_some_and(|d| !d.then_reset_cooldowns.is_empty())
+    }
+}
+
 /// La condition de lancement d'un sort, telle que la donnée l'écrit
 /// (`statesCriterion`) : une formule sur les états du lanceur. `HS=3` : « porte
 /// l'état 3 », `HS!7` : « ne porte pas l'état 7 », combinés par `&`, `|` et des
@@ -625,6 +653,10 @@ pub struct DurationDef {
     /// Un cran par état qui s'achève, quand plusieurs posent le même.
     #[serde(default)]
     pub then_gain: Option<String>,
+    /// Le compteur sans lequel la fin de cet état ne pose rien : la Ruée vers l'Or de
+    /// l'Enutrof donne sa Puissance si le tour finit au contact d'un ennemi.
+    #[serde(default)]
+    pub then_gain_while: Option<String>,
     /// Les sorts dont la relance retombe à zéro quand cet état s'achève de lui-même
     /// (le Pacte Bestial de l'Osamodas). Un état qu'un lancer a retiré ne remet rien :
     /// voir [`Effect::ResetCooldowns`].
@@ -1132,7 +1164,7 @@ pub struct CostIncrease {
     pub ceiling: u8,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Condition {
     /// The target holds at least one of the named resource.
@@ -1333,8 +1365,27 @@ pub enum Effect {
 }
 
 impl Effect {
+    /// Change-t-il un compteur, sans rien donner d'autre ni prendre dans un budget ?
+    fn ne_fait_que_changer(&self) -> bool {
+        match self {
+            Effect::Gain { ap_bonus, budget, .. } => ap_bonus.is_none() && budget.is_none(),
+            _ => !self.resources().is_empty(),
+        }
+    }
+
+    /// La condition à laquelle il change un compteur.
+    fn requires(&self) -> Option<&Condition> {
+        match self {
+            Effect::Gain { requires, .. }
+            | Effect::Consume { requires, .. }
+            | Effect::Reset { requires, .. }
+            | Effect::ScheduleGain { requires, .. } => requires.as_ref(),
+            _ => None,
+        }
+    }
+
     /// Les compteurs que cet effet nomme pour les changer.
-    fn resources(&self) -> Vec<&str> {
+    pub fn resources(&self) -> Vec<&str> {
         match self {
             Effect::Gain { resource, .. }
             | Effect::Consume { resource, .. }
@@ -1913,32 +1964,67 @@ impl Ruleset {
         }
     }
 
-    /// Retire les compteurs qui resteraient à zéro tout le combat : aucun sort de ce deck
-    /// ne les nomme, rien d'autre ne les remplit ni ne les lit. Le moteur a un plafond de
-    /// compteurs, et ceux des objets et des invocations y cherchent leur place.
+    /// Retire les compteurs qui ne changeraient rien : ceux qui resteraient à zéro tout le
+    /// combat, qu'aucun sort de ce deck ne nomme et que rien d'autre ne remplit ; et ceux que
+    /// seul un sort hors du deck lirait. Le moteur a un plafond de compteurs, et ceux des
+    /// objets et des invocations y cherchent leur place.
     pub fn pour_le_deck(&mut self, deck: &[String]) {
-        let vit_seul = |r: &&ResourceDef| {
-            r.default > 0
-                || r.declared_by_player
-                || r.gain_per_turn.is_some()
-                || r.gain_at_turn_end.is_some()
-                || r.gain_per_trap.is_some()
-                || !r.game_states.is_empty()
-                || !r.game_states_when_zero.is_empty()
-        };
         let sorts: Vec<&SpellDef> = self.spells.iter().filter(|s| deck.contains(&s.id)).collect();
-        let mut gardes = self.compteurs_nommes(&(sorts, &self.hand, &self.aura, &self.lineages));
-        gardes.extend(self.resources.iter().filter(vit_seul).map(|r| r.id.clone()));
-        // Ce qu'un compteur gardé nomme, et ce qui le nomme : une chaîne reste entière.
-        let liens: Vec<BTreeSet<String>> = self.resources.iter().map(|r| self.compteurs_nommes(r)).collect();
-        while let Some(l) = liens.iter().find(|l| !l.is_disjoint(&gardes) && !l.is_subset(&gardes)) {
-            gardes.extend(l.iter().cloned());
-        }
+        let mut gardes = self.compteurs_nommes(&(&sorts, &self.hand, &self.aura, &self.lineages), &[]);
+        gardes.extend(self.resources.iter().filter(|r| r.vit_sans_sort()).map(|r| r.id.clone()));
+        self.suivre_les_chaines(&mut gardes);
+        // Ce qu'aucune règle ne lit reste : ce que le calcul greffe ensuite peut le lire.
+        let tous: Vec<&SpellDef> = self.spells.iter().collect();
+        let (lus, lus_ailleurs) = (self.compteurs_lus(&sorts), self.compteurs_lus(&tous));
+        gardes.retain(|id| lus.contains(id) || !lus_ailleurs.contains(id));
         self.resources.retain(|r| gardes.contains(&r.id));
+        let sert = |e: &Effect| {
+            let changes = e.resources();
+            changes.is_empty() || changes.iter().any(|r| gardes.contains(*r))
+        };
+        for s in &mut self.spells {
+            s.effects.retain(sert);
+            s.modes.iter_mut().for_each(|m| m.effects.retain(sert));
+        }
     }
 
-    /// Les compteurs que nomme cette part des règles ; un compteur se nomme lui-même.
-    fn compteurs_nommes(&self, regle: &impl Serialize) -> BTreeSet<String> {
+    /// Ce qu'un compteur nomme, et ce qui le nomme : une chaîne reste entière.
+    fn suivre_les_chaines(&self, gardes: &mut BTreeSet<String>) {
+        let liens: Vec<BTreeSet<String>> = self.resources.iter().map(|r| self.compteurs_nommes(r, &[])).collect();
+        while let Some(l) = liens.iter().find(|l| !l.is_disjoint(gardes) && !l.is_subset(gardes)) {
+            gardes.extend(l.iter().cloned());
+        }
+    }
+
+    /// Les compteurs que ces sorts, la Main ou l'aura lisent, ceux qui agissent d'eux-mêmes,
+    /// et ce dont ils dépendent. Un effet qui ne fait que changer un compteur ne le lit pas,
+    /// et sa condition ne compte que si ce compteur se lit.
+    fn compteurs_lus(&self, sorts: &[&SpellDef]) -> BTreeSet<String> {
+        let effets = sorts.iter().flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
+        let (changes, autres): (Vec<&Effect>, Vec<&Effect>) = effets.partition(|e| e.ne_fait_que_changer());
+        let mut lus = self.compteurs_nommes(&(autres, &self.hand, &self.aura, &self.lineages), &[]);
+        lus.extend(self.compteurs_nommes(&sorts, &["effects"]));
+        let sans_sort = |r: &&ResourceDef| r.vit_sans_sort() || r.agit_de_lui_meme();
+        lus.extend(self.resources.iter().filter(sans_sort).map(|r| r.id.clone()));
+        loop {
+            self.suivre_les_chaines(&mut lus);
+            let avant = lus.len();
+            for e in &changes {
+                let ecrits = e.resources();
+                if ecrits.iter().any(|r| lus.contains(*r)) {
+                    let lit = e.requires().into_iter().flat_map(Condition::resources);
+                    lus.extend(ecrits.into_iter().chain(lit).map(String::from));
+                }
+            }
+            if lus.len() == avant {
+                return lus;
+            }
+        }
+    }
+
+    /// Les compteurs que nomme cette part des règles, `sauf` ces champs ; un compteur se
+    /// nomme lui-même.
+    fn compteurs_nommes(&self, regle: &impl Serialize, sauf: &[&str]) -> BTreeSet<String> {
         let mut nommes = BTreeSet::new();
         let mut a_lire = vec![serde_json::to_value(regle).expect("une règle s'écrit en JSON")];
         while let Some(v) = a_lire.pop() {
@@ -1947,7 +2033,9 @@ impl Ruleset {
                     nommes.insert(s);
                 }
                 serde_json::Value::Array(l) => a_lire.extend(l),
-                serde_json::Value::Object(o) => a_lire.extend(o.into_iter().map(|(_, v)| v)),
+                serde_json::Value::Object(o) => {
+                    a_lire.extend(o.into_iter().filter(|(k, _)| !sauf.contains(&k.as_str())).map(|(_, v)| v))
+                }
                 _ => {}
             }
         }
@@ -1990,22 +2078,63 @@ impl Ruleset {
                 "costs another its stacks",
             ),
             (
+                !r.declared_by_player
+                    && self.resources.iter().filter_map(|x| x.duration.as_ref()).any(|d| est_r(&d.then_gain_while)),
+                "decides what another leaves",
+            ),
+            (
                 effets().any(|e| matches!(e, Effect::Toggle { resource, .. } if *resource == r.id)),
                 "is switched off by casting again",
             ),
-            (
-                effets().any(|e| {
-                    matches!(e, Effect::Gain { resource, at_cap: AtCap::Skip, ap_bonus, .. }
-                        if *resource == r.id && (duree.is_some() || ap_bonus.is_some()))
-                }),
-                "refuses at its maximum a gain that brings more",
-            ),
+            (self.refuse_un_gain_utile(r), "refuses at its maximum a gain that brings more"),
             (r.monotone == Monotone::Increasing && self.ferme_un_sort(r, true), "keeps a spell from being cast as it rises"),
             (r.monotone == Monotone::Decreasing && self.ferme_un_sort(r, false), "keeps a spell from being cast as it falls"),
         ]
         .into_iter()
         .filter_map(|(dement, raison)| dement.then_some(raison))
         .collect()
+    }
+
+    /// Un gain refusé à son plafond apportait-il plus que le compteur plein ? Pas si l'effet
+    /// d'avant en renouvelle la durée, et si le tour s'est ouvert avec ces PA.
+    fn refuse_un_gain_utile(&self, r: &ResourceDef) -> bool {
+        fn clauses(c: &Option<Condition>) -> &[Condition] {
+            match c {
+                Some(Condition::All { all }) => all,
+                seule => seule.as_slice(),
+            }
+        }
+        let le_dit_plein = |c: &Condition| match c {
+            Condition::CasterHas { resource } => *resource == r.id,
+            Condition::AtLeast { scope: Scope::Caster, resource, amount } => *resource == r.id && *amount <= r.max,
+            _ => false,
+        };
+        let refuse = |effets: &[Effect]| {
+            effets.iter().enumerate().any(|(i, e)| {
+                let Effect::Gain { resource, at_cap: AtCap::Skip, ap_bonus, requires, in_aura, .. } = e else {
+                    return false;
+                };
+                let renouvelle = |avant: &Effect| {
+                    matches!(avant, Effect::Gain {
+                        resource,
+                        at_cap: AtCap::Refresh,
+                        budget: None,
+                        up_to_zone: false,
+                        on_critical: false,
+                        on_push_damage: false,
+                        per_target_cap: None,
+                        in_aura: dans_l_aura,
+                        requires: sous,
+                        ..
+                    } if *resource == r.id
+                        && (*in_aura || !dans_l_aura)
+                        && clauses(sous).iter().all(|c| le_dit_plein(c) || clauses(requires).contains(c)))
+                };
+                let deja_donnes = ap_bonus.as_ref().is_none_or(|pa| Some(pa.amount) <= r.grants_ap);
+                *resource == r.id && !(deja_donnes && (r.duration.is_none() || effets[..i].last().is_some_and(renouvelle)))
+            })
+        };
+        self.spells.iter().any(|s| refuse(&s.effects) || s.modes.iter().any(|m| refuse(&m.effects)))
     }
 
     /// Pourquoi ce compteur ne peut pas suivre la durée de chacun de ses cumuls. Ils
@@ -2076,7 +2205,7 @@ impl Ruleset {
 
     /// Un sort que ce compteur ferme ou renchérit en montant, ou en descendant. Celui qui ne
     /// servait qu'à le faire monter pour de bon n'y perd rien, ni celui dont une autre façon
-    /// s'ouvre à mesure.
+    /// s'ouvre à mesure, ni celui qui reprend en l'ôtant les PA donnés à l'ouverture du tour.
     fn ferme_un_sort(&self, r: &ResourceDef, en_montant: bool) -> bool {
         fn cesse(c: &Condition, id: &str, en_montant: bool) -> bool {
             match c {
@@ -2108,7 +2237,11 @@ impl Ruleset {
                     || s.extra_casts.as_ref().is_some_and(|c| c.resource == r.id)
                     || facons.iter().any(exige);
             }
-            s.ap_cost.increased_by.as_ref().is_some_and(|c| c.resource == r.id)
+            let l_ote = |e: &Effect| matches!(e, Effect::Reset { resource, requires: None } if *resource == r.id);
+            let repris = |c: &CostIncrease| {
+                Some(c.per_stack) <= r.grants_ap && facons.iter().all(|f| f.effects.iter().any(l_ote))
+            };
+            s.ap_cost.increased_by.as_ref().is_some_and(|c| c.resource == r.id && !repris(c))
                 || facons.iter().any(|f| {
                     let monte = |e: &Effect| matches!(e, Effect::Gain { resource, .. } if *resource == r.id);
                     let le_monte = r.duration.is_none() && f.lines.is_empty() && f.effects.iter().any(monte);
@@ -2247,6 +2380,11 @@ impl Ruleset {
             if let Some(t) = r.duration.as_ref().and_then(|d| d.then_gain.as_ref()) {
                 if !known.contains(t.as_str()) {
                     out.push(format!("resource `{}` expires into unknown resource `{t}`", r.id));
+                }
+            }
+            if let Some(t) = r.duration.as_ref().and_then(|d| d.then_gain_while.as_ref()) {
+                if !known.contains(t.as_str()) {
+                    out.push(format!("resource `{}` expires under unknown resource `{t}`", r.id));
                 }
             }
             if let Some(t) = &r.drains {

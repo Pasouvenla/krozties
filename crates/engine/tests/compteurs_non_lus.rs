@@ -225,3 +225,68 @@ spells:
         "le bonus doit arriver au tour 2 : {frappes:?}"
     );
 }
+
+/// `garde` ne change aucun dégât, mais `elan` ne laisse `bonus` que sous lui : le poser sert.
+#[test]
+fn un_compteur_qui_garde_ce_qu_un_autre_laisse_se_lit() {
+    let rs = Ruleset::from_yaml(
+        r#"
+schema_version: 1
+game_version: "3.1.4"
+class: test
+name: { fr: "Test", en: "Test" }
+resources:
+  - { id: garde, scope: caster, max: 1, default: 0, monotone: none }
+  - id: elan
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default, then_gain: bonus, then_gain_while: garde }
+  - id: bonus
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - kind: characteristic
+        amount: 100
+        element: earth
+spells:
+  - id: garder
+    name: { fr: "Garder", en: "Guard" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    crit: { base_rate: 0, can_crit: false }
+    lines: []
+    effects:
+      - { effect: gain, resource: garde }
+  - id: prendre_elan
+    name: { fr: "Prendre son élan", en: "Run up" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    crit: { base_rate: 0, can_crit: false }
+    lines: []
+    effects:
+      - { effect: gain, resource: elan }
+  - id: frappe
+    name: { fr: "Frappe", en: "Strike" }
+    ap_cost: { base: 1 }
+    casts_per_turn: 1
+    crit: { base_rate: 0, can_crit: false }
+    lines:
+      - { element: earth, critical: [10, 10], normal: [10, 10] }
+    effects:
+      - effect: damage
+"#,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let total = |sorts: &[&str], reduire: bool| {
+        let deck: Vec<String> = sorts.iter().map(|s| (*s).to_string()).collect();
+        resoudre(&rs, &deck, 3, reduire).unwrap().total
+    };
+    let tous = ["garder", "prendre_elan", "frappe"];
+    assert_eq!(total(&tous, true), total(&tous, false));
+    assert!(total(&tous, true) > total(&["prendre_elan", "frappe"], true));
+}

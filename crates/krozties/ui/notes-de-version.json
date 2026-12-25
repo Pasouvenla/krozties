@@ -10,7 +10,9 @@
             "Les Piliers de la Terre comptent aussi pour Brasier, 120 de Puissance à quatre, et pour Ovation, qui rend ses 4 PA dès le premier ennemi.",
             "L'explosion des Piliers au tour suivant se règle dans la Rotation, sous « Votre combat » : dites combien touchent encore chaque ennemi. Au niveau 200, chacun inflige 472 dommages Terre.",
             "Les pièges que vous déclarez renforcent Perfidie, Chausse-trappe et Marque Mortuaire (Sram) d'un tour à l'autre. Par piège parti : 1 PA de moins pour Perfidie, quatre au plus ; 8 dommages de base pour Chausse-trappe, cinq fois au plus ; un palier pour Marque Mortuaire, de 102 à 110 %. Chaque sort dépense les siens quand il part.",
-            "La Rotation de l'Ecaflip joue les Mains : elle compte chaque combinaison jouée et les Cartes laissées sur la Table, pour le tour et les deux suivants, et les bonus des Cartes encore en Main. Chaque lancer dit la combinaison ou la Couleur qu'il joue."
+            "La Rotation de l'Ecaflip joue les Mains : elle compte chaque combinaison jouée et les Cartes laissées sur la Table, pour le tour et les deux suivants, et les bonus des Cartes encore en Main. Chaque lancer dit la combinaison ou la Couleur qu'il joue.",
+            "La Rotation compte les sorts de soutien que vous lancez sur vous-même. Précipitation (Iop) : 5 PA de plus ce tour, 3 de moins au suivant. Mot Stimulant (Eniripsa) : 2 PA, ce tour et le suivant. Coalition (Éliotrope) : 1 PA, ce tour et le suivant. Contribution (Huppermage), ce tour et le suivant : 150 de Puissance si la cible est sous l'état Eau, 1 PA sous l'état Air. Décadence (Enutrof) : 10 % de dommages finaux de plus ce tour, 10 % de moins au suivant.",
+            "Ruée vers l'Or (Enutrof) donne ses 150 de Puissance au tour suivant quand vous finissez le vôtre au contact d'un ennemi : cochez-le dans la Rotation, sous « Votre combat »."
           ]
         },
         {
@@ -47,8 +49,12 @@
             "Marque Mortuaire (Sram) lancée deux tours de suite agit deux fois : celle du tour précédent tient encore.",
             "Chaque cumul d'un bonus tient la durée de son propre lancer : relancer le sort ne prolonge plus ceux des tours précédents, et la Rotation en comptait parfois un de trop. Sram : Arnaque, Extorsion, Fourberie, Pillage, Truanderie et Manigance. Ouginak : Arcanin, Carcasse, Os à Moelle et Vertèbre. Sacrieur : Décimation, Douleur Cuisante, Furie et Nervosité. Crâ : Flèche Glacée et Flèche d'Immobilisation. Xélor : Flétrissement et Pétrification. Enutrof : Opportunité.",
             "Flèche Punitive (Crâ) gagne ses dommages de base aux deux tours qui suivent un lancer, Flèche d'Expiation deux et quatre tours après un lancer, et à ces tours-là seulement : la Rotation gardait le bonus quand la flèche attendait.",
+            "Tribut (Huppermage) sur une cible sous l'état Air donne son PA, ce tour et le suivant.",
+            "Un Encouragement de l'Eniripsa met fin au précédent : lancer Mot Vivifiant ou Mot de Jouvence fait perdre la Puissance de Mot Galvanisant.",
+            "Réminiscence (Bellaphone) relancée au tour suivant garde son PA un tour de plus.",
             "Bluff (Ecaflip) frappe une fois par Couleur présente dans la Main, selon ses Cartes : la Rotation lui comptait 4 à 56 dommages dans chaque élément, quelle que soit la Main.",
             "Une combinaison de Rekop (Ecaflip) demande quatre Cartes dans la Main : la Rotation jouait un Brelan avec trois.",
+            "Pile ou Face (Ecaflip) ne donne plus 2 % de critique pour tout le combat : son infobulle les annonce, le jeu ne les applique pas.",
             "La fiche de Rekop et de Bluff (Ecaflip), KrozZone et KrozPortal disent que leurs dégâts dépendent des Cartes dans la Main. Rekop affichait « 0 - 0 », Bluff un montant qu'aucune Main ne fait.",
             "La fiche de Surcharge Runique (Huppermage) n'affiche plus de lignes « 0 - 0 »."
           ]

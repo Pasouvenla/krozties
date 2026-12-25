@@ -4,7 +4,7 @@
 //! effets d'infobulle ni les animations. L'application ne le lit pas : les tests
 //! le confrontent aux règles.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::Deserialize;
 
@@ -72,6 +72,11 @@ impl Arbre {
     /// suivi qu'une fois, par le premier chemin rencontré : les tirages de
     /// l'Ecaflip atteignent les mêmes par des milliers de chemins.
     pub fn atteints(&self, sort: u32) -> Vec<Atteint<'_>> {
+        self.atteints_sans(sort, &BTreeSet::new())
+    }
+
+    /// Les mêmes, sans ce qui exige un de ces états, sur la cible ou sur le lanceur.
+    pub fn atteints_sans(&self, sort: u32, etats: &BTreeSet<u32>) -> Vec<Atteint<'_>> {
         let Some(racine) = self.spells.iter().find(|s| s.id == sort) else {
             return Vec::new();
         };
@@ -81,6 +86,9 @@ impl Arbre {
         let mut pile: Vec<(&PlacedEffect, Vec<&str>)> =
             racine.real_effects.iter().rev().map(|e| (e, Vec::new())).collect();
         while let Some((effet, conditions)) = pile.pop() {
+            if etats_exiges(effet).any(|e| etats.contains(&e)) {
+                continue;
+            }
             if let Some(cle) = sous_sort_lance(effet) {
                 if vus.insert(cle) {
                     if let Some(s) = sous.get(&cle) {
@@ -94,6 +102,13 @@ impl Arbre {
         }
         out
     }
+}
+
+/// Les états que le masque d'un effet exige présents, sur la cible (`E`) ou sur le lanceur
+/// (`*E`).
+fn etats_exiges(effet: &PlacedEffect) -> impl Iterator<Item = u32> + '_ {
+    let morceaux = effet.target.as_deref().unwrap_or("").split(',').map(str::trim);
+    morceaux.filter_map(|m| m.trim_start_matches('*').strip_prefix('E')?.parse().ok())
 }
 
 /// Le sous-sort qu'un effet lance, (identifiant, grade).
@@ -167,5 +182,8 @@ mod tests {
             ]
         );
         assert!(arbre.atteints(999).is_empty());
+        let sans = |etat: u32| arbre.atteints_sans(900, &BTreeSet::from([etat])).iter().map(|a| a.effet.id).collect::<Vec<_>>();
+        assert_eq!(sans(7), [99, 1160, 138]);
+        assert_eq!(sans(8).len(), vus.len());
     }
 }

@@ -180,16 +180,6 @@ resources:
       (Ebullition), des dommages finaux a la cible (Cristallisation) ou
       volent de la Portee (Assechement), et ne changent aucun chiffre ici.
 
-  - id: combinaison_ce_lancer
-    scope: caster
-    max: 1
-    default: 0
-    monotone: none
-    note: |
-      Vrai pendant les effets d'un sort qui vient de generer une combinaison,
-      et remis a zero avant la fin de ses effets : il sert a ne PAS poser
-      l'etat du sort quand la combinaison vient de consommer les deux.
-
   - id: combinaisons_generees
     scope: caster
     max: 6
@@ -414,6 +404,45 @@ resources:
       la classe posent : c'est le meme mecanisme que la Combinaison, et il ne
       demande pas plus de placement.
 
+  - id: tribut_pa
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 13713
+    grants_ap: 1
+    note: |
+      Le PA du Tribut lancé sur un ennemi sous l'état Air, pour deux tours (effet
+      111, durée 2) : celui du tour du lancer est rendu aussitôt, celui du suivant
+      l'ouvre.
+
+  - id: contribution_puissance
+    scope: caster
+    max: 2
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 13701
+    modifies_damage:
+      - kind: characteristic
+        amount: 150
+    note: |
+      Les 150 Puissance de la Contribution lancée sur soi pour chaque ennemi qui
+      porte l'état Eau, pour deux tours (effet 138, durée 2, cumul 2).
+
+  - id: contribution_pa
+    scope: caster
+    max: 2
+    default: 0
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    dofusdb_source: 13701
+    grants_ap: 1
+    note: |
+      Le PA de la Contribution lancée sur soi pour chaque ennemi qui porte l'état
+      Air, pour deux tours (effet 111, durée 2, cumul 2).
+
   - id: vulnerabilite_volcan
     scope: target
     # Posé sur une seule cible (effet 1163, zone d'une case) : la première
@@ -492,9 +521,6 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
         resource: comb_eruption
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
@@ -506,23 +532,17 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
         resource: comb_carbonisation
         requires: { kind: target_has, resource: etat_air }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_feu
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_eau, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_eau
@@ -530,8 +550,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -580,17 +598,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
         resource: comb_cristallisation
@@ -599,14 +611,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_eau
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -614,8 +623,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -667,17 +674,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -686,14 +687,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_terre
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -701,8 +699,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -750,17 +746,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_cristallisation
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -769,14 +759,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_air
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_terre] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -784,8 +771,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_terre
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -999,17 +984,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -1018,14 +997,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_terre
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -1033,8 +1009,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -1085,17 +1059,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -1104,14 +1072,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_terre
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -1119,8 +1084,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -1167,17 +1130,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
         resource: comb_cristallisation
@@ -1186,14 +1143,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_eau
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -1201,8 +1155,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -1249,17 +1201,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
         resource: comb_cristallisation
@@ -1268,14 +1214,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_eau
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -1283,8 +1226,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -1333,17 +1274,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_cristallisation
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -1352,14 +1287,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_air
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_terre] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -1367,8 +1299,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_terre
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -1416,17 +1346,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_cristallisation
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -1435,14 +1359,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_air
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_terre] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -1450,8 +1371,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_terre
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -1498,9 +1417,6 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
         resource: comb_eruption
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
@@ -1512,23 +1428,17 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
         resource: comb_carbonisation
         requires: { kind: target_has, resource: etat_air }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_feu
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_eau, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_eau
@@ -1536,8 +1446,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -1584,9 +1492,6 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
         resource: comb_eruption
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
@@ -1598,23 +1503,17 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
         resource: comb_carbonisation
         requires: { kind: target_has, resource: etat_air }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_feu
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_eau, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_eau
@@ -1622,8 +1521,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -1807,13 +1704,43 @@ spells:
       
       Consomme tous les états élémentaires.
     assumptions:
-      - "Effet 2022, « pose une rune » : l'élément de cette rune ne se lit pas dans la donnée du sort, elle n'est donc pas suivie. La Runification et la Manifestation ne la déclenchent pas ici."
-      - "Effet 1160 : lance aussi « Contribution », « Runes Élémentaires », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
+      - "Lancée sur soi, elle lit l'état élémentaire des ennemis : Eau, 150 Puissance ; Air, 1 PA ; pour deux tours (effets 138 et 111). Deux ennemis sous le même état les donnent deux fois (cumul 2) : en combat seulement, la Rotation ne suivant qu'un ennemi. Les PM de Terre et le bouclier de Feu ne changent aucun dégât ici."
+      - "Effet 2022, « pose une rune » : une rune sous chaque ennemi qui porte un état élémentaire, de l'élément de cet état, pour deux tours."
     lines: []
-    open_questions:
-      - "Effet 111, +1 PA : va a l'ALLIE CIBLE, et seulement sous l'etat elementaire voulu. Rien pour le lanceur seul."
-      - "Effet 138, +150 Puissance : le sort applique ses effets sur l'ALLIE CIBLE selon les etats elementaires des ennemis. Rien pour le lanceur seul."
-    effects: []
+    on_self: true
+    effects:
+      # Terre.
+      - { effect: reset, resource: rune, requires: { kind: target_has, resource: etat_terre } }
+      - { effect: gain, resource: rune, amount: 1, requires: { kind: target_has, resource: etat_terre } }
+      - { effect: reset, resource: derniere_rune, requires: { kind: target_has, resource: etat_terre } }
+      - { effect: gain, resource: derniere_rune, amount: 1, requires: { kind: target_has, resource: etat_terre } }
+      - { effect: gain, resource: runes_ce_tour, requires: { kind: target_has, resource: etat_terre } }
+      # Feu.
+      - { effect: reset, resource: rune, requires: { kind: target_has, resource: etat_feu } }
+      - { effect: gain, resource: rune, amount: 2, requires: { kind: target_has, resource: etat_feu } }
+      - { effect: reset, resource: derniere_rune, requires: { kind: target_has, resource: etat_feu } }
+      - { effect: gain, resource: derniere_rune, amount: 2, requires: { kind: target_has, resource: etat_feu } }
+      - { effect: gain, resource: runes_ce_tour, requires: { kind: target_has, resource: etat_feu } }
+      # Eau.
+      - { effect: gain, resource: contribution_puissance, requires: { kind: target_has, resource: etat_eau } }
+      - { effect: reset, resource: rune, requires: { kind: target_has, resource: etat_eau } }
+      - { effect: gain, resource: rune, amount: 3, requires: { kind: target_has, resource: etat_eau } }
+      - { effect: reset, resource: derniere_rune, requires: { kind: target_has, resource: etat_eau } }
+      - { effect: gain, resource: derniere_rune, amount: 3, requires: { kind: target_has, resource: etat_eau } }
+      - { effect: gain, resource: runes_ce_tour, requires: { kind: target_has, resource: etat_eau } }
+      # Air. Au-delà de deux PA, seule la durée repart.
+      - { effect: gain, resource: contribution_pa, requires: { kind: all, all: [{ kind: target_has, resource: etat_air }, { kind: at_least, scope: caster, resource: contribution_pa, amount: 2 }] } }
+      - { effect: gain, resource: contribution_pa, ap_bonus: { amount: 1 }, at_cap: skip, requires: { kind: target_has, resource: etat_air } }
+      - { effect: reset, resource: rune, requires: { kind: target_has, resource: etat_air } }
+      - { effect: gain, resource: rune, amount: 4, requires: { kind: target_has, resource: etat_air } }
+      - { effect: reset, resource: derniere_rune, requires: { kind: target_has, resource: etat_air } }
+      - { effect: gain, resource: derniere_rune, amount: 4, requires: { kind: target_has, resource: etat_air } }
+      - { effect: gain, resource: runes_ce_tour, requires: { kind: target_has, resource: etat_air } }
+      # Elle consomme tous les états élémentaires.
+      - { effect: reset, resource: etat_terre }
+      - { effect: reset, resource: etat_feu }
+      - { effect: reset, resource: etat_eau }
+      - { effect: reset, resource: etat_air }
 
   - id: onde_celeste
     dofusdb_id: 13708
@@ -1847,17 +1774,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_cristallisation
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -1866,14 +1787,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_air
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_terre] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -1881,8 +1799,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_terre
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -1934,17 +1850,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -1953,14 +1863,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_terre
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -1968,8 +1875,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -2078,17 +1983,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
         resource: comb_cristallisation
@@ -2097,14 +1996,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_eau
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -2112,8 +2008,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -2161,9 +2055,6 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
         resource: comb_eruption
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
@@ -2175,23 +2066,17 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
         resource: comb_carbonisation
         requires: { kind: target_has, resource: etat_air }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_feu
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_eau, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_eau
@@ -2199,8 +2084,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -2230,7 +2113,7 @@ spells:
       • <sprite name="eau"> Eau : augmente la Puissance.
       • <sprite name="air"> Air : augmente les PA.
     assumptions:
-      - "Effets 111 et 128, +1 PA et +1 PM pendant deux tours, conditionnes eux aussi a l'etat elementaire de la cible, Air pour les PA et Terre pour les PM. Le PM ne change aucun degat ici. Le PA, si : un point de plus permet un lancer de plus. Non compte, faute de pouvoir accorder un PA sous condition sans inventer une ressource pour le porter."
+      - "Effets 111 et 128, +1 PA et +1 PM pendant deux tours, conditionnés eux aussi à l'état élémentaire de la cible, Air pour les PA et Terre pour les PM. Le PM ne change aucun dégât ici."
       - "Effet 1160 : lance aussi « Tribut », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Sort « dans le meilleur élément du lanceur » : la ligne frappe dans l'élément où le build a le plus de caractéristique, la même fourchette valant pour les cinq éléments."
     lines:
@@ -2245,6 +2128,16 @@ spells:
         resource: tribut_puissance
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
+      # « Air : augmente les PA. » Relancé sous son propre PA, seule la durée repart
+      # (cumul 1).
+      - effect: gain
+        resource: tribut_pa
+        requires: { kind: all, all: [{ kind: target_has, resource: etat_air }, { kind: caster_has, resource: tribut_pa }] }
+      - effect: gain
+        resource: tribut_pa
+        requires: { kind: target_has, resource: etat_air }
+        ap_bonus: { amount: 1 }
+        at_cap: skip
 
   - id: ouragan
     dofusdb_id: 13714
@@ -2278,17 +2171,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_cristallisation
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -2297,14 +2184,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_air
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_terre] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -2312,8 +2196,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_terre
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -2364,17 +2246,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -2383,14 +2259,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_terre
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -2398,8 +2271,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -2466,17 +2337,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
         resource: comb_cristallisation
@@ -2485,14 +2350,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_eau
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -2500,8 +2362,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -2553,9 +2413,6 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
         resource: comb_eruption
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
@@ -2567,23 +2424,17 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
         resource: comb_carbonisation
         requires: { kind: target_has, resource: etat_air }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_feu
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_eau, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_eau
@@ -2591,8 +2442,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -2677,17 +2526,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
         resource: comb_cristallisation
@@ -2696,14 +2539,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_eau
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -2711,8 +2551,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -2781,9 +2619,6 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
         resource: comb_eruption
         requires: { kind: target_has, resource: etat_terre }
         at_cap: refresh
@@ -2795,23 +2630,17 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
         resource: comb_carbonisation
         requires: { kind: target_has, resource: etat_air }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_feu
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_eau, etat_terre, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_eau
@@ -2819,8 +2648,6 @@ spells:
         resource: etat_terre
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -2916,17 +2743,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_enlisement
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -2935,14 +2756,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_air }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_air }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_terre
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -2950,8 +2768,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_air
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
@@ -3000,17 +2816,11 @@ spells:
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_feu }
       - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_feu }
-      - effect: gain
         resource: comb_cristallisation
         requires: { kind: target_has, resource: etat_eau }
         at_cap: refresh
       - effect: gain
         resource: combinaisons_generees
-        requires: { kind: target_has, resource: etat_eau }
-      - effect: gain
-        resource: combinaison_ce_lancer
         requires: { kind: target_has, resource: etat_eau }
       - effect: gain
         resource: comb_assechement
@@ -3019,14 +2829,11 @@ spells:
       - effect: gain
         resource: combinaisons_generees
         requires: { kind: target_has, resource: etat_terre }
-      - effect: gain
-        resource: combinaison_ce_lancer
-        requires: { kind: target_has, resource: etat_terre }
       # Sans combinaison, le sort pose son état ; avec, il ne pose rien : la
       # combinaison consomme les deux états, le sien compris.
       - effect: gain
         resource: etat_air
-        requires: { kind: exactly, resource: combinaison_ce_lancer, amount: 0 }
+        requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_terre] }
         at_cap: refresh
       - effect: reset
         resource: etat_feu
@@ -3034,8 +2841,6 @@ spells:
         resource: etat_eau
       - effect: reset
         resource: etat_terre
-      - effect: reset
-        resource: combinaison_ce_lancer
       # La rune posee sous la cible prend l'element du sort (effet 2022).
       - effect: reset
         resource: rune
