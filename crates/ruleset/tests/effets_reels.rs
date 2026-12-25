@@ -18,6 +18,7 @@
 //! 5. Une vulnérabilité posée sur un ennemi (« dommages subis ») dure ce que dit
 //!    le jeu, et celles que les règles ne comptent pas sont assumées.
 //! 6. Chaque don d'une invocation existe dans le jeu, du même montant et au même palier.
+//! 7. Chaque relance qu'un sort ou un piège change est celle du jeu, du même nombre de tours.
 //!
 //! La liste des écarts assumés ne peut que maigrir : un écart nouveau la fait
 //! échouer, et une entrée qui n'est plus un écart aussi.
@@ -243,7 +244,7 @@ fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
     if effets.iter().any(|e| !e["ap_bonus"].is_null() || matches!(e["effect"].as_str(), Some("steal_ap" | "carry_ap"))) {
         fam.insert("pa".into());
     }
-    if effets.iter().any(|e| e["effect"].as_str() == Some("reset_cooldowns")) {
+    if effets.iter().any(|e| e["effect"].as_str() == Some("cooldowns")) {
         fam.insert("relance".into());
     }
     // Les lignes, les coûts et les lancers qui lisent une ressource que ce sort donne, consomme
@@ -765,4 +766,88 @@ fn chaque_vulnerabilite_dure_ce_que_dit_le_jeu() {
     assert!(controlees.len() >= 12, "seulement {} vulnérabilités contrôlées : {controlees:?}", controlees.len());
     assert!(fautes.is_empty(), "{}", fautes.join("\n"));
     assert_eq!(absentes, assumees, "vulnérabilités du jeu que les règles ne comptent pas, contre celles assumées");
+}
+
+/// Les relances que chaque sort fixe ou avance au lancer, et celles qu'avance un piège qui
+/// part.
+#[test]
+fn chaque_relance_changee_existe_dans_le_jeu() {
+    let assumes = ecarts_assumes();
+    let mut controlees = 0;
+    for c in classes() {
+        let sorts = c.regles["spells"].as_array().unwrap();
+        let nom = |id: i32| sorts.iter().find(|s| s["dofusdb_id"] == id).and_then(|s| s["id"].as_str());
+        // Le sort visé, s'il est dans les règles, l'effet et ses tours.
+        let lue = |e: &PlacedEffect| Some((nom(e.dice_num?)?.to_string(), e.id, i64::from(e.value.unwrap_or(0))));
+        let mut par_piege = BTreeSet::new();
+        for sort in sorts {
+            let Some(id) = sort["dofusdb_id"].as_u64() else { continue };
+            let cle = format!("{}/{}", c.nom, sort["id"].as_str().unwrap());
+            let assume = |effet: u32| {
+                let effets = &assumes["effets_non_comptes"][&cle]["effets"];
+                effets.as_array().is_some_and(|e| e.iter().any(|x| x == effet))
+            };
+            let change = |e: &&PlacedEffect| {
+                matches!(e.id, 1036 | 1045) && touche_le_lanceur(e.target.as_deref().unwrap_or("")) && !assume(e.id)
+            };
+            let au_lancer: Vec<&PlacedEffect> = c.arbre.atteints(id as u32).iter().map(|a| a.effet).collect();
+            let du_jeu: BTreeSet<_> = au_lancer.iter().copied().filter(change).filter_map(lue).collect();
+            let ecrites: BTreeSet<_> = effets_du_sort(sort)
+                .into_iter()
+                .filter(|e| e["effect"] == "cooldowns")
+                .flat_map(|e| [(1045, &e["set"]), (1036, &e["shorten"])])
+                .flat_map(|(effet, tours)| tours.as_object().into_iter().flatten().map(move |(s, n)| (s, effet, n)))
+                .map(|(s, effet, n)| (s.clone(), effet, n.as_i64().unwrap()))
+                .collect();
+            assert_eq!(ecrites, du_jeu, "{cle}");
+            controlees += ecrites.len();
+            let plus_tard = effets_de(&c.arbre, id as u32).into_iter().filter(|e| e.id == 1036);
+            par_piege.extend(plus_tard.filter(change).filter_map(lue).filter(|x| !du_jeu.contains(x)));
+        }
+        let ecrites: BTreeSet<_> = sorts
+            .iter()
+            .filter_map(|s| Some((s["id"].as_str()?.to_string(), 1036, s["cooldown_per_trap"].as_i64().filter(|n| *n > 0)?)))
+            .collect();
+        assert_eq!(ecrites, par_piege, "{}, à chaque piège parti", c.nom);
+        controlees += ecrites.len();
+    }
+    assert!(controlees > 40, "seulement {controlees} relances contrôlées");
+}
+
+/// Les résistances de mêlée et de distance qu'un sort retire à un ennemi, du même montant et
+/// de la même durée.
+#[test]
+fn chaque_resistance_retiree_dure_ce_que_dit_le_jeu() {
+    let mut controlees = Vec::new();
+    for c in classes() {
+        let ressources = compteurs(&c.regles);
+        for sort in c.regles["spells"].as_array().unwrap() {
+            let Some(id) = sort["dofusdb_id"].as_u64() else { continue };
+            let du_jeu: BTreeSet<(&str, i64, i64)> = effets_de(&c.arbre, id as u32)
+                .into_iter()
+                .filter(|e| e.target.as_deref().unwrap_or("").split(',').any(|m| m == "A"))
+                .filter_map(|e| {
+                    let portee = match e.id {
+                        2802 => "melee",
+                        2806 => "ranged",
+                        _ => return None,
+                    };
+                    Some((portee, i64::from(e.dice_num?), i64::from(e.duration?) - 1))
+                })
+                .collect();
+            let ecrites: BTreeSet<(&str, i64, i64)> = gagnes_par(sort)
+                .map(|r| ressources[r])
+                .filter(|r| r["scope"] == "target")
+                .flat_map(|r| modificateurs(r).map(move |m| (r, m)))
+                .filter(|(_, m)| m["kind"] == "domain_percent")
+                .filter_map(|(r, m)| Some((m["reach"].as_str()?, m["percent"].as_i64()?, tours_de(r, &c.regles)?)))
+                .collect();
+            let cle = format!("{}/{}", c.nom, sort["id"].as_str().unwrap());
+            if !du_jeu.is_empty() {
+                assert_eq!(ecrites, du_jeu, "{cle}");
+                controlees.push(cle);
+            }
+        }
+    }
+    assert_eq!(controlees, ["zobal/transfiguration"]);
 }

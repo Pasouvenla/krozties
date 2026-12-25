@@ -17,7 +17,10 @@
             "La Rotation compte la Puissance que vous donnent le Chaton de l'Ecaflip, 90 tant qu'il est en vie, et la Pelle de Fortune de l'Enutrof, 40 le tour de sa pose et 80 au suivant.",
             "Les tourelles évoluées du Steamer lui donnent leur bonus au tour suivant. Harponneuse : 20 Dommages à l'Évolution II, 25 et 15 % de critique à la III. Foreuse : 150 puis 200 de Puissance. Tactirelle : 40 puis 50 Dommages Poussée. Bathyscaphe : 1 PA à la III.",
             "Le Dragonnet de l'Osamodas donne 125 de Puissance pendant deux tours aux alliés pris dans son souffle : cochez que vous vous y tenez dans la Rotation, sous « Votre combat ».",
-            "La Rotation compte les Tonneaux et les Bambous du Pandawa : Karcham ou Chamrak les porte et rend 1 PA, puis un sort qui jette les lance. Jeter un Tonneau rend Saoul, sauf sous Prohibition. Celui de l'Ébriété donne 50 de Puissance quand vous le portez, ce tour et le suivant, et frappe autour de lui quand vous le jetez : la Rotation comptait ces dommages à son invocation."
+            "La Rotation compte les Tonneaux et les Bambous du Pandawa : Karcham ou Chamrak les porte et rend 1 PA, puis un sort qui jette les lance. Jeter un Tonneau rend Saoul, sauf sous Prohibition. Celui de l'Ébriété donne 50 de Puissance quand vous le portez, ce tour et le suivant, et frappe autour de lui quand vous le jetez : la Rotation comptait ces dommages à son invocation.",
+            "La Rotation compte la Souffrance du Sacrieur : de 1 à 30 % de dommages finaux selon « Vie restante (%) », pour vos sorts comme pour Épée Vorace et Épée Dansante.",
+            "Chaque changement de masque du Zobal avance Carnavalo et Transfiguration d'un tour, et le masque quitté revient au tour suivant. Transfiguration ajoute 10 % à vos dégâts sur sa cible, en mêlée sous Psychopathe, à distance sous Pleutre, ce tour et le suivant.",
+            "Les pièges que vous déclarez font revenir Injection Toxique (Sram) un tour plus tôt chacun."
           ]
         },
         {
@@ -75,7 +78,11 @@
             "Une combinaison de Rekop (Ecaflip) demande quatre Cartes dans la Main : la Rotation jouait un Brelan avec trois.",
             "Pile ou Face (Ecaflip) ne donne plus 2 % de critique pour tout le combat : son infobulle les annonce, le jeu ne les applique pas.",
             "La fiche de Rekop et de Bluff (Ecaflip), KrozZone et KrozPortal disent que leurs dégâts dépendent des Cartes dans la Main. Rekop affichait « 0 - 0 », Bluff un montant qu'aucune Main ne fait.",
-            "La fiche de Surcharge Runique (Huppermage) n'affiche plus de lignes « 0 - 0 »."
+            "La fiche de Surcharge Runique (Huppermage) n'affiche plus de lignes « 0 - 0 ».",
+            "Fuite du Temps (Xélor) rend 2 PA au tour suivant, avec son Téléfrag.",
+            "Étoupille (Roublard) rend 3 PA quand elle fait exploser une Bombe Collante.",
+            "Dépouille (Ouginak) gagne 20 dommages de base au contact de votre Proie.",
+            "Crocs du Mulou (Osamodas) augmente vos dommages en mêlée de 5 %, ce tour et le suivant."
           ]
         }
       ]

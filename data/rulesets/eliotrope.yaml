@@ -162,6 +162,15 @@ resources:
       Le PA de la Coalition lancée sur soi, pour deux tours (effet 111, durée 2) :
       celui du tour du lancer est rendu aussitôt, celui du suivant l'ouvre.
 
+  - id: pa_rendu_par_neutral
+    scope: caster
+    max: 1
+    default: 0
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Porte le PA que Neutral se rembourse : le compteur lui-même ne fait rien
+      et s'efface en fin de tour.
+
 states_outside_model:
   # Etats que lisent des conditions de lancement et qu'aucun compteur ne
   # represente : le moteur les tient pour ABSENTS.
@@ -310,7 +319,10 @@ spells:
     lines: []
     open_questions:
       - "Effet 1183 non modelise. Ce que le sort fait en plus de ses degats reste a lire dans son texte et a verifier en jeu."
-    effects: []
+    effects:
+      - effect: gain
+        resource: pa_rendu_par_neutral
+        ap_bonus: { amount: 1 }
 
   - id: commotion
     dofusdb_id: 14583

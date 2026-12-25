@@ -922,6 +922,13 @@ fn avec_le_mur_de_bombes(
     Ok((ruleset, notes))
 }
 
+/// Les % de dommages finaux que les réglages du joueur donnent à l'invocation de ce sort.
+fn finaux_d_une_invocation(ruleset: &Ruleset, sort: &str, declares: &BTreeMap<String, u8>) -> u32 {
+    let du_sort = |r: &&dofus_ruleset::ResourceDef| r.finaux_des_invocations.iter().any(|s| s == sort);
+    let donnes = |r: &dofus_ruleset::ResourceDef| r.finaux(declares.get(&r.id).copied().unwrap_or(r.default));
+    ruleset.resources.iter().filter(du_sort).map(donnes).sum()
+}
+
 /// Les invocations jouent leur tour dans la rotation : une fois invoquée,
 /// chacune joue à chaque tour la meilleure combinaison de ses attaques que ses PA
 /// permettent, dès le tour qui suit son invocation, à la part des
@@ -1189,7 +1196,7 @@ fn avec_les_invocations(
             j.tour.iter().filter(|a| !differes || a.relance < 2).cloned().collect();
         // Un sort commun tire l'un de deux monstres : le tour de chacun, en
         // tirage, à sa chance.
-        let lignes = match &j.autre {
+        let mut lignes = match &j.autre {
             None => lignes_du_tour(&a_chaque_tour, j.facteur, Some(&id), j.vie),
             Some((chance, _, facteur_autre, tour_autre)) => {
                 let issues = [(0, 100 - *chance, &j.tour, j.facteur), (1, *chance, tour_autre, *facteur_autre)];
@@ -1205,6 +1212,11 @@ fn avec_les_invocations(
                 lignes
             }
         };
+        // Les % de dommages finaux d'un réglage, pour celles qui les prennent aussi.
+        let finaux = finaux_d_une_invocation(&ruleset, &ruleset.spells[j.i].id, &request.etats_declares);
+        for l in lignes.iter_mut().filter(|_| finaux > 0) {
+            l["facteur"] = serde_json::json!(l["facteur"].as_u64().unwrap_or(100) * u64::from(100 + finaux) / 100);
+        }
         // Ce qu'elle joue, que la frise écrit sur sa ligne de début de tour :
         // sans cela, ses frappes s'y lisent comme un poison.
         let joue = match &j.autre {
@@ -1627,12 +1639,16 @@ fn avec_les_pieges(
         .map_err(|e| e.to_string())?,
     );
     let reserve = serde_json::json!({ "kind": "at_least", "scope": "caster", "resource": "pieges_du_tour", "amount": 1 });
+    let suivent = ruleset.spells.iter().filter(|s| s.cooldown_per_trap > 0);
+    let avances: BTreeMap<&str, u8> = suivent.map(|s| (s.id.as_str(), s.cooldown_per_trap)).collect();
+    let avances = effet(serde_json::json!({ "effect": "cooldowns", "shorten": avances }))?;
     let mut noms = Vec::new();
     for (i, mut lignes, _) in pieges {
         lignes.extend(repondent.iter().cloned());
         let mut effets = vec![
             effet(serde_json::json!({ "effect": "damage" }))?,
             effet(serde_json::json!({ "effect": "consume", "resource": "pieges_du_tour" }))?,
+            avances.clone(),
         ];
         let sort = &mut ruleset.spells[i];
         // Ce que le piège pose en partant : son poison, et la vulnérabilité de Vendetta.
@@ -2855,7 +2871,9 @@ pub fn classes_json() -> Result<String, String> {
                             B::PerResource { resource, .. } | B::PerResourceGated { resource, .. } => {
                                 format!("par {}", nom(resource))
                             }
-                            B::WhileResource { resource, .. } => format!("avec {}", nom(resource)),
+                            B::WhileResource { resource, melee, .. } => {
+                                format!("avec {}{}", nom(resource), if *melee { ", au contact" } else { "" })
+                            }
                             B::PerMpUsed { .. } => "par PM utilisé".to_string(),
                             B::PerExtraTarget { .. } => "par cible en plus".to_string(),
                             B::PerExtraTargetWhile { resource, .. } => {
@@ -6438,6 +6456,28 @@ mod tests {
         s.turns[tour].casts.iter().filter(|c| c.id == id).map(|c| c.damage.as_f64()).sum()
     }
 
+    /// La Souffrance augmente les coups du Sacrieur et ceux de ses Épées, pas ceux d'une
+    /// invocation commune.
+    #[test]
+    fn la_souffrance_vaut_aussi_pour_les_epees() {
+        let au_tour_2 = |invocation: &str, vie: u8| {
+            let r = classe_nue(11, &[invocation], serde_json::json!({ "vie_restante": vie }));
+            let s = rejouer(&r, &tours(&[&[invocation], &[]])).unwrap_or_else(|e| panic!("{e}"));
+            s.turns[1].opening_damage.as_f64()
+        };
+        for (invocation, gain) in [("epee_vorace", 1.30), ("epee_dansante", 1.30)] {
+            let (pleine, basse) = (au_tour_2(invocation, 100), au_tour_2(invocation, 5));
+            assert!(pleine > 0.0 && (basse / pleine - gain).abs() < 0.02, "{invocation} : {pleine} puis {basse}");
+        }
+        let r = |vie: u8| classe_nue(11, &["invocation_de_l_arakne"], serde_json::json!({ "vie_restante": vie }));
+        let joue = |r: &Request| {
+            let t = tours(&[&[], &["invocation_de_l_arakne"], &[]]);
+            rejouer(r, &t).unwrap_or_else(|e| panic!("{e}")).turns[2].opening_damage
+        };
+        assert!(joue(&r(100)).as_f64() > 0.0);
+        assert_eq!(joue(&r(100)), joue(&r(5)));
+    }
+
     /// Les pièges du Sram que la cible déclenche : deux par tour déclarés, deux
     /// poses comptées, la troisième refusée ; une réserve pleine au tour suivant.
     /// Le Piège Fangeux vaut ce que KrozTrap lui donne, la cible entrée sur sa
@@ -6543,6 +6583,22 @@ mod tests {
         let avec = tics(1);
         assert!(avec[0] == 0.0 && avec[1] > sans[1] && avec[1..6].windows(2).all(|d| d[0] < d[1]) && avec[5] == avec[6], "{avec:?}");
         assert_eq!(tics(3), avec);
+    }
+
+    /// Chaque piège posé que la cible déclenche avance l'Injection Toxique d'un tour, et
+    /// seulement après son lancer.
+    #[test]
+    fn un_piege_pose_avance_l_injection_toxique() {
+        let (i, p, q) = ("injection_toxique", "piege_sournois", "piege_repulsif");
+        let part = |n: u8, t: &[&[&str]]| {
+            let mut r = classe_nue(4, &[i, p, q], serde_json::json!({ "pieges_declenches": n }));
+            r.ajout = serde_json::from_value(serde_json::json!({ "stat": "pa", "montant": 5 })).unwrap();
+            rejouer(&r, &tours(t)).is_ok()
+        };
+        assert!(part(0, &[&[i], &[], &[], &[], &[], &[i]]) && !part(0, &[&[i], &[], &[], &[], &[i]]));
+        assert!(part(1, &[&[i, p], &[], &[], &[], &[i]]) && !part(1, &[&[i, p], &[], &[], &[i]]));
+        assert!(!part(1, &[&[p, i], &[], &[], &[], &[i]]));
+        assert!(part(2, &[&[i, p, q], &[p, q, i]]) && !part(2, &[&[i, p, q], &[p, i]]));
     }
 
     /// Un combat pose ses pièges sur le plateau : aucun ne frappe au lancer, même déclaré,

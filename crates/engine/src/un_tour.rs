@@ -167,7 +167,7 @@ spells:
 #[test]
 fn un_sort_gratuit_rend_tout_ce_qu_il_coute() {
     type Changements<'a> = &'a [(&'a str, &'a str)];
-    let cas: [(&str, Changements, bool); 6] = [
+    let cas: [(&str, Changements, bool); 7] = [
         ("il rend son PA", &[], true),
         ("il coûte un PA de plus", &[("base: 1", "base: 2")], false),
         (
@@ -176,6 +176,11 @@ fn un_sort_gratuit_rend_tout_ce_qu_il_coute() {
             false,
         ),
         ("il attend sa relance", &[("casts_per_turn: 2", "casts_per_turn: 1\n    cooldown_turns: 2")], false),
+        (
+            "un autre le fait attendre",
+            &[("{ effect: damage }", "{ effect: damage }\n      - { effect: cooldowns, set: { elan: 2 } }")],
+            false,
+        ),
         ("il dure", &[("turns: 0", "turns: 1")], false),
         ("il affaiblit", &[("increasing\n    duration", "decreasing\n    duration"), ("amount: 50", "amount: -5")], false),
     ];

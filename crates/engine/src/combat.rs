@@ -1223,16 +1223,27 @@ impl<'r> Combat<'r> {
         self.compter_les_porteurs();
     }
 
-    /// Des pièges du lanceur sont partis : les compteurs qui les comptent montent.
-    pub fn compter_les_pieges(&mut self, partis: u8) {
+    /// Des pièges du lanceur sont partis : les compteurs qui les comptent montent, et les
+    /// relances qu'ils avancent aussi.
+    pub fn compter_les_pieges(&mut self, partis: u8) -> Result<(), Refus> {
+        if partis == 0 {
+            return Ok(());
+        }
+        let moteur = self.moteur(1, Reach::Ranged)?;
+        for relances in self.suivis.iter_mut().map(|s| &mut s.noeud.relances) {
+            for &(rang, tours) in &moteur.avances_par_piege {
+                relances.poser(rang, relances.de(rang).saturating_sub(tours.saturating_mul(partis)));
+            }
+        }
         for (r, def) in self.regles.resources.iter().enumerate() {
-            let Some(par_piege) = def.gain_per_trap.filter(|_| partis > 0) else { continue };
+            let Some(par_piege) = def.gain_per_trap else { continue };
             for suivi in &mut self.suivis {
                 let monte = suivi.noeud.res[r].saturating_add(par_piege.saturating_mul(partis));
                 suivi.noeud.res[r] = monte.min(def.max);
                 suivi.noeud.applied |= 1 << r;
             }
         }
+        Ok(())
     }
 
     /// Des lignes qu'aucun sort du deck ne porte, au compte de `source` : l'effet d'un
@@ -1266,6 +1277,7 @@ impl<'r> Combat<'r> {
                     self.pm_depenses,
                     self.pm_du_tour,
                     &vie,
+                    Reach::Ranged,
                 );
                 ligne.tirage = tirage;
                 ligne
@@ -1514,11 +1526,9 @@ impl<'r> Combat<'r> {
                 return Err(Refus::ParCible(par_cible));
             }
         }
-        if pilote.etat.cooldown[i] > 0 && noeud.remises & (1 << i) == 0 {
-            return Err(Refus::Relance(pilote.etat.cooldown[i]));
-        }
-        if sort.cooldown > 0 && noeud.fired & sort.groupe != 0 {
-            return Err(Refus::Relance(sort.cooldown));
+        let relance = moteur.relance(i, &pilote.etat, noeud);
+        if relance > 0 {
+            return Err(Refus::Relance(relance));
         }
         if sort.schedule.is_some_and(|s| noeud.pending[s] > 0) {
             return Err(Refus::EnAttente);
@@ -1565,7 +1575,7 @@ impl<'r> Combat<'r> {
         vers.budget_used = de.budget_used;
         vers.carry = de.carry;
         vers.fired = de.fired;
-        vers.remises = de.remises;
+        vers.relances = de.relances;
         vers.main = de.main;
     }
 

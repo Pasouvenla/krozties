@@ -16,7 +16,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use dofus_damage::Element;
@@ -246,6 +246,14 @@ pub struct ResourceDef {
     /// de l'Ecaflip). Les dégâts en comptent la moyenne.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub une_issue_sur: Option<u8>,
+    /// Les % de dommages finaux que donne un réglage du joueur sous un seuil, du plus haut
+    /// au plus bas ; le dernier franchi vaut seul (la Souffrance du Sacrieur, selon la vie
+    /// qu'il lui reste).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub finaux_sous: Vec<(u8, u32)>,
+    /// Les sorts dont les invocations prennent aussi `finaux_sous`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub finaux_des_invocations: Vec<String>,
     /// Les PA que donne chaque valeur du compteur, comme `paliers` : les
     /// Prycipithon au premier tour, le Diadème de Ganymède les tours pairs, et
     /// le PA qu'il retire les tours impairs.
@@ -319,11 +327,17 @@ impl ResourceDef {
             || !self.game_states_when_zero.is_empty()
     }
 
+    /// Les % de dommages finaux que ce réglage donne à cette valeur.
+    pub fn finaux(&self, valeur: u8) -> u32 {
+        self.finaux_sous.iter().rev().find(|(seuil, _)| valeur < *seuil).map_or(0, |(_, pourcent)| *pourcent)
+    }
+
     /// Change-t-il quelque chose au combat sans qu'aucun sort le lise ?
     fn agit_de_lui_meme(&self) -> bool {
         !(self.while_present.is_empty()
             && self.modifies_damage.is_empty()
             && self.paliers.is_empty()
+            && self.finaux_sous.is_empty()
             && self.pa_par_valeur.is_empty()
             && self.pm_par_valeur.is_empty()
             && self.poussees_par_tour.is_empty())
@@ -598,6 +612,9 @@ pub const CRITICAL_EFFECT_THRESHOLD: i32 = 78;
 /// Les tours qu'un cumul peut tenir après sa pose, quand chacun a sa durée.
 pub const TOURS_PAR_CUMUL: u8 = 3;
 
+/// La plus longue relance d'un sort, en tours.
+pub const RELANCE_MAX: u8 = 15;
+
 /// Où se pose un glyphe.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -692,7 +709,7 @@ pub struct DurationDef {
     pub then_gain_while: Option<String>,
     /// Les sorts dont la relance retombe à zéro quand cet état s'achève de lui-même
     /// (le Pacte Bestial de l'Osamodas). Un état qu'un lancer a retiré ne remet rien :
-    /// voir [`Effect::ResetCooldowns`].
+    /// voir [`Effect::Cooldowns`].
     #[serde(default)]
     pub then_reset_cooldowns: Vec<String>,
     #[serde(default)]
@@ -1165,6 +1182,10 @@ pub enum BaseBonus {
         amount: i32,
         #[serde(default)]
         critical_amount: Option<i32>,
+        /// Au corps à corps seulement (la Dépouille de l'Ouginak, qui compte le lanceur
+        /// parmi les alliés au contact de la cible).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        melee: bool,
     },
     /// `amount` flat while every one of these resources is present: a Royal Flush in hand.
     WhileAll { resources: Vec<String>, amount: i32 },
@@ -1400,11 +1421,17 @@ pub enum Effect {
     /// Bascule un compteur à un seul cran, zéro devient un et un devient zéro : la
     /// Picole et la Bombance du Pandawa, qui lisent l'état avant le lancer.
     Toggle { resource: String },
-    /// Remet à zéro la relance de ces sorts, qui repartent dès ce tour dans la limite
-    /// de leurs lancers (le Pacte Bestial relancé, effet 1045).
-    ResetCooldowns {
-        spells: Vec<String>,
-        /// Lue au moment où la remise s'applique, comme celle d'un gain.
+    /// Change la relance d'autres sorts, qui repartent dès ce tour à zéro, dans la limite de
+    /// leurs lancers.
+    Cooldowns {
+        /// Fixée à tant de tours, même s'ils n'en attendaient aucun (le masque que le Zobal
+        /// quitte, effet 1045).
+        #[serde(default)]
+        set: BTreeMap<String, u8>,
+        /// Avancée d'autant de tours (Carnavalo, à chaque changement de masque, effet 1036).
+        #[serde(default)]
+        shorten: BTreeMap<String, u8>,
+        /// Lue au moment où l'effet s'applique, comme celle d'un gain.
         #[serde(default)]
         requires: Option<Condition>,
     },
@@ -1584,6 +1611,10 @@ pub struct SpellDef {
     pub casts_per_target: Option<u8>,
     #[serde(default)]
     pub cooldown_turns: u8,
+    /// Les tours dont sa relance avance à chaque piège du lanceur qui part (l'Injection
+    /// Toxique du Sram).
+    #[serde(default)]
+    pub cooldown_per_trap: u8,
     /// Tours à attendre au début du combat avant le premier lancer
     /// (`initialCooldown`), distincts de `cooldown_turns` : Elding a un délai initial
     /// de 1 et un intervalle de 2.
@@ -2620,6 +2651,17 @@ impl Ruleset {
             for (i, e) in r.while_present.iter().enumerate() {
                 verifier_les_tirages(&e.lines, &format!("resource `{}`.while_present[{i}]", r.id), &mut out);
             }
+            if !r.finaux_sous.is_empty() && !r.declared_by_player {
+                out.push(format!("resource `{}` gives final damage below a threshold: the player must declare it", r.id));
+            }
+            if r.finaux_sous.windows(2).any(|w| w[0].0 <= w[1].0) {
+                out.push(format!("resource `{}` must list its thresholds from the highest down", r.id));
+            }
+            for s in &r.finaux_des_invocations {
+                if !self.spells.iter().any(|x| &x.id == s) {
+                    out.push(format!("resource `{}` strengthens the summon of unknown spell `{s}`", r.id));
+                }
+            }
             let issues = 1..=r.une_issue_sur.map_or(usize::MAX, usize::from);
             let change_autrement = r.max != 1 || !r.modifies_damage.is_empty() || !r.pa_par_valeur.is_empty();
             if r.une_issue_sur.is_some() && (!issues.contains(&r.paliers.len()) || change_autrement) {
@@ -2795,7 +2837,7 @@ impl Ruleset {
                     | Effect::Reset { requires, .. }
                     | Effect::Consume { requires, .. }
                     | Effect::Gain { requires, .. }
-                    | Effect::ResetCooldowns { requires, .. } => requires.as_ref(),
+                    | Effect::Cooldowns { requires, .. } => requires.as_ref(),
                     _ => None,
                 }))
             {
@@ -2814,11 +2856,17 @@ impl Ruleset {
                     out.push(format!("{ctx}: `none_of` ne nomme aucun compteur"));
                 }
             }
+            if s.cooldown_turns.max(s.initial_cooldown) > RELANCE_MAX {
+                out.push(format!("{ctx} waits more than {RELANCE_MAX} turns"));
+            }
             for e in &s.effects {
-                if let Effect::ResetCooldowns { spells, .. } = e {
-                    for x in spells {
+                if let Effect::Cooldowns { set, shorten, .. } = e {
+                    if set.values().any(|tours| *tours > RELANCE_MAX) {
+                        out.push(format!("{ctx}: `cooldowns` sets more than {RELANCE_MAX} turns"));
+                    }
+                    for x in set.keys().chain(shorten.keys()) {
                         if !self.spells.iter().any(|y| &y.id == x) {
-                            out.push(format!("{ctx}: `reset_cooldowns` names unknown spell `{x}`"));
+                            out.push(format!("{ctx}: `cooldowns` names unknown spell `{x}`"));
                         }
                     }
                 }
