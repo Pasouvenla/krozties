@@ -517,6 +517,20 @@ fn chaque_outil_s_affiche_sans_erreur() {
         }),
         "{r}"
     );
+    // L'explosion de la Synchro n'est pas un lancer.
+    assert_eq!(
+        r["explosion"],
+        serde_json::json!({
+            "ligne": "Synchro (explosion) 138",
+            "cliquable": false,
+            "compagnon": ["Raulebaque", "Raulebaque", "Synchro (l'invoquer)", "Synchro (l'invoquer)"],
+            "encoreEnJeu": "Non",
+            "recalcule": ["Synchro (explosion)", "Synchro (explosion)"],
+            "parPA": "138 ÷ 2 PA = 69",
+            "ecart": true,
+        }),
+        "{r}"
+    );
     // Le placement posé au clic remplace le nombre d'ennemis ; chaque lancer
     // dit qui il touche, le survol peint sa zone, et le fichier comme le lien
     // l'emportent jusqu'au total.

@@ -752,6 +752,52 @@ try {
     classe: app.etat.build.class === 5,
     total: totalEnvoye > 0 && Number((texte('#contenu .chiffre') || '').replace(/\D/g, '')) === totalEnvoye,
   };
+  // En quatre tours, deux Synchros explosent d'elles-mêmes : une ligne sans PA ni conseil dans
+  // la frise, rien à lancer dans le compagnon, qui la sait partie au tour d'après, et deux
+  // lancers comptés.
+  document.querySelectorAll('#listeSorts input[type=checkbox]').forEach((c) => {
+    if (c.checked !== ['synchro', 'raulebaque'].includes(c.value)) c.click();
+  });
+  const surTours = (n) => {
+    document.getElementById('horizon').value = n;
+    document.getElementById('horizon').dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  surTours('4');
+  document.getElementById('calculer').click();
+  await attendre(() => texte('#contenu .chiffre') === '276', 60000);
+  const suiviSynchro = JSON.parse(localStorage.getItem('krozties.compagnon'));
+  const tourExplose = suiviSynchro.tours.findIndex((t) => t.suites.length);
+  const explosion = document.querySelector(`#detailRotation [data-pli="${tourExplose}"] .lancers li:last-child`);
+  localStorage.setItem('krozties.compagnon.position',
+    JSON.stringify({ calcule_le: suiviSynchro.calcule_le, tour: tourExplose + 1, lancer: 0 }));
+  const cadreSynchro = document.createElement('iframe');
+  cadreSynchro.src = 'compagnon.html';
+  document.body.append(cadreSynchro);
+  const dansLeCadre = (sel) => cadreSynchro.contentDocument && cadreSynchro.contentDocument.querySelector(sel);
+  await attendre(() => dansLeCadre('[data-action=recaler]'), 10000);
+  dansLeCadre('[data-action=recaler]').click();
+  await attendre(() => dansLeCadre('[data-compteur=synchro].actif'), 5000);
+  const encoreEnJeu = dansLeCadre('[data-compteur=synchro].actif')?.textContent ?? null;
+  dansLeCadre('[data-action=recalculer]').click();
+  await attendre(() => !dansLeCadre('.cp-fiche') || dansLeCadre('.cp-erreur'), 20000);
+  const { ecartParSort } = await import('/commun/graphique.js');
+  const deuxTours = (lancers, damage) => ({
+    total: damage, turns: [{ casts: lancers }], repartition: [{ id: 'synchro', name: 'Synchro', damage }] });
+  const invoquer = { id: 'synchro', name: 'Synchro', ap: 2 };
+  resultat.explosion = {
+    ligne: explosion.textContent.replace(/\s+/g, ' ').trim(),
+    cliquable: explosion.getAttribute('role') === 'button',
+    compagnon: suiviSynchro.tours.flatMap((t) => t.lancers.map((l) => l.nom)).sort(),
+    encoreEnJeu,
+    recalcule: JSON.parse(localStorage.getItem('krozties.compagnon')).tours.flatMap((t) => t.suites),
+    parPA: [...document.querySelectorAll('#graphiques figure text')].map((t) => t.textContent)
+      .find((t) => t.includes('÷')) ?? null,
+    ecart: ecartParSort(deuxTours([invoquer], 100), deuxTours([invoquer, { ...invoquer, ap: 0, apart: true }], 238))
+      .includes('plus fort par lancer'),
+  };
+  surTours('2');
+  cadreSynchro.remove();
+  localStorage.removeItem('krozties.compagnon.position');
 
   // Placer le combat : un Forgelance et quatre ennemis posés au clic, dont un
   // hors de portée de toute zone. Chaque lancer dit qui il touche, le survol

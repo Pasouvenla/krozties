@@ -236,15 +236,11 @@ mod tests {
             .flat_map(|(id, _, _)| load_ruleset(*id).unwrap().spells)
             .filter_map(|s| Some((s.dofusdb_id?, s)))
             .collect();
-        let mut hors_regles = std::collections::BTreeSet::new();
         let mut vus = 0;
         for objet in &catalogue.items {
             for m in &objet.spell_modifiers {
                 vus += 1;
-                let Some(s) = sorts.get(&m.spell) else {
-                    hors_regles.insert(m.spell);
-                    continue;
-                };
+                let s = sorts.get(&m.spell).unwrap_or_else(|| panic!("{} : sort {}", objet.name, m.spell));
                 match m.kind {
                     K::RangeMax | K::RangeMin => assert!(s.range.is_some(), "{} : {}", objet.name, s.id),
                     K::RangeBoostable | K::NoCastInLine | K::NoLineOfSight | K::NoTakenCell => {
@@ -256,12 +252,6 @@ mod tests {
             }
         }
         assert_eq!(vus, 760);
-        // Quatorze sorts du Xélor qui ne frappent pas, de Rembobinage à
-        // Espace-temps : aucune ligne de dégâts.
-        assert_eq!(
-            hors_regles.into_iter().collect::<Vec<_>>(),
-            [13243, 13246, 13247, 13249, 13250, 13255, 13258, 13282, 13287, 13291, 13293, 13295, 13296, 13297]
-        );
     }
 
     /// L'instantané que lit KrozTrap prend les portées et les règles de

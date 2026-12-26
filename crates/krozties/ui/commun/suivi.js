@@ -17,7 +17,7 @@ export function suiviDe(r, build, requete) {
     tours: (r.turns || []).map((t) => ({
       degats: Math.round(t.damage),
       pa: t.casts.reduce((s, c) => s + (c.ap || 0), 0),
-      lancers: t.casts.map((c) => ({
+      lancers: t.casts.filter((c) => !c.apart).map((c) => ({
         id: c.id,
         nom: c.name,
         pa: c.ap,
@@ -25,6 +25,8 @@ export function suiviDe(r, build, requete) {
         objet: c.icone_objet || null,
         indications: c.indications || [],
       })),
+      // Ce qui part tout seul après eux, que le moteur rejoue.
+      suites: t.casts.filter((c) => c.apart).map((c) => c.name),
     })),
   };
 }

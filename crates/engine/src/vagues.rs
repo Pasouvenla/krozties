@@ -1260,17 +1260,19 @@ pub(crate) mod tests {
     #[test]
     fn une_fin_de_tour_ecarte_ce_qu_elle_vaut_partout() {
         let rs = regles("xelor");
-        let moteur = moteur(&rs, &["gousset", "sablier", "permutation", "fletrissement", "horloge"], true);
+        let deck = ["gousset", "sablier", "permutation", "fletrissement", "horloge", "fuite_du_temps"];
+        let moteur = moteur(&rs, &deck, true);
         let charge = |fin_de_tour: bool| {
             moteur.schedules.iter().position(|s| s.requires_at_turn_end.is_some() == fin_de_tour).unwrap()
         };
         let compteur = |id: &str| moteur.resources.iter().position(|r| r.label == id).unwrap();
         let (gousset, sablier) = (charge(true), charge(false));
+        let sans_ordre = compteur("pa_de_la_fuite_du_temps");
         let (telefrag, horloge, cumul) = (compteur("telefrag"), compteur("horloge"), compteur("fletrissement_cumul"));
         let rang = moteur.resources[cumul].cumuls.unwrap();
         let mut nue = moteur.issue(&moteur.start_node(&moteur.initial_state()));
         nue.relances.poser(3, 2);
-        for compteur in [telefrag, horloge, cumul] {
+        for compteur in [telefrag, sans_ordre, horloge, cumul] {
             nue.res[compteur] = 1;
         }
         type Changement<'a> = &'a dyn Fn(&mut Outcome);
@@ -1285,7 +1287,7 @@ pub(crate) mod tests {
             ("un cumul de plus", &|o| o.res[cumul] += 1, true, false),
             ("un cumul plus récent", &|o| o.frais.poser(rang, 1), true, false),
             ("une durée renouvelée", &|o| o.applied |= 1 << horloge, true, false),
-            ("un état sans ordre", &|o| o.res[telefrag] = 0, false, false),
+            ("un état sans ordre", &|o| o.res[sans_ordre] = 0, false, false),
         ];
         for (quoi, changer, l_ecarte, ecartee) in cas {
             let mut changee = nue;

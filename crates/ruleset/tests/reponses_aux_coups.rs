@@ -87,7 +87,6 @@ fn une_reponse_ne_fait_que_changer_des_compteurs() {
     assert_eq!(refus("marque", &gain("")), Vec::<String>::new());
     for champs in [
         r#", "ap_bonus": {"amount": 1}"#,
-        r#", "budget": "essai""#,
         r#", "at_cap": "skip""#,
         r#", "up_to_zone": true"#,
         r#", "on_critical": true"#,
@@ -104,6 +103,29 @@ fn une_reponse_ne_fait_que_changer_des_compteurs() {
         let vus = refus("marque", &format!(r#"{{"effects": [{effet}]}}"#));
         assert!(vus.iter().any(|p| p.contains("plain `gain`")), "{effet} : {vus:?}");
     }
+}
+
+/// Ses PA reviennent au sort qui pose l'état, une fois par tour : il en faut un seul.
+#[test]
+fn une_reponse_prend_un_budget_et_rend_des_pa() {
+    let suite = |champs: &str| {
+        let suivant = r#"{"effect": "gain", "resource": "colere", "after_gain": true}"#;
+        format!(r#"{{"effects": [{{"effect": "gain", "resource": "colere"{champs}}}, {suivant}]}}"#)
+    };
+    let rendu = suite(r#", "budget": "essai", "ap_bonus": {"amount": 1, "once_per_spell_per_turn": true}"#);
+    assert_eq!(refus("marque", &rendu), Vec::<String>::new());
+    let vus = refus("marque", &suite(""));
+    assert!(vus.iter().any(|p| p.contains("`after_gain` must follow")), "{vus:?}");
+    // Pas à chaque coup, ni pour chaque ennemi.
+    for pa in [r#"{"amount": 1}"#, r#"{"amount": 1, "once_per_spell_per_turn": true, "per_target": true}"#] {
+        let vus = refus("marque", &suite(&format!(r#", "budget": "essai", "ap_bonus": {pa}"#)));
+        assert!(vus.iter().any(|p| p.contains("plain `gain`")), "{pa} : {vus:?}");
+    }
+    let mut deux = regles();
+    let marquer = deux.spells[0].effects[0].clone();
+    deux.spells[1].effects.push(marquer);
+    deux.resources[1].when_hit = vec![serde_json::from_str(&rendu).unwrap()];
+    assert!(deux.problems().iter().any(|p| p.contains("plain `gain`")), "{:?}", deux.problems());
 }
 
 #[test]
@@ -229,4 +251,27 @@ fn ce_que_donne_un_coup_ouvre_une_facon_de_lancer() {
     assert_eq!(facons(&["frapper", "marquer"]), 1);
     assert_eq!(facons(&["frapper", "s_enrager"]), 1);
     assert_eq!(facons(&["frapper", "fendre"]), 0);
+}
+
+/// Un gain à la suite ne se lit que derrière un gain qui prend un budget ou se diffère.
+#[test]
+fn un_gain_a_la_suite_a_sa_place() {
+    let sort = |effets: &[&str]| {
+        let mut rs = regles();
+        rs.spells[3].effects = effets.iter().map(|e| serde_json::from_str(e).unwrap()).collect();
+        rs.problems().iter().any(|p| p.contains("s_enrager") && p.contains("`after_gain` must follow"))
+    };
+    let gain = r#"{"effect": "gain", "resource": "colere"}"#;
+    let pris = r#"{"effect": "gain", "resource": "colere", "budget": "essai"}"#;
+    let suite = r#"{"effect": "gain", "resource": "colere", "after_gain": true}"#;
+    let suite_prise = r#"{"effect": "gain", "resource": "colere", "after_gain": true, "budget": "essai"}"#;
+    let differe = r#"{"effect": "schedule_gain", "resource": "colere"}"#;
+    let charge = r#"{"effect": "schedule", "id": "braise", "delay": 1, "payload": []}"#;
+    let vider = r#"{"effect": "reset", "resource": "marque"}"#;
+    for bons in [&[pris, suite, suite][..], &[differe, suite], &[gain, pris, vider, suite], &[charge, differe, suite]] {
+        assert!(!sort(bons), "{bons:?}");
+    }
+    for mauvais in [&[suite][..], &[gain, suite], &[pris, gain, suite], &[pris, suite_prise], &[pris, charge, suite]] {
+        assert!(sort(mauvais), "{mauvais:?}");
+    }
 }

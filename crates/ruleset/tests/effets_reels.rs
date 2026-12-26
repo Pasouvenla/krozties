@@ -245,6 +245,10 @@ fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
         if x["duration"]["then_reset_cooldowns"].as_array().is_some_and(|a| !a.is_empty()) {
             fam.insert("relance".into());
         }
+        let mut au_coup = x["when_hit"].as_array().into_iter().flatten().flat_map(|w| w["effects"].as_array().into_iter().flatten());
+        if au_coup.any(|e| !e["ap_bonus"].is_null()) {
+            fam.insert("pa".into());
+        }
     }
     if effets.iter().any(|e| !e["ap_bonus"].is_null() || matches!(e["effect"].as_str(), Some("steal_ap" | "carry_ap"))) {
         fam.insert("pa".into());
@@ -508,7 +512,8 @@ fn chaque_bonus_ecrit_existe_dans_le_jeu() {
 }
 
 /// Leur zone, de deux ou trois cases, couvre le lanceur à toute leur portée.
-const COUVRENT_LE_LANCEUR: &[&str] = &["ecaflip/odorat", "ecaflip/roue_de_la_fortune", "forgelance/prelude_au_fer"];
+const COUVRENT_LE_LANCEUR: &[&str] =
+    &["ecaflip/odorat", "ecaflip/roue_de_la_fortune", "forgelance/prelude_au_fer", "xelor/flou_temporel"];
 
 /// Un sort sans dégâts dont le bonus ne va qu'à l'allié visé se lance sur soi : visé ailleurs, il
 /// ne donne rien au lanceur.

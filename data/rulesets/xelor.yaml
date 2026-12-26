@@ -15,19 +15,15 @@ note: |
 resources:
   - id: telefrag
     name: { fr: "Téléfrag", en: "Telefrag" }
+    player_note: &echanges "vos échanges de place réussissent tous, et chacun pose un Téléfrag"
     scope: target
     max: 1
     default: 0
-    monotone: none
+    monotone: increasing
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
     note: |
-      Téléfrag. Capped at one, which encodes strict generate/consume
-      alternation: a target can hold two Téléfrags, but a spell that consumes
-      Téléfrag consumes every stack at once.
-
-      `monotone: none` et non `increasing` : un générateur lancé sur une cible
-      qui en porte déjà est `at_cap: skip` et ne rend pas ses 2 PA, si bien que
-      ne pas en porter est parfois meilleur. Sur `increasing`, la dominance
-      jetterait l'état qui permet au générateur suivant d'être remboursé.
+      Au plus un : un sort qui consomme le Téléfrag les consomme tous. Un générateur rend
+      ses 2 PA même sur une cible qui en porte déjà un.
 
   - id: glas_stacks
     name: { fr: "Téléfrag consommé", en: "Telefrag consumed" }
@@ -141,6 +137,220 @@ resources:
       Les 2 PA que rend le Téléfrag de la Fuite du Temps, au tour où il se fait :
       une seule fois par tour, quel que soit le nombre de lancers.
 
+  - id: cadran_de_xelor
+    name: { fr: "Cadran de Xélor", en: "Xelor's Dial" }
+    player_note: "votre Cadran survit, à 4 cases au plus de vous"
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    # Avant les échanges préparés : il a joué avant eux.
+    at_turn_start:
+      effects:
+        - { effect: gain, resource: pa_du_cadran, requires: { kind: caster_has, resource: xelor_telefrag } }
+        - { effect: gain, resource: pa_du_cadran, requires: { kind: caster_has, resource: momification } }
+
+  - id: pa_du_cadran
+    name: { fr: "PA du Cadran", en: "Dial AP" }
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+    grants_ap: 2
+
+  - id: fuite_preparee
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    at_turn_start:
+      effects:
+        - &synchro_renforcee
+          effect: gain
+          resource: telefrag_pose
+          requires: { kind: caster_has, resource: synchro }
+        - effect: gain
+          resource: synchro_touchee
+          requires: { kind: caster_has, resource: synchro }
+        - { effect: reset, resource: fuite_preparee }
+    note: |
+      La Fuite du Temps du tour d'avant : l'ennemi change de place au début de celui-ci.
+
+  - id: xelor_prepare
+    player_note: *echanges
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    at_turn_start:
+      effects:
+        - { effect: gain, resource: telefrag }
+        - { effect: gain, resource: xelor_telefrag }
+        - *synchro_renforcee
+        - { effect: reset, resource: xelor_prepare }
+    note: |
+      Un échange entre le Xélor et l'ennemi, armé au tour d'avant.
+
+  - id: telefrag_entre_deux_tours
+    player_note: *echanges
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    at_turn_start:
+      before_turn: true
+      effects:
+        - { effect: gain, resource: telefrag }
+        - { effect: reset, resource: telefrag_entre_deux_tours }
+    note: |
+      Un échange qui a lieu après le tour du Xélor : le Téléfrag ne dure que le suivant.
+
+  - id: pa_prepares
+    scope: caster
+    max: 4
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    shifts_into: pa_rendus
+
+  - id: pa_rendus
+    name: { fr: "PA du tour d'avant", en: "AP from the previous turn" }
+    scope: caster
+    max: 4
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    grants_ap: 2
+
+  - id: espace_temps
+    player_note: *echanges
+    scope: target
+    max: 1
+    default: 0
+    monotone: none
+    rotation_only: true
+    une_cible: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    when_hit:
+      - after_cast: true
+        effects:
+          - effect: gain
+            resource: telefrag
+            ap_bonus: { amount: 2, once_per_spell_per_turn: true }
+            budget: telefrag_per_turn
+            requires: { kind: target_has, resource: position_precedente }
+          - &renforce_la_synchro
+            effect: gain
+            resource: telefrag_pose
+            after_gain: true
+            requires: { kind: caster_has, resource: synchro }
+          - &touche_la_synchro
+            effect: gain
+            resource: synchro_touchee
+            after_gain: true
+            requires: { kind: caster_has, resource: synchro }
+    note: |
+      Chaque coup renvoie la cible et le Xélor à leur position précédente.
+
+  - id: telefrag_pose
+    name: { fr: "Synchro renforcée", en: "Boosted Synchro" }
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    shifts_into: telefrag_pose_avant
+    note: |
+      Suivi seulement quand une Synchro est en jeu.
+
+  - id: telefrag_pose_avant
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    at_turn_start:
+      requires: { kind: caster_has, resource: synchro }
+      effects:
+        - { effect: gain, resource: synchro }
+
+  - id: renfort_prepare
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    at_turn_start:
+      effects:
+        - *synchro_renforcee
+        - { effect: reset, resource: renfort_prepare }
+
+  - id: synchro_touchee
+    name: { fr: "Synchro touchée", en: "Synchro hit" }
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Un échange du tour a pu prendre la place de la Synchro.
+
+  - id: synchro_protegee
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+
+  - id: synchro
+    name: { fr: "Synchro", en: "Synchro" }
+    player_note: "votre Synchro survit, à 3 cases au plus des ennemis, jusqu'à ce qu'un échange la fasse exploser"
+    scope: caster
+    max: 4
+    one_per_spell: [telefrag_pose, fuite_preparee, xelor_prepare, renfort_prepare, espace_temps]
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    note: |
+      La Synchro en jeu : 1 au lancer, puis 1 de plus par tour passé où un Téléfrag l'a
+      renforcée.
+
+  - id: xelor_telefrag
+    name: { fr: "Xélor Téléfrag", en: "Telefragged Xelor" }
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Lu par le Cadran à son tour, donc au début du tour suivant du Xélor.
+
+  - id: momification
+    name: { fr: "Momification", en: "Mummification" }
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
+
+  - id: complice
+    name: { fr: "Complice ou Cadran", en: "Accomplice or Dial" }
+    player_note: "les 75 % de dommages que votre Complice ou votre Cadran renvoie quand vous le frappez ne sont pas comptés"
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+
 budgets:
   - id: telefrag_per_turn
     name: { fr: "Téléfrags posables par tour", en: "Telefrags per turn" }
@@ -208,6 +418,9 @@ spells:
         resource: pa_de_la_fuite_du_temps
         delay: 1
         requires: { kind: target_has, resource: position_precedente }
+      - effect: gain
+        resource: fuite_preparee
+        after_gain: true
 
   - id: gelure
     dofusdb_id: 13245
@@ -228,10 +441,9 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        # A target already holding a Telefrag cannot take a second one, so the
-        # generator is cast for its damage alone: no budget spent, no AP refund.
-        at_cap: skip
         requires: { kind: target_has, resource: position_precedente }
+      - *renforce_la_synchro
+      - *touche_la_synchro
 
   - id: ralentissement
     dofusdb_id: 13242
@@ -280,10 +492,9 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        # A target already holding a Telefrag cannot take a second one, so the
-        # generator is cast for its damage alone: no budget spent, no AP refund.
-        at_cap: skip
         requires: { kind: target_has, resource: position_precedente }
+      - *renforce_la_synchro
+      - *touche_la_synchro
 
   - id: permutation
     dofusdb_id: 13285
@@ -303,9 +514,11 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        # A target already holding a Telefrag cannot take a second one, so the
-        # generator is cast for its damage alone: no budget spent, no AP refund.
-        at_cap: skip
+      - *renforce_la_synchro
+      - &telefrag_du_lanceur
+        effect: gain
+        resource: xelor_telefrag
+        after_gain: true
       - effect: gain
         resource: position_precedente
 
@@ -430,8 +643,9 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        at_cap: skip
         requires: { kind: target_has, resource: position_precedente }
+      - *renforce_la_synchro
+      - *touche_la_synchro
 
   - id: engrenage
     dofusdb_id: 13299
@@ -451,7 +665,8 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        at_cap: skip
+      - *renforce_la_synchro
+      - *touche_la_synchro
       - effect: gain
         resource: position_precedente
 
@@ -478,8 +693,9 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        at_cap: skip
         requires: { kind: target_has, resource: telefrag }
+      - *renforce_la_synchro
+      - *touche_la_synchro
 
   - id: refraction
     dofusdb_id: 13286
@@ -592,14 +808,6 @@ spells:
 #
 # Les chiffres viennent de l'instantané ; ce qui n'est pas modélisé est porté
 # en question ouverte sur chaque sort.
-#
-# Les sorts sans ligne de dégâts sont absents, sauf la Fuite du Temps : elle
-# coûte un PA, ne frappe pas, et pose un Téléfrag au tour suivant, sans
-# dépendre d'aucune position. Les onze autres générateurs (Téléportation,
-# Paradoxe, Raulebaque, Rémanence, Astrolabe, Faille, Espace-temps,
-# Rembobinage, Prémonition, Désynchronisation, Instabilité) rapportent selon
-# où tout le monde se trouve, que ce solveur ne simule pas : leur génération
-# est approchée par le budget `telefrag_per_turn`, que le joueur règle.
 # ---------------------------------------------------------------------------
 
   - id: dessechement
@@ -641,8 +849,9 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        at_cap: skip
         requires: { kind: target_has, resource: position_precedente }
+      - *renforce_la_synchro
+      - *touche_la_synchro
 
   - id: fletrissement
     dofusdb_id: 13254
@@ -687,7 +896,8 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        at_cap: skip
+      - *renforce_la_synchro
+      - *touche_la_synchro
       - effect: gain
         resource: position_precedente
 
@@ -761,7 +971,8 @@ spells:
         sur: cible
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        at_cap: skip
+      - *renforce_la_synchro
+      - *telefrag_du_lanceur
 
   - id: perturbation
     dofusdb_id: 13288
@@ -783,7 +994,8 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        at_cap: skip
+      - *renforce_la_synchro
+      - *touche_la_synchro
       - effect: gain
         resource: position_precedente
 
@@ -829,7 +1041,8 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        at_cap: skip
+      - *renforce_la_synchro
+      - *touche_la_synchro
       - effect: gain
         resource: position_precedente
 
@@ -876,5 +1089,364 @@ spells:
         resource: telefrag
         ap_bonus: { amount: 2, once_per_spell_per_turn: true }
         budget: telefrag_per_turn
-        at_cap: skip
         requires: { kind: target_has, resource: position_precedente }
+      - *renforce_la_synchro
+      - *touche_la_synchro
+
+# ---------------------------------------------------------------------------
+# Les sorts qui déplacent, préparent ou invoquent.
+#
+# Un échange de places dans le tour prend sa part de `telefrag_per_turn`, comme
+# pour les sorts qui frappent. Celui que le sort arme pour le tour suivant
+# s'y ajoute, comme pour la Fuite du Temps.
+# ---------------------------------------------------------------------------
+
+  - id: teleportation
+    dofusdb_id: 13249
+    name: { fr: "Téléportation", en: "Teleportation" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    casts_per_target: 1
+    cooldown_turns: 2
+    initial_cooldown: 1
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "La case d'arrivée est supposée occupée : la cible devient Téléfrag."
+      - "Un Téléfrag posé ou retiré remet la relance de Téléportation et d'Astrolabe : le leur suffit, et il ne reste que la limite d'un lancer par tour et par cible."
+    lines: []
+    effects:
+      - &telefrag_a_poser
+        effect: gain
+        resource: telefrag
+        ap_bonus: { amount: 2, once_per_spell_per_turn: true }
+        budget: telefrag_per_turn
+      - *renforce_la_synchro
+      - *telefrag_du_lanceur
+      - &relance_au_telefrag
+        effect: cooldowns
+        set: { teleportation: 0, astrolabe: 0 }
+        requires: { kind: target_has, resource: telefrag }
+
+  - id: astrolabe
+    dofusdb_id: 13282
+    name: { fr: "Astrolabe", en: "Astrolabe" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    casts_per_target: 1
+    cooldown_turns: 2
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "Échange le Xélor et la cible, qui devient Téléfrag."
+      - "Un Téléfrag posé ou retiré remet la relance de Téléportation et d'Astrolabe : le leur suffit, et il ne reste que la limite d'un lancer par tour et par cible."
+    lines: []
+    effects:
+      - *telefrag_a_poser
+      - *renforce_la_synchro
+      - *telefrag_du_lanceur
+      - effect: gain
+        resource: position_precedente
+      - *relance_au_telefrag
+
+  - id: raulebaque
+    dofusdb_id: 13262
+    name: { fr: "Raulebaque", en: "Rhol Bak" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    crit: { base_rate: 0, can_crit: false }
+    requires: &a_bouge { kind: target_has, resource: position_precedente }
+    assumptions:
+      - "Renvoie tout le monde à sa position précédente. Un échange est supposé : la cible devient Téléfrag."
+    lines: []
+    effects:
+      - *telefrag_a_poser
+      - *renforce_la_synchro
+      - *touche_la_synchro
+
+  - id: rembobinage
+    dofusdb_id: 13243
+    name: { fr: "Rembobinage", en: "Rewind" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    crit: { base_rate: 0, can_crit: false }
+    requires: *a_bouge
+    assumptions:
+      - "Sur un ennemi, un échange est supposé tout de suite : la cible devient Téléfrag."
+      - "Sur soi, l'échange est supposé en fin de tour : la cible est Téléfrag au tour suivant seulement, où arrivent les 2 PA."
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    lines: []
+    effects:
+      - *telefrag_a_poser
+      - *renforce_la_synchro
+    modes:
+      - name: { fr: "sur soi", en: "on yourself" }
+        on_self: true
+        requires: *a_bouge
+        lines: []
+        effects: &retour_en_fin_de_tour
+          - { effect: gain, resource: telefrag_entre_deux_tours }
+          - { effect: gain, resource: pa_prepares }
+          - { effect: gain, resource: xelor_telefrag }
+          - *synchro_renforcee
+
+  - id: remanence
+    dofusdb_id: 13255
+    name: { fr: "Rémanence", en: "Remanence" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    on_self: true
+    crit: { base_rate: 0, can_crit: false }
+    requires: *a_bouge
+    assumptions:
+      - "Lancée sur soi, avec un échange supposé en fin de tour : la cible est Téléfrag au tour suivant seulement, où arrivent les 2 PA."
+      - "Sur un ennemi, elle agit pendant son tour à lui : non compté."
+    lines: []
+    effects: *retour_en_fin_de_tour
+
+  - id: premonition
+    dofusdb_id: 13293
+    name: { fr: "Prémonition", en: "Premonition" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "La cible est supposée sur la case visée : le Téléfrag et ses 2 PA arrivent au tour suivant."
+    lines: []
+    effects:
+      - { effect: gain, resource: xelor_prepare }
+      - { effect: gain, resource: pa_prepares }
+
+  - id: desynchronisation
+    dofusdb_id: 13296
+    name: { fr: "Désynchronisation", en: "Desynchronisation" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 2
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "Le piège est supposé partir aussitôt, avec un échange : la cible devient Téléfrag."
+    lines: []
+    effects:
+      - *telefrag_a_poser
+      - *renforce_la_synchro
+      - *touche_la_synchro
+      - effect: gain
+        resource: position_precedente
+
+  - id: espace_temps
+    dofusdb_id: 13297
+    name: { fr: "Espace-temps", en: "Spacetime" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    crit: { base_rate: 0, can_crit: false }
+    requires: *a_bouge
+    assumptions:
+      - "Chaque coup direct du Xélor, ce tour, renvoie la cible et lui à leur position précédente, avec un échange supposé : la cible redevient Téléfrag."
+      - "Les 2 PA tombent au premier coup, une seule fois."
+      - "Les 30 % de dommages renvoyés ne le sont qu'à un attaquant ennemi : non comptés."
+    lines: []
+    effects:
+      - effect: gain
+        resource: espace_temps
+
+  - id: instabilite
+    dofusdb_id: 13301
+    name: { fr: "Instabilité", en: "Instability" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    crit: { base_rate: 0, can_crit: false }
+    requires: *a_bouge
+    assumptions:
+      - "La cible est supposée commencer son tour dans le glyphe, avec un échange : elle est Téléfrag au tour suivant seulement."
+      - "Le glyphe part aussi quand un Téléfrag est posé ou retiré : ces échanges et leurs 2 PA ne sont pas comptés. Les 2 PA retirés aux ennemis non plus."
+    lines: []
+    effects:
+      - { effect: gain, resource: telefrag_entre_deux_tours }
+      - effect: gain
+        resource: renfort_prepare
+        requires: { kind: caster_has, resource: synchro }
+
+  - id: paradoxe
+    dofusdb_id: 13250
+    name: { fr: "Paradoxe", en: "Paradox" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    initial_cooldown: 1
+    crit: { base_rate: 0, can_crit: false }
+    requires: &invocation_en_jeu { kind: caster_has, resource: complice }
+    assumptions:
+      - "Veut le Complice ou le Cadran de Xélor en jeu. Un échange est supposé autour de lui : la cible devient Téléfrag."
+      - "L'échange se refait au tour de l'invocation : la cible est encore Téléfrag au tour suivant, sans PA de plus."
+      - &relance_du_complice "La relance du Complice et du Cadran, fixée à un tour, n'est pas comptée : ils sont supposés rester en jeu."
+    lines: []
+    effects:
+      - *telefrag_a_poser
+      - *renforce_la_synchro
+      - *touche_la_synchro
+      - effect: gain
+        resource: telefrag_entre_deux_tours
+        after_gain: true
+
+  - id: faille
+    dofusdb_id: 13295
+    name: { fr: "Faille", en: "Rift" }
+    ap_cost: { base: 4 }
+    casts_per_turn: 1
+    cooldown_turns: 2
+    initial_cooldown: 1
+    crit: { base_rate: 0, can_crit: false }
+    requires: *invocation_en_jeu
+    assumptions:
+      - "Veut le Complice ou le Cadran de Xélor en jeu. Seul le Xélor devient Téléfrag, pas la cible : cela sert au Cadran et à la Synchro."
+      - *relance_du_complice
+    lines: []
+    effects:
+      - effect: gain
+        resource: xelor_telefrag
+        ap_bonus: { amount: 2, once_per_spell_per_turn: true }
+      - *synchro_renforcee
+      - effect: gain
+        resource: synchro_protegee
+        requires: { kind: caster_has, resource: synchro }
+
+  - id: flou_temporel
+    dofusdb_id: 13246
+    name: { fr: "Flou Temporel", en: "Temporal Haze" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "Le Xélor est supposé dans la zone : 2 PA de plus au tour suivant."
+      - "Les 2 PA retirés aux ennemis ne sont pas comptés."
+    lines: []
+    effects:
+      - { effect: gain, resource: pa_prepares }
+
+  - id: momification
+    dofusdb_id: 13260
+    name: { fr: "Momification", en: "Mummification" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    initial_cooldown: 1
+    on_self: true
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "Rend le Xélor Téléfrag, pas la cible : cela sert au Cadran de Xélor."
+    lines: []
+    effects:
+      - { effect: gain, resource: momification }
+
+  - id: conservation
+    dofusdb_id: 13291
+    name: { fr: "Conservation", en: "Conservation" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "Réduit les dommages subis et donne des PA quand un ennemi attaque : rien à compter contre une cible qui ne joue pas."
+    lines: []
+    effects: []
+
+  - id: vingt_cinquieme_heure
+    dofusdb_id: 14650
+    name: { fr: "Vingt-cinquième Heure", en: "Twenty-Fifth Hour" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 1
+    cooldown_turns: 5
+    initial_cooldown: 1
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "Retire Enraciné, Pesanteur et Indéplaçable : aucun effet sur les dommages."
+    lines: []
+    effects: []
+
+  - id: synchro
+    dofusdb_id: 13247
+    name: { fr: "Synchro", en: "Synchro" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "La Synchro est supposée rester en vie. Elle frappe avec ses 500 d'Agilité et ne prend rien au Xélor."
+      - "Le premier Téléfrag de chaque tour la renforce, quatre fois au plus dans ce calcul. En jeu, un même sort ne la renforce qu'une fois : changez-en d'un tour à l'autre."
+      - "Elle explose quand un échange la touche. Un des Téléfrags du tour est supposé le faire, les ennemis à 3 cases au plus : 138, 414, 690 ou 966 dommages Air selon les renforts, avant résistances."
+      - "Rembobinage, Rémanence, Instabilité et les échanges entre le Xélor et l'ennemi la renforcent sans la faire exploser. La Faille aussi, et rien ne la fait exploser jusqu'à la fin du tour."
+    mode_name: { fr: "l'invoquer", en: "summon it" }
+    lines: []
+    effects:
+      # Une nouvelle Synchro n'a rien reçu du tour.
+      - { effect: reset, resource: synchro }
+      - { effect: reset, resource: telefrag_pose }
+      - { effect: reset, resource: synchro_touchee }
+      - { effect: reset, resource: synchro_protegee }
+      - { effect: gain, resource: synchro }
+    modes:
+      - name: { fr: "explosion, puis réinvocation", en: "explosion, then summon it again" }
+        requires: &synchro_touchee
+          kind: all
+          all:
+            - { kind: caster_has, resource: synchro_touchee }
+            - { kind: none_of, none_of: [synchro_protegee] }
+        lines:
+          - &explosion
+            element: air
+            dofusdb_source: 13271
+            differs_from_snapshot: "Frappée par la Synchro, avec ses 500 d'Agilité : 600 %."
+            critical: [23, 23]
+            normal: [23, 23]
+            facteur: 600
+            sans_critique: true
+            invocation: 0
+            base_bonus: [{ kind: steps, resource: synchro, steps: [0, 46] }]
+            area: { shape: C, size: 3, max_targets: 25, falloff_percent: 0, falloff_steps: 0 }
+        effects:
+          - effect: damage
+          - { effect: reset, resource: synchro }
+          - { effect: reset, resource: telefrag_pose }
+          - { effect: reset, resource: synchro_touchee }
+          - { effect: gain, resource: synchro }
+      - name: { fr: "explosion", en: "explosion" }
+        apart: true
+        requires: *synchro_touchee
+        lines:
+          - *explosion
+        effects:
+          - effect: damage
+          - { effect: reset, resource: synchro }
+
+  - id: cadran_de_xelor
+    dofusdb_id: 13258
+    name: { fr: "Cadran de Xélor", en: "Xelor's Dial" }
+    ap_cost: { base: 3 }
+    casts_per_turn: 1
+    cooldown_turns: 3
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "Le Cadran est supposé rester en vie, le Xélor à 4 cases au plus. À son tour, il donne 2 PA au Xélor Téléfrag pour ses deux tours suivants, sans cumul."
+      - "Le Xélor est Téléfrag après Permutation, Pendule, Téléportation, Astrolabe, Faille, Prémonition ou Momification, et après Rembobinage ou Rémanence sur soi."
+      - "Non comptés : les 2 PA retirés aux ennemis, et les 75 % de dommages qu'il renvoie aux ennemis voisins quand le Xélor le frappe."
+    lines: []
+    effects:
+      - { effect: gain, resource: cadran_de_xelor }
+      - { effect: gain, resource: complice }
+
+  - id: complice
+    dofusdb_id: 13287
+    name: { fr: "Complice", en: "Accomplice" }
+    ap_cost: { base: 2 }
+    casts_per_turn: 1
+    crit: { base_rate: 0, can_crit: false }
+    assumptions:
+      - "Le Complice est supposé rester en vie : il ouvre Paradoxe et Faille."
+      - "Non comptés : les 75 % de dommages qu'il renvoie aux ennemis voisins quand le Xélor le frappe."
+    lines: []
+    effects:
+      - { effect: gain, resource: complice }

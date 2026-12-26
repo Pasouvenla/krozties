@@ -272,7 +272,8 @@ window.compagnonLecture = (s) => {
 
 /// Les tours déjà joués, et les lancers faits ce tour, comme le moteur les lit :
 /// par leur nom dans la rotation, ou par l'identifiant d'un sort hors plan.
-const passes = () => suivi.tours.slice(0, position.tour).map((t) => t.lancers.map((l) => l.nom));
+const passes = () => suivi.tours.slice(0, position.tour)
+  .map((t) => [...t.lancers.map((l) => l.nom), ...(t.suites || [])]);
 const faits = () => fiche.lances.filter((l) => l.lance).map((l) => (l.horsPlan ? l.id : l.nom));
 
 /// La fiche s'ouvre remplie d'après le curseur : ce qui le précède est lancé.

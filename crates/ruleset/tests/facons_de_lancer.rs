@@ -1,7 +1,7 @@
 //! Les façons de lancer un sort : chacune a son nom, et un deck ne garde que celles que ses
 //! sorts peuvent ouvrir.
 
-use dofus_ruleset::{snapshot::Snapshot, Condition, Jet, Ruleset};
+use dofus_ruleset::{snapshot::Snapshot, Condition, Critere, Jet, Ruleset};
 
 fn regles(classe: &str, breed: u32) -> Ruleset {
     let racine = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -186,4 +186,24 @@ fn les_deux_lignes_d_un_jet_se_lisent_dans_la_zone() {
         jets += 1;
     }
     assert_eq!(jets, 5);
+}
+
+/// Une suite du sort ne se paie pas et n'attend rien : elle part une fois, quand sa condition
+/// tient.
+#[test]
+fn une_suite_ne_prend_rien_au_sort() {
+    let mut rs = regles("xelor", 5);
+    let synchro = rs.spells.iter_mut().find(|s| s.id == "synchro").unwrap();
+    synchro.initial_cooldown = 1;
+    synchro.casts_per_target = Some(1);
+    synchro.cast_criterion = Some(Critere::Etat { etat: 251, present: true });
+    synchro.extra_casts = serde_json::from_str(r#"{"resource": "synchro"}"#).ok();
+    let facons = synchro.alternatives();
+    let limites = |nom: &str| {
+        let a = facons.iter().find(|a| a.name.fr == nom).unwrap_or_else(|| panic!("aucune façon {nom}"));
+        let par_tour = (a.casts_per_turn, a.casts_per_target, a.extra_casts.is_some());
+        (a.ap_cost.base, par_tour, a.cooldown_turns, a.initial_cooldown, a.cast_criterion.is_some())
+    };
+    assert_eq!(limites("Synchro (explosion, puis réinvocation)"), (2, (1, Some(1), true), 3, 1, true));
+    assert_eq!(limites("Synchro (explosion)"), (0, (1, None, false), 0, 0, false));
 }

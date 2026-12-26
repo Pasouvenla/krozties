@@ -1,7 +1,7 @@
 //! Un compteur agit de lui-même au début du tour (`at_turn_start`) : ce que les règles
 //! refusent, et ce qu'un deck, un combat ou une mécanique écartée en gardent.
 
-use dofus_ruleset::{AtTurnStart, Ruleset};
+use dofus_ruleset::{AtTurnStart, ResourceDef, Ruleset};
 
 const REGLES: &str = r#"
 schema_version: 1
@@ -88,15 +88,37 @@ fn un_debut_de_tour_ne_fait_que_changer_des_compteurs_de_la_rotation() {
             r#"{"requires": {"kind": "caster_has", "resource": "personne"}, "effects": [{"effect": "gain", "resource": "cendre"}]}"#.into(),
             "unknown resource `personne`",
         ),
-        (r#"{"effects": [{"effect": "gain", "resource": "colere"}]}"#.into(), "which a fight follows too"),
-        (r#"{"effects": [{"effect": "gain", "resource": "braise"}]}"#.into(), "whose duration or limit"),
     ] {
         let vus = refus(&agit);
         assert!(vus.iter().any(|p| p.contains(dit)), "{agit} : {vus:?}");
     }
-    let mut une_fois = regles();
-    une_fois.resources.iter_mut().find(|r| r.id == "cendre").unwrap().gain_once_per_turn = true;
-    assert!(une_fois.problems().iter().any(|p| p.contains("whose duration or limit")));
+    let limiter: [&dyn Fn(&mut ResourceDef); 2] = [
+        &|cendre| cendre.gain_once_per_turn = true,
+        &|cendre| {
+            cendre.duration = serde_json::from_str(
+                r#"{"turns": 1, "refresh": "per_stack", "on_expire": "reset_to_default"}"#,
+            )
+            .unwrap()
+        },
+    ];
+    for limite in limiter {
+        let mut rs = regles();
+        limite(rs.resources.iter_mut().find(|r| r.id == "cendre").unwrap());
+        assert!(rs.problems().iter().any(|p| p.contains("whose stacks or limit")), "{:?}", rs.problems());
+    }
+    // Posé avant le tour, un état qui ne dure que le sien est déjà parti ; le retirer se peut.
+    let avant_le_tour = |ephemere: &str| {
+        let mut rs = regles();
+        let duree = r#"{"turns": 0, "refresh": "on_apply", "on_expire": "reset_to_default"}"#;
+        let compteur = |rs: &Ruleset, id: &str| rs.resources.iter().position(|r| r.id == id).unwrap();
+        let (i, braise) = (compteur(&rs, ephemere), compteur(&rs, "braise"));
+        rs.resources[i].duration = serde_json::from_str(duree).unwrap();
+        assert_eq!(rs.problems(), Vec::<String>::new());
+        rs.resources[braise].at_turn_start.as_mut().unwrap().before_turn = true;
+        rs.problems()
+    };
+    assert_eq!(avant_le_tour("foyer"), Vec::<String>::new());
+    assert!(avant_le_tour("cendre").iter().any(|p| p.contains("which lasts no longer")));
     // La perte du foyer s'écoute, mais ni une seule fois par tour, ni pour avancer une charge.
     let ecoute = |une_fois: bool| {
         let mut rs = regles();
@@ -116,6 +138,19 @@ fn un_debut_de_tour_ne_fait_que_changer_des_compteurs_de_la_rotation() {
     let quatre = [r#"{"kind": "caster_has", "resource": "foyer"}"#; 4].join(",");
     let quatre = gain(&format!(r#", "requires": {{"kind": "all", "all": [{quatre}]}}"#));
     assert!(refus(&quatre).iter().any(|p| p.contains("au plus trois conditions")));
+}
+
+/// Un combat ne rejoue pas ces débuts de tour : un compteur qu'il suit n'y change que ceux de
+/// la rotation. Celui de la rotation, qu'il ignore, en change d'autres.
+#[test]
+fn ce_qu_un_combat_suit_n_agit_que_sur_la_rotation() {
+    let colere = r#"{"effects": [{"effect": "gain", "resource": "colere"}]}"#;
+    assert_eq!(refus(colere), Vec::<String>::new());
+    let mut rs = regles();
+    rs.resources[1].rotation_only = false;
+    assert_eq!(rs.problems(), Vec::<String>::new());
+    rs.resources[1].at_turn_start = serde_json::from_str(colere).unwrap();
+    assert!(rs.problems().iter().any(|p| p.contains("which a fight follows too")), "{:?}", rs.problems());
 }
 
 /// Un compteur que le deck ne pose jamais n'agit pas, ni celui dont la condition ne peut pas
@@ -178,4 +213,70 @@ fn ailleurs_que_dans_la_rotation_rien_n_agit() {
     ecartable.costly[0].resources = vec!["cendre".into()];
     assert!(agit(&ecartable.avec_mecaniques(&["braises".to_string()])));
     assert!(!agit(&ecartable.sans_mecaniques_couteuses()));
+}
+
+/// Plus de crans valent mieux quand ils ne font que monter des compteurs croissants, puis
+/// se vident ; pas s'ils en baissent un autre, ni si ce qu'ils lisent ou montent n'a pas
+/// d'ordre.
+#[test]
+fn un_compteur_garde_son_ordre_quand_il_n_agit_que_pour_le_mieux() {
+    let pour_le_mieux = |agit: &str| {
+        let mut rs = regles();
+        rs.resources[1].at_turn_start = serde_json::from_str(agit).unwrap();
+        rs.agit_pour_le_mieux(&rs.resources[1])
+    };
+    let monter = |requires: &str| format!(r#"{{"effect": "gain", "resource": "colere"{requires}}}"#);
+    let si = |id: &str| format!(r#", "requires": {{"kind": "caster_has", "resource": "{id}"}}"#);
+    let vider = r#"{"effect": "reset", "resource": "braise"}"#;
+    assert!(pour_le_mieux(&format!(r#"{{"effects": [{}, {vider}]}}"#, monter(&si("colere")))));
+    assert!(regles().agit_pour_le_mieux(&regles().resources[0]));
+    for agit in [
+        r#"{"effects": [{"effect": "reset", "resource": "colere"}]}"#.to_string(),
+        r#"{"effects": [{"effect": "gain", "resource": "cendre"}]}"#.to_string(),
+        r#"{"effects": [{"effect": "gain", "resource": "braise"}]}"#.to_string(),
+        format!(r#"{{"effects": [{}]}}"#, monter(&si("foyer"))),
+        format!(r#"{{"requires": {{"kind": "caster_has", "resource": "foyer"}}, "effects": [{}]}}"#, monter("")),
+        format!(r#"{{"requires": {{"kind": "none_of", "none_of": ["colere"]}}, "effects": [{}]}}"#, monter("")),
+    ] {
+        assert!(!pour_le_mieux(&agit), "{agit}");
+    }
+    // Celui qu'il monte agit aussi : ce qu'il en fait n'est pas suivi.
+    let mut rs = regles();
+    rs.resources[1].at_turn_start = serde_json::from_str(&format!(r#"{{"effects": [{}]}}"#, monter(""))).unwrap();
+    rs.resources[0].at_turn_start = regles().resources[1].at_turn_start.clone();
+    assert!(!rs.agit_pour_le_mieux(&rs.resources[1]));
+}
+
+/// Un cran par sort du deck qui monte un de ces compteurs, un au moins, et jamais plus que le
+/// maximum.
+#[test]
+fn un_compteur_ne_monte_qu_une_fois_par_sort() {
+    let maximum = |deck: &[&str]| {
+        let mut rs = regles();
+        rs.resources[0].one_per_spell = vec!["foyer".into(), "braise".into()];
+        rs.resources[0].max = 2;
+        for (sort, compteur) in [(2, "foyer"), (2, "braise")] {
+            let monter = format!(r#"{{"effect": "gain", "resource": "{compteur}"}}"#);
+            rs.spells[sort].modes[0].effects.push(serde_json::from_str(&monter).unwrap());
+        }
+        assert_eq!(rs.problems(), Vec::<String>::new());
+        rs.pour_le_deck(&deck.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        rs.resource("colere").unwrap().max
+    };
+    assert_eq!(maximum(&["disperser"]), 1);
+    assert_eq!(maximum(&["souffler", "disperser"]), 2);
+    assert_eq!(maximum(&["attiser", "souffler", "disperser"]), 2);
+    let mut rs = regles();
+    rs.resources[0].one_per_spell = vec!["foyer".into()];
+    rs.pour_le_deck(&["souffler".to_string(), "disperser".to_string()]);
+    assert_eq!(rs.resource("colere").unwrap().max, 1);
+    // Un sort qui le vide ne le monte pas.
+    let mut rs = regles();
+    rs.resources[2].one_per_spell = vec!["colere".into()];
+    rs.pour_le_deck(&["attiser", "souffler", "disperser"].map(String::from));
+    assert_eq!(rs.resource("cendre").unwrap().max, 1);
+
+    let mut rs = regles();
+    rs.resources[0].one_per_spell = vec!["personne".into()];
+    assert!(rs.problems().iter().any(|p| p.contains("unknown resource `personne`")), "{:?}", rs.problems());
 }

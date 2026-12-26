@@ -122,7 +122,7 @@ export function rythme(tours, st, cibles) {
 // écarts se lisent ; le calcul s'écrit à droite.
 export function parPA(tours, repartition) {
   const stats = new Map();
-  (tours || []).forEach((t) => t.casts.forEach((c) => {
+  (tours || []).forEach((t) => t.casts.filter((c) => !c.apart).forEach((c) => {
     const s = stats.get(c.id) || { nom: c.name, lancers: 0, pa: c.ap, dofusdb_id: c.dofusdb_id, icone_objet: c.icone_objet };
     s.lancers += 1;
     stats.set(c.id, s);
@@ -182,7 +182,7 @@ export function parPA(tours, repartition) {
 /// Combien de fois chaque sort est lancé dans une rotation.
 function lancersDe(r) {
   const n = new Map();
-  r.turns.forEach((t) => t.casts.forEach((c) => n.set(c.id, (n.get(c.id) || 0) + 1)));
+  r.turns.forEach((t) => t.casts.filter((c) => !c.apart).forEach((c) => n.set(c.id, (n.get(c.id) || 0) + 1)));
   return n;
 }
 

@@ -113,6 +113,10 @@ pub struct ResourceDef {
     /// Téléfrag ». Absent, la page n'a pas de nom à citer.
     #[serde(default)]
     pub name: Option<Localised>,
+    /// Ce que la Rotation suppose quand un sort du deck monte ce compteur, dit au joueur sous
+    /// son résultat : sans majuscule ni point.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player_note: Option<String>,
     pub scope: Scope,
     /// Domain is `0..=max`.
     pub max: u8,
@@ -148,6 +152,10 @@ pub struct ResourceDef {
     /// Sram). Sans lui, un état de cible vaut pour toutes les cibles touchées.
     #[serde(default)]
     pub une_cible: bool,
+    /// Au plus un cran par sort du deck qui fait monter l'un de ces compteurs : chaque sort
+    /// ne renforce la Synchro du Xélor qu'une fois.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub one_per_spell: Vec<String>,
     /// L'état est un glyphe, et voici où il se pose. En combat, il garde sa case et prend
     /// qui s'y tient ; la rotation, dont la cible ne bouge pas, le compte sur elle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -662,12 +670,14 @@ pub struct StateEffect {
 }
 
 /// Ce qu'un état change aux autres compteurs au début du tour, sans qu'un sort soit lancé :
-/// la Floraison remplit la Fiole de l'Eniripsa. Seule une rotation le joue, et n'y compare plus
-/// les crans de l'état : en porter plus n'y vaut pas toujours mieux.
+/// la Floraison remplit la Fiole de l'Eniripsa. Seule une rotation le joue.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AtTurnStart {
     #[serde(default)]
     pub requires: Option<Condition>,
+    /// Ce qu'il pose l'a été avant ce tour, qui en compte donc déjà un de leur durée.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub before_turn: bool,
     /// Des gains, des dépenses et des remises à zéro, dans l'ordre.
     pub effects: Vec<Effect>,
 }
@@ -693,6 +703,10 @@ pub struct WhenHit {
     /// Le coup retire l'état.
     #[serde(default)]
     pub spent: bool,
+    /// Ne répond qu'après les autres effets du sort : ce qu'il retire, il le retire avant de
+    /// frapper.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub after_cast: bool,
     /// Des gains, des dépenses et des remises à zéro, dans l'ordre.
     #[serde(default)]
     pub effects: Vec<Effect>,
@@ -1424,6 +1438,10 @@ pub enum Effect {
         /// combat le lit sur les places de chacun, la rotation sur `requires`.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         du_glyphe: bool,
+        /// Le gain n'a lieu qu'avec celui qui ouvre la suite, différé ou non : ce
+        /// qu'un Téléfrag apporte de plus, quand le budget du tour l'a laissé poser.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        after_gain: bool,
     },
     Consume {
         resource: String,
@@ -1582,6 +1600,7 @@ impl Effect {
                 per_target_cap: None,
                 in_aura: false,
                 du_glyphe: false,
+                after_gain: false,
                 sur: None,
                 ..
             } => true,
@@ -1869,6 +1888,11 @@ pub struct ModeDef {
     /// [`Ruleset::pour_le_deck`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub if_room: Option<u8>,
+    /// Ce n'est pas un lancer mais une suite du sort (la Synchro du Xélor, qui explose) : ni
+    /// PA, ni relance, ni part dans les lancers. Rien ne se lance après : ce qu'elle fait vaut
+    /// autant en fin de tour.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub apart: bool,
     pub effects: Vec<Effect>,
 }
 
@@ -1917,6 +1941,12 @@ impl SpellDef {
             alt.aim = mode.aim;
             alt.refunds_cast = mode.refunds_cast;
             alt.effects = mode.effects.clone();
+            if mode.apart {
+                alt.ap_cost = ApCost { base: 0, reduced_by: None, increased_by: None };
+                (alt.casts_per_turn, alt.casts_per_target, alt.extra_casts) = (1, None, None);
+                (alt.cooldown_turns, alt.initial_cooldown) = (0, 0);
+                alt.cast_criterion = None;
+            }
             out.push(alt);
         }
         if let Some(nom) = &self.mode_name {
@@ -2238,6 +2268,7 @@ impl Ruleset {
     /// seul un sort hors du deck lirait. Le moteur a un plafond de compteurs, et ceux des
     /// objets et des invocations y cherchent leur place.
     pub fn pour_le_deck(&mut self, deck: &[String]) {
+        self.un_cran_par_sort(deck);
         let sans_sort = |c: &&CostlyDef| c.spell.as_ref().is_some_and(|s| !deck.contains(s));
         let sans_suite: BTreeSet<String> = self.costly.iter().filter(sans_sort).flat_map(|c| c.resources.clone()).collect();
         self.oublier_les_compteurs(|r| sans_suite.contains(&r.id));
@@ -2267,6 +2298,36 @@ impl Ruleset {
         for s in &mut self.spells {
             s.effects.retain(sert);
             s.modes.iter_mut().for_each(|m| m.effects.retain(sert));
+        }
+    }
+
+    /// Ce que la Rotation suppose avec ce deck : voir [`ResourceDef::player_note`].
+    pub fn player_notes(&self, deck: &[String]) -> Vec<&str> {
+        let sorts = self.spells.iter().filter(|s| deck.contains(&s.id));
+        let effets = sorts.flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
+        let montes: BTreeSet<&str> = effets.filter(|e| !e.baisse()).flat_map(Effect::resources).collect();
+        let mut notes: Vec<&str> = Vec::new();
+        for note in self.resources.iter().filter(|r| montes.contains(r.id.as_str())).filter_map(|r| r.player_note.as_deref()) {
+            if !notes.contains(&note) {
+                notes.push(note);
+            }
+        }
+        notes
+    }
+
+    /// Voir [`ResourceDef::one_per_spell`].
+    fn un_cran_par_sort(&mut self, deck: &[String]) {
+        for r in &mut self.resources {
+            let sources = std::mem::take(&mut r.one_per_spell);
+            if sources.is_empty() {
+                continue;
+            }
+            let monte = |e: &Effect| !e.baisse() && e.resources().iter().any(|x| sources.iter().any(|s| s == x));
+            let sert = |s: &&SpellDef| {
+                deck.contains(&s.id) && s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)).any(monte)
+            };
+            let sorts = u8::try_from(self.spells.iter().filter(sert).count()).unwrap_or(u8::MAX);
+            r.max = r.max.min(sorts.max(1));
         }
     }
 
@@ -2404,6 +2465,27 @@ impl Ruleset {
 
     pub fn resource(&self, id: &str) -> Option<&ResourceDef> {
         self.resources.iter().find(|r| r.id == id)
+    }
+
+    /// Un cran de plus agit une fois de plus au début du tour, ce qui n'est pas toujours mieux :
+    /// ça l'est quand il ne fait que monter des compteurs croissants, puis se vide.
+    pub fn agit_pour_le_mieux(&self, r: &ResourceDef) -> bool {
+        let Some(agit) = &r.at_turn_start else {
+            return true;
+        };
+        let croit = |id: &str| {
+            self.resource(id).is_some_and(|x| x.monotone == Monotone::Increasing && x.at_turn_start.is_none())
+        };
+        let croissante = |c: &Condition| match c {
+            Condition::CasterHas { resource } | Condition::TargetHas { resource } => croit(resource),
+            _ => false,
+        };
+        agit.requires.iter().all(croissante)
+            && agit.effects.iter().all(|e| match e {
+                Effect::Gain { resource, requires, .. } => croit(resource) && requires.iter().all(croissante),
+                Effect::Reset { resource, .. } => *resource == r.id,
+                _ => false,
+            })
     }
 
     /// Ce qui fait qu'un compteur plus haut, ou qui dure plus, peut valoir moins.
@@ -2759,6 +2841,9 @@ impl Ruleset {
                     out.push(format!("resource `{}` drains without ending a shift chain", r.id));
                 }
             }
+            for x in r.one_per_spell.iter().filter(|x| self.resource(x).is_none()) {
+                out.push(format!("resource `{}` counts the spells that raise unknown resource `{x}`", r.id));
+            }
             if let Some(t) = &r.ages_in {
                 match self.resources.iter().find(|x| &x.id == t) {
                     None => out.push(format!("resource `{}` ages in unknown resource `{t}`", r.id)),
@@ -3083,6 +3168,9 @@ impl Ruleset {
                     _ => {}
                 }
             }
+            if !suites_bien_placees(&s.effects) {
+                out.push(format!("{ctx}: `after_gain` must follow a gain that takes a budget or comes later"));
+            }
             if s.effects.iter().any(|e| matches!(e, Effect::Damage)) && s.lines.is_empty() {
                 out.push(format!("spell `{}` deals damage but has no lines", s.id));
             }
@@ -3122,12 +3210,25 @@ impl Ruleset {
                 if w.effects.is_empty() && !w.spent {
                     out.push(format!("{ou} answers a hit with nothing"));
                 }
+                if !suites_bien_placees(&w.effects) {
+                    out.push(format!("{ou}: `after_gain` must follow a gain that takes a budget or comes later"));
+                }
                 let par_certains = w.melee || w.element.is_some();
                 if w.spent && !r.modifies_damage.is_empty() && (par_certains || !r.modifies_damage.iter().all(de_tous)) {
                     out.push(format!("{ou} spends its bonus on a hit: any hit must spend it, and it can only multiply damage"));
                 }
                 for e in &w.effects {
-                    if !e.est_simple() {
+                    // Un gain peut aussi prendre un budget, et rendre une fois par tour les PA du
+                    // seul sort qui pose l'état.
+                    let mut nu = e.clone();
+                    if let Effect::Gain { ap_bonus, budget, after_gain, .. } = &mut nu {
+                        let une_fois = |b: &ApBonus| b.once_per_spell_per_turn && !b.per_target;
+                        if ap_bonus.as_ref().is_some_and(une_fois) && self.qui_montent(&r.id) == 1 {
+                            *ap_bonus = None;
+                        }
+                        (*budget, *after_gain) = (None, false);
+                    }
+                    if !nu.est_simple() {
                         out.push(format!("{ou} can only answer a hit with a plain `gain`, `consume` or `reset`"));
                     }
                     e.requires().into_iter().for_each(|c| verifier_la_condition(c, &ou, &mut out));
@@ -3144,6 +3245,13 @@ impl Ruleset {
             }
         }
         out
+    }
+
+    /// Combien de sorts montent ce compteur.
+    fn qui_montent(&self, id: &str) -> usize {
+        let monte = |e: &Effect| matches!(e, Effect::Gain { resource, .. } if resource == id);
+        let montent = |s: &&SpellDef| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)).any(monte);
+        self.spells.iter().filter(montent).count()
     }
 
     /// Ce qu'un état ne peut pas faire de lui-même au début du tour (`at_turn_start`).
@@ -3175,11 +3283,15 @@ impl Ruleset {
                     out.push(format!("{ou} can only act at the start of the turn with a plain `gain`, `consume` or `reset`"));
                 }
                 for x in e.resources().into_iter().filter_map(|n| self.resource(n)) {
-                    if !x.rotation_only {
+                    if !r.rotation_only && !x.rotation_only {
                         out.push(format!("{ou} acts at the start of the turn on `{}`, which a fight follows too", x.id));
                     }
-                    if (x.duration.is_some() || x.gain_once_per_turn) && !e.baisse() {
-                        out.push(format!("{ou} gives `{}` at the start of the turn, whose duration or limit would not start", x.id));
+                    let par_cumul = x.duration.as_ref().is_some_and(|d| d.refresh == Refresh::PerStack);
+                    if (par_cumul || x.gain_once_per_turn) && !e.baisse() {
+                        out.push(format!("{ou} gives `{}` at the start of the turn, whose stacks or limit would not follow", x.id));
+                    }
+                    if agit.before_turn && x.duration.as_ref().is_some_and(|d| d.turns == 0) && !e.baisse() {
+                        out.push(format!("{ou} gives `{}` before the turn, which lasts no longer", x.id));
                     }
                     if e.baisse() && suivie_par_un_sort(&x.id) {
                         out.push(format!("{ou} takes from `{}` at the start of the turn, a loss only a cast follows", x.id));
@@ -3442,6 +3554,24 @@ fn verifier_la_condition(c: &Condition, ctx: &str, out: &mut Vec<String>) {
     if vide(c) || matches!(c, Condition::All { all } if all.iter().any(vide)) {
         out.push(format!("{ctx}: `none_of` ne nomme aucun compteur"));
     }
+}
+
+/// Un gain à la suite suit celui qui prend un budget ou qui se diffère, seuls d'autres gains à
+/// la suite entre eux : ce premier gain ne sort jamais des règles d'un deck.
+fn suites_bien_placees(effets: &[Effect]) -> bool {
+    let mut tete = false;
+    effets.iter().all(|e| match e {
+        Effect::Gain { after_gain: true, budget, .. } => tete && budget.is_none(),
+        Effect::Gain { budget, .. } => {
+            tete = budget.is_some();
+            true
+        }
+        Effect::ScheduleGain { .. } | Effect::Schedule { .. } => {
+            tete = matches!(e, Effect::ScheduleGain { .. });
+            true
+        }
+        _ => true,
+    })
 }
 
 fn condition_resources(c: &Condition) -> Vec<&str> {
