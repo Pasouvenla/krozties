@@ -74,6 +74,32 @@ fn la_rotation_ignore_ce_que_seul_un_combat_suit() {
     assert!(seule[0].extra_casts.is_none() && seule[0].blocked_by.is_none());
 }
 
+/// Un combat ignore l'inverse, ce que la Rotation suppose : la Fiole n'y fait rien, et ce qui
+/// la remplit ne fait que frapper.
+#[test]
+fn un_combat_ignore_ce_que_seule_la_rotation_suppose() {
+    let dossier = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/rulesets");
+    for f in std::fs::read_dir(dossier).unwrap() {
+        let entier = Ruleset::load(f.unwrap().path()).unwrap_or_else(|e| panic!("{e}"));
+        let mut rs = entier.clone();
+        rs.pour_le_combat();
+        assert_eq!(rs.problems(), Vec::<String>::new(), "{}", rs.class);
+        assert!(rs.resources.iter().all(|r| !r.rotation_only));
+        let combat = |rs: &Ruleset| rs.resources.iter().filter(|r| r.fight_only).count();
+        assert_eq!(combat(&rs), combat(&entier), "{}", rs.class);
+    }
+    let entier = Ruleset::load(format!("{dossier}/eniripsa.yaml")).unwrap_or_else(|e| panic!("{e}"));
+    let (mut rs, mut rotation) = (entier.clone(), entier.clone());
+    rs.pour_le_combat();
+    rotation.pour_la_rotation();
+    assert!(rotation.resource("mot_alchimique").is_some() && rs.resource("mot_alchimique").is_none());
+    let facons = |sort: &str| rs.spells.iter().find(|s| s.id == sort).unwrap().alternatives();
+    for (sort, effets) in [("mot_alchimique", 0), ("mot_tapageur", 1), ("sanglots", 1)] {
+        let [seule] = &facons(sort)[..] else { panic!("{sort}") };
+        assert_eq!((seule.effects.len(), &seule.blocked_by), (effets, &None), "{sort}");
+    }
+}
+
 /// Un deck ne garde que les compteurs qui peuvent y servir : ses sorts n'en nomment aucun
 /// autre, et ceux qui vivent sans eux restent.
 #[test]
@@ -140,11 +166,12 @@ fn un_deck_ne_suit_pas_ce_que_seul_un_autre_sort_lirait() {
     assert_eq!(seul(&["ether", "manifestation"]), des_runes.iter().filter(|r| **r != "rune").copied().collect::<Vec<_>>());
 
     // Ce qui agit sans qu'un sort le lise reste.
-    let agit: [&str; 13] = [
+    let agit: [&str; 14] = [
         r#""game_states": [1]"#,
         r#""modifies_damage": [{"kind": "characteristic", "amount": 50}]"#,
         r#""paliers": [[{"kind": "characteristic", "amount": 50}]]"#,
         r#""while_present": [{"trigger": "turn_start", "lines": []}]"#,
+        r#""at_turn_start": {"effects": [{"effect": "reset", "resource": "derniere_rune"}]}"#,
         r#""pa_par_valeur": [1]"#,
         r#""pm_par_valeur": [1]"#,
         r#""grants_ap": 1"#,

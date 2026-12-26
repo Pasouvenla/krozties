@@ -1,6 +1,23 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "La Rotation joue la Fiole de l'Eniripsa (Mot Alchimique), supposée au contact de votre cible. Vos sorts de zone la remplissent en frappant, la plupart de vos sorts à une case en la visant ; le premier remplissage du tour rend 1 PA. La Floraison, la Cryothérapie et la Peinture la remplissent aussi entre deux tours. La boire donne 150 dans la caractéristique de son élément pendant trois tours. Remplie deux fois du même élément, elle explose."
+          ]
+        },
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "Mot Alchimique (Eniripsa) n'inflige plus de dommages quand vous le lancez : la Rotation comptait à chaque fois les quatre explosions possibles de sa Fiole."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.30.0",
       "date": "2026-12-26",
       "rubriques": [

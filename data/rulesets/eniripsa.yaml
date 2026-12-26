@@ -107,27 +107,6 @@ resources:
       jeu autorise le relancement et se contente d'annuler la maturation : le
       sort aurait perdu un lancer sur deux au lieu d'un bonus.
 
-  - id: cryotherapie
-    scope: target
-    max: 2
-    capped_by_targets: true
-    default: 0
-    monotone: increasing
-    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
-    while_present:
-      - trigger: turn_start
-        # Sous-sort 25894, grade 4 : 1 % de critique de base.
-        crit_base_percent: 1
-        lines:
-          - element: water
-            critical: [17, 19]
-            normal: [14, 16]
-            repeats_per: cryotherapie
-            area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
-    note: |
-      Combien d'ennemis portent l'état Cryothérapie. Au début du tour suivant, chacun le
-      perd et l'éclat frappe en zone autour de lui, lui compris.
-
   - id: peintures
     scope: target
     max: 30
@@ -158,6 +137,259 @@ resources:
       reste un ennemi peint et libre tant que `peintures` dépasse ce compteur.
       Remis à zéro à la fin du tour.
 
+  - id: mot_alchimique
+    name: { fr: "Fiole Alchimique", en: "Alchemical Vial" }
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    rotation_only: true
+    while_present:
+      - trigger: resource_consumed
+        resource: fiole_pleine
+        lines:
+          - element: earth
+            active_at: { resource: fiole_contenu, exactly: 1 }
+            critical: [20, 20]
+            normal: [20, 20]
+            sans_critique: true
+            invocation: 100
+            area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
+          - element: fire
+            active_at: { resource: fiole_contenu, exactly: 2 }
+            critical: [20, 20]
+            normal: [20, 20]
+            sans_critique: true
+            invocation: 100
+            area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
+          - element: water
+            active_at: { resource: fiole_contenu, exactly: 3 }
+            critical: [20, 20]
+            normal: [20, 20]
+            sans_critique: true
+            invocation: 100
+            area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
+          - element: air
+            active_at: { resource: fiole_contenu, exactly: 4 }
+            critical: [20, 20]
+            normal: [20, 20]
+            sans_critique: true
+            invocation: 100
+            area: { shape: C, size: 2, size2: 1, max_targets: 12, falloff_percent: 10, falloff_steps: 4 }
+    note: |
+      La Fiole posée, supposée au contact de la cible : tous les sorts de zone la touchent.
+      Remplie deux fois du même élément, elle explose, au taux de l'Eniripsa et sans critique.
+
+  - id: fiole_pleine
+    name: { fr: "Fiole pleine", en: "Full Vial" }
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    rotation_only: true
+    note: |
+      Bue, la Fiole la perd sans exploser.
+
+  - id: fiole_contenu
+    scope: caster
+    max: 4
+    default: 0
+    monotone: none
+    rotation_only: true
+    note: |
+      Ce que contient la Fiole : 0 rien, 1 Terre, 2 Feu, 3 Eau, 4 Air. Un autre élément
+      remplace le premier.
+
+  - id: fiole_pa
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    note: |
+      Le PA que rend le premier remplissage du tour, tous sorts confondus.
+
+  - id: fiole_peinte
+    scope: caster
+    max: 2
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    at_turn_start:
+      requires: &fiole_posee { kind: caster_has, resource: mot_alchimique }
+      effects:
+        - &exploser_terre
+          effect: consume
+          resource: fiole_pleine
+          requires: &pleine_de_terre { kind: exactly, resource: fiole_contenu, amount: 1 }
+        - &casser_terre
+          effect: reset
+          resource: mot_alchimique
+          requires: *pleine_de_terre
+        - &vider
+          effect: reset
+          resource: fiole_contenu
+    note: |
+      La Peinture sur la Fiole, qui l'a remplie de Terre et lui en verse encore à la fin du
+      tour : elle explose, à moins d'avoir été bue ou remplie d'un autre élément. À 2, le
+      Pinceau Tribal vient de la viser, ce qu'il ne fait qu'une fois par tour.
+
+  - id: fiole_fleurie
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    at_turn_start:
+      requires: *fiole_posee
+      effects: &remplir_d_air
+        - &oublier
+          effect: reset
+          resource: fiole_contenu
+          requires: { kind: none_of, none_of: [fiole_pleine] }
+        - &exploser_air
+          effect: consume
+          resource: fiole_pleine
+          requires: &pleine_de_air { kind: exactly, resource: fiole_contenu, amount: 4 }
+        - &casser_air
+          effect: reset
+          resource: mot_alchimique
+          requires: *pleine_de_air
+        - *vider
+        - &verser_air
+          effect: gain
+          resource: fiole_contenu
+          amount: 4
+          requires: *fiole_posee
+        - &pleine
+          effect: gain
+          resource: fiole_pleine
+          requires: *fiole_posee
+    note: |
+      La Floraison sur la Fiole, qui la remplit d'Air à la fin du tour.
+
+  - id: floraison
+    scope: target
+    max: 2
+    capped_by_targets: true
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    at_turn_start:
+      requires: *fiole_posee
+      effects: *remplir_d_air
+    note: |
+      Combien d'ennemis portent la Floraison : à la fin de son tour, chacun remplit d'Air la
+      Fiole à deux cases. Deux suffisent à la faire exploser.
+
+  - id: fiole_cryotherapie
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    while_present:
+      - trigger: turn_start
+        requires: *fiole_posee
+        crit_base_percent: 1
+        lines:
+          - element: water
+            critical: [17, 19]
+            normal: [14, 16]
+            jette: objet
+            area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
+    at_turn_start:
+      requires: *fiole_posee
+      effects: &remplir_d_eau
+        - *oublier
+        - &exploser_eau
+          effect: consume
+          resource: fiole_pleine
+          requires: &pleine_de_eau { kind: exactly, resource: fiole_contenu, amount: 3 }
+        - &casser_eau
+          effect: reset
+          resource: mot_alchimique
+          requires: *pleine_de_eau
+        - *vider
+        - &verser_eau
+          effect: gain
+          resource: fiole_contenu
+          amount: 3
+          requires: *fiole_posee
+        - *pleine
+    note: |
+      La Cryothérapie sur la Fiole : si elle est encore là au début du tour suivant, l'éclat
+      part d'elle.
+
+  - id: cryotherapie
+    scope: target
+    max: 2
+    capped_by_targets: true
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    while_present:
+      - trigger: turn_start
+        # Sous-sort 25894, grade 4 : 1 % de critique de base.
+        crit_base_percent: 1
+        lines:
+          - element: water
+            critical: [17, 19]
+            normal: [14, 16]
+            repeats_per: cryotherapie
+            area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
+    at_turn_start:
+      requires: *fiole_posee
+      effects: *remplir_d_eau
+    note: |
+      Combien d'ennemis portent l'état Cryothérapie. Au début du tour suivant, chacun le
+      perd et l'éclat frappe en zone autour de lui, lui compris. Il remplit aussi la Fiole.
+
+  - id: potion_force
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - { kind: characteristic, element: earth, amount: 150 }
+
+  - id: potion_intelligence
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - { kind: characteristic, element: fire, amount: 150 }
+
+  - id: potion_chance
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - { kind: characteristic, element: water, amount: 150 }
+
+  - id: potion_agilite
+    scope: caster
+    max: 1
+    default: 0
+    monotone: increasing
+    rotation_only: true
+    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
+    modifies_damage:
+      - { kind: characteristic, element: air, amount: 150 }
+
 states_outside_model:
   # Etats que lisent des conditions de lancement et qu'aucun compteur ne
   # represente : le moteur les tient pour ABSENTS.
@@ -168,8 +400,18 @@ states_outside_model:
     name: "Lapino Invoque et limite atteinte"
     note: "Pose quand le Lapino est invoque et la limite atteinte. Le Mot d'Amitie n'a aucun effet dans ce calculateur : la rotation ne le lance pas."
   - state: 4192
-    name: "Fiole Alchimique Invoquee et limite atteinte"
-    note: "Pose quand la Fiole est invoquee et la limite atteinte. Les degats du Mot Alchimique ne sont pas chiffres (lignes inconnues) : la rotation n'en tire rien et ne le relance pas au-dela de la limite."
+    name: "Fiole Alchimique Invoquée et limite atteinte"
+    note: "Posé quand la Fiole est invoquée et la limite atteinte : `mot_alchimique` ferme la pose tant qu'elle est en jeu."
+
+costly:
+  - id: fiole
+    name: { fr: "Fiole Alchimique", en: "Alchemical Vial" }
+    spell: mot_alchimique
+    resources: [mot_alchimique, fiole_pleine, fiole_contenu, fiole_pa,
+                fiole_peinte, fiole_fleurie, floraison, fiole_cryotherapie,
+                potion_force, potion_intelligence, potion_chance, potion_agilite]
+    note: |
+      La Fiole, ce qu'elle contient, le PA qu'elle rend et la potion qu'elle donne.
 
 spells:
   - id: mot_de_frayeur
@@ -224,7 +466,7 @@ spells:
       Sur un allié : soigne la cible.
     assumptions:
       - "Effet 786, « soin sur l'attaquant : 25 % des dommages » : le sort rend de la vie aux attaquants de la cible. Des points de vie rendus, pas des degats portes."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : il remplirait aussi la Fiole d'Eau, ce qu'un sort moins cher fait pour lui ; non compté."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: water
@@ -504,24 +746,57 @@ spells:
       Utiliser le sort sur une Fiole rembourse l'utilisation du sort dans le tour.
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
-      - "Effets 118, 119, 123 et 126 : +150 Force, Agilite, Chance et Intelligence pendant trois tours, sur la cible « a », c'est-a-dire un ALLIE et non le lanceur, dont les effets portent la marque « C » partout ailleurs dans ce fichier. Le bonus demande en outre que la Fiole soit attaquee PAR UN ALLIE. Ce calculateur resout un personnage seul : ni l'une ni l'autre condition ne se presente."
-      - "Effet 1160 : lance aussi « Mot Alchimique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
-    lines:
-      - element: earth
-        critical: unknown
-        normal: unknown
-      - element: fire
-        critical: unknown
-        normal: unknown
-      - element: water
-        critical: unknown
-        normal: unknown
-      - element: air
-        critical: unknown
-        normal: unknown
+      - "La Fiole est supposée au contact de la cible : les sorts de zone la remplissent en frappant, et son explosion atteint la cible et les ennemis à 2 cases."
+      - "Effets 118, 119, 123 et 126 : +150 dans la caractéristique de l'élément bu, au lanceur, pendant trois tours. Une seconde potion du même élément la prolonge."
+      - "Effet 290 : bue, la Fiole rend le lancer, pas les PA."
+      - "Effet 1160 : seule la Fiole pleine est bue. La reprendre vide rend 2 PA et ne sert qu'à libérer une place d'invocation : non compté."
+      - "Remplie au début du tour par un éclat de Cryothérapie, elle rend son PA au premier sort qui la remplit ensuite : un PA de moins au plus."
+      - "Non comptés : les Encouragements, les Moqueries et l'arme sur la Fiole, une seconde Fiole, et l'ennemi qui la frappe ou la détruit."
+    aim: empty_cell
+    blocked_by: mot_alchimique
+    lines: []
     effects:
-      - effect: damage
+      - effect: gain
+        resource: mot_alchimique
+      - effect: reset
+        resource: fiole_pleine
+      - &gratter
+        effect: reset
+        resource: fiole_peinte
+      - effect: reset
+        resource: fiole_fleurie
+      - effect: reset
+        resource: fiole_cryotherapie
+    mode_name: { fr: "poser la Fiole", en: "place the Vial" }
+    modes:
+      - name: { fr: "boire la Fiole", en: "drink the Vial" }
+        if_room: 32
+        cibles: 1
+        requires:
+          kind: all
+          all:
+            - { kind: caster_has, resource: fiole_pleine }
+            - { kind: caster_has, resource: mot_alchimique }
+        refunds_cast: true
+        lines: []
+        effects:
+          - effect: gain
+            resource: potion_force
+            requires: { kind: exactly, resource: fiole_contenu, amount: 1 }
+          - effect: gain
+            resource: potion_intelligence
+            requires: { kind: exactly, resource: fiole_contenu, amount: 2 }
+          - effect: gain
+            resource: potion_chance
+            requires: { kind: exactly, resource: fiole_contenu, amount: 3 }
+          - effect: gain
+            resource: potion_agilite
+            requires: { kind: exactly, resource: fiole_contenu, amount: 4 }
+          - *vider
+          - effect: reset
+            resource: fiole_pleine
+          - *gratter
 
   - id: scalpel
     dofusdb_id: 25832
@@ -556,13 +831,45 @@ spells:
     assumptions:
       - "Effet 1160, Feu 25-28 sur les Feux Follets : « sur un Feu Follet du lanceur, applique les effets en zone ». C'est le sort relance depuis une invocation, meme fourchette que sa ligne propre. Ecarte au meme titre que les degats d'invocation."
       - "Effet 1171, +25 % de Dommages finaux : « augmente les dommages finaux de tous les Feux Follets du lanceur », ses invocations, non comptées ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Feu sans frapper d'ennemi."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 24
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - &rendre_un_pa
+            effect: gain
+            resource: fiole_pa
+            at_cap: skip
+            ap_bonus: { amount: 1, once_per_spell_per_turn: true }
+            requires: *fiole_posee
+          - *oublier
+          # Déjà pleine de cet élément, la Fiole explose.
+          - &exploser_feu
+            effect: consume
+            resource: fiole_pleine
+            requires: &pleine_de_feu { kind: exactly, resource: fiole_contenu, amount: 2 }
+          - &casser_feu
+            effect: reset
+            resource: mot_alchimique
+            requires: *pleine_de_feu
+          - *vider
+          - *gratter
+          - &verser_feu
+            effect: gain
+            resource: fiole_contenu
+            amount: 2
+            requires: *fiole_posee
+          - *pleine
 
   - id: cri_assourdissant
     dofusdb_id: 25857
@@ -573,13 +880,33 @@ spells:
     note: |
       Occasionne des dommages Feu et retire des PA.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Feu puis la frappe, ce qui donne la potion au lanceur."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 32
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_feu
+          - *casser_feu
+          - *vider
+          - *gratter
+          - &vide
+            effect: reset
+            resource: fiole_pleine
+          - effect: gain
+            resource: potion_intelligence
+            requires: *fiole_posee
 
   - id: mot_tapageur
     dofusdb_id: 25858
@@ -590,13 +917,21 @@ spells:
     note: |
       Soigne les alliés et occasionne des dommages Feu aux ennemis en zone.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole de Feu en frappant, voir `mot_alchimique`."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_feu
+      - *casser_feu
+      - *vider
+      - *gratter
+      - *verser_feu
+      - *pleine
 
   - id: chapardage
     dofusdb_id: 25859
@@ -608,13 +943,29 @@ spells:
       Vole de la Portée à la cible et de la vie dans l'élément Feu aux ennemis.
     assumptions:
       - "Effet 320, vol de 2 Portee : la Portee decide d'ou l'on peut lancer, jamais de ce que l'on inflige."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Feu sans frapper d'ennemi."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 24
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_feu
+          - *casser_feu
+          - *vider
+          - *gratter
+          - *verser_feu
+          - *pleine
 
   - id: mot_turbulent
     dofusdb_id: 25860
@@ -627,13 +978,21 @@ spells:
       • Repousse les entités au contact de la cible à la fin de son tour.
     assumptions:
       - "Effets 950/951 : ce sort applique « {{spell,26215,1::Turbulent}} » (4201). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Turbulent », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole de Feu en frappant, voir `mot_alchimique`."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_feu
+      - *casser_feu
+      - *vider
+      - *gratter
+      - *verser_feu
+      - *pleine
 
   - id: ch_ur_strident
     dofusdb_id: 25861
@@ -650,7 +1009,7 @@ spells:
       - "Effet 293, +5 dégâts de base par cran, trois au plus, sur le compteur `moquerie` : quatre sorts de la classe appliquent une Moquerie (Mot de Déclin, Mot Décourageant, Mot Déprimant et Mot Accablant). Seule la seconde source, la mort d'un Feu Follet, est hors de portée."
       - "« Les effets se decrementent apres utilisation du sort » : le lancer depense un cran, ecrit apres la ligne de degats pour que le sort profite du cran qu'il consomme. Trois tours de Moqueries sans lancer remplissent le compteur, un lancer par tour le maintient a l'equilibre."
       - "Effet 2935, +5 soins de base : le pendant du precedent cote soins, que ce calculateur ne mesure pas."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Chœur Strident », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : il remplirait aussi la Fiole de Feu, ce qu'un sort moins cher fait pour lui ; non compté."
     lines:
       - element: fire
         critical: unknown
@@ -677,13 +1036,21 @@ spells:
       Attire les cibles vers le centre, soigne les alliés et occasionne des dommages Feu aux ennemis en zone.
       L'attirance n'affecte pas le lanceur.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole de Feu en frappant, voir `mot_alchimique`."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_feu
+      - *casser_feu
+      - *vider
+      - *gratter
+      - *verser_feu
+      - *pleine
 
   - id: cri_de_guerre
     dofusdb_id: 25863
@@ -695,13 +1062,25 @@ spells:
       Occasionne des dommages Terre aux ennemis et repousse les cibles en zone.
       Les dommages de zone ne sont pas dégressifs.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole de Terre en frappant, voir `mot_alchimique`."
     lines:
       - element: earth
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_terre
+      - *casser_terre
+      - *vider
+      - *gratter
+      - &verser_terre
+        effect: gain
+        resource: fiole_contenu
+        amount: 1
+        requires: *fiole_posee
+      - *pleine
 
   - id: mot_rituel
     dofusdb_id: 25864
@@ -715,7 +1094,7 @@ spells:
       Occasionne également des dommages Terre aux ennemis dans la zone d'effet et soigne les alliés à l'intérieur de la zone.
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole de Terre en frappant, voir `mot_alchimique`."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines:
       - element: earth
@@ -723,6 +1102,14 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_terre
+      - *casser_terre
+      - *vider
+      - *gratter
+      - *verser_terre
+      - *pleine
 
   - id: mot_furieux
     dofusdb_id: 25865
@@ -733,13 +1120,21 @@ spells:
     note: |
       Occasionne des dommages Terre aux ennemis et repousse les cibles en zone.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole de Terre en frappant, voir `mot_alchimique`."
     lines:
       - element: earth
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_terre
+      - *casser_terre
+      - *vider
+      - *gratter
+      - *verser_terre
+      - *pleine
 
   - id: pinceau_tribal
     dofusdb_id: 25866
@@ -759,10 +1154,10 @@ spells:
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
       - "Effet 414, +30 Dommages Poussée du lanceur par allié touché : la rotation est solo, aucun allié n'est touché, donc rien à compter."
-      - "Trois modes de lancer, qui se partagent les deux lancers du tour. Sur une cible non peinte : 19 à 22 Terre, et la cible est peinte. Sur une cible peinte (effets 792 et 1160) : 19 à 22 à chaque ennemi du cercle de 2 cases, qui sont tous peints. Sur soi : 19 à 22, plus 8 par ennemi peint (cinq au plus), sur chaque ennemi peint, puis la Peinture disparaît (sous-sort 25924, grade 2)."
+      - "Cinq façons de lancer, qui se partagent les deux lancers du tour. Sur une cible non peinte : 19 à 22 Terre, et la cible est peinte. Sur une cible peinte (effets 792 et 1160) : 19 à 22 à chaque ennemi du cercle de 2 cases, qui sont tous peints. Sur soi : 19 à 22, plus 8 par ennemi peint (cinq au plus), sur chaque ennemi peint, puis la Peinture disparaît (sous-sort 25924, grade 2)."
       - "Effets 950/951 : la Peinture (4440) dure deux tours et se compte en ennemis, jamais au-delà du nombre de cibles. Le sort ne part qu'une fois par cible : peindre un ennemi puis propager depuis lui attend le tour suivant, sauf s'il reste un autre ennemi déjà peint."
       - "Sans placement, les ennemis déclarés sont supposés dans le cercle de 2 cases de la cible propagée, comme pour toute zone : une propagation les peint tous."
-      - "Effets 792/1160 : lance aussi « Peinture », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Terre et la peint, et sa propagation aussi. Sur une Fiole déjà peinte, la propagation part d'elle et la fait exploser. Sur soi, il vide une Fiole peinte sans donner sa potion."
     lines:
       - element: earth
         critical: unknown
@@ -789,6 +1184,18 @@ spells:
             up_to_zone: true
           - effect: gain
             resource: pinceau_cibles
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_terre
+          - *casser_terre
+          - *vider
+          - *gratter
+          - *verser_terre
+          - *pleine
+          - &peindre
+            effect: gain
+            resource: fiole_peinte
+            requires: *fiole_posee
       - name: { fr: "sur soi", en: "on self" }
         on_self: true
         requires: { kind: caster_has, resource: peintures }
@@ -810,6 +1217,58 @@ spells:
           - effect: damage
           - effect: reset
             resource: peintures
+          # La Fiole peinte se vide, sans donner sa potion.
+          - effect: reset
+            resource: fiole_contenu
+            requires: &fiole_en_peinture { kind: caster_has, resource: fiole_peinte }
+          - effect: reset
+            resource: fiole_pleine
+            requires: *fiole_en_peinture
+          - *gratter
+      - name: { fr: "sur la Fiole non peinte", en: "on the unpainted Vial" }
+        if_room: 24
+        cibles: 1
+        requires:
+          kind: all
+          all:
+            - *fiole_posee
+            - { kind: none_of, none_of: [fiole_peinte] }
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_terre
+          - *casser_terre
+          - *vider
+          - *verser_terre
+          - *pleine
+          - effect: gain
+            resource: fiole_peinte
+            amount: 2
+            requires: *fiole_posee
+      - name: { fr: "sur la Fiole peinte", en: "on the painted Vial" }
+        if_room: 28
+        cibles: 1
+        requires:
+          kind: all
+          all:
+            - *fiole_posee
+            - { kind: exactly, resource: fiole_peinte, amount: 1 }
+        lines:
+          - element: earth
+            critical: [23, 26]
+            normal: [19, 22]
+            jette: objet
+            area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
+        effects:
+          - effect: damage
+          - effect: gain
+            resource: peintures
+            up_to_zone: true
+          - *exploser_terre
+          - *casser_terre
+          - *vider
+          - *gratter
 
   - id: juron
     dofusdb_id: 25867
@@ -820,13 +1279,29 @@ spells:
     note: |
       Occasionne des dommages Terre aux ennemis et repousse la cible.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Terre sans frapper d'ennemi."
     lines:
       - element: earth
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 24
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_terre
+          - *casser_terre
+          - *vider
+          - *gratter
+          - *verser_terre
+          - *pleine
 
   - id: peinture_de_guerre
     dofusdb_id: 25868
@@ -845,13 +1320,30 @@ spells:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
       - "Effet 417, -N Resistance Poussee : la poussee n'est pas un element de degats et aucun sort n'en tire de dommages ici."
       - "Effets 950/951 : ce sort applique « {{spell,26214,3::Peinture}} » (4440). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Peinture », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Terre et la peint sans frapper d'ennemi. Peinte, elle explose à la fin du tour si rien ne l'a vidée."
     lines:
       - element: earth
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 24
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_terre
+          - *casser_terre
+          - *vider
+          - *gratter
+          - *verser_terre
+          - *pleine
+          - *peindre
 
   - id: onguent_ancestral
     dofusdb_id: 25869
@@ -864,7 +1356,7 @@ spells:
       Réduit également les soins reçus par l'ennemi ciblé ou augmente ceux par l'allié ciblé.
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : il remplirait aussi la Fiole de Terre, ce qu'un sort moins cher fait pour lui ; non compté."
     lines:
       - element: earth
         critical: unknown
@@ -882,13 +1374,29 @@ spells:
     note: |
       Vole de la vie dans l'élément Eau aux ennemis ou transfère une partie de la vie du lanceur à l'allié ciblé.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Vampirique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit d'Eau sans frapper d'ennemi."
     lines:
       - element: water
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 24
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_eau
+          - *casser_eau
+          - *vider
+          - *gratter
+          - *verser_eau
+          - *pleine
 
   - id: lamentations
     dofusdb_id: 25871
@@ -903,13 +1411,21 @@ spells:
       - "Effet 406 : il retire l'etat que le sort a pose. Sans mecanique modelisee derriere, il n'a rien a retirer."
       - "Effet 2973, « soin : N % des dommages occasionnes » : des points de vie rendus, pas des degats portes."
       - "Effets 950/951 : ce sort applique « Lamentations » (4230). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effets 1160/2960 : lance aussi « Alchi-Rhétorique », « Lamentations », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole d'Eau en frappant, voir `mot_alchimique`."
     lines:
       - element: water
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_eau
+      - *casser_eau
+      - *vider
+      - *gratter
+      - *verser_eau
+      - *pleine
 
   - id: sanglots
     dofusdb_id: 25872
@@ -922,13 +1438,39 @@ spells:
     assumptions:
       - "Effet 406 : il retire l'etat que le sort a pose. Sans mecanique modelisee derriere, il n'a rien a retirer."
       - "Effet 2973, « soin : N % des dommages occasionnes » : des points de vie rendus, pas des degats portes."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Sanglots », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : il remplit la Fiole d'Eau, qu'il vise un ennemi ou elle ; elle, il la frappe ensuite, ce qui donne la potion au lanceur."
     lines:
       - element: water
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_eau
+      - *casser_eau
+      - *vider
+      - *gratter
+      - *verser_eau
+      - *pleine
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 32
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_eau
+          - *casser_eau
+          - *vider
+          - *gratter
+          - *vide
+          - effect: gain
+            resource: potion_chance
+            requires: *fiole_posee
 
   - id: mot_interdit
     dofusdb_id: 25873
@@ -939,7 +1481,7 @@ spells:
     note: |
       Réduit la durée des effets sur la cible, occasionne des dommages Eau aux ennemis ou soigne les alliés.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : il remplirait aussi la Fiole d'Eau, ce qu'un sort moins cher fait pour lui ; non compté."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
       - "La réduction de durée des effets n'est pas modélisée : aucun buff ennemi n'est simulé, et les états posés ici vivent leur durée déclarée."
     lines:
@@ -981,7 +1523,7 @@ spells:
       - "Effet 1160, Eau 14-16 : la perte de l'état, au début du tour suivant, frappe les ennemis en zone autour de la cible, elle comprise. Cet éclat est compté dans l'état Cryothérapie. Une perte plus tôt dans le tour (désenvoûtement) n'est pas jouée."
       - "Effet 754, -60 Fuite sur la cible : la Fuite decide si un corps a corps se quitte, jamais ce qu'un sort inflige."
       - "Effets 950/951 : ce sort applique « {{spell,26243,2::Cryothérapie}} » (4462). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit d'Eau sans frapper d'ennemi, et l'éclat du tour suivant part d'elle. Chaque éclat la remplit d'Eau."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: water
@@ -991,6 +1533,25 @@ spells:
       - effect: damage
       - effect: gain
         resource: cryotherapie
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 24
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_eau
+          - *casser_eau
+          - *vider
+          - *gratter
+          - *verser_eau
+          - *pleine
+          - effect: gain
+            resource: fiole_cryotherapie
+            requires: *fiole_posee
 
   - id: mot_defendu
     dofusdb_id: 25876
@@ -1001,13 +1562,21 @@ spells:
     note: |
       Vole de la vie dans l'élément Eau aux ennemis et attire les cibles vers la case ciblée en zone.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole d'Eau en frappant, voir `mot_alchimique`."
     lines:
       - element: water
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_eau
+      - *casser_eau
+      - *vider
+      - *gratter
+      - *verser_eau
+      - *pleine
 
   - id: mot_espiegle
     dofusdb_id: 25877
@@ -1019,13 +1588,31 @@ spells:
     note: |
       Occasionne des dommages Air et retire des PM.
     assumptions:
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit d'Air puis la frappe, ce qui donne la potion au lanceur."
     lines:
       - element: air
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 32
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_air
+          - *casser_air
+          - *vider
+          - *gratter
+          - *vide
+          - effect: gain
+            resource: potion_agilite
+            requires: *fiole_posee
 
   - id: mot_malicieux
     dofusdb_id: 25878
@@ -1040,13 +1627,31 @@ spells:
     assumptions:
       - "Effet 186, -30 Puissance sur la CIBLE par PM qu'elle utilise, cumulable dix fois : c'est l'adversaire qui frappera moins fort, pas le lanceur qui frappera plus."
       - "Effets 950/951 : ce sort applique « {{spell,26211,1::Malice}} » (4205). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Malicieux », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit d'Air puis la frappe, ce qui donne la potion au lanceur."
     lines:
       - element: air
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 32
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_air
+          - *casser_air
+          - *vider
+          - *gratter
+          - *vide
+          - effect: gain
+            resource: potion_agilite
+            requires: *fiole_posee
 
   - id: mot_farceur
     dofusdb_id: 25879
@@ -1060,7 +1665,7 @@ spells:
     assumptions:
       - "Effet 1100, « teleporte la cible a sa position precedente a la fin de son tour » : un deplacement, et ce calculateur ne simule pas la grille."
       - "Effets 950/951 : ce sort applique « {{spell,26212,1::Farce}} » (4206). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Farceur », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit d'Air sans frapper d'ennemi."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1068,6 +1673,22 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 24
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_air
+          - *casser_air
+          - *vider
+          - *gratter
+          - *verser_air
+          - *pleine
 
   - id: mot_fleuri
     dofusdb_id: 25880
@@ -1079,8 +1700,8 @@ spells:
       Occasionne des dommages Air aux ennemis et applique l'état Floraison sur les cibles en zone :
       • Soigne les alliés en zone autour de la cible à la fin de son tour.
     assumptions:
-      - "Effets 950/951 : ce sort applique « {{spell,26213,2::Floraison}} » (4438). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », « Mot Fleuri », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 950/951 : la Floraison (4438), sur chaque ennemi touché et sur la Fiole, remplit d'Air la Fiole à la fin du tour."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole d'Air en frappant, voir `mot_alchimique`. Il frappe en diagonale : la Fiole est alors supposée en diagonale de la cible."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1088,6 +1709,20 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_air
+      - *casser_air
+      - *vider
+      - *gratter
+      - *verser_air
+      - *pleine
+      - effect: gain
+        resource: fiole_fleurie
+        requires: *fiole_posee
+      - effect: gain
+        resource: floraison
+        up_to_zone: true
 
   - id: bosquet_enchante
     dofusdb_id: 25881
@@ -1103,7 +1738,7 @@ spells:
     assumptions:
       - "Effet 1160, Air 34-38 : « la zone s'etend autour des FEES du lanceur et des allies Encourages », et « les effets ne sont appliques qu'une seule fois par lancer ». Ce sous-sort est l'extension de la zone, pas une frappe de plus sur la meme cible : le texte l'exclut explicitement."
       - "Effets 950/951 : ce sort applique « Bosquet Enchanté » (4437) ; retire « Bosquet Enchanté » (4437). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole d'Air en frappant, voir `mot_alchimique`."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1111,6 +1746,14 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_air
+      - *casser_air
+      - *vider
+      - *gratter
+      - *verser_air
+      - *pleine
 
   - id: mot_secret
     dofusdb_id: 25882
@@ -1130,7 +1773,7 @@ spells:
       - "Effet 3793 : l'autre moitie de la maturation ci-dessus, sans description officielle."
       - "Effet 2935, +30 soins de base : le pendant du bonus de degats ci-dessous, cote soins."
       - "Effet 2971, +25 % de Soins finaux : ce calculateur mesure les degats portes, pas les points de vie rendus."
-      - "Effets 1160/2160 : lance aussi « Alchi-Rhétorique », « Mot Secret », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole d'Air en frappant, voir `mot_alchimique`."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1158,6 +1801,14 @@ spells:
         resource: mot_secret_maturation
       - effect: gain
         resource: mot_secret_arme
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_air
+      - *casser_air
+      - *vider
+      - *gratter
+      - *verser_air
+      - *pleine
 
   - id: murmure
     dofusdb_id: 25883
@@ -1172,7 +1823,7 @@ spells:
     assumptions:
       - "Effet 128, +1 PM a un ALLIE, marque « a » : ce calculateur resout un personnage seul."
       - "Effet 77, vol d'un PM : un PM retire ne change aucun degat porte."
-      - "Effet 1160 : lance aussi « Alchi-Rhétorique », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit d'Air sans frapper d'ennemi."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1180,3 +1831,19 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+    mode_name: { fr: "sur un ennemi", en: "on an enemy" }
+    modes:
+      - name: { fr: "sur la Fiole", en: "on the Vial" }
+        if_room: 24
+        cibles: 1
+        requires: *fiole_posee
+        lines: []
+        effects:
+          - *rendre_un_pa
+          - *oublier
+          - *exploser_air
+          - *casser_air
+          - *vider
+          - *gratter
+          - *verser_air
+          - *pleine

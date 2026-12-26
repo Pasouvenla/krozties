@@ -172,6 +172,10 @@ pub struct ResourceDef {
     /// Ce que fait un coup du lanceur sur le porteur, juste après ses dégâts.
     #[serde(default)]
     pub when_hit: Vec<WhenHit>,
+    /// Ce qu'il fait de lui-même au début du tour du lanceur, une fois par cran, après ses
+    /// propres dégâts. Les compteurs agissent dans l'ordre du fichier.
+    #[serde(default)]
+    pub at_turn_start: Option<AtTurnStart>,
     /// How this state changes the damage of every spell while it is up, unlike a
     /// line's `base_bonus`, which only touches the declaring spell: a Iop's Puissance
     /// raises everything.
@@ -315,6 +319,10 @@ pub struct ResourceDef {
     /// suit. Voir [`Ruleset::pour_la_rotation`].
     #[serde(default)]
     pub fight_only: bool,
+    /// Ce compteur suppose des places qu'un combat, lui, connaît : seule une rotation le
+    /// suit. Voir [`Ruleset::pour_le_combat`].
+    #[serde(default)]
+    pub rotation_only: bool,
     #[serde(default)]
     pub note: Option<String>,
 }
@@ -339,6 +347,7 @@ impl ResourceDef {
     fn agit_de_lui_meme(&self) -> bool {
         !(self.while_present.is_empty()
             && self.when_hit.is_empty()
+            && self.at_turn_start.is_none()
             && self.modifies_damage.is_empty()
             && self.paliers.is_empty()
             && self.finaux_sous.is_empty()
@@ -650,6 +659,25 @@ pub struct StateEffect {
     pub requires: Option<Condition>,
     #[serde(default)]
     pub note: Option<String>,
+}
+
+/// Ce qu'un état change aux autres compteurs au début du tour, sans qu'un sort soit lancé :
+/// la Floraison remplit la Fiole de l'Eniripsa. Seule une rotation le joue, et n'y compare plus
+/// les crans de l'état : en porter plus n'y vaut pas toujours mieux.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AtTurnStart {
+    #[serde(default)]
+    pub requires: Option<Condition>,
+    /// Des gains, des dépenses et des remises à zéro, dans l'ordre.
+    pub effects: Vec<Effect>,
+}
+
+impl AtTurnStart {
+    /// Tous les compteurs qu'il nomme.
+    pub fn resources(&self) -> Vec<&str> {
+        let conditions = self.requires.iter().chain(self.effects.iter().filter_map(Effect::requires));
+        conditions.flat_map(Condition::resources).chain(self.effects.iter().flat_map(Effect::resources)).collect()
+    }
 }
 
 /// Ce qui arrive quand une ligne d'un sort ou de l'arme frappe le porteur d'un état. Les
@@ -1764,6 +1792,10 @@ pub struct SpellDef {
     /// cost reduction.
     #[serde(default)]
     pub extra_casts: Option<ExtraCasts>,
+    /// Il faut un lancer du tour pour le lancer, mais il le rend aussitôt : Mot Alchimique
+    /// sur la Fiole.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refunds_cast: bool,
     /// What this spell does to the target beyond damage that another spell's state
     /// might answer, matched against [`StateTrigger::SpellTagged`]: `removes_range`,
     /// `removes_ap`, `removes_mp`. The removal itself is not modelled.
@@ -1830,6 +1862,13 @@ pub struct ModeDef {
     pub requires_more_than: Option<Surplus>,
     #[serde(default)]
     pub aim: Option<Aim>,
+    /// Voir [`SpellDef::refunds_cast`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refunds_cast: bool,
+    /// Un deck qui compte plus de façons de lancer que ce nombre se passe de celle-ci : voir
+    /// [`Ruleset::pour_le_deck`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_room: Option<u8>,
     pub effects: Vec<Effect>,
 }
 
@@ -1876,6 +1915,7 @@ impl SpellDef {
             alt.blocked_at_max = mode.blocked_at_max.clone();
             alt.requires_more_than = mode.requires_more_than.clone();
             alt.aim = mode.aim;
+            alt.refunds_cast = mode.refunds_cast;
             alt.effects = mode.effects.clone();
             out.push(alt);
         }
@@ -1995,6 +2035,9 @@ pub struct CostlyDef {
     /// modificateurs de dégâts disparaissent : rien ne peut plus les remplir,
     /// tout ce qui les lit lit zéro, et la recherche n'a plus à les distinguer.
     pub resources: Vec<String>,
+    /// Le sort sans lequel elle n'a pas lieu : un deck qui ne l'a pas oublie ses compteurs.
+    #[serde(default)]
+    pub spell: Option<String>,
     /// Le prix et le gain, mesurés, tels que la page les affiche.
     pub note: String,
 }
@@ -2100,6 +2143,7 @@ impl Ruleset {
                 // d'un compteur qui vaut toujours zéro.
                 res.duration = None;
             }
+            res.at_turn_start = res.at_turn_start.take().filter(|a| !a.resources().iter().any(|r| ecartees.contains(r)));
         }
         // Une remise de coût qui lit un compteur écarté ne retire plus rien :
         // elle part, plutôt que de rester en lisant zéro. Ce n'est pas la même
@@ -2141,22 +2185,36 @@ impl Ruleset {
     /// Retire les compteurs que seul un combat suit, ce qui les lit ou les change, et
     /// les façons de lancer qui ne servaient qu'à eux.
     pub fn pour_la_rotation(&mut self) {
+        self.oublier_les_compteurs(|r| r.fight_only);
+    }
+
+    /// L'inverse : retire ce que seule une rotation suit.
+    pub fn pour_le_combat(&mut self) {
+        self.oublier_les_compteurs(|r| r.rotation_only);
+    }
+
+    fn oublier_les_compteurs(&mut self, a_oublier: impl Fn(&ResourceDef) -> bool) {
         let mut retires = Vec::new();
         self.resources.retain(|r| {
-            if r.fight_only {
+            let retire = a_oublier(r);
+            if retire {
                 retires.push(r.id.clone());
             }
-            !r.fight_only
+            !retire
         });
         if retires.is_empty() {
             return;
         }
         let retire = |id: &str| retires.iter().any(|r| r == id);
         let oublier = |lu: &mut Option<String>| *lu = lu.take().filter(|id| !retire(id));
-        let garde = |e: &Effect| {
-            !matches!(e, Effect::Gain { resource, .. } | Effect::Reset { resource, .. } | Effect::Toggle { resource }
-                if retire(resource))
-        };
+        for r in &mut self.resources {
+            r.at_turn_start = r.at_turn_start.take().filter(|a| !a.resources().into_iter().any(retire));
+        }
+        for c in &mut self.costly {
+            c.resources.retain(|r| !retire(r));
+        }
+        self.costly.retain(|c| !c.resources.is_empty());
+        let garde = |e: &Effect| !e.resources().into_iter().any(retire);
         for s in &mut self.spells {
             s.effects.retain(garde);
             s.extra_casts = s.extra_casts.take().filter(|x| !retire(&x.resource));
@@ -2167,7 +2225,8 @@ impl Ruleset {
                 oublier(&mut m.blocked_by);
                 oublier(&mut m.blocked_at_max);
             }
-            s.modes.retain(|m| !m.effects.is_empty());
+            let ouverte = |m: &ModeDef| !m.requires.iter().flat_map(Condition::exiges).any(retire);
+            s.modes.retain(|m| !m.effects.is_empty() && ouverte(m));
             if s.modes.is_empty() {
                 s.mode_name = None;
             }
@@ -2179,10 +2238,19 @@ impl Ruleset {
     /// seul un sort hors du deck lirait. Le moteur a un plafond de compteurs, et ceux des
     /// objets et des invocations y cherchent leur place.
     pub fn pour_le_deck(&mut self, deck: &[String]) {
+        let sans_sort = |c: &&CostlyDef| c.spell.as_ref().is_some_and(|s| !deck.contains(s));
+        let sans_suite: BTreeSet<String> = self.costly.iter().filter(sans_sort).flat_map(|c| c.resources.clone()).collect();
+        self.oublier_les_compteurs(|r| sans_suite.contains(&r.id));
         self.retirer_les_facons_fermees(deck);
-        // Un état que ce deck ne pose jamais ne répond à aucun coup.
+        self.retirer_les_facons_en_trop(deck);
+        // Un état que ce deck ne pose jamais ne répond à aucun coup, et n'agit sur aucun autre.
         let poses = self.compteurs_montes(&self.spells.iter().filter(|s| deck.contains(&s.id)).collect::<Vec<_>>());
         self.resources.iter_mut().filter(|r| !poses.contains(&r.id)).for_each(|r| r.when_hit.clear());
+        for r in &mut self.resources {
+            let peut_tenir = |c: &Condition| c.exiges().into_iter().all(|x| poses.contains(x));
+            let agit = poses.contains(&r.id);
+            r.at_turn_start = r.at_turn_start.take().filter(|a| agit && a.requires.iter().all(peut_tenir));
+        }
         let sorts: Vec<&SpellDef> = self.spells.iter().filter(|s| deck.contains(&s.id)).collect();
         let mut gardes = self.compteurs_nommes(&(&sorts, &self.hand, &self.aura, &self.lineages), &[]);
         gardes.extend(self.resources.iter().filter(|r| r.vit_sans_sort()).map(|r| r.id.clone()));
@@ -2222,27 +2290,51 @@ impl Ruleset {
         }
     }
 
+    /// Retire une à une les façons dont le deck peut se passer tant qu'il en compte trop pour
+    /// elles (voir [`ModeDef::if_room`]), les plus facultatives puis les plus chères d'abord.
+    /// Un sort que ces règles n'ont pas encore, l'arme ou celui d'un objet, y prend sa place.
+    fn retirer_les_facons_en_trop(&mut self, deck: &[String]) {
+        let mut du_deck: Vec<&mut SpellDef> = self.spells.iter_mut().filter(|s| deck.contains(&s.id)).collect();
+        let mut facons = deck.len() + du_deck.iter().map(|s| s.modes.len()).sum::<usize>();
+        loop {
+            let en_trop = du_deck.iter().enumerate().flat_map(|(i, s)| {
+                let au_plus = s.modes.iter().enumerate().filter_map(|(j, m)| Some((m.if_room?, j)));
+                au_plus.map(move |(au_plus, j)| (au_plus, std::cmp::Reverse(s.ap_cost.base), i, j))
+            });
+            let Some((_, _, i, j)) = en_trop.filter(|(au_plus, ..)| usize::from(*au_plus) < facons).min() else {
+                return;
+            };
+            du_deck[i].modes.remove(j);
+            facons -= 1;
+        }
+    }
+
     /// Les compteurs qui peuvent quitter zéro quand ces sorts sont seuls à se lancer.
     fn compteurs_montes(&self, sorts: &[&SpellDef]) -> BTreeSet<String> {
         let effets = sorts.iter().flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
         let montent: Vec<&Effect> = effets.filter(|e| !e.baisse()).collect();
         let mut montes = self.compteurs_nommes(&(montent, &self.hand, &self.aura, &self.lineages), &["requires"]);
         montes.extend(self.resources.iter().filter(|r| r.vit_sans_sort()).map(|r| r.id.clone()));
-        // Un gardien ouvre ou vide un autre compteur, sans le remplir. Ce que donne un coup se
-        // suit à part : seulement de l'état vers ce qu'il donne.
+        // Un gardien ouvre ou vide un autre compteur, sans le remplir ; une détente ne fait que
+        // frapper. Ce que donne un coup, ou le début du tour, se suit à part : seulement de
+        // l'état vers ce qu'il donne.
         const GARDIENS: &[&str] = &[
             "lose_at_turn_start_while",
             "reset_at_turn_start_while",
             "gain_per_turn_while",
             "then_gain_while",
             "drains",
+            "while_present",
             "when_hit",
+            "at_turn_start",
         ];
         loop {
             self.suivre_les_chaines(&mut montes, GARDIENS);
             let avant = montes.len();
             let poses: Vec<&ResourceDef> = self.resources.iter().filter(|r| montes.contains(&r.id)).collect();
-            let donnes = poses.iter().flat_map(|r| &r.when_hit).flat_map(|w| &w.effects).filter(|e| !e.baisse());
+            let coups = poses.iter().flat_map(|r| &r.when_hit).flat_map(|w| &w.effects);
+            let d_eux_memes = poses.iter().filter_map(|r| r.at_turn_start.as_ref()).flat_map(|a| &a.effects);
+            let donnes = coups.chain(d_eux_memes).filter(|e| !e.baisse());
             montes.extend(donnes.flat_map(Effect::resources).map(String::from));
             if montes.len() == avant {
                 return montes;
@@ -2801,6 +2893,9 @@ impl Ruleset {
             if c.resources.is_empty() {
                 out.push(format!("{ctx}: aucune ressource à écarter"));
             }
+            if let Some(s) = c.spell.as_ref().filter(|s| !self.spells.iter().any(|x| x.id == **s)) {
+                out.push(format!("{ctx} refers to unknown spell `{s}`"));
+            }
         }
 
         let mut spell_ids = BTreeSet::new();
@@ -2993,6 +3088,7 @@ impl Ruleset {
             }
         }
         out.extend(self.defauts_des_reponses(&ecoutees));
+        out.extend(self.defauts_du_debut_de_tour());
         out.extend(self.defauts_de_la_main());
         out.extend(self.defauts_des_autres(&deplies));
         out.extend(self.defauts_au_sol(&deplies));
@@ -3043,6 +3139,50 @@ impl Ruleset {
                     );
                     if e.baisse() && e.resources().iter().any(|n| ecoutees.contains(n)) {
                         out.push(format!("{ou} answers a hit by taking from a resource another state listens to"));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Ce qu'un état ne peut pas faire de lui-même au début du tour (`at_turn_start`).
+    fn defauts_du_debut_de_tour(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        // Une perte qui avance une charge, ou qui ne déclenche qu'une fois par tour : seul le
+        // lancer d'un sort les suit.
+        let suivie_par_un_sort = |id: &str| {
+            let perdu = |t: &StateTrigger| matches!(t, StateTrigger::ResourceConsumed { resource } if resource == id);
+            let mut etats = self.resources.iter().flat_map(|r| &r.while_present);
+            let avance = |e: &Effect| {
+                matches!(e, Effect::Schedule { accelerated_by, .. } if accelerated_by.iter().any(|a| a.on_consumed == id))
+            };
+            let mut effets = self.spells.iter().flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
+            etats.any(|w| w.once_per_turn && perdu(&w.trigger)) || effets.any(avance)
+        };
+        for (r, agit) in self.resources.iter().filter_map(|r| Some((r, r.at_turn_start.as_ref()?))) {
+            let ou = format!("resource `{}`", r.id);
+            if agit.effects.is_empty() {
+                out.push(format!("{ou} does nothing at the start of the turn"));
+            }
+            for c in agit.requires.iter().chain(agit.effects.iter().filter_map(Effect::requires)) {
+                verifier_la_condition(c, &ou, &mut out);
+            }
+            let inconnus = agit.resources().into_iter().filter(|n| self.resource(n).is_none());
+            out.extend(inconnus.map(|n| format!("{ou} acts at the start of the turn on unknown resource `{n}`")));
+            for e in &agit.effects {
+                if !e.est_simple() {
+                    out.push(format!("{ou} can only act at the start of the turn with a plain `gain`, `consume` or `reset`"));
+                }
+                for x in e.resources().into_iter().filter_map(|n| self.resource(n)) {
+                    if !x.rotation_only {
+                        out.push(format!("{ou} acts at the start of the turn on `{}`, which a fight follows too", x.id));
+                    }
+                    if (x.duration.is_some() || x.gain_once_per_turn) && !e.baisse() {
+                        out.push(format!("{ou} gives `{}` at the start of the turn, whose duration or limit would not start", x.id));
+                    }
+                    if e.baisse() && suivie_par_un_sort(&x.id) {
+                        out.push(format!("{ou} takes from `{}` at the start of the turn, a loss only a cast follows", x.id));
                     }
                 }
             }

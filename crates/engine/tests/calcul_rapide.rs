@@ -58,11 +58,11 @@ fn resoudre(rs: &Ruleset, deck: &[&str], pa: u8, cibles: u8) -> Solution {
         .solve()
 }
 
-/// Les trois classes qui en déclarent une, et le sens de l'échange.
+/// Des classes qui en déclarent une, et le sens de l'échange.
 ///
 /// Le Huppermage perd le bonus de caractéristique de ses runes, le Xélor la
-/// remise de PA de sa Pétrification : les deux doivent frapper MOINS fort. Le
-/// total allégé ne peut jamais dépasser le total complet.
+/// remise de PA de sa Pétrification, l'Eniripsa sa Fiole : ils doivent frapper MOINS
+/// fort. Le total allégé ne peut jamais dépasser le total complet.
 #[test]
 fn ecarter_une_mecanique_couteuse_ne_fait_jamais_monter_le_total() {
     let cas: &[(&str, u32, &[&str], u8, u8)] = &[
@@ -81,6 +81,7 @@ fn ecarter_une_mecanique_couteuse_ne_fait_jamais_monter_le_total() {
             12,
             1,
         ),
+        ("eniripsa", 7, &["mot_alchimique", "mot_tapageur", "mot_turbulent", "vacarme"], 12, 1),
     ];
     for (nom, breed, deck, pa, cibles) in cas {
         let rs = classe(nom, *breed);
@@ -117,7 +118,7 @@ fn le_calcul_rapide_change_vraiment_le_total_du_huppermage() {
 /// « rapide » ne le serait pas.
 #[test]
 fn un_compteur_ecarte_perd_sa_valeur_et_sa_duree() {
-    for (nom, breed) in [("huppermage", 17), ("xelor", 5), ("ecaflip", 6)] {
+    for (nom, breed) in [("huppermage", 17), ("xelor", 5), ("ecaflip", 6), ("eniripsa", 7)] {
         let rs = classe(nom, breed);
         let ecartees: Vec<String> = rs
             .costly

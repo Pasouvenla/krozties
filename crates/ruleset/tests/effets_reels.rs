@@ -274,7 +274,9 @@ fn familles_comptees(regles: &Value, sort: &Value) -> BTreeSet<String> {
     if touchees.iter().any(|r| couts.contains(*r)) {
         fam.insert("cout".into());
     }
-    if touchees.iter().any(|r| lancers.contains(*r)) {
+    let rend_son_lancer = |facon: &Value| facon["refunds_cast"].as_bool() == Some(true);
+    let facons = std::iter::once(sort).chain(sort["modes"].as_array().into_iter().flatten());
+    if touchees.iter().any(|r| lancers.contains(*r)) || facons.into_iter().any(rend_son_lancer) {
         fam.insert("lancers".into());
     }
     fam
