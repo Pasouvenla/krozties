@@ -48,6 +48,7 @@ impl Recorder {
         let folder = self.dir.join(frame.window.to_string());
         fs::create_dir_all(&folder)?;
         let millis = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+        let millis = free_from(&folder, millis);
         write_png(&folder.join(format!("{millis}.png")), frame)?;
         let sidecar = serde_json::json!({
             "window": window,
@@ -58,6 +59,14 @@ impl Recorder {
         fs::write(folder.join(format!("{millis}.json")), serde_json::to_string_pretty(&sidecar)?)?;
         Ok(true)
     }
+}
+
+/// The first millisecond from this one that names no frame of the folder.
+fn free_from(folder: &Path, mut millis: u128) -> u128 {
+    while folder.join(format!("{millis}.png")).exists() {
+        millis += 1;
+    }
+    millis
 }
 
 /// The frame shrunk to a grey thumbnail, each cell the mean of its pixels.
@@ -158,6 +167,18 @@ mod tests {
         let sidecar: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(pngs[0].with_extension("json")).unwrap()).unwrap();
         assert_eq!(sidecar["window"]["id"], 7);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Two frames of the same millisecond keep both files.
+    #[test]
+    fn a_taken_name_leaves_the_next_one() {
+        let dir = scratch("names");
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(free_from(&dir, 5), 5);
+        fs::write(dir.join("5.png"), []).unwrap();
+        fs::write(dir.join("6.png"), []).unwrap();
+        assert_eq!(free_from(&dir, 5), 7);
         let _ = fs::remove_dir_all(&dir);
     }
 
