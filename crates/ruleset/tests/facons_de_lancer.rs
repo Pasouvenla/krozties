@@ -60,6 +60,56 @@ fn un_deck_ne_garde_que_les_facons_qu_il_ouvre() {
     assert_eq!(effets(&rs), effets(&entier));
 }
 
+/// Sans Mot Alchimique, aucun sort de l'Eniripsa ne se lance sur la Fiole : chacun garde son
+/// nom seul.
+#[test]
+fn sans_la_fiole_un_sort_garde_son_nom() {
+    let entier = regles("eniripsa", 7);
+    let avec = |deck: &[&str]| -> Vec<String> {
+        let mut rs = entier.clone();
+        rs.pour_le_deck(&deck.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        noms(&rs, deck[0])
+    };
+    let mut vus = 0;
+    for s in &entier.spells {
+        let (sans, tous) = (avec(&[&s.id]), avec(&[&s.id, "mot_alchimique"]));
+        for m in s.modes.iter().filter(|m| m.name.fr.starts_with("sur la Fiole")) {
+            if s.id != "pinceau_tribal" {
+                assert_eq!(sans, [s.name.fr.clone()]);
+            }
+            let sur_elle = format!("{} ({})", s.name.fr, m.name.fr);
+            assert!(!sans.contains(&sur_elle) && tous.contains(&sur_elle), "{sur_elle}");
+            vus += 1;
+        }
+    }
+    assert_eq!(vus, 14);
+    // Et sans rien pour la remplir, elle ne se boit pas.
+    assert_eq!(avec(&["mot_alchimique", "scalpel"]), ["Mot Alchimique"]);
+}
+
+/// Un deck chargé perd d'abord les façons dont il se passe le mieux, les plus chères en tête,
+/// puis toutes celles qui ne tiendraient plus : il n'a jamais plus de façons qu'un moteur n'en
+/// prend du seul fait de la Fiole.
+#[test]
+fn un_deck_charge_perd_ses_facons_facultatives() {
+    let entier = regles("eniripsa", 7);
+    let sorts = ["mot_alchimique", "murmure", "vacarme", "sanglots"];
+    // Des sorts que ces règles n'ont pas, comme ceux des objets, prennent aussi leur place.
+    let facons = |autres: usize| -> [usize; 4] {
+        let mut rs = entier.clone();
+        let deck = sorts.iter().map(|s| s.to_string()).chain((0..autres).map(|i| format!("objet_{i}")));
+        rs.pour_le_deck(&deck.collect::<Vec<_>>());
+        sorts.map(|s| noms(&rs, s).len())
+    };
+    assert_eq!(facons(0), [2, 2, 2, 2]);
+    assert_eq!(facons(16), [2, 2, 2, 2]);
+    assert_eq!(facons(17), [2, 2, 1, 2]);
+    assert_eq!(facons(18), [2, 1, 1, 2]);
+    assert_eq!(facons(26), [2, 1, 1, 2]);
+    assert_eq!(facons(27), [2, 1, 1, 1]);
+    assert_eq!(facons(28), [1, 1, 1, 1]);
+}
+
 /// Une façon ne se ferme que si elle exige un compteur que seul un sort absent monterait.
 #[test]
 fn seul_un_compteur_hors_d_atteinte_ferme_une_facon() {
@@ -100,7 +150,8 @@ fn une_facon_ouverte_reste() {
     let dossier = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/rulesets");
     let mut facons = 0;
     for f in std::fs::read_dir(dossier).unwrap() {
-        let entier = Ruleset::load(f.unwrap().path()).unwrap_or_else(|e| panic!("{e}"));
+        let mut entier = Ruleset::load(f.unwrap().path()).unwrap_or_else(|e| panic!("{e}"));
+        entier.spells.iter_mut().flat_map(|s| &mut s.modes).for_each(|m| m.if_room = None);
         let mut complet = entier.clone();
         complet.pour_le_deck(&entier.spells.iter().map(|s| s.id.clone()).collect::<Vec<_>>());
         for s in entier.spells.iter().filter(|s| !s.modes.is_empty()) {

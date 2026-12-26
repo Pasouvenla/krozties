@@ -405,6 +405,8 @@ fn chaque_outil_s_affiche_sans_erreur() {
     assert_eq!(dit("portail", 1), "Le sort n'arrive sur aucun ennemi : il frappe autour de sa cible.", "{r}");
     assert!(!dit("portail", 0).contains("exige"), "{r}");
     assert!(dit("sansZone", 0).contains("sans zone"), "{r}");
+    let fiole = dit("fiole", 1);
+    assert!(fiole.starts_with("Quand votre Fiole Alchimique explose :") && fiole.contains("N° 1"), "{fiole}");
     assert!(dit("pleine", 1).contains("N° 1") && dit("pleine", 1).contains("au plus"), "{r}");
     assert!(dit("sentence", 1).contains("N° 1") && !dit("sentence", 1).contains("au plus"), "{r}");
     // Survolée, une case de chaque outil montre ce qu'un clic y poserait.
@@ -648,6 +650,8 @@ fn chaque_outil_s_affiche_sans_erreur() {
     for id in ["piege_sournois", "peur", "cruaute", "invocation_de_l_arakne", "piege_mortel"] {
         assert!(!coches.contains(&id), "{id} : {coches:?}");
     }
+    let d_office = |id: &str| r["eniripsa"].as_array().unwrap().contains(&id.into());
+    assert!(d_office("mot_alchimique") && !d_office("mot_d_amitie"), "{}", r["eniripsa"]);
     // Le concepteur : un plan de deux tours, qu'on parcourt dans les deux sens
     // jusqu'au déclenchement, où il dit ses entrées.
     let plan = &r["reseau"]["plan"];
