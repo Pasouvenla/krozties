@@ -1388,11 +1388,10 @@ mod tests {
                 "placement": { "lanceur": [-1, 0], "visee": [0, 0], "ennemis": ennemis },
             }))
             .unwrap();
-            let vue = rotation(&r);
-            assert!(vue["remarques"].to_string().contains("votre Fiole sur la case libre"), "{}", vue["remarques"]);
-            let sorts = &vue["placement"]["sorts"];
-            let fiole = &sorts[poser]["visee"];
-            assert!(fiole.is_array() && [peinte, sur_elle].iter().all(|s| sorts[s]["visee"] == *fiole), "{sorts}");
+            let (.., scenario, remarques) = crate::solve::preparer(&r).unwrap();
+            assert!(remarques.iter().any(|(_, texte)| texte.contains("votre Fiole sur la case libre")), "{remarques:?}");
+            let visees = scenario.placement.unwrap().visees;
+            assert!([peinte, sur_elle].iter().all(|s| visees[*s] == visees[poser]), "{visees:?}");
             let tours = [vec![poser, sur_elle, "Cryothérapie (sur un ennemi)"], vec![]];
             let tours = tours.map(|t| t.into_iter().map(String::from).collect::<Vec<_>>());
             let joues = crate::solve::rejouer(&r, &tours).unwrap_or_else(|e| panic!("{e}"));
