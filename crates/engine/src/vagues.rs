@@ -267,6 +267,9 @@ impl Engine {
     /// Ce qu'un élagage compare au plus : au-delà, chaque état ne se compare qu'aux premiers
     /// gardés. En laisser passer ne change aucun résultat.
     const COMPARAISONS: usize = 16_000_000;
+    /// Une vague qui coûterait tant de fois le budget, au prix de la précédente, ne se cherche
+    /// pas.
+    const SANS_ESPOIR: u64 = 25;
     /// Les états qu'une pesée garde par tour, et les nœuds par niveau de PA.
     const ESSAYES: usize = 16;
     const NOEUDS_ESSAYES: usize = 10;
@@ -376,22 +379,27 @@ impl Engine {
         let debut = self.travail();
         let mut deja_fait = debut;
         for tour in depuis..recherche.horizon {
+            // Ce qu'a coûté chaque état du tour d'avant.
+            let fait = if principale { self.travail() } else { deja_fait };
+            let chacun = (fait - deja_fait) / vagues.last().map_or(1, Vec::len) as u64;
+            deja_fait = fait;
             if recherche.approchee {
                 let mut combien = recherche.tete;
                 if principale {
-                    // Autant que le reste du travail le permet, au prix de chacun au tour d'avant.
-                    let fait = self.travail();
-                    let chacun = (fait - deja_fait) / vagues.last().map_or(1, Vec::len) as u64;
+                    // Autant que le reste du travail le permet, au même prix.
                     let restent = u64::from(recherche.horizon - tour);
                     let par_tour = recherche.travail.saturating_sub(fait - debut) / restent;
                     combien = usize::try_from(par_tour / chacun.max(1)).unwrap_or(combien);
                     combien = combien.clamp(recherche.au_moins, recherche.tete);
-                    deja_fait = fait;
                 }
                 self.choisir(recherche, tour, &mut vague, combien, &mut poids, fils, principale)?;
             } else {
                 trier(&mut vague);
                 self.elaguer(&mut vague);
+                let attendu = chacun.saturating_mul(vague.len() as u64);
+                if attendu / Self::SANS_ESPOIR > self.budget.load(Ordering::Relaxed) {
+                    return None;
+                }
                 if self.scenario.dominance && vague.len() > recherche.a_borner {
                     atteint = self.borner(recherche, tour, &mut vague, atteint, fils, principale)?;
                     self.elaguer(&mut vague);
@@ -1020,9 +1028,9 @@ pub(crate) mod tests {
             let (chemin, _) = chemin(&moteur, &approchee, 1, true).unwrap();
             (chemin.vagues[1..].iter().map(Vec::len).collect::<Vec<_>>(), moteur.travail())
         };
-        let ((peu, fait), (plus, _)) = (suivre(400_000), suivre(800_000));
+        let ((peu, fait), (plus, _)) = (suivre(600_000), suivre(1_200_000));
         assert!(peu.iter().zip(&plus).all(|(peu, plus)| 3 < *peu && peu < plus), "{peu:?} puis {plus:?}");
-        assert!(fait < 480_000, "{fait}");
+        assert!(fait < 720_000, "{fait}");
         assert_eq!(suivre(0).0, [3, 3, 3]);
     }
 
@@ -1183,10 +1191,11 @@ pub(crate) mod tests {
         assert!(compares >= 40, "{compares} recherches comparées seulement");
     }
 
-    /// Une recherche aboutit sous un budget égal à son travail, et renonce à un de moins.
+    /// Une recherche aboutit sous un budget égal à son travail, sauf les rares qui y renoncent
+    /// d'avance, et renonce à un de moins.
     #[test]
     fn une_recherche_renonce_juste_au_dela_de_son_budget() {
-        let mut limites = 0;
+        let (mut aboutissent, mut renoncent) = (0, 0);
         chaque_deck(CHOISIS, 2, 6, |classe, rs, deck| {
             let suivre = |budget: u64, fils: usize| {
                 let moteur = moteur(rs, deck, true).sous_budget(budget);
@@ -1198,13 +1207,29 @@ pub(crate) mod tests {
             if !aboutit {
                 return;
             }
-            limites += 1;
             for fils in [1, 5] {
-                assert!(suivre(travail, fils).0, "{classe} {deck:?}, à {fils} fils : {travail} suffit");
+                let (aboutit, fait) = suivre(travail, fils);
+                *(if aboutit { &mut aboutissent } else { &mut renoncent }) += 1;
+                assert!(aboutit || fait < travail, "{classe} {deck:?}, à {fils} fils : {travail} suffit");
                 assert!(!suivre(travail - 1, fils).0, "{classe} {deck:?}, à {fils} fils : {travail} dépasse");
             }
         });
-        assert!(limites >= 25, "{limites} recherches seulement");
+        assert!(aboutissent >= 50 && 20 * renoncent <= aboutissent, "{renoncent} renoncent pour {aboutissent}");
+    }
+
+    /// Une vague bien trop chère se voit avant d'être cherchée : le budget n'y passe pas.
+    #[test]
+    fn une_recherche_sans_espoir_renonce_aussitot() {
+        let rs = regles("ecaflip");
+        let deck = ["topkaj", "yams", "bond_du_felin", "seconde_chance", "bonne_pioche", "pile_ou_face", "jass", "kraps"]
+            .map(String::from);
+        let moteur = |tours: u8| banc(&rs, &deck, tours, true).unwrap_or_else(|e| panic!("{e}"));
+        let un_tour = moteur(1);
+        un_tour.solve();
+        let budget = 4 * un_tour.travail();
+        let serre = moteur(3).sous_budget(budget);
+        assert!(serre.solve_annulable().is_none());
+        assert!(serre.travail() <= budget, "{} pour {budget}", serre.travail());
     }
 
     /// Un tour plus long que le budget s'arrête en route, et se cherche de nouveau quand le

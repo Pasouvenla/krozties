@@ -3100,9 +3100,11 @@ impl Engine {
         self.simplifier(&mut depart, tour.dernier);
         let mut niveaux: Vec<Map<Node, Acquis>> = Vec::new();
         noter(&mut niveaux, self.niveau(&depart), depart, acquis);
-        while let Some(mut noeuds) = niveaux.iter_mut().rfind(|n| !n.is_empty()).map(std::mem::take) {
+        while let Some(noeuds) = niveaux.iter_mut().rfind(|n| !n.is_empty()).map(std::mem::take) {
+            let mut noeuds: Vec<(Node, Acquis)> = noeuds.into_iter().collect();
             if noeuds.len() > tour.noeuds {
-                restreindre(&mut noeuds, tour.noeuds);
+                exploration.visites += Self::PROMESSE * noeuds.len() as u64;
+                self.restreindre(tour, &mut noeuds);
             }
             for (node, acquis) in noeuds {
                 if let Some(ouverts) = &mut ouverts {
@@ -3127,6 +3129,79 @@ impl Engine {
             }
         }
         Some(exploration)
+    }
+
+    /// Ce que coûte une promesse, en lancers essayés.
+    const PROMESSE: u64 = 4;
+
+    /// Ne laisse que tant de nœuds à un niveau : un tiers à ceux qui promettent le plus, un
+    /// tiers à ceux qui ont le plus frappé, le reste au meilleur de chaque état des compteurs.
+    fn restreindre(&self, tour: &Tour, noeuds: &mut Vec<(Node, Acquis)>) {
+        let ranger = |vaut: &dyn Fn(&Node, Damage) -> Damage| -> Vec<usize> {
+            let mut rangs: Vec<_> = noeuds
+                .iter()
+                .enumerate()
+                .map(|(i, (node, (degats, lancers)))| (std::cmp::Reverse(vaut(node, *degats)), *lancers, i))
+                .collect();
+            rangs.sort_unstable();
+            rangs.into_iter().map(|(.., i)| i).collect()
+        };
+        let promettent = ranger(&|node, degats| degats + self.promesse(tour, node));
+        let ont_frappe = ranger(&|_, degats| degats);
+        let mut gardes = vec![false; noeuds.len()];
+        let mut etats: Map<[u8; MAX_RESOURCES], ()> = Map::default();
+        let mut prendre = |rangs: &[usize], mut places: usize, un_par_etat: bool| {
+            for &i in rangs {
+                if places == 0 {
+                    break;
+                }
+                if !gardes[i] && (etats.insert(noeuds[i].0.res, ()).is_none() || !un_par_etat) {
+                    gardes[i] = true;
+                    places -= 1;
+                }
+            }
+            places
+        };
+        let tiers = tour.noeuds / 3;
+        prendre(&promettent, tiers, false);
+        prendre(&ont_frappe, tiers, false);
+        let libres = prendre(&promettent, tour.noeuds - 2 * tiers, true);
+        prendre(&promettent, libres, false);
+        *noeuds = promettent.into_iter().filter(|&i| gardes[i]).map(|i| noeuds[i]).collect();
+    }
+
+    /// Ce que feraient les PA de ce nœud si rien ne changeait d'ici la fin du tour : ses coups,
+    /// ceux du meilleur rendement d'abord.
+    fn promesse(&self, tour: &Tour, node: &Node) -> Damage {
+        let mut coups = [(0, 0, 0, 0); MAX_SPELLS];
+        let mut combien = 0;
+        for &i in &self.cherches {
+            let sort = &self.spells[i];
+            if sort.lines.is_empty() {
+                continue;
+            }
+            let Some(cout) = self.peut_partir(i, node, tour.ouvert) else { continue };
+            let degats = self.line_damage(sort, &node.res, tour.odd).0;
+            let rendement = degats / i64::from(cout.max(1));
+            let mut place = combien;
+            while place > 0 && coups[place - 1].0 < rendement {
+                coups[place] = coups[place - 1];
+                place -= 1;
+            }
+            // Un mode n'a pas d'autre borne que ses PA : gratuit, il n'en aurait aucune.
+            let limite = if cout == 0 { self.cap_of(sort, &node.res) } else { self.au_plus[i] };
+            let restent = usize::from(limite.saturating_sub(node.used[i]));
+            coups[place] = (rendement, degats, usize::from(cout), restent);
+            combien += 1;
+        }
+        let mut pa = self.niveau(node);
+        let mut promis = 0;
+        for &(_, degats, cout, restent) in &coups[..combien] {
+            let fois = pa.checked_div(cout).map_or(restent, |fois| fois.min(restent));
+            promis += degats * fois as i64;
+            pa -= fois * cout;
+        }
+        Damage(promis)
     }
 
     /// Une recherche compte ses lancers au moins tous les tant, et regarde alors si elle va
@@ -4445,14 +4520,6 @@ fn noter(niveaux: &mut Vec<Map<Node, Acquis>>, niveau: usize, node: Node, acquis
         niveaux.resize_with(niveau + 1, Map::default);
     }
     garder(&mut niveaux[niveau], node, acquis)
-}
-
-/// Ne laisse que tant de nœuds à un niveau.
-fn restreindre(noeuds: &mut Map<Node, Acquis>, combien: usize) {
-    let mut tries: Vec<(Node, Acquis)> = noeuds.drain().collect();
-    tries.sort_by_key(|(_, (degats, lancers))| (std::cmp::Reverse(*degats), *lancers));
-    repartir(&mut tries, combien, |(node, _)| node.res);
-    noeuds.extend(tries);
 }
 
 /// Garde tant d'éléments d'une liste triée : une moitié au seul mérite, l'autre partagée entre

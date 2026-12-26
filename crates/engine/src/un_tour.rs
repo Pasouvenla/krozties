@@ -94,8 +94,10 @@ fn un_tour_trouve_ce_que_l_enumeration_trouve() {
                     fautes.push(format!("{ou} : {} fins pour {}", trouve.fins.len(), attendues.len()));
                     continue;
                 }
-                let essayes: usize = ouverts.keys().map(|n| moteur.a_essayer(n, &ouvert).count()).sum();
-                assert_eq!(trouve.visites, essayes as u64, "{ou} : un nœud rouvert");
+                let essayes = |ouverts: &Map<Node, Acquis>| -> u64 {
+                    ouverts.keys().map(|n| moteur.a_essayer(n, &ouvert).count() as u64).sum()
+                };
+                assert_eq!(trouve.visites, essayes(&ouverts), "{ou} : un nœud rouvert");
                 reunis += usize::from(trouve.revus > 0);
 
                 let borne = Tour { noeuds: 6, ..tour };
@@ -103,7 +105,8 @@ fn un_tour_trouve_ce_que_l_enumeration_trouve() {
                 let mut niveaux: Map<usize, usize> = Map::default();
                 ouverts.keys().for_each(|n| *niveaux.entry(moteur.niveau(n)).or_default() += 1);
                 assert!(niveaux.values().all(|n| *n <= 6), "{ou} : {niveaux:?}");
-                bornes += usize::from(niveaux.values().any(|n| *n == 6));
+                // Classer un niveau trop large compte aussi comme du travail.
+                bornes += usize::from(choisies.visites > essayes(&ouverts));
                 let possible = |fin: &Outcome, acquis: Acquis| attendues.get(fin).is_some_and(|m| !bat(acquis, *m));
                 assert!(choisies.fins.iter().all(|(fin, acquis)| possible(fin, *acquis)), "{ou}");
                 for (fin, acquis) in &trouve.fins {
@@ -118,6 +121,93 @@ fn un_tour_trouve_ce_que_l_enumeration_trouve() {
     assert!(compares >= 300 && reunis >= 100, "{compares} tours comparés, {reunis} où deux suites se rejoignent");
     assert!(bornes >= 100, "{bornes} tours bornés seulement");
     assert!(gratuits >= 4, "{gratuits} tours où un sort gratuit part d'abord");
+}
+
+/// Un niveau trop large garde ceux qui promettent le plus, ceux qui ont le plus frappé, et
+/// autant d'états des compteurs que le reste des places le permet.
+#[test]
+fn un_niveau_trop_large_garde_de_tout() {
+    let mut larges = 0;
+    chaque_deck(CHOISIS, 2, 8, |classe, rs, deck| {
+        let moteur = moteur(rs, deck, true);
+        let (_, ouvert) = moteur.turn_start(&moteur.initial_state(), true);
+        let tour = Tour { ouvert: &ouvert, odd: true, dernier: false, noeuds: TOUS, abandon: None };
+        let mut depart = moteur.start_node(&ouvert);
+        depart.ap = depart.ap.min(9);
+        let mut niveaux: Map<usize, Vec<(Node, Acquis)>> = Map::default();
+        for (node, acquis) in explorer(&moteur, &tour, depart).1 {
+            niveaux.entry(moteur.niveau(&node)).or_default().push((node, acquis));
+        }
+        for tous in niveaux.values().filter(|n| n.len() > 12) {
+            larges += 1;
+            let mut gardes = tous.clone();
+            moteur.restreindre(&Tour { noeuds: 12, ..tour }, &mut gardes);
+            assert_eq!(gardes.len(), 12, "{classe} {deck:?}");
+            let promis = |(node, (degats, _)): &(Node, Acquis)| *degats + moteur.promesse(&tour, node);
+            for (quoi, vaut) in [("promis", &promis as &dyn Fn(&(Node, Acquis)) -> Damage), ("faits", &|n| n.1.0)] {
+                let mut valeurs: Vec<Damage> = tous.iter().map(vaut).collect();
+                valeurs.sort_unstable();
+                let quatrieme = valeurs[tous.len() - 4];
+                let premiers = gardes.iter().filter(|n| vaut(n) >= quatrieme).count();
+                assert!(premiers >= 4, "{classe} {deck:?}, dégâts {quoi} : {premiers} des quatre premiers");
+            }
+            let etats = |n: &[(Node, Acquis)]| n.iter().map(|(n, _)| (n.res, ())).collect::<Map<_, _>>().len();
+            assert!(etats(&gardes) >= etats(tous).min(5), "{classe} {deck:?} : {} états", etats(&gardes));
+        }
+    });
+    assert!(larges >= 30, "{larges} niveaux seulement");
+}
+
+/// Une promesse dépense les PA au meilleur rendement, dans la limite des lancers que le tour
+/// peut donner, avec ce que l'état atteint ajoute aux coups. Un sort gratuit s'en tient aux
+/// lancers qu'il a.
+#[test]
+fn une_promesse_depense_les_pa_qui_restent() {
+    let un_de_plus = "extra_casts: { resource: elan, per_stack: 1, cap: 1 }";
+    let sorts = [
+        ("offert", 0, 1, 7, un_de_plus),
+        ("faible", 1, 2, 5, ""),
+        ("fort", 3, 1, 80, un_de_plus),
+        ("moyen", 4, 9, 60, ""),
+    ];
+    let mut regles = ELAN.replace(", ap_bonus: { amount: 1 }", "");
+    for (id, cout, lancers, degats, de_plus) in sorts {
+        regles += &format!(
+            "  - id: {id}\n    name: {{ fr: \"{id}\", en: \"{id}\" }}\n    ap_cost: {{ base: {cout} }}\n    casts_per_turn: {lancers}
+    {de_plus}
+    crit: {{ base_rate: 0, can_crit: false }}\n    lines:\n      - {{ element: water, normal: [{degats}, {degats}], critical: [{degats}, {degats}] }}
+    effects:\n      - {{ effect: damage }}\n"
+        );
+    }
+    let regles = Ruleset::from_yaml(&regles).unwrap_or_else(|e| panic!("{e}"));
+    let deck = ["elan", "offert", "faible", "fort", "moyen"].map(String::from);
+    let moteur = banc(&regles, &deck, 1, true).unwrap_or_else(|e| panic!("{e}"));
+    let (_, ouvert) = moteur.turn_start(&moteur.initial_state(), true);
+    let tour = Tour { ouvert: &ouvert, odd: true, dernier: true, noeuds: TOUS, abandon: None };
+    let coup = |id: &str, node: &Node| {
+        let i = moteur.spells.iter().position(|s| s.id == id).unwrap();
+        (i, moteur.line_damage(&moteur.spells[i], &node.res, true).0)
+    };
+    let jouer = |ids: &[&str]| {
+        let suite: Vec<usize> = ids.iter().map(|id| coup(id, &moteur.start_node(&ouvert)).0).collect();
+        moteur.jouer(&tour, moteur.start_node(&ouvert), &suite).unwrap_or_else(|i| panic!("{}", ids[i])).0
+    };
+    // Douze PA : les deux « fort » que l'élan permettrait, un « moyen », deux « faible ».
+    // L'élan met les « faible » devant.
+    for (joues, forts, moyens, faibles, offerts) in [
+        (&[][..], 2, 1, 2, 1),
+        (&["offert"], 2, 1, 2, 0),
+        (&["fort"], 0, 2, 1, 1),
+        (&["moyen", "faible"], 2, 0, 1, 1),
+        (&["elan"], 2, 0, 2, 2),
+        (&["elan", "fort"], 1, 0, 2, 2),
+    ] {
+        let node = jouer(joues);
+        let part = |id: &str, fois: i64| coup(id, &node).1 * fois;
+        let attendu = part("fort", forts) + part("moyen", moyens) + part("faible", faibles) + part("offert", offerts);
+        assert_eq!(moteur.promesse(&tour, &node), Damage(attendu), "{joues:?}");
+    }
+    assert!(coup("fort", &jouer(&["elan"])).1 > coup("fort", &jouer(&[])).1);
 }
 
 /// Un élan qui renforce les coups de son tour et rend le PA qu'il coûte ; un PA de plus par

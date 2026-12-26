@@ -588,7 +588,7 @@ pub fn demander_arret() {
 const BUDGET_EXACT: u64 = 40_000_000;
 /// Celui d'une bonne rotation, quand la meilleure en demande plus. Sa finition en reprend la
 /// moitié.
-const TRAVAIL: u64 = 4 * BUDGET_EXACT;
+const TRAVAIL: u64 = 6 * BUDGET_EXACT;
 
 /// La meilleure rotation si elle tient dans le budget de ce moteur, sinon une bonne, trouvée
 /// dans ce travail ; et si c'est la meilleure. Le budget est levé ensuite.
