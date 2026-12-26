@@ -2227,8 +2227,13 @@ pub(crate) fn preparer(
     let (ruleset, notes_des_invocations) = avec_les_invocations(ruleset, request, &build, &resolved)?;
     noter(&mut resolved.assumptions, "Invocations", notes_des_invocations);
     if ruleset.resource("mot_alchimique").is_some() && request.deck.iter().any(|s| s == "mot_alchimique") {
-        let ou = "votre Fiole au contact de la cible : vos sorts de zone la remplissent en frappant, et son \
-                  explosion touche la cible et les ennemis à 2 cases";
+        let ou = if request.placement.is_some() {
+            "votre Fiole sur la case libre d'où son explosion touche le plus d'ennemis : vos sorts de zone la \
+             remplissent en frappant"
+        } else {
+            "votre Fiole au contact de la cible : vos sorts de zone la remplissent en frappant, et son \
+             explosion touche la cible et les ennemis à 2 cases"
+        };
         noter(&mut resolved.assumptions, "Fiole", vec![ou.to_string()]);
     }
     let (ruleset, notes_des_tourelles) = avec_les_tourelles(ruleset, request, &build, &resolved)?;

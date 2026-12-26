@@ -140,6 +140,8 @@ struct Frappe<'a> {
     rebond: Option<u8>,
     /// Ce qu'elle inflige, face aux autres frappes du sort.
     poids: u32,
+    /// Elle part d'un objet, qui occupe la case visée.
+    objet: bool,
 }
 
 impl<'a> Frappe<'a> {
@@ -150,6 +152,7 @@ impl<'a> Frappe<'a> {
             autour: ligne.autour,
             rebond: ligne.rebound_within,
             poids: jets.unwrap_or(1).max(1),
+            objet: ligne.jette == Some(Jet::Objet),
         }
     }
 
@@ -272,14 +275,15 @@ pub fn meilleures_visees(
     };
     let au_contact = |i: &usize| pose.lanceur.distance(pose.ennemis[*i]) == 1;
     for def in &sorts {
+        let (mut siennes, laissees) = frappes(ruleset, def);
+        let d_un_objet = siennes.iter().chain(&laissees).any(|f| f.objet);
         // Porter un Tonneau ou un Bambou ne vise aucun ennemi.
-        if def.cibles.is_some() && def.lines.is_empty() {
+        if def.cibles.is_some() && def.lines.is_empty() && !d_un_objet {
             continue;
         }
         let (contraintes, regles) = visee_du_sort(def, bonus_portee, &visee_exigee(ruleset, def));
-        let (mut siennes, laissees) = frappes(ruleset, def);
         if siennes.is_empty() && laissees.is_empty() {
-            siennes.push(Frappe { zone: None, autour: None, rebond: None, poids: 1 });
+            siennes.push(Frappe { zone: None, autour: None, rebond: None, poids: 1, objet: false });
         }
         let teleporte = siennes.iter().any(|f| f.autour == Some(Autour::Arrivee));
         // Ce qu'un lancer sur une case y inflige, et ceux qu'il touche. Ce que le sort
@@ -306,6 +310,9 @@ pub fn meilleures_visees(
                     }
                     let occupee = en_place.contains(&v);
                     if (def.aim == Some(Aim::EmptyCell) && occupee) || (def.aim == Some(Aim::Enemy) && !occupee) {
+                        continue;
+                    }
+                    if d_un_objet && (occupee || v == pose.lanceur) {
                         continue;
                     }
                     let mut ennemis = pose.ennemis.clone();
@@ -1365,6 +1372,38 @@ mod tests {
         let sans = ["mot_alchimique", "mot_turbulent"];
         let dernier = |tour: &[&str]| *rejoues(&r, tour).last().unwrap();
         assert!((dernier(&tour) - dernier(&sans) - 116.0).abs() < 0.5, "{} contre {}", dernier(&tour), dernier(&sans));
+    }
+
+    /// Ce qui part de la Fiole part de sa case, jamais de celle d'un ennemi : un dixième de moins
+    /// à une case, deux à deux.
+    #[test]
+    fn ce_qui_part_de_la_fiole_part_de_sa_case() {
+        let (poser, sur_elle) = ("Mot Alchimique (poser la Fiole)", "Cryothérapie (sur la Fiole)");
+        let (peinte, vers) = ("Pinceau Tribal (sur la Fiole peinte)", "Pinceau Tribal (sur une cible non peinte)");
+        for (ennemis, eclat, propage) in [(&[(0, 0)][..], [135.3, 150.3], 188.1), (&[(0, 0), (1, 0)], [255.5, 285.6], 355.3)] {
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 7, "level": 200, "invested": { "chance": 900, "strength": 900 }, "horizon": 2,
+                "ajout": { "stat": "pa", "montant": 5 },
+                "deck": ["mot_alchimique", "cryotherapie", "peinture_de_guerre", "pinceau_tribal"],
+                "placement": { "lanceur": [-1, 0], "visee": [0, 0], "ennemis": ennemis },
+            }))
+            .unwrap();
+            let vue = rotation(&r);
+            assert!(vue["remarques"].to_string().contains("votre Fiole sur la case libre"), "{}", vue["remarques"]);
+            let sorts = &vue["placement"]["sorts"];
+            let fiole = &sorts[poser]["visee"];
+            assert!(fiole.is_array() && [peinte, sur_elle].iter().all(|s| sorts[s]["visee"] == *fiole), "{sorts}");
+            let tours = [vec![poser, sur_elle, "Cryothérapie (sur un ennemi)"], vec![]];
+            let tours = tours.map(|t| t.into_iter().map(String::from).collect::<Vec<_>>());
+            let joues = crate::solve::rejouer(&r, &tours).unwrap_or_else(|e| panic!("{e}"));
+            let vus = joues.turns[1].opening_sources.iter().filter(|(s, _)| s == "cryotherapie").map(|(_, d)| d.as_f64());
+            assert!(vus.clone().zip(eclat).all(|(vu, voulu)| (vu - voulu).abs() < 0.5) && vus.count() == 2, "{joues:?}");
+            // L'explosion, à 20 par ennemi, suit la même case.
+            let coups = rejoues(&r, &[poser, "Peinture de Guerre (sur la Fiole)", peinte]);
+            let explose = if ennemis.len() == 1 { 200.0 } else { 380.0 };
+            assert!((coups[2] - propage - explose).abs() < 1.0, "{coups:?}");
+            assert!((rejoues(&r, &[vers])[0] - 209.0).abs() < 1.0);
+        }
     }
 
     /// Les lancers rejoués dans cet ordre, et les dégâts de chacun.
