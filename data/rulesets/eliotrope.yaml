@@ -90,7 +90,7 @@ resources:
     default: 0
     monotone: increasing
     declared_by_player: true
-    player_label: "Cases entre tes deux portails"
+    player_label: "Cases entre vos deux portails"
     modifies_damage:
       # Effet 1181, « Pose un portail (+#3 % dommages, +#1 % dommages par case
       # d'eloignement entre 2 portails) », parametres 0 et 2 : rien a la pose,
