@@ -922,6 +922,19 @@ fn avec_le_mur_de_bombes(
     Ok((ruleset, notes))
 }
 
+/// Ce qui retire cette invocation rend aussi ses places.
+fn rendre_la_place(effets: &mut Vec<dofus_ruleset::Effect>, invoquee: &str, places: u8) {
+    use dofus_ruleset::Effect::{Consume, Reset};
+    for k in (0..effets.len()).rev() {
+        if let Reset { resource, requires } = &effets[k] {
+            if resource == invoquee {
+                let (resource, requires) = ("invocations_en_jeu".to_string(), requires.clone());
+                effets.insert(k, Consume { resource, amount: places, requires, sur: None });
+            }
+        }
+    }
+}
+
 /// Les % de dommages finaux que les réglages du joueur donnent à l'invocation de ce sort.
 fn finaux_d_une_invocation(ruleset: &Ruleset, sort: &str, declares: &BTreeMap<String, u8>) -> u32 {
     let du_sort = |r: &&dofus_ruleset::ResourceDef| r.finaux_des_invocations.iter().any(|s| s == sort);
@@ -1332,6 +1345,11 @@ fn avec_les_invocations(
     // Un Bambou occupe une place comme une autre invocation. Sa condition lit son propre
     // compteur, que le sort monte ensuite : relancé, il remplace le premier.
     for (i, pi) in statiques {
+        let invoquee = ruleset.spells[i].id.clone();
+        for s in &mut ruleset.spells {
+            rendre_la_place(&mut s.effects, &invoquee, pi);
+            s.modes.iter_mut().for_each(|m| rendre_la_place(&mut m.effects, &invoquee, pi));
+        }
         let sort = &mut ruleset.spells[i];
         let place = effet(serde_json::json!({
             "effect": "gain", "resource": "invocations_en_jeu", "amount": pi,
@@ -2166,7 +2184,9 @@ pub(crate) fn preparer(
     let a_relever = crate::donnees::objets_a_relever(&build.items).into_iter().collect();
     noter(&mut resolved.assumptions, "Équipement", a_relever);
     let mut ruleset = load_ruleset(build.class)?;
-    if !request.geste_par_geste {
+    if request.geste_par_geste {
+        ruleset.pour_le_combat();
+    } else {
         ruleset.pour_la_rotation();
     }
     crate::objets_de_classe::sur_les_regles(&mut ruleset, &resolved);
@@ -2204,6 +2224,11 @@ pub(crate) fn preparer(
     noter(&mut resolved.assumptions, "Tour 1", au_tour_1.into_iter().collect());
     let (ruleset, notes_des_invocations) = avec_les_invocations(ruleset, request, &build, &resolved)?;
     noter(&mut resolved.assumptions, "Invocations", notes_des_invocations);
+    if ruleset.resource("mot_alchimique").is_some() && request.deck.iter().any(|s| s == "mot_alchimique") {
+        let ou = "votre Fiole au contact de la cible : vos sorts de zone la remplissent en frappant, et son \
+                  explosion touche la cible et les ennemis à 2 cases";
+        noter(&mut resolved.assumptions, "Fiole", vec![ou.to_string()]);
+    }
     let (ruleset, notes_des_tourelles) = avec_les_tourelles(ruleset, request, &build, &resolved)?;
     noter(&mut resolved.assumptions, "Tourelles", notes_des_tourelles);
     let (ruleset, notes_des_pieges) = avec_les_pieges(ruleset, request, &build)?;
@@ -4014,9 +4039,24 @@ fn tables_par_lots(
             },
         )
     };
+    let par_element = |lignes: &[dofus_engine::ElementRow]| -> Vec<serde_json::Value> {
+        let une = |e: &dofus_engine::ElementRow| {
+            serde_json::json!({
+                "element": format!("{:?}", e.element),
+                "normal": [e.normal.0, e.normal.1],
+                "critical": e.critical.map(|(a, b)| vec![a, b]),
+            })
+        };
+        lignes.iter().map(une).collect()
+    };
+    // Le coup de ce que le sort invoque : la Fiole qui explose.
+    let d_une_invocation = |r: &dofus_engine::StateDamageRow| {
+        let coup = ruleset.resource(&r.state).and_then(|e| e.while_present.get(r.effect));
+        coup.is_some_and(|c| c.lines.iter().any(|l| l.invocation.is_some()))
+    };
     let mut lire = |moteur: &Engine, lot: &[&dofus_ruleset::SpellDef]| {
         for spell in lot {
-            let lignes: Vec<serde_json::Value> = moteur
+            let mut lignes: Vec<serde_json::Value> = moteur
                 .damage_table(&spell.id)
                 .into_iter()
                 .map(|r| {
@@ -4025,14 +4065,22 @@ fn tables_par_lots(
                         "unite": unite_des_charges(&ruleset, &r),
                         "normal": [r.normal.0, r.normal.1],
                         "critical": r.critical.map(|(a, b)| vec![a, b]),
-                        "by_element": r.by_element.iter().map(|e| serde_json::json!({
-                            "element": format!("{:?}", e.element),
-                            "normal": [e.normal.0, e.normal.1],
-                            "critical": e.critical.map(|(a, b)| vec![a, b]),
-                        })).collect::<Vec<_>>(),
+                        "by_element": par_element(&r.by_element),
                     })
                 })
                 .collect();
+            if lignes.is_empty() {
+                let coups = moteur.state_damage_table(&spell.id).into_iter().filter(d_une_invocation);
+                lignes.extend(coups.map(|r| {
+                    serde_json::json!({
+                        "charges": 0,
+                        "unite": null,
+                        "normal": [r.normal.0, r.normal.1],
+                        "critical": r.critical.map(|(a, b)| vec![a, b]),
+                        "by_element": par_element(&r.by_element),
+                    })
+                }));
+            }
             if !lignes.is_empty() {
                 out.insert(spell.id.clone(), serde_json::Value::Array(lignes));
             }
@@ -4457,7 +4505,8 @@ mod tests {
         let huppermage = ["runification", "empreinte", "stalagmite", "volcan", "lance_solaire", "lame_astrale"];
         let sram = ["fourberie", "arnaque", "pillage", "sournoiserie", "attaque_mortelle", "coupe_gorge"];
         let ecaflip = ["topkaj", "reflexes", "yams", "bluff", "rekop", "tout_ou_rien"];
-        for (classe, deck) in [(17, huppermage), (4, sram), (6, ecaflip)] {
+        let eniripsa = ["mot_alchimique", "mot_tapageur", "mot_turbulent", "lamentations", "cri_de_guerre", "juron"];
+        for (classe, deck) in [(17, huppermage), (4, sram), (6, ecaflip), (7, eniripsa)] {
             let total = |exhaustif: bool| {
                 let r: Request = serde_json::from_value(serde_json::json!({
                     "class": classe, "level": 200, "horizon": 5, "targets": 2,
@@ -5318,6 +5367,24 @@ mod tests {
         }
     }
 
+    /// Un sort sans coup direct dont l'invocation explose montre cette explosion, dans
+    /// l'élément où elle frappe le plus ; un glyphe ou un poison reste sans table.
+    #[test]
+    fn l_explosion_de_la_fiole_a_sa_table() {
+        let tables = |classe: u32, invested: serde_json::Value| -> serde_json::Value {
+            let build = serde_json::json!({ "class": classe, "level": 200, "invested": invested });
+            let r = resolve_json(&serde_json::from_value(build).unwrap()).unwrap();
+            serde_json::from_str::<serde_json::Value>(&r).unwrap()["damage_tables"].take()
+        };
+        // 100 investis en Feu : une base de 20 y vaut 40.
+        let fiole = &tables(7, serde_json::json!({ "intelligence": 100 }))["mot_alchimique"];
+        assert_eq!(fiole.as_array().unwrap().len(), 1, "{fiole}");
+        assert_eq!((&fiole[0]["normal"], &fiole[0]["critical"]), (&serde_json::json!([40, 40]), &serde_json::Value::Null));
+        assert_eq!(fiole[0]["by_element"][0]["element"], "Fire");
+        let feca = tables(1, serde_json::json!({ "intelligence": 100 }));
+        assert!(feca["terre_brulee"].is_null() && feca.as_object().unwrap().len() > 20);
+    }
+
     /// L'orientation lit les vrais éléments de dégâts : ceux des pièges, que les
     /// règles n'écrivent pas, et ceux des invocations ; le meilleur élément ; et si
     /// le sort agit seulement.
@@ -5477,6 +5544,50 @@ mod tests {
         assert!(!part(1, &["bambou", chaferfu]) && !part(1, &[chaferfu, "bambou"]));
         assert!(part(2, &["bambou", chaferfu]) && part(2, &[chaferfu, "bambou"]));
         assert!(part(1, &["ivresse", "ebriete", chaferfu]) && part(1, &["bambouseraie", chaferfu]));
+    }
+
+    /// La Fiole prend une place d'invocation tant qu'elle est en jeu : bue, elle la garde ;
+    /// détruite, elle la rend.
+    #[test]
+    fn la_fiole_rend_sa_place_en_explosant() {
+        let chaferfu = "invocation_de_chaferfu";
+        let (poser, boire) = ("mot_alchimique", "Mot Alchimique (boire la Fiole)");
+        let part = |places: usize, tour: &[&str]| {
+            let mut items = vec![0u32; 17];
+            // Chacun donne une invocation de plus.
+            items[..places - 1].copy_from_slice(&[17107, 31789][..places - 1]);
+            let r: Request = serde_json::from_value(serde_json::json!({
+                "class": 7, "level": 200, "items": items, "horizon": 2, "ajout": { "stat": "pa", "montant": 8 },
+                "deck": [poser, "mot_tapageur", chaferfu],
+            }))
+            .unwrap();
+            // Le Chaferfu ne part pas au premier tour.
+            rejouer(&r, &tours(&[&[], tour])).is_ok()
+        };
+        assert!(part(1, &[poser]) && part(1, &[chaferfu]));
+        assert!(!part(1, &[poser, chaferfu]) && !part(1, &[chaferfu, poser]));
+        assert!(part(2, &[poser, chaferfu]) && part(2, &[chaferfu, poser]));
+        assert!(!part(1, &[poser, "mot_tapageur", chaferfu]));
+        assert!(!part(1, &[poser, "mot_tapageur", boire, chaferfu]));
+        assert!(part(1, &[poser, "mot_tapageur", "mot_tapageur", chaferfu]));
+    }
+
+    /// La Rotation dit où elle suppose la Fiole ; un combat, où elle ne compte pas, n'en dit rien.
+    #[test]
+    fn la_place_supposee_de_la_fiole_se_dit() {
+        let dites = |deck: &[&str], geste_par_geste: bool| -> Vec<String> {
+            let mut r: Request = serde_json::from_value(serde_json::json!({
+                "class": 7, "level": 200, "items": vec![0; 17], "horizon": 2, "deck": deck,
+            }))
+            .unwrap();
+            r.geste_par_geste = geste_par_geste;
+            let (.., remarques) = preparer(&r).unwrap();
+            remarques.into_iter().filter(|(sujet, _)| *sujet == "Fiole").map(|(_, texte)| texte).collect()
+        };
+        let avec = dites(&["mot_alchimique", "mot_tapageur"], false);
+        assert!(avec.len() == 1 && avec[0].contains("au contact de la cible"), "{avec:?}");
+        assert_eq!(dites(&["mot_tapageur"], false), [""; 0]);
+        assert_eq!(dites(&["mot_alchimique", "mot_tapageur"], true), [""; 0]);
     }
 
     /// Un deck complet de l'Ecaflip, quatre Dofus à effet et deux invocations : tout tient sous
@@ -5955,6 +6066,18 @@ mod tests {
                 ("ydra".to_string(), serde_json::json!(["Exige Lance", "Retire Lance"])),
             ]
         );
+    }
+
+    /// La Fiole se pose, se remplit et rend un PA, puis se boit : chaque lancer le dit.
+    #[test]
+    fn les_lancers_disent_ou_en_est_la_fiole() {
+        let tour = ["mot_alchimique", "mot_tapageur", "Mot Alchimique (boire la Fiole)"];
+        let requete = classe_nue(7, &tour[..2], serde_json::json!({}));
+        let s = rejouer(&requete, &tours(&[&tour])).unwrap_or_else(|e| panic!("{e}"));
+        let eniripsa = load_ruleset(7).unwrap();
+        let dites: Vec<Vec<String>> =
+            s.turns[0].casts.iter().map(|c| indications(&c.notes, &noms_des_notes(&eniripsa))).collect();
+        assert_eq!(dites, [&["Pose Fiole Alchimique"][..], &["+1 PA", "Pose Fiole pleine"], &["Exige Fiole pleine"]]);
     }
 
     /// Une Main jouée porte le nom de sa combinaison, ou aucun quand elle n'en tient pas ou

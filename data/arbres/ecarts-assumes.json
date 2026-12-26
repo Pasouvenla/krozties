@@ -75,81 +75,13 @@
       "donne": "lancers par tour",
       "raison": "Portail n'inflige rien et les portails traversés se déclarent : un lancer de plus ne change aucun chiffre."
     },
-    "eniripsa/bosquet_enchante": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
     "eniripsa/ch_ur_strident": {
       "effets": [
         111,
         120
       ],
       "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/chapardage": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/cri_assourdissant": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/cri_de_guerre": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/cryotherapie": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/juron": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/lamentations": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_alchimique": {
-      "effets": [
-        118,
-        119,
-        120,
-        123,
-        126,
-        290
-      ],
-      "donne": "Force, Agilité, PA rendus, Chance, Intelligence, lancers par tour",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+      "raison": "Ce sort ne les donne qu'en remplissant la Fiole ou le Lapino, ce qu'un sort moins cher fait pour lui."
     },
     "eniripsa/mot_d_amitie": {
       "effets": [
@@ -158,61 +90,13 @@
       "donne": "relance fixée",
       "raison": "Fixée à la mort de l'invocation, que la rotation suppose en vie."
     },
-    "eniripsa/mot_defendu": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_distrayant": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_espiegle": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
     "eniripsa/mot_exsangue": {
       "effets": [
         111,
         120
       ],
       "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_farceur": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_fleuri": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_furieux": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+      "raison": "Ce sort ne les donne qu'en remplissant la Fiole ou le Lapino, ce qu'un sort moins cher fait pour lui."
     },
     "eniripsa/mot_interdit": {
       "effets": [
@@ -220,64 +104,7 @@
         120
       ],
       "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_malicieux": {
-      "effets": [
-        111,
-        120,
-        186
-      ],
-      "donne": "PA, PA rendus, Puissance retirée",
-      "raison": "Ce sort ne donne ses PA qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées. Le retrait de Puissance vise la cible, qui n'est jamais le lanceur : portée minimale de 1."
-    },
-    "eniripsa/mot_rituel": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_secret": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_tapageur": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_turbulent": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/mot_vampirique": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/murmure": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+      "raison": "Ce sort ne les donne qu'en remplissant la Fiole ou le Lapino, ce qu'un sort moins cher fait pour lui."
     },
     "eniripsa/onguent_ancestral": {
       "effets": [
@@ -285,40 +112,14 @@
         120
       ],
       "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/peinture_de_guerre": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+      "raison": "Ce sort ne les donne qu'en remplissant la Fiole ou le Lapino, ce qu'un sort moins cher fait pour lui."
     },
     "eniripsa/pinceau_tribal": {
       "effets": [
-        111,
-        120,
         414
       ],
-      "donne": "PA, PA rendus, dommages de poussée",
-      "raison": "Ce sort ne donne ses PA qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées. Les 30 Dommages Poussée se comptent par allié Peint : aucun allié n'est simulé."
-    },
-    "eniripsa/sanglots": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
-    },
-    "eniripsa/vacarme": {
-      "effets": [
-        111,
-        120
-      ],
-      "donne": "PA, PA rendus",
-      "raison": "Ce sort ne les donne qu'en visant une invocation de l'Eniripsa : les invocations ne sont pas simulées."
+      "donne": "dommages de poussée",
+      "raison": "Les 30 Dommages Poussée se comptent par allié Peint : aucun allié n'est simulé."
     },
     "enutrof/avarice": {
       "effets": [
@@ -742,7 +543,7 @@
       "raison": "L'infobulle résume en 8-20 ce que le jeu applique par main gagnante (8, 12, 14, 16, 20 et le meilleur élément) : les règles portent ces valeurs-là."
     },
     "eniripsa/mot_alchimique": {
-      "raison": "Les 20 de l'infobulle sont les dégâts des invocations que le Mot touche : aucun effet de dégâts dans l'arbre du sort lui-même."
+      "raison": "Les 20 de l'infobulle sont l'explosion de la Fiole, hors de l'arbre du sort : les règles la portent sur l'état `mot_alchimique`."
     },
     "forgelance/noa": {
       "raison": "L'infobulle annonce 26-29 ; le jeu frappe pour 23-26 au coup et 28-31 à la poussée subie (sous-sort 24959, grades 4 et 6), chiffres que portent les règles."
@@ -805,7 +606,7 @@
         4188
       ],
       "noms": "Fiole Consommée",
-      "raison": "Le jeu le pose sur l'allié qui consomme la Fiole d'un Eniripsa : aucun allié n'est simulé."
+      "raison": "Le jeu le pose sur celui qui boit la Fiole d'un Eniripsa, le temps de lui donner la potion : aucune règle ne le lit."
     }
   ]
 }

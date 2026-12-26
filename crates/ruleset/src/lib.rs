@@ -315,6 +315,10 @@ pub struct ResourceDef {
     /// suit. Voir [`Ruleset::pour_la_rotation`].
     #[serde(default)]
     pub fight_only: bool,
+    /// Ce compteur suppose des places qu'un combat, lui, connaît : seule une rotation le
+    /// suit. Voir [`Ruleset::pour_le_combat`].
+    #[serde(default)]
+    pub rotation_only: bool,
     #[serde(default)]
     pub note: Option<String>,
 }
@@ -1764,6 +1768,10 @@ pub struct SpellDef {
     /// cost reduction.
     #[serde(default)]
     pub extra_casts: Option<ExtraCasts>,
+    /// Il faut un lancer du tour pour le lancer, mais il le rend aussitôt : Mot Alchimique
+    /// sur la Fiole.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refunds_cast: bool,
     /// What this spell does to the target beyond damage that another spell's state
     /// might answer, matched against [`StateTrigger::SpellTagged`]: `removes_range`,
     /// `removes_ap`, `removes_mp`. The removal itself is not modelled.
@@ -1830,6 +1838,13 @@ pub struct ModeDef {
     pub requires_more_than: Option<Surplus>,
     #[serde(default)]
     pub aim: Option<Aim>,
+    /// Voir [`SpellDef::refunds_cast`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refunds_cast: bool,
+    /// Un deck qui compte plus de façons de lancer que ce nombre se passe de celle-ci : voir
+    /// [`Ruleset::pour_le_deck`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_room: Option<u8>,
     pub effects: Vec<Effect>,
 }
 
@@ -1876,6 +1891,7 @@ impl SpellDef {
             alt.blocked_at_max = mode.blocked_at_max.clone();
             alt.requires_more_than = mode.requires_more_than.clone();
             alt.aim = mode.aim;
+            alt.refunds_cast = mode.refunds_cast;
             alt.effects = mode.effects.clone();
             out.push(alt);
         }
@@ -2141,22 +2157,33 @@ impl Ruleset {
     /// Retire les compteurs que seul un combat suit, ce qui les lit ou les change, et
     /// les façons de lancer qui ne servaient qu'à eux.
     pub fn pour_la_rotation(&mut self) {
+        self.oublier_les_compteurs(|r| r.fight_only);
+    }
+
+    /// L'inverse : retire ce que seule une rotation suit.
+    pub fn pour_le_combat(&mut self) {
+        self.oublier_les_compteurs(|r| r.rotation_only);
+    }
+
+    fn oublier_les_compteurs(&mut self, a_oublier: impl Fn(&ResourceDef) -> bool) {
         let mut retires = Vec::new();
         self.resources.retain(|r| {
-            if r.fight_only {
+            let retire = a_oublier(r);
+            if retire {
                 retires.push(r.id.clone());
             }
-            !r.fight_only
+            !retire
         });
         if retires.is_empty() {
             return;
         }
         let retire = |id: &str| retires.iter().any(|r| r == id);
         let oublier = |lu: &mut Option<String>| *lu = lu.take().filter(|id| !retire(id));
-        let garde = |e: &Effect| {
-            !matches!(e, Effect::Gain { resource, .. } | Effect::Reset { resource, .. } | Effect::Toggle { resource }
-                if retire(resource))
-        };
+        for c in &mut self.costly {
+            c.resources.retain(|r| !retire(r));
+        }
+        self.costly.retain(|c| !c.resources.is_empty());
+        let garde = |e: &Effect| !e.resources().into_iter().any(retire);
         for s in &mut self.spells {
             s.effects.retain(garde);
             s.extra_casts = s.extra_casts.take().filter(|x| !retire(&x.resource));
@@ -2180,6 +2207,7 @@ impl Ruleset {
     /// objets et des invocations y cherchent leur place.
     pub fn pour_le_deck(&mut self, deck: &[String]) {
         self.retirer_les_facons_fermees(deck);
+        self.retirer_les_facons_en_trop(deck);
         // Un état que ce deck ne pose jamais ne répond à aucun coup.
         let poses = self.compteurs_montes(&self.spells.iter().filter(|s| deck.contains(&s.id)).collect::<Vec<_>>());
         self.resources.iter_mut().filter(|r| !poses.contains(&r.id)).for_each(|r| r.when_hit.clear());
@@ -2222,20 +2250,40 @@ impl Ruleset {
         }
     }
 
+    /// Retire une à une les façons dont le deck peut se passer tant qu'il en compte trop pour
+    /// elles (voir [`ModeDef::if_room`]), les plus facultatives puis les plus chères d'abord.
+    /// Un sort que ces règles n'ont pas encore, l'arme ou celui d'un objet, y prend sa place.
+    fn retirer_les_facons_en_trop(&mut self, deck: &[String]) {
+        let mut du_deck: Vec<&mut SpellDef> = self.spells.iter_mut().filter(|s| deck.contains(&s.id)).collect();
+        let mut facons = deck.len() + du_deck.iter().map(|s| s.modes.len()).sum::<usize>();
+        loop {
+            let en_trop = du_deck.iter().enumerate().flat_map(|(i, s)| {
+                let au_plus = s.modes.iter().enumerate().filter_map(|(j, m)| Some((m.if_room?, j)));
+                au_plus.map(move |(au_plus, j)| (au_plus, std::cmp::Reverse(s.ap_cost.base), i, j))
+            });
+            let Some((_, _, i, j)) = en_trop.filter(|(au_plus, ..)| usize::from(*au_plus) < facons).min() else {
+                return;
+            };
+            du_deck[i].modes.remove(j);
+            facons -= 1;
+        }
+    }
+
     /// Les compteurs qui peuvent quitter zéro quand ces sorts sont seuls à se lancer.
     fn compteurs_montes(&self, sorts: &[&SpellDef]) -> BTreeSet<String> {
         let effets = sorts.iter().flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
         let montent: Vec<&Effect> = effets.filter(|e| !e.baisse()).collect();
         let mut montes = self.compteurs_nommes(&(montent, &self.hand, &self.aura, &self.lineages), &["requires"]);
         montes.extend(self.resources.iter().filter(|r| r.vit_sans_sort()).map(|r| r.id.clone()));
-        // Un gardien ouvre ou vide un autre compteur, sans le remplir. Ce que donne un coup se
-        // suit à part : seulement de l'état vers ce qu'il donne.
+        // Un gardien ouvre ou vide un autre compteur, sans le remplir ; une détente ne fait que
+        // frapper. Ce que donne un coup se suit à part : seulement de l'état vers ce qu'il donne.
         const GARDIENS: &[&str] = &[
             "lose_at_turn_start_while",
             "reset_at_turn_start_while",
             "gain_per_turn_while",
             "then_gain_while",
             "drains",
+            "while_present",
             "when_hit",
         ];
         loop {

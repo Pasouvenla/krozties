@@ -1047,6 +1047,8 @@ struct Spell {
     /// `(indice, par point, plafond)`. Le Régulateur du Xélor en gagne un
     /// quand la cible porte un Téléfrag.
     extra_casts: Option<(usize, u8, u8)>,
+    /// Son lancer ne compte pas dans ceux du tour.
+    rend_son_lancer: bool,
     cooldown: u8,
     /// Son rang dans `Node::relances`, si un lancer du deck change sa relance.
     suivi: Option<usize>,
@@ -3434,7 +3436,7 @@ impl Engine {
         let spell = &self.spells[i];
         let mut next = *node;
         next.ap -= i16::from(cost);
-        next.used[i] += 1;
+        next.used[i] += u8::from(!spell.rend_son_lancer);
         next.fired |= 1 << i;
         if let Some(rang) = spell.suivi {
             next.relances.poser(rang, spell.cooldown);
@@ -5052,6 +5054,7 @@ fn compile_spell(
         groupe: 0,
         quota: def.casts_per_turn,
         extra_casts,
+        rend_son_lancer: def.refunds_cast,
         cooldown: def.cooldown_turns,
         suivi: None,
         initial_cooldown: def.initial_cooldown,
@@ -8067,6 +8070,12 @@ impl Engine {
                     res[*i] = *valeur;
                 }
                 res[t.state] = 1;
+                // Éteint à zéro par le compteur qu'il lit (la Fiole vide), un coup se lit à la
+                // valeur qui frappe le plus.
+                if let Some(lu) = t.palier.filter(|_| !t.lines.iter().any(|l| ligne_active(l, &res))) {
+                    let frappe = |v: &u8| t.damage_odd.get(usize::from(*v)).copied();
+                    res[lu] = (0..=self.resources[lu].max).rev().max_by_key(frappe).unwrap_or(0);
+                }
                 let (normal, critical, by_element) =
                     self.fourchettes(&t.lines, t.crit_rate != CritRate::NEVER, &etats, &res, false);
                 StateDamageRow {
@@ -8426,7 +8435,8 @@ mod coups_d_etat {
                             moteur.declares.iter().find(|(d, _)| *d == r).map_or(0, |(_, v)| usize::from(*v))
                         }
                     });
-                    let compte = t.damage_odd[k.min(t.damage_odd.len() - 1)].as_f64();
+                    let compte = Some(t.damage_odd[k.min(t.damage_odd.len() - 1)]).filter(|d| *d != Damage::ZERO);
+                    let compte = compte.or(t.damage_odd.iter().copied().max()).unwrap().as_f64();
                     let milieu = (row.normal.0 + row.normal.1) as f64 / 2.0;
                     assert!(
                         row.normal.0 > 0 && (compte - milieu).abs() <= 1.0,

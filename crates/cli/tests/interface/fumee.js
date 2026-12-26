@@ -294,6 +294,13 @@ try {
   sortZone.value = 'sournoiserie';
   sortZone.dispatchEvent(new Event('change'));
   resultat.sansCible.sansZone = await viserZone(-1, 0);
+  // La Fiole se pose à côté de l'ennemi que son explosion prend.
+  classeZone.value = '7';
+  classeZone.dispatchEvent(new Event('change'));
+  await pause(600);
+  sortZone.value = 'mot_alchimique';
+  sortZone.dispatchEvent(new Event('change'));
+  resultat.sansCible.fiole = await viserZone(-1, 0);
   classeZone.value = '8';
   classeZone.dispatchEvent(new Event('change'));
   await pause(600);
@@ -403,6 +410,10 @@ try {
   document.getElementById('orientation').click();
   await pause(300);
   resultat.orientation = [...app.etat.rotation.coches].sort();
+  // De ses deux variantes, un Eniripsa Feu a d'office la Fiole, qui explose en Feu.
+  const { cochesParDefaut } = await import('/commun/deck.js');
+  const eniripsa = await appeler('resoudre', { class: 7, level: 200, invested: { intelligence: 390 } });
+  resultat.eniripsa = [...cochesParDefaut(app.etat.classes.classes.find((c) => c.id === 7).spells, eniripsa)];
 
   // Les invocations : celles de la classe jouent d'office, les communes non ; la
   // case de la classe n'apparaît que chez une classe qui en a (nul sinon).

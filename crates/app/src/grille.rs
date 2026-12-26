@@ -712,7 +712,11 @@ fn coups_d_etat(
             if premier.normal == (0, 0) && premier.critical.is_none_or(|c| c == (0, 0)) {
                 return None;
             }
-            let ligne = la_plus_large(def.while_present.get(premier.effect)?.lines.iter());
+            // Celles du coup montré : la Fiole n'explose que dans l'élément qu'elle contient.
+            let montree = |l: &&dofus_ruleset::LineDef| {
+                l.element.is_none_or(|e| premier.by_element.iter().any(|x| x.element == e))
+            };
+            let ligne = la_plus_large(def.while_present.get(premier.effect)?.lines.iter().filter(montree));
             let declencheurs: Vec<serde_json::Value> = coups
                 .iter()
                 .filter_map(|c| def.while_present.get(c.effect))
@@ -823,6 +827,11 @@ fn declencheur(
             "porteur": porteur(etat.scope),
         }),
         D::TrapDamage { .. } => serde_json::json!({ "quand": "piege", "porteur": porteur(etat.scope) }),
+        // Ce que le lanceur a invoqué (la Fiole) frappe en disparaissant.
+        D::ResourceConsumed { .. } if effet.lines.iter().any(|l| l.invocation.is_some()) => serde_json::json!({
+            "quand": "explosion",
+            "etat": etat.name.as_ref().map(|n| n.fr.as_str()),
+        }),
         D::ResourceConsumed { resource } => {
             let perdu = ruleset.resources.iter().find(|r| &r.id == resource);
             serde_json::json!({
@@ -999,12 +1008,14 @@ pub fn zones_avec_bonus(request: &Request, bonus: u32) -> Result<String, String>
         let plafond = autour.iter().filter_map(|l| l.area.as_ref()).chain([aire]).try_fold(0u16, |n, a| {
             Some(n.saturating_add(a.max_targets?))
         });
-        let element = ligne.and_then(|l| element_dessine(l, &profil));
         // Ce qu'un sort laisse n'est posé que sur ceux que ses lignes touchent, quand il en a.
         let pose = def.lines.is_empty() || !touches.is_empty();
         let laisse = Tir { depart: depuis.depart, ennemis: if pose { &ennemis } else { &[] } };
         let mut etats = coups_d_etat(&ruleset, &moteur, &profil, id, &laisse);
         etats.extend(coups_differes(&ruleset, &moteur, &profil, def, &laisse));
+        // Un sort qui ne frappe que par ce qu'il laisse en prend la couleur.
+        let de_l_etat = etats.first().filter(|_| def.lines.is_empty()).map(|e| e["element"].clone());
+        let element = de_l_etat.unwrap_or_else(|| serde_json::json!(ligne.and_then(|l| element_dessine(l, &profil))));
         sorts.push(serde_json::json!({
             "sort": id,
             "nom": def.name.fr,
@@ -1328,6 +1339,32 @@ mod tests {
     fn rotation(r: &Request) -> serde_json::Value {
         let v: serde_json::Value = serde_json::from_str(&crate::solve::solve_json(r).unwrap()).unwrap();
         v["rotation"].clone()
+    }
+
+    /// La Fiole se pose sur la case libre d'où son explosion prend le plus d'ennemis, et compte
+    /// ceux-là. Ce qui se lance sur elle ne vise personne.
+    #[test]
+    fn la_fiole_se_pose_ou_elle_prend_le_plus_d_ennemis() {
+        let ennemis = [(0, 0), (1, 0), (0, 1), (-1, 0), (0, -1)];
+        let r: Request = serde_json::from_value(serde_json::json!({
+            "class": 7, "level": 200, "invested": { "intelligence": 100 }, "horizon": 1,
+            "ajout": { "stat": "pa", "montant": 5 }, "deck": ["mot_alchimique", "mot_turbulent", "vacarme"],
+            "placement": { "lanceur": [-3, 0], "visee": [0, 0], "ennemis": ennemis },
+        }))
+        .unwrap();
+        let sorts = rotation(&r)["placement"]["sorts"].as_object().unwrap().clone();
+        assert_eq!(
+            sorts.keys().collect::<Vec<_>>(),
+            ["Mot Alchimique (poser la Fiole)", "Vacarme (sur un ennemi)", "mot_turbulent"]
+        );
+        let fiole = &sorts["Mot Alchimique (poser la Fiole)"];
+        let visee = (fiole["visee"][0].as_i64().unwrap() as i16, fiole["visee"][1].as_i64().unwrap() as i16);
+        assert!(!ennemis.contains(&visee) && fiole["touches"].as_array().unwrap().len() == 3, "{fiole}");
+        // Deux ennemis à une case de la Fiole, le troisième à deux : 40 + 40 + 36.
+        let tour = ["mot_alchimique", "Vacarme (sur la Fiole)", "mot_turbulent"];
+        let sans = ["mot_alchimique", "mot_turbulent"];
+        let dernier = |tour: &[&str]| *rejoues(&r, tour).last().unwrap();
+        assert!((dernier(&tour) - dernier(&sans) - 116.0).abs() < 0.5, "{} contre {}", dernier(&tour), dernier(&sans));
     }
 
     /// Les lancers rejoués dans cet ordre, et les dégâts de chacun.
@@ -2161,7 +2198,7 @@ mod tests {
                     for d in e["declencheurs"].as_array().unwrap() {
                         let dit = match d["quand"].as_str() {
                             Some("sort") => !d["sorts"].as_array().unwrap().is_empty(),
-                            Some("perte") => d["etat"].is_string(),
+                            Some("perte" | "explosion") => d["etat"].is_string(),
                             Some("debut_de_tour" | "poussee" | "piege") => true,
                             _ => false,
                         };
@@ -2172,6 +2209,26 @@ mod tests {
             }
         }
         assert!(vus >= 32, "{vus} états chiffrés seulement");
+    }
+
+    /// La Fiole explose dans l'élément qu'elle contient : KrozZone la montre dans celui où elle
+    /// frappe le plus, zone comprise, de la case voisine à la plus éloignée.
+    #[test]
+    fn l_explosion_de_la_fiole_prend_l_element_du_build() {
+        for (stat, element) in [("strength", "Earth"), ("intelligence", "Fire"), ("chance", "Water"), ("agility", "Air")] {
+            let mut r = sur_carte(7, "mot_alchimique", (-3, 0), (0, 0), vec![(0, 0), (1, 0), (2, 0), (3, 0)], None);
+            r.build.invested.insert(stat.into(), 100);
+            let vu = apercu(&r);
+            let sort = &vu["sorts"][0];
+            let [etat] = &sort["etats"].as_array().unwrap()[..] else { panic!("{sort}") };
+            assert_eq!((&sort["element"], &etat["element"]), (&element.into(), &element.into()));
+            // Une base de 20 à 100 de caractéristique, moins un dixième à la seconde case.
+            let touches: Vec<_> = etat["touches"].as_array().unwrap().iter().map(|t| (&t["indice"], &t["normal"])).collect();
+            let (proche, loin) = (serde_json::json!([40, 40]), serde_json::json!([36, 36]));
+            assert_eq!(touches, [(&1.into(), &proche), (&2.into(), &loin)], "{element}");
+            let quand = &etat["declencheurs"][0];
+            assert_eq!((&quand["quand"], &quand["etat"]), (&"explosion".into(), &"Fiole Alchimique".into()));
+        }
     }
 
     /// Un sort qui frappe est proposé dans KrozZone et KrozPortal, quel que soit
