@@ -602,6 +602,9 @@ struct Resource {
     /// Les compteurs parmi lesquels chaque point de celui-ci est une carte
     /// tirée au hasard. Voir [`dofus_ruleset::ResourceDef::random_among`].
     tirage_parmi: Vec<usize>,
+    /// Ce qu'il change aux autres au début du tour, et sous quelle condition. Voir
+    /// [`dofus_ruleset::ResourceDef::at_turn_start`].
+    ouvreur: Option<(Option<Exigence>, Vec<Eff>)>,
 }
 
 #[derive(Clone, Debug)]
@@ -1585,6 +1588,9 @@ pub struct Engine {
     duration_mask: Masque,
     /// Les ressources qui portent un tick de debut de tour.
     ticking: Masque,
+    /// Ce qui agit de soi-même au début du tour, compteur par compteur : le rang de chaque
+    /// détente, puis, sans rang, ce que le compteur change aux autres.
+    ouvertures: Vec<(usize, Option<usize>)>,
     cooldown_mask: u32,
     /// Les relances qu'un piège avance, et d'autant de tours : leur rang dans
     /// `Node::relances`.
@@ -1724,7 +1730,8 @@ impl Engine {
                     r.max
                 },
                 default: r.default,
-                monotone: r.monotone,
+                // Un cran de plus agit une fois de plus, ce qui n'est pas toujours mieux.
+                monotone: if r.at_turn_start.is_some() { Monotone::None } else { r.monotone },
                 duration: r.duration.as_ref().map(|d| (d.turns, d.on_expire)),
                 cumuls: None,
                 gain_per_turn: r.gain_per_turn.unwrap_or(0),
@@ -1748,6 +1755,7 @@ impl Engine {
                 use_au_coup: r.when_hit.iter().any(|w| w.spent),
                 relances_a_l_expiration: 0,
                 tirage_parmi: Vec::new(),
+                ouvreur: None,
                 modifiers: r.modifies_damage.iter().map(&compiler).collect(),
                 paliers: r.paliers.iter().map(|p| p.iter().map(&compiler).collect()).collect(),
                 une_issue_sur: r.une_issue_sur.unwrap_or(0),
@@ -2312,6 +2320,14 @@ impl Engine {
                 .collect();
         }
 
+        for (r, compteur) in ruleset.resources.iter().zip(&mut resources) {
+            let compiler = |e| compile_effect(e, &res_index, poker.as_ref(), &mut budget_names);
+            compteur.ouvreur = r.at_turn_start.as_ref().map(|a| {
+                let requires = a.requires.as_ref().map(|c| compile_condition(c, &res_index));
+                (requires, a.effects.iter().map(compiler).collect())
+            });
+        }
+
         // Ce que donnent les Mains, dès qu'un sort en joue.
         let joue = |e: &Eff| matches!(e, Eff::JoueLaMain { .. } | Eff::JoueUneCouleur { .. });
         let donnes: Vec<usize> = poker
@@ -2354,6 +2370,11 @@ impl Engine {
                     if atteignable[i] && !atteignable[t] {
                         atteignable[t] = true;
                         change = true;
+                    }
+                }
+                for e in resources[i].ouvreur.as_ref().filter(|_| atteignable[i]).map_or(&[][..], |(_, effets)| effets) {
+                    if let Eff::Gain { resource, .. } = e {
+                        change |= !std::mem::replace(&mut atteignable[*resource], true);
                     }
                 }
                 if resources[i].copie.is_some_and(|source| atteignable[source]) && !atteignable[i] {
@@ -2532,10 +2553,13 @@ impl Engine {
             Vec::new()
         };
 
-        let ticking = state_triggers
-            .iter()
-            .filter(|t| t.kind == TriggerKind::TurnStart)
-            .fold(0, |m: Masque, t| m | (1 << t.state));
+        let mut ouvertures = Vec::new();
+        for (i, r) in resources.iter().enumerate() {
+            let siennes = |(_, t): &(usize, &StateTrigger)| t.state == i && t.kind == TriggerKind::TurnStart;
+            ouvertures.extend(state_triggers.iter().enumerate().filter(siennes).map(|(ti, _)| (i, Some(ti))));
+            ouvertures.extend(r.ouvreur.is_some().then_some((i, None)));
+        }
+        let ticking = ouvertures.iter().fold(0, |m: Masque, (i, _)| m | (1 << i));
 
         Ok(Engine {
             cherches: (0..spells.len()).filter(|&i| spells[i].se_cherche()).collect(),
@@ -2567,6 +2591,7 @@ impl Engine {
             scenario,
             duration_mask,
             ticking,
+            ouvertures,
             cooldown_mask,
             avances_par_piege,
             gating_mask,
@@ -2761,14 +2786,7 @@ impl Engine {
                 };
             }
         }
-        for trigger in &self.state_triggers {
-            if trigger.kind == TriggerKind::TurnStart
-                && opened.res[trigger.state] > 0
-                && condition_met(&trigger.requires, &opened.res)
-            {
-                damage += montants.detente(self, trigger, &opened.res, odd);
-            }
-        }
+        damage += self.agir_d_eux_memes(montants, &mut opened.res, odd, |_, _| {});
         for (i, d) in self.poussees_de_tour(&opened.res) {
             damage += montants.poussee_de_tour(self, i, d);
         }
@@ -2802,6 +2820,56 @@ impl Engine {
         (damage, opened)
     }
 
+    /// Ce que les compteurs font d'eux-mêmes au début du tour, l'un après l'autre : leurs
+    /// dégâts, puis ce qu'ils changent aux autres. `dire` reçoit chaque détente qui part.
+    #[inline(always)]
+    fn agir_d_eux_memes<M: Montants>(
+        &self,
+        montants: &M,
+        res: &mut [u8; MAX_RESOURCES],
+        odd: bool,
+        mut dire: impl FnMut(&StateTrigger, Damage),
+    ) -> Damage {
+        let mut degats = Damage::ZERO;
+        let mut frapper = |detente: &StateTrigger, res: &[u8; MAX_RESOURCES]| {
+            if res[detente.state] > 0 && condition_met(&detente.requires, res) {
+                let siens = montants.detente(self, detente, res, odd);
+                degats += siens;
+                dire(detente, siens);
+            }
+        };
+        for &(i, detente) in &self.ouvertures {
+            if let Some(ti) = detente {
+                frapper(&self.state_triggers[ti], res);
+                continue;
+            }
+            let Some((requires, effets)) = &self.resources[i].ouvreur else { continue };
+            for _ in 0..res[i] {
+                if !condition_met(requires, res) {
+                    break;
+                }
+                for e in effets {
+                    match e {
+                        Eff::Gain { resource, amount, requires, .. } if condition_met(requires, res) => {
+                            let monte = res[*resource].saturating_add(*amount);
+                            res[*resource] = monte.min(self.resources[*resource].max);
+                        }
+                        Eff::Reset { resource, requires } if condition_met(requires, res) => {
+                            res[*resource] = self.resources[*resource].default;
+                        }
+                        Eff::Consume { resource, amount, requires, .. } if condition_met(requires, res) => {
+                            res[*resource] = res[*resource].saturating_sub(*amount);
+                            let perdu = TriggerKind::Consumed(*resource);
+                            self.state_triggers.iter().filter(|t| t.kind == perdu).for_each(|t| frapper(t, res));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        degats
+    }
+
     /// Ce que ce gain ajoute au compteur, son plafond mis à part : une carte ne se pioche que
     /// si la Main a de la place.
     #[inline(always)]
@@ -2828,7 +2896,6 @@ impl Engine {
     /// The same thing, described. Kept apart from `turn_start` because that one
     /// runs once per reachable state and must not allocate.
     fn turn_start_notes(&self, state: &State, odd: bool) -> Vec<String> {
-        let _ = odd;
         let mut notes = Vec::new();
         // Deux charges d'un même sort ne s'annoncent qu'une fois.
         for (i, schedule) in self.schedules.iter().enumerate() {
@@ -2837,14 +2904,7 @@ impl Engine {
                 notes.push(note);
             }
         }
-        for trigger in &self.state_triggers {
-            if trigger.kind == TriggerKind::TurnStart
-                && state.res[trigger.state] > 0
-                && condition_met(&trigger.requires, &state.res)
-            {
-                notes.push(trigger.label.clone());
-            }
-        }
+        self.agir_d_eux_memes(&Tables, &mut { state.res }, odd, |detente, _| notes.push(detente.label.clone()));
         for (i, _) in self.poussees_de_tour(&state.res) {
             let note = format!("{} (poussée)", self.resources[i].label);
             if notes.last() != Some(&note) {
@@ -2890,14 +2950,7 @@ impl Engine {
                 };
             }
         }
-        for trigger in &self.state_triggers {
-            if trigger.kind == TriggerKind::TurnStart
-                && opened.res[trigger.state] > 0
-                && condition_met(&trigger.requires, &opened.res)
-            {
-                out.push((trigger.source.clone(), trigger.damage(&opened.res, odd)));
-            }
-        }
+        self.agir_d_eux_memes(&Tables, &mut opened.res, odd, |detente, d| out.push((detente.source.clone(), d)));
         // Une ligne par compteur, ses poussées additionnées : les deux des
         // Bottes du Cul Botté se liraient sinon comme un doublon.
         for (i, d) in self.poussees_de_tour(&opened.res) {
@@ -6172,6 +6225,15 @@ fn compteurs_lus<'a>(
             lus[r] = true;
         }
     }
+    for (i, (requires, effets)) in resources.iter().enumerate().filter_map(|(i, r)| Some((i, r.ouvreur.as_ref()?))) {
+        lus[i] = true;
+        let condition = |e: &Eff| match e {
+            Eff::Gain { requires, .. } | Eff::Consume { requires, .. } | Eff::Reset { requires, .. } => *requires,
+            _ => None,
+        };
+        let conditions = requires.iter().copied().chain(effets.iter().filter_map(condition));
+        conditions.flat_map(Exigence::compteurs).for_each(|r| lus[r] = true);
+    }
     // La place qu'elle a pour une carte lue dépend de toutes les autres.
     if let Some(p) = poker.filter(|p| main_lue || p.compteurs().any(|r| lus[r])) {
         p.compteurs().for_each(|r| lus[r] = true);
@@ -8050,7 +8112,7 @@ impl Engine {
     /// base : l'état tout juste posé, à un cran. Un poison, un glyphe, une
     /// Sentence : le sort qui les pose n'a souvent aucune ligne à lui, et sa
     /// [`Engine::damage_table`] est vide. Une détente qui ne fait que monter son état
-    /// n'est pas un coup.
+    /// n'est pas un coup, et le même coup parti d'un objet n'en est pas un second.
     ///
     /// Le multiplicateur est celui qu'`Engine::new` donne aux détentes : les
     /// modificateurs des tours impairs, et le contexte d'un lancer à la
@@ -8061,7 +8123,7 @@ impl Engine {
         let etats = self.hors_du_lancer(true);
         self.state_triggers
             .iter()
-            .filter(|t| t.source == spell_id && !t.lines.is_empty())
+            .filter(|t| t.source == spell_id && t.lines.iter().any(|l| l.jette != Some(Jet::Objet)))
             .map(|t| {
                 // Un réglage du joueur que ses lignes lisent garde sa valeur, comme
                 // dans la rotation : les Piliers de la Terre restés intacts.

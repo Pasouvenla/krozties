@@ -107,27 +107,6 @@ resources:
       jeu autorise le relancement et se contente d'annuler la maturation : le
       sort aurait perdu un lancer sur deux au lieu d'un bonus.
 
-  - id: cryotherapie
-    scope: target
-    max: 2
-    capped_by_targets: true
-    default: 0
-    monotone: increasing
-    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
-    while_present:
-      - trigger: turn_start
-        # Sous-sort 25894, grade 4 : 1 % de critique de base.
-        crit_base_percent: 1
-        lines:
-          - element: water
-            critical: [17, 19]
-            normal: [14, 16]
-            repeats_per: cryotherapie
-            area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
-    note: |
-      Combien d'ennemis portent l'état Cryothérapie. Au début du tour suivant, chacun le
-      perd et l'éclat frappe en zone autour de lui, lui compris.
-
   - id: peintures
     scope: target
     max: 30
@@ -231,6 +210,146 @@ resources:
     note: |
       Le PA que rend le premier remplissage du tour, tous sorts confondus.
 
+  - id: fiole_peinte
+    scope: caster
+    max: 2
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    at_turn_start:
+      requires: &fiole_posee { kind: caster_has, resource: mot_alchimique }
+      effects:
+        - &exploser_terre
+          effect: consume
+          resource: fiole_pleine
+          requires: &pleine_de_terre { kind: exactly, resource: fiole_contenu, amount: 1 }
+        - &casser_terre
+          effect: reset
+          resource: mot_alchimique
+          requires: *pleine_de_terre
+        - &vider
+          effect: reset
+          resource: fiole_contenu
+    note: |
+      La Peinture sur la Fiole, qui l'a remplie de Terre et lui en verse encore à la fin du
+      tour : elle explose, à moins d'avoir été bue ou remplie d'un autre élément. À 2, le
+      Pinceau Tribal vient de la viser, ce qu'il ne fait qu'une fois par tour.
+
+  - id: fiole_fleurie
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    at_turn_start:
+      requires: *fiole_posee
+      effects: &remplir_d_air
+        - &oublier
+          effect: reset
+          resource: fiole_contenu
+          requires: { kind: none_of, none_of: [fiole_pleine] }
+        - &exploser_air
+          effect: consume
+          resource: fiole_pleine
+          requires: &pleine_de_air { kind: exactly, resource: fiole_contenu, amount: 4 }
+        - &casser_air
+          effect: reset
+          resource: mot_alchimique
+          requires: *pleine_de_air
+        - *vider
+        - &verser_air
+          effect: gain
+          resource: fiole_contenu
+          amount: 4
+          requires: *fiole_posee
+        - &pleine
+          effect: gain
+          resource: fiole_pleine
+          requires: *fiole_posee
+    note: |
+      La Floraison sur la Fiole, qui la remplit d'Air à la fin du tour.
+
+  - id: floraison
+    scope: target
+    max: 2
+    capped_by_targets: true
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    at_turn_start:
+      requires: *fiole_posee
+      effects: *remplir_d_air
+    note: |
+      Combien d'ennemis portent la Floraison : à la fin de son tour, chacun remplit d'Air la
+      Fiole à deux cases. Deux suffisent à la faire exploser.
+
+  - id: fiole_cryotherapie
+    scope: caster
+    max: 1
+    default: 0
+    monotone: none
+    rotation_only: true
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    while_present:
+      - trigger: turn_start
+        requires: *fiole_posee
+        crit_base_percent: 1
+        lines:
+          - element: water
+            critical: [17, 19]
+            normal: [14, 16]
+            jette: objet
+            area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
+    at_turn_start:
+      requires: *fiole_posee
+      effects: &remplir_d_eau
+        - *oublier
+        - &exploser_eau
+          effect: consume
+          resource: fiole_pleine
+          requires: &pleine_de_eau { kind: exactly, resource: fiole_contenu, amount: 3 }
+        - &casser_eau
+          effect: reset
+          resource: mot_alchimique
+          requires: *pleine_de_eau
+        - *vider
+        - &verser_eau
+          effect: gain
+          resource: fiole_contenu
+          amount: 3
+          requires: *fiole_posee
+        - *pleine
+    note: |
+      La Cryothérapie sur la Fiole : si elle est encore là au début du tour suivant, l'éclat
+      part d'elle.
+
+  - id: cryotherapie
+    scope: target
+    max: 2
+    capped_by_targets: true
+    default: 0
+    monotone: increasing
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    while_present:
+      - trigger: turn_start
+        # Sous-sort 25894, grade 4 : 1 % de critique de base.
+        crit_base_percent: 1
+        lines:
+          - element: water
+            critical: [17, 19]
+            normal: [14, 16]
+            repeats_per: cryotherapie
+            area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
+    at_turn_start:
+      requires: *fiole_posee
+      effects: *remplir_d_eau
+    note: |
+      Combien d'ennemis portent l'état Cryothérapie. Au début du tour suivant, chacun le
+      perd et l'éclat frappe en zone autour de lui, lui compris. Il remplit aussi la Fiole.
+
   - id: potion_force
     scope: caster
     max: 1
@@ -287,7 +406,9 @@ states_outside_model:
 costly:
   - id: fiole
     name: { fr: "Fiole Alchimique", en: "Alchemical Vial" }
+    spell: mot_alchimique
     resources: [mot_alchimique, fiole_pleine, fiole_contenu, fiole_pa,
+                fiole_peinte, fiole_fleurie, floraison, fiole_cryotherapie,
                 potion_force, potion_intelligence, potion_chance, potion_agilite]
     note: |
       La Fiole, ce qu'elle contient, le PA qu'elle rend et la potion qu'elle donne.
@@ -630,6 +751,7 @@ spells:
       - "Effets 118, 119, 123 et 126 : +150 dans la caractéristique de l'élément bu, au lanceur, pendant trois tours. Une seconde potion du même élément la prolonge."
       - "Effet 290 : bue, la Fiole rend le lancer, pas les PA."
       - "Effet 1160 : seule la Fiole pleine est bue. La reprendre vide rend 2 PA et ne sert qu'à libérer une place d'invocation : non compté."
+      - "Remplie au début du tour par un éclat de Cryothérapie, elle rend son PA au premier sort qui la remplit ensuite : un PA de moins au plus."
       - "Non comptés : les Encouragements, les Moqueries et l'arme sur la Fiole, une seconde Fiole, et l'ennemi qui la frappe ou la détruit."
     aim: empty_cell
     blocked_by: mot_alchimique
@@ -639,6 +761,13 @@ spells:
         resource: mot_alchimique
       - effect: reset
         resource: fiole_pleine
+      - &gratter
+        effect: reset
+        resource: fiole_peinte
+      - effect: reset
+        resource: fiole_fleurie
+      - effect: reset
+        resource: fiole_cryotherapie
     mode_name: { fr: "poser la Fiole", en: "place the Vial" }
     modes:
       - name: { fr: "boire la Fiole", en: "drink the Vial" }
@@ -664,10 +793,10 @@ spells:
           - effect: gain
             resource: potion_agilite
             requires: { kind: exactly, resource: fiole_contenu, amount: 4 }
-          - effect: reset
-            resource: fiole_contenu
+          - *vider
           - effect: reset
             resource: fiole_pleine
+          - *gratter
 
   - id: scalpel
     dofusdb_id: 25832
@@ -714,7 +843,7 @@ spells:
       - name: { fr: "sur la Fiole", en: "on the Vial" }
         if_room: 24
         cibles: 1
-        requires: &fiole_posee { kind: caster_has, resource: mot_alchimique }
+        requires: *fiole_posee
         lines: []
         effects:
           - &rendre_un_pa
@@ -723,11 +852,7 @@ spells:
             at_cap: skip
             ap_bonus: { amount: 1, once_per_spell_per_turn: true }
             requires: *fiole_posee
-          # Vidée à la main dans le compagnon, elle ne garde pas son élément.
-          - &oublier
-            effect: reset
-            resource: fiole_contenu
-            requires: { kind: none_of, none_of: [fiole_pleine] }
+          - *oublier
           # Déjà pleine de cet élément, la Fiole explose.
           - &exploser_feu
             effect: consume
@@ -737,18 +862,14 @@ spells:
             effect: reset
             resource: mot_alchimique
             requires: *pleine_de_feu
-          - &vider
-            effect: reset
-            resource: fiole_contenu
+          - *vider
+          - *gratter
           - &verser_feu
             effect: gain
             resource: fiole_contenu
             amount: 2
             requires: *fiole_posee
-          - &pleine
-            effect: gain
-            resource: fiole_pleine
-            requires: *fiole_posee
+          - *pleine
 
   - id: cri_assourdissant
     dofusdb_id: 25857
@@ -779,6 +900,7 @@ spells:
           - *exploser_feu
           - *casser_feu
           - *vider
+          - *gratter
           - &vide
             effect: reset
             resource: fiole_pleine
@@ -807,6 +929,7 @@ spells:
       - *exploser_feu
       - *casser_feu
       - *vider
+      - *gratter
       - *verser_feu
       - *pleine
 
@@ -840,6 +963,7 @@ spells:
           - *exploser_feu
           - *casser_feu
           - *vider
+          - *gratter
           - *verser_feu
           - *pleine
 
@@ -866,6 +990,7 @@ spells:
       - *exploser_feu
       - *casser_feu
       - *vider
+      - *gratter
       - *verser_feu
       - *pleine
 
@@ -923,6 +1048,7 @@ spells:
       - *exploser_feu
       - *casser_feu
       - *vider
+      - *gratter
       - *verser_feu
       - *pleine
 
@@ -945,15 +1071,10 @@ spells:
       - effect: damage
       - *rendre_un_pa
       - *oublier
-      - &exploser_terre
-        effect: consume
-        resource: fiole_pleine
-        requires: &pleine_de_terre { kind: exactly, resource: fiole_contenu, amount: 1 }
-      - &casser_terre
-        effect: reset
-        resource: mot_alchimique
-        requires: *pleine_de_terre
+      - *exploser_terre
+      - *casser_terre
       - *vider
+      - *gratter
       - &verser_terre
         effect: gain
         resource: fiole_contenu
@@ -986,6 +1107,7 @@ spells:
       - *exploser_terre
       - *casser_terre
       - *vider
+      - *gratter
       - *verser_terre
       - *pleine
 
@@ -1010,6 +1132,7 @@ spells:
       - *exploser_terre
       - *casser_terre
       - *vider
+      - *gratter
       - *verser_terre
       - *pleine
 
@@ -1031,10 +1154,10 @@ spells:
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
       - "Effet 414, +30 Dommages Poussée du lanceur par allié touché : la rotation est solo, aucun allié n'est touché, donc rien à compter."
-      - "Trois modes de lancer, qui se partagent les deux lancers du tour. Sur une cible non peinte : 19 à 22 Terre, et la cible est peinte. Sur une cible peinte (effets 792 et 1160) : 19 à 22 à chaque ennemi du cercle de 2 cases, qui sont tous peints. Sur soi : 19 à 22, plus 8 par ennemi peint (cinq au plus), sur chaque ennemi peint, puis la Peinture disparaît (sous-sort 25924, grade 2)."
+      - "Cinq façons de lancer, qui se partagent les deux lancers du tour. Sur une cible non peinte : 19 à 22 Terre, et la cible est peinte. Sur une cible peinte (effets 792 et 1160) : 19 à 22 à chaque ennemi du cercle de 2 cases, qui sont tous peints. Sur soi : 19 à 22, plus 8 par ennemi peint (cinq au plus), sur chaque ennemi peint, puis la Peinture disparaît (sous-sort 25924, grade 2)."
       - "Effets 950/951 : la Peinture (4440) dure deux tours et se compte en ennemis, jamais au-delà du nombre de cibles. Le sort ne part qu'une fois par cible : peindre un ennemi puis propager depuis lui attend le tour suivant, sauf s'il reste un autre ennemi déjà peint."
       - "Sans placement, les ennemis déclarés sont supposés dans le cercle de 2 cases de la cible propagée, comme pour toute zone : une propagation les peint tous."
-      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole il la remplit de Terre sans frapper d'ennemi, et sa propagation la remplit en frappant."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Terre et la peint, et sa propagation aussi. Sur une Fiole déjà peinte, la propagation part d'elle et la fait exploser. Sur soi, il vide une Fiole peinte sans donner sa potion."
     lines:
       - element: earth
         critical: unknown
@@ -1066,8 +1189,13 @@ spells:
           - *exploser_terre
           - *casser_terre
           - *vider
+          - *gratter
           - *verser_terre
           - *pleine
+          - &peindre
+            effect: gain
+            resource: fiole_peinte
+            requires: *fiole_posee
       - name: { fr: "sur soi", en: "on self" }
         on_self: true
         requires: { kind: caster_has, resource: peintures }
@@ -1089,10 +1217,22 @@ spells:
           - effect: damage
           - effect: reset
             resource: peintures
-      - name: { fr: "sur la Fiole", en: "on the Vial" }
+          # La Fiole peinte se vide, sans donner sa potion.
+          - effect: reset
+            resource: fiole_contenu
+            requires: &fiole_en_peinture { kind: caster_has, resource: fiole_peinte }
+          - effect: reset
+            resource: fiole_pleine
+            requires: *fiole_en_peinture
+          - *gratter
+      - name: { fr: "sur la Fiole non peinte", en: "on the unpainted Vial" }
         if_room: 24
         cibles: 1
-        requires: *fiole_posee
+        requires:
+          kind: all
+          all:
+            - *fiole_posee
+            - { kind: none_of, none_of: [fiole_peinte] }
         lines: []
         effects:
           - *rendre_un_pa
@@ -1102,6 +1242,33 @@ spells:
           - *vider
           - *verser_terre
           - *pleine
+          - effect: gain
+            resource: fiole_peinte
+            amount: 2
+            requires: *fiole_posee
+      - name: { fr: "sur la Fiole peinte", en: "on the painted Vial" }
+        if_room: 28
+        cibles: 1
+        requires:
+          kind: all
+          all:
+            - *fiole_posee
+            - { kind: exactly, resource: fiole_peinte, amount: 1 }
+        lines:
+          - element: earth
+            critical: [23, 26]
+            normal: [19, 22]
+            jette: objet
+            area: { shape: C, size: 2, max_targets: 13, falloff_percent: 10, falloff_steps: 4 }
+        effects:
+          - effect: damage
+          - effect: gain
+            resource: peintures
+            up_to_zone: true
+          - *exploser_terre
+          - *casser_terre
+          - *vider
+          - *gratter
 
   - id: juron
     dofusdb_id: 25867
@@ -1132,6 +1299,7 @@ spells:
           - *exploser_terre
           - *casser_terre
           - *vider
+          - *gratter
           - *verser_terre
           - *pleine
 
@@ -1152,7 +1320,7 @@ spells:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
       - "Effet 417, -N Resistance Poussee : la poussee n'est pas un element de degats et aucun sort n'en tire de dommages ici."
       - "Effets 950/951 : ce sort applique « {{spell,26214,3::Peinture}} » (4440). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Terre sans frapper d'ennemi."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Terre et la peint sans frapper d'ennemi. Peinte, elle explose à la fin du tour si rien ne l'a vidée."
     lines:
       - element: earth
         critical: unknown
@@ -1172,8 +1340,10 @@ spells:
           - *exploser_terre
           - *casser_terre
           - *vider
+          - *gratter
           - *verser_terre
           - *pleine
+          - *peindre
 
   - id: onguent_ancestral
     dofusdb_id: 25869
@@ -1221,20 +1391,11 @@ spells:
         effects:
           - *rendre_un_pa
           - *oublier
-          - &exploser_eau
-            effect: consume
-            resource: fiole_pleine
-            requires: &pleine_de_eau { kind: exactly, resource: fiole_contenu, amount: 3 }
-          - &casser_eau
-            effect: reset
-            resource: mot_alchimique
-            requires: *pleine_de_eau
+          - *exploser_eau
+          - *casser_eau
           - *vider
-          - &verser_eau
-            effect: gain
-            resource: fiole_contenu
-            amount: 3
-            requires: *fiole_posee
+          - *gratter
+          - *verser_eau
           - *pleine
 
   - id: lamentations
@@ -1262,6 +1423,7 @@ spells:
       - *exploser_eau
       - *casser_eau
       - *vider
+      - *gratter
       - *verser_eau
       - *pleine
 
@@ -1276,13 +1438,21 @@ spells:
     assumptions:
       - "Effet 406 : il retire l'etat que le sort a pose. Sans mecanique modelisee derriere, il n'a rien a retirer."
       - "Effet 2973, « soin : N % des dommages occasionnes » : des points de vie rendus, pas des degats portes."
-      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit d'Eau puis la frappe, ce qui donne la potion au lanceur."
+      - "Effet 1160, « Alchi-Rhétorique » : il remplit la Fiole d'Eau, qu'il vise un ennemi ou elle ; elle, il la frappe ensuite, ce qui donne la potion au lanceur."
     lines:
       - element: water
         critical: unknown
         normal: unknown
     effects:
       - effect: damage
+      - *rendre_un_pa
+      - *oublier
+      - *exploser_eau
+      - *casser_eau
+      - *vider
+      - *gratter
+      - *verser_eau
+      - *pleine
     mode_name: { fr: "sur un ennemi", en: "on an enemy" }
     modes:
       - name: { fr: "sur la Fiole", en: "on the Vial" }
@@ -1296,6 +1466,7 @@ spells:
           - *exploser_eau
           - *casser_eau
           - *vider
+          - *gratter
           - *vide
           - effect: gain
             resource: potion_chance
@@ -1352,7 +1523,7 @@ spells:
       - "Effet 1160, Eau 14-16 : la perte de l'état, au début du tour suivant, frappe les ennemis en zone autour de la cible, elle comprise. Cet éclat est compté dans l'état Cryothérapie. Une perte plus tôt dans le tour (désenvoûtement) n'est pas jouée."
       - "Effet 754, -60 Fuite sur la cible : la Fuite decide si un corps a corps se quitte, jamais ce qu'un sort inflige."
       - "Effets 950/951 : ce sort applique « {{spell,26243,2::Cryothérapie}} » (4462). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit d'Eau sans frapper d'ennemi."
+      - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit d'Eau sans frapper d'ennemi, et l'éclat du tour suivant part d'elle. Chaque éclat la remplit d'Eau."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: water
@@ -1375,8 +1546,12 @@ spells:
           - *exploser_eau
           - *casser_eau
           - *vider
+          - *gratter
           - *verser_eau
           - *pleine
+          - effect: gain
+            resource: fiole_cryotherapie
+            requires: *fiole_posee
 
   - id: mot_defendu
     dofusdb_id: 25876
@@ -1399,6 +1574,7 @@ spells:
       - *exploser_eau
       - *casser_eau
       - *vider
+      - *gratter
       - *verser_eau
       - *pleine
 
@@ -1429,15 +1605,10 @@ spells:
         effects:
           - *rendre_un_pa
           - *oublier
-          - &exploser_air
-            effect: consume
-            resource: fiole_pleine
-            requires: &pleine_de_air { kind: exactly, resource: fiole_contenu, amount: 4 }
-          - &casser_air
-            effect: reset
-            resource: mot_alchimique
-            requires: *pleine_de_air
+          - *exploser_air
+          - *casser_air
           - *vider
+          - *gratter
           - *vide
           - effect: gain
             resource: potion_agilite
@@ -1476,6 +1647,7 @@ spells:
           - *exploser_air
           - *casser_air
           - *vider
+          - *gratter
           - *vide
           - effect: gain
             resource: potion_agilite
@@ -1514,11 +1686,8 @@ spells:
           - *exploser_air
           - *casser_air
           - *vider
-          - &verser_air
-            effect: gain
-            resource: fiole_contenu
-            amount: 4
-            requires: *fiole_posee
+          - *gratter
+          - *verser_air
           - *pleine
 
   - id: mot_fleuri
@@ -1531,8 +1700,8 @@ spells:
       Occasionne des dommages Air aux ennemis et applique l'état Floraison sur les cibles en zone :
       • Soigne les alliés en zone autour de la cible à la fin de son tour.
     assumptions:
-      - "Effets 950/951 : ce sort applique « {{spell,26213,2::Floraison}} » (4438). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
-      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole d'Air en frappant, voir `mot_alchimique` Il frappe en diagonale : la Fiole est alors supposée en diagonale de la cible."
+      - "Effets 950/951 : la Floraison (4438), sur chaque ennemi touché et sur la Fiole, remplit d'Air la Fiole à la fin du tour."
+      - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole d'Air en frappant, voir `mot_alchimique`. Il frappe en diagonale : la Fiole est alors supposée en diagonale de la cible."
       - "Les soins de ce sort ne sont pas modélisés : ce calculateur maximise les dégâts infligés, pas les points de vie."
     lines:
       - element: air
@@ -1545,8 +1714,15 @@ spells:
       - *exploser_air
       - *casser_air
       - *vider
+      - *gratter
       - *verser_air
       - *pleine
+      - effect: gain
+        resource: fiole_fleurie
+        requires: *fiole_posee
+      - effect: gain
+        resource: floraison
+        up_to_zone: true
 
   - id: bosquet_enchante
     dofusdb_id: 25881
@@ -1575,6 +1751,7 @@ spells:
       - *exploser_air
       - *casser_air
       - *vider
+      - *gratter
       - *verser_air
       - *pleine
 
@@ -1629,6 +1806,7 @@ spells:
       - *exploser_air
       - *casser_air
       - *vider
+      - *gratter
       - *verser_air
       - *pleine
 
@@ -1666,5 +1844,6 @@ spells:
           - *exploser_air
           - *casser_air
           - *vider
+          - *gratter
           - *verser_air
           - *pleine

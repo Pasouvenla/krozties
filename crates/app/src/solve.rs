@@ -1350,6 +1350,8 @@ fn avec_les_invocations(
             rendre_la_place(&mut s.effects, &invoquee, pi);
             s.modes.iter_mut().for_each(|m| rendre_la_place(&mut m.effects, &invoquee, pi));
         }
+        let d_eux_memes = ruleset.resources.iter_mut().filter_map(|r| r.at_turn_start.as_mut());
+        d_eux_memes.for_each(|a| rendre_la_place(&mut a.effects, &invoquee, pi));
         let sort = &mut ruleset.spells[i];
         let place = effet(serde_json::json!({
             "effect": "gain", "resource": "invocations_en_jeu", "amount": pi,
@@ -5552,24 +5554,29 @@ mod tests {
     fn la_fiole_rend_sa_place_en_explosant() {
         let chaferfu = "invocation_de_chaferfu";
         let (poser, boire) = ("mot_alchimique", "Mot Alchimique (boire la Fiole)");
-        let part = |places: usize, tour: &[&str]| {
+        let peindre = "Peinture de Guerre (sur la Fiole)";
+        let part_apres = |places: usize, veille: &[&str], tour: &[&str]| {
             let mut items = vec![0u32; 17];
             // Chacun donne une invocation de plus.
             items[..places - 1].copy_from_slice(&[17107, 31789][..places - 1]);
             let r: Request = serde_json::from_value(serde_json::json!({
                 "class": 7, "level": 200, "items": items, "horizon": 2, "ajout": { "stat": "pa", "montant": 8 },
-                "deck": [poser, "mot_tapageur", chaferfu],
+                "deck": [poser, "mot_tapageur", "peinture_de_guerre", chaferfu],
             }))
             .unwrap();
-            // Le Chaferfu ne part pas au premier tour.
-            rejouer(&r, &tours(&[&[], tour])).is_ok()
+            rejouer(&r, &tours(&[veille, tour])).is_ok()
         };
+        // Le Chaferfu ne part pas au premier tour.
+        let part = |places: usize, tour: &[&str]| part_apres(places, &[], tour);
         assert!(part(1, &[poser]) && part(1, &[chaferfu]));
         assert!(!part(1, &[poser, chaferfu]) && !part(1, &[chaferfu, poser]));
         assert!(part(2, &[poser, chaferfu]) && part(2, &[chaferfu, poser]));
         assert!(!part(1, &[poser, "mot_tapageur", chaferfu]));
         assert!(!part(1, &[poser, "mot_tapageur", boire, chaferfu]));
         assert!(part(1, &[poser, "mot_tapageur", "mot_tapageur", chaferfu]));
+        // Peinte, elle explose entre les deux tours.
+        assert!(part_apres(1, &[poser, peindre], &[chaferfu]) && !part_apres(1, &[poser, peindre], &[poser, chaferfu]));
+        assert!(!part_apres(1, &[poser, peindre, boire], &[chaferfu]));
     }
 
     /// La Rotation dit où elle suppose la Fiole ; un combat, où elle ne compte pas, n'en dit rien.

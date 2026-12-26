@@ -2231,6 +2231,14 @@ mod tests {
         }
     }
 
+    /// La Cryothérapie ne montre que l'éclat de sa cible, pas celui qui partirait de la Fiole.
+    #[test]
+    fn la_cryotherapie_ne_montre_que_l_eclat_de_sa_cible() {
+        let vu = apercu(&sur_carte(7, "cryotherapie", (-3, 0), (0, 0), vec![(0, 0), (1, 0)], None));
+        let etats: Vec<_> = vu["sorts"][0]["etats"].as_array().unwrap().iter().map(|e| &e["etat"]).collect();
+        assert_eq!(etats, ["cryotherapie"]);
+    }
+
     /// Un sort qui frappe est proposé dans KrozZone et KrozPortal, quel que soit
     /// son élément, écrit ou choisi selon le build, et l'aperçu sait le dessiner.
     /// Les pièges et les invocations ont leurs propres écrans.

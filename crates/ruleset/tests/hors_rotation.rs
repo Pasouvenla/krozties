@@ -166,11 +166,12 @@ fn un_deck_ne_suit_pas_ce_que_seul_un_autre_sort_lirait() {
     assert_eq!(seul(&["ether", "manifestation"]), des_runes.iter().filter(|r| **r != "rune").copied().collect::<Vec<_>>());
 
     // Ce qui agit sans qu'un sort le lise reste.
-    let agit: [&str; 13] = [
+    let agit: [&str; 14] = [
         r#""game_states": [1]"#,
         r#""modifies_damage": [{"kind": "characteristic", "amount": 50}]"#,
         r#""paliers": [[{"kind": "characteristic", "amount": 50}]]"#,
         r#""while_present": [{"trigger": "turn_start", "lines": []}]"#,
+        r#""at_turn_start": {"effects": [{"effect": "reset", "resource": "derniere_rune"}]}"#,
         r#""pa_par_valeur": [1]"#,
         r#""pm_par_valeur": [1]"#,
         r#""grants_ap": 1"#,

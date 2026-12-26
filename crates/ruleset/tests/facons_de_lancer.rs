@@ -71,15 +71,18 @@ fn sans_la_fiole_un_sort_garde_son_nom() {
         noms(&rs, deck[0])
     };
     let mut vus = 0;
-    for s in entier.spells.iter().filter(|s| s.modes.iter().any(|m| m.name.fr == "sur la Fiole")) {
-        if s.id != "pinceau_tribal" {
-            assert_eq!(avec(&[&s.id]), [s.name.fr.clone()]);
+    for s in &entier.spells {
+        let (sans, tous) = (avec(&[&s.id]), avec(&[&s.id, "mot_alchimique"]));
+        for m in s.modes.iter().filter(|m| m.name.fr.starts_with("sur la Fiole")) {
+            if s.id != "pinceau_tribal" {
+                assert_eq!(sans, [s.name.fr.clone()]);
+            }
+            let sur_elle = format!("{} ({})", s.name.fr, m.name.fr);
+            assert!(!sans.contains(&sur_elle) && tous.contains(&sur_elle), "{sur_elle}");
+            vus += 1;
         }
-        let sur_la_fiole = format!("{} (sur la Fiole)", s.name.fr);
-        assert!(!avec(&[&s.id]).contains(&sur_la_fiole) && avec(&[&s.id, "mot_alchimique"]).contains(&sur_la_fiole));
-        vus += 1;
     }
-    assert_eq!(vus, 13);
+    assert_eq!(vus, 14);
     // Et sans rien pour la remplir, elle ne se boit pas.
     assert_eq!(avec(&["mot_alchimique", "scalpel"]), ["Mot Alchimique"]);
 }
