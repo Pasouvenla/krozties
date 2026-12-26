@@ -162,6 +162,25 @@ spells:
       - { effect: damage }
 "#;
 
+/// Les PA qu'un sort rend, à chaque lancer ou une fois par tour, en ouvrent un trop cher, et
+/// pas plus cher que ce qu'ils permettent.
+#[test]
+fn des_pa_rendus_ouvrent_un_sort_trop_cher() {
+    for (rendu, de_plus) in [
+        ("amount: 3", 4),
+        ("amount: 3, once_per_spell_per_turn: true", 2),
+        ("amount: 1, once_per_spell_per_turn: true } }\n      - { effect: gain, resource: elan, ap_bonus: { amount: 3, once_per_spell_per_turn: true", 0),
+    ] {
+        for (en_trop, part) in [(0, true), (1, false)] {
+            let cout = 12 + de_plus + en_trop;
+            let regles = ELAN.replace("amount: 1", rendu).replace("base: 3", &format!("base: {cout}"));
+            let regles = Ruleset::from_yaml(&regles).unwrap_or_else(|e| panic!("{rendu} : {e}"));
+            let moteur = banc(&regles, &["elan", "frappe"].map(String::from), 1, true).unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(moteur.solve().total.as_f64() > 0.0, part, "{rendu}, {cout} PA");
+        }
+    }
+}
+
 /// Un sort n'est gratuit que s'il rend tout ce qu'il coûte, à chaque lancer, et que rien ne
 /// vaut mieux l'attendre. Gratuit ou non, la rotation est celle de la recherche complète.
 #[test]

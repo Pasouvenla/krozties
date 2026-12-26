@@ -354,25 +354,21 @@
         293
       ],
       "donne": "Puissance, dégâts de base d'un sort",
-      "raison": "Selon les états élémentaires de la cible : à trier."
+      "raison": "Il attend un coup reçu par l'allié protégé, et l'état va à l'attaquant : rien dans un tour du lanceur."
     },
     "huppermage/courant_quadramental": {
       "effets": [
-        120,
-        138,
-        293
+        138
       ],
-      "donne": "PA rendus, Puissance, dégâts de base d'un sort",
-      "raison": "Selon les états élémentaires de la cible : à trier."
+      "donne": "Puissance",
+      "raison": "Il retire l'état de la cible avant de poser le suivant : la Combinaison de son arbre ne part jamais."
     },
     "huppermage/cycle_elementaire": {
       "effets": [
-        120,
-        138,
-        293
+        138
       ],
-      "donne": "PA rendus, Puissance, dégâts de base d'un sort",
-      "raison": "Selon les états élémentaires de la cible : à trier."
+      "donne": "Puissance",
+      "raison": "Il retire l'état de la cible avant de poser le suivant : la Combinaison de son arbre ne part jamais."
     },
     "huppermage/propagation": {
       "effets": [
@@ -380,7 +376,7 @@
         293
       ],
       "donne": "Puissance, dégâts de base d'un sort",
-      "raison": "Selon les états élémentaires de la cible : à trier."
+      "raison": "Il donne aux ennemis de la zone l'état de sa cible : les règles ne suivent que l'état de la cible."
     },
     "huppermage/stalagmite": {
       "effets": [
@@ -388,14 +384,6 @@
       ],
       "donne": "dommages finaux retirés",
       "raison": "Il se lance à une cases au moins et ne touche que sa case : jamais le lanceur."
-    },
-    "huppermage/supernova": {
-      "effets": [
-        138,
-        293
-      ],
-      "donne": "Puissance, dégâts de base d'un sort",
-      "raison": "Selon les états élémentaires de la cible : à trier."
     },
     "iop/vertu": {
       "effets": [

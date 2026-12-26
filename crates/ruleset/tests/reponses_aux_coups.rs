@@ -151,6 +151,18 @@ fn seul_un_etat_d_une_cible_repond() {
     assert!(vus.iter().any(|p| p.contains("with nothing")), "{vus:?}");
 }
 
+#[test]
+fn un_pa_rendu_par_cible_l_est_une_fois_par_tour() {
+    let avec = |une_fois: bool| {
+        let rendu = format!(r#"{{"effect": "gain", "resource": "colere", "ap_bonus": {{"amount": 1, "once_per_spell_per_turn": {une_fois}, "per_target": true}}}}"#);
+        let mut rs = regles();
+        rs.spells[0].effects.push(serde_json::from_str(&rendu).unwrap());
+        rs.problems()
+    };
+    assert_eq!(avec(true), Vec::<String>::new());
+    assert!(avec(false).iter().any(|p| p.contains("`per_target` needs")), "{:?}", avec(false));
+}
+
 /// Le bonus du premier coup part avec lui, d'où qu'il vienne : le moteur ne le compte que sur
 /// une ligne.
 #[test]

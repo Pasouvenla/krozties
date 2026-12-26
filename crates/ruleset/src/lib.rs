@@ -1624,6 +1624,9 @@ pub struct ApBonus {
     /// generator twice pays once, casting two different generators pays twice.
     #[serde(default)]
     pub once_per_spell_per_turn: bool,
+    /// In a fight, each target pays it once: only with `once_per_spell_per_turn`.
+    #[serde(default)]
+    pub per_target: bool,
 }
 
 /// Ce qu'un état du jeu change à la visée d'un sort, tant que le lanceur le porte ; ou
@@ -2917,6 +2920,10 @@ impl Ruleset {
                 out.push(format!("{ctx} waits more than {RELANCE_MAX} turns"));
             }
             for e in &s.effects {
+                let rendu = |b: &ApBonus| b.per_target && !b.once_per_spell_per_turn;
+                if matches!(e, Effect::Gain { ap_bonus: Some(b), .. } if rendu(b)) {
+                    out.push(format!("{ctx}: `per_target` needs `once_per_spell_per_turn`"));
+                }
                 if let Effect::Cooldowns { set, shorten, .. } = e {
                     if set.values().any(|tours| *tours > RELANCE_MAX) {
                         out.push(format!("{ctx}: `cooldowns` sets more than {RELANCE_MAX} turns"));

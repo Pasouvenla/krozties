@@ -89,7 +89,7 @@ fn une_declaration_que_la_regle_dement_se_refuse() {
             "refuses at its maximum a gain that brings more",
             Box::new(|rs| {
                 compteur(rs, SUJET).duration = None;
-                refuser_au_plafond(rs, Some(ApBonus { amount: 1, once_per_spell_per_turn: false }));
+                refuser_au_plafond(rs, Some(ApBonus { amount: 1, once_per_spell_per_turn: false, per_target: false }));
             }),
         ),
     ];
@@ -310,7 +310,7 @@ fn des_pa_donnes_a_l_ouverture_ne_dementent_pas_l_ordre() {
     let mut rs = iop();
     compteur(&mut rs, SUJET).duration = None;
     compteur(&mut rs, SUJET).grants_ap = Some(1);
-    refuser_au_plafond(&mut rs, Some(ApBonus { amount: 1, once_per_spell_per_turn: false }));
+    refuser_au_plafond(&mut rs, Some(ApBonus { amount: 1, once_per_spell_per_turn: false, per_target: false }));
     assert!(!refuse(&rs, "refuses at its maximum a gain that brings more"), "{:?}", rs.problems());
 }
 

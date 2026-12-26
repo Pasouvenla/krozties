@@ -272,7 +272,8 @@ resources:
     monotone: none
     note: |
       L'element de la derniere rune posee, memes codes que `rune`, pour la
-      Surcharge Runique qui frappe « dans l'element des runes ». La
+      Surcharge Runique qui frappe « dans l'element des runes », et pour le Cycle
+      Élémentaire et le Courant Quadramental sur une cible sans etat. La
       Runification ne l'efface pas : elle ne declenche que la rune sous sa
       cible, les autres restent.
 
@@ -590,6 +591,87 @@ resources:
           - { effect: reset, resource: etat_eau }
     note: |
       L'état Sublimation (6967), sous-sort 32671.
+
+  - id: supernova
+    scope: target
+    une_cible: true
+    max: 1
+    default: 0
+    monotone: none
+    # Le temps du lancer : le sort le pose avant ses coups et le retire après.
+    duration: { turns: 0, refresh: on_apply, on_expire: reset_to_default }
+    # Chacun des deux coups pose l'état et la rune de son élément ; la rune du second, le
+    # pire, reste seule.
+    when_hit:
+      - element: earth
+        effects:
+          - { effect: reset, resource: rune }
+          - { effect: gain, resource: rune, amount: 1 }
+          - { effect: reset, resource: derniere_rune }
+          - { effect: gain, resource: derniere_rune, amount: 1 }
+          - { effect: gain, resource: comb_eruption, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: eruption, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: comb_enlisement, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: comb_assechement, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: etat_terre, requires: { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] } }
+          - { effect: reset, resource: etat_feu }
+          - { effect: reset, resource: etat_eau }
+          - { effect: reset, resource: etat_air }
+      - element: fire
+        effects:
+          - { effect: reset, resource: rune }
+          - { effect: gain, resource: rune, amount: 2 }
+          - { effect: reset, resource: derniere_rune }
+          - { effect: gain, resource: derniere_rune, amount: 2 }
+          - { effect: gain, resource: comb_eruption, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: eruption, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: comb_ebullition, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: comb_carbonisation, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: etat_feu, requires: { kind: none_of, none_of: [etat_terre, etat_eau, etat_air] } }
+          - { effect: reset, resource: etat_terre }
+          - { effect: reset, resource: etat_eau }
+          - { effect: reset, resource: etat_air }
+      - element: water
+        effects:
+          - { effect: reset, resource: rune }
+          - { effect: gain, resource: rune, amount: 3 }
+          - { effect: reset, resource: derniere_rune }
+          - { effect: gain, resource: derniere_rune, amount: 3 }
+          - { effect: gain, resource: comb_enlisement, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: comb_ebullition, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: comb_cristallisation, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_air } }
+          - { effect: gain, resource: etat_eau, requires: { kind: none_of, none_of: [etat_terre, etat_feu, etat_air] } }
+          - { effect: reset, resource: etat_terre }
+          - { effect: reset, resource: etat_feu }
+          - { effect: reset, resource: etat_air }
+      - element: air
+        effects:
+          - { effect: reset, resource: rune }
+          - { effect: gain, resource: rune, amount: 4 }
+          - { effect: reset, resource: derniere_rune }
+          - { effect: gain, resource: derniere_rune, amount: 4 }
+          - { effect: gain, resource: comb_assechement, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_terre } }
+          - { effect: gain, resource: comb_carbonisation, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_feu } }
+          - { effect: gain, resource: comb_cristallisation, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: combinaisons_generees, requires: { kind: target_has, resource: etat_eau } }
+          - { effect: gain, resource: etat_air, requires: { kind: none_of, none_of: [etat_terre, etat_feu, etat_eau] } }
+          - { effect: reset, resource: etat_terre }
+          - { effect: reset, resource: etat_feu }
+          - { effect: reset, resource: etat_eau }
+    note: |
+      Un repère de ces règles, pas un état du jeu : le sous-sort 32034 pose l'état et la
+      rune de l'élément de chaque coup.
 
 costly:
   - id: bonus_de_rune
@@ -2704,11 +2786,53 @@ spells:
       
       Le coût en PA du sort est remboursé au premier changement d'état sur une cible.
     assumptions:
-      - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
-      - "Effet 1160 : lance aussi « Cycle Élémentaire », « État Élémentaire », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : l'état de la cible est retiré avant que le suivant se pose, il n'y a donc pas de Combinaison."
+      - "Effet 120 : le PA revient au premier lancer du tour sur chaque cible qui avait déjà un état (état 7017)."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
-    effects: []
+    effects:
+      # Un seul état à la fois : le premier gain qui part ferme les trois autres.
+      - effect: gain
+        resource: etat_eau
+        requires: { kind: all, all: [{ kind: target_has, resource: etat_terre }, { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] }] }
+        at_cap: refresh
+        ap_bonus: { amount: 1, once_per_spell_per_turn: true, per_target: true }
+      - effect: gain
+        resource: etat_feu
+        requires: { kind: all, all: [{ kind: target_has, resource: etat_eau }, { kind: none_of, none_of: [etat_terre, etat_feu, etat_air] }] }
+        at_cap: refresh
+        ap_bonus: { amount: 1, once_per_spell_per_turn: true, per_target: true }
+      - effect: gain
+        resource: etat_air
+        requires: { kind: all, all: [{ kind: target_has, resource: etat_feu }, { kind: none_of, none_of: [etat_terre, etat_eau, etat_air] }] }
+        at_cap: refresh
+        ap_bonus: { amount: 1, once_per_spell_per_turn: true, per_target: true }
+      - effect: gain
+        resource: etat_terre
+        requires: { kind: all, all: [{ kind: target_has, resource: etat_air }, { kind: none_of, none_of: [etat_terre, etat_feu, etat_eau] }] }
+        at_cap: refresh
+        ap_bonus: { amount: 1, once_per_spell_per_turn: true, per_target: true }
+      - { effect: reset, resource: etat_terre, requires: { kind: all, all: [{ kind: target_has, resource: etat_terre }, { kind: target_has, resource: etat_eau }] } }
+      - { effect: reset, resource: etat_eau, requires: { kind: all, all: [{ kind: target_has, resource: etat_eau }, { kind: target_has, resource: etat_feu }] } }
+      - { effect: reset, resource: etat_feu, requires: { kind: all, all: [{ kind: target_has, resource: etat_feu }, { kind: target_has, resource: etat_air }] } }
+      - { effect: reset, resource: etat_air, requires: { kind: all, all: [{ kind: target_has, resource: etat_air }, { kind: target_has, resource: etat_terre }] } }
+      # Sans état, elle prend celui de la dernière rune posée, et le PA ne revient pas.
+      - effect: gain
+        resource: etat_terre
+        requires: { kind: all, all: [{ kind: none_of, none_of: [etat_terre, etat_feu, etat_eau, etat_air] }, { kind: exactly, resource: derniere_rune, amount: 1 }] }
+        at_cap: refresh
+      - effect: gain
+        resource: etat_feu
+        requires: { kind: all, all: [{ kind: none_of, none_of: [etat_terre, etat_feu, etat_eau, etat_air] }, { kind: exactly, resource: derniere_rune, amount: 2 }] }
+        at_cap: refresh
+      - effect: gain
+        resource: etat_eau
+        requires: { kind: all, all: [{ kind: none_of, none_of: [etat_terre, etat_feu, etat_eau, etat_air] }, { kind: exactly, resource: derniere_rune, amount: 3 }] }
+        at_cap: refresh
+      - effect: gain
+        resource: etat_air
+        requires: { kind: all, all: [{ kind: none_of, none_of: [etat_terre, etat_feu, etat_eau, etat_air] }, { kind: exactly, resource: derniere_rune, amount: 4 }] }
+        at_cap: refresh
 
   - id: lance_solaire
     dofusdb_id: 13723
@@ -3013,11 +3137,53 @@ spells:
       
       Le coût en PA du sort est remboursé au premier changement d'état sur une cible.
     assumptions:
-      - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
-      - "Effet 1160 : lance aussi « Courant Quadramental », « État Élémentaire », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : l'état de la cible est retiré avant que le suivant se pose, il n'y a donc pas de Combinaison."
+      - "Effet 120 : le PA revient au premier lancer du tour sur chaque cible qui avait déjà un état (état 7017)."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
     lines: []
-    effects: []
+    effects:
+      # Un seul état à la fois : le premier gain qui part ferme les trois autres.
+      - effect: gain
+        resource: etat_terre
+        requires: { kind: all, all: [{ kind: target_has, resource: etat_eau }, { kind: none_of, none_of: [etat_terre, etat_feu, etat_air] }] }
+        at_cap: refresh
+        ap_bonus: { amount: 1, once_per_spell_per_turn: true, per_target: true }
+      - effect: gain
+        resource: etat_air
+        requires: { kind: all, all: [{ kind: target_has, resource: etat_terre }, { kind: none_of, none_of: [etat_feu, etat_eau, etat_air] }] }
+        at_cap: refresh
+        ap_bonus: { amount: 1, once_per_spell_per_turn: true, per_target: true }
+      - effect: gain
+        resource: etat_feu
+        requires: { kind: all, all: [{ kind: target_has, resource: etat_air }, { kind: none_of, none_of: [etat_terre, etat_feu, etat_eau] }] }
+        at_cap: refresh
+        ap_bonus: { amount: 1, once_per_spell_per_turn: true, per_target: true }
+      - effect: gain
+        resource: etat_eau
+        requires: { kind: all, all: [{ kind: target_has, resource: etat_feu }, { kind: none_of, none_of: [etat_terre, etat_eau, etat_air] }] }
+        at_cap: refresh
+        ap_bonus: { amount: 1, once_per_spell_per_turn: true, per_target: true }
+      - { effect: reset, resource: etat_eau, requires: { kind: all, all: [{ kind: target_has, resource: etat_eau }, { kind: target_has, resource: etat_terre }] } }
+      - { effect: reset, resource: etat_terre, requires: { kind: all, all: [{ kind: target_has, resource: etat_terre }, { kind: target_has, resource: etat_air }] } }
+      - { effect: reset, resource: etat_air, requires: { kind: all, all: [{ kind: target_has, resource: etat_air }, { kind: target_has, resource: etat_feu }] } }
+      - { effect: reset, resource: etat_feu, requires: { kind: all, all: [{ kind: target_has, resource: etat_feu }, { kind: target_has, resource: etat_eau }] } }
+      # Sans état, elle prend celui de la dernière rune posée, et le PA ne revient pas.
+      - effect: gain
+        resource: etat_terre
+        requires: { kind: all, all: [{ kind: none_of, none_of: [etat_terre, etat_feu, etat_eau, etat_air] }, { kind: exactly, resource: derniere_rune, amount: 1 }] }
+        at_cap: refresh
+      - effect: gain
+        resource: etat_feu
+        requires: { kind: all, all: [{ kind: none_of, none_of: [etat_terre, etat_feu, etat_eau, etat_air] }, { kind: exactly, resource: derniere_rune, amount: 2 }] }
+        at_cap: refresh
+      - effect: gain
+        resource: etat_eau
+        requires: { kind: all, all: [{ kind: none_of, none_of: [etat_terre, etat_feu, etat_eau, etat_air] }, { kind: exactly, resource: derniere_rune, amount: 3 }] }
+        at_cap: refresh
+      - effect: gain
+        resource: etat_air
+        requires: { kind: all, all: [{ kind: none_of, none_of: [etat_terre, etat_feu, etat_eau, etat_air] }, { kind: exactly, resource: derniere_rune, amount: 4 }] }
+        at_cap: refresh
 
   - id: torrent_arcanique
     dofusdb_id: 14342
@@ -3086,8 +3252,8 @@ spells:
       Peut générer des {{spell,23876,1::Combinaisons Élémentaires}}.
     assumptions:
       - "Effets 950 et 951, états élémentaires Feu (290), Eau (291), Terre (292) et Air (293) : deux états différents présents ensemble sur la cible déclenchent une Combinaison Élémentaire, qui les consomme et donne 50 Puissance au lanceur pendant trois tours. Le moteur de dégâts de la classe, sans placement : il suffit d'enchaîner deux éléments sur la même cible."
-      - "Effet 2022, « pose une rune » : l'élément de cette rune ne se lit pas dans la donnée du sort, elle n'est donc pas suivie. La Runification et la Manifestation ne la déclenchent pas ici."
-      - "Effets 792/1160 : lance aussi « Supernova », sans aucune ligne de degats, etat, deplacement ou pose au sol. Ce qu'il donne au lanceur et que ces règles ne comptent pas est assumé dans data/arbres/ecarts-assumes.json."
+      - "Effet 2022 : la rune posée prend l'élément du second coup, le pire du lanceur."
+      - "Chaque coup pose l'état de son élément : le meilleur, puis le pire. S'ils diffèrent, chaque lancer génère une Combinaison. Ce qu'elle donne ne profite qu'aux lancers suivants."
       - "Sort « dans le meilleur élément du lanceur » : la ligne frappe dans l'élément où le build a le plus de caractéristique, la même fourchette valant pour les cinq éléments."
       - "La réduction de durée des effets n'est pas modélisée : aucun buff ennemi n'est simulé, et les états posés ici vivent leur durée déclarée."
     lines:
@@ -3099,4 +3265,7 @@ spells:
         critical: [12, 14]
         normal: [9, 11]
     effects:
+      - { effect: gain, resource: supernova }
       - effect: damage
+      - { effect: reset, resource: supernova }
+      - { effect: gain, resource: runes_ce_tour }
