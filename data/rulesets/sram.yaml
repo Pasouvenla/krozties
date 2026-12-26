@@ -1039,6 +1039,7 @@ spells:
     assumptions:
       - "Dans la Rotation quand le joueur déclare combien de pièges la cible déclenche par tour : ses dégâts tombent quand il est posé, dans cette limite par tour, sur la cible debout sur son centre (ses lignes posées, une variante par zone, sans les anneaux qui l'entourent), sans critique. Les chaînes de plusieurs pièges se calculent dans KrozTrap."
       - "Les déplacements de ce sort ne sont pas modélisés : ce calculateur ne simule pas la grille."
+      - "Chaque autre ennemi, compté à une ou deux cases du piège, ajoute 20 à sa base."
     lines: []
     effects: []
 

@@ -16,7 +16,8 @@
         {
           "titre": "Corrections",
           "lignes": [
-            "Les dommages subis que posent Coupe-gorge et Marque Mortuaire (Sram) ne valent que pour leur cible : la Rotation les comptait aussi sur les ennemis à qui Épidémie passe."
+            "Les dommages subis que posent Coupe-gorge et Marque Mortuaire (Sram) ne valent que pour leur cible : la Rotation les comptait aussi sur les ennemis à qui Épidémie passe.",
+            "Piège Funeste (Sram) gagne 20 dégâts de base par ennemi à une ou deux cases de lui, dans KrozTrap et dans la Rotation."
           ]
         }
       ]
