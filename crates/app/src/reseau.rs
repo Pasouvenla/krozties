@@ -22,7 +22,7 @@ use dofus_build::BuildInput;
 use dofus_damage::{CastContext, DamageProfile, Delivery, Element, FinalMultiplier, Reach, Resistance, SpellLine};
 use dofus_engine::Case;
 use dofus_grid::deplacement::{direction, file, trajet, Arret, Pas, Trajet};
-use dofus_ruleset::snapshot::{Level, Spell as SpellSnap};
+use dofus_ruleset::snapshot::{Level, RawMove, Spell as SpellSnap, Zone};
 
 /// Un piège posé : le sort, la case où il tombe, et le tour où il est lancé.
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -289,6 +289,8 @@ struct Piege<'a> {
     /// Scélérat et la Fragmentation, le Mortel et la Calamité, l'Insidieux et la
     /// Dérive ne se posent jamais dans un même réseau.
     variante: Option<u32>,
+    /// Les dégâts de base qu'il gagne par ennemi de cette zone quand il part.
+    renfort: Option<(i32, Zone)>,
 }
 
 fn piege<'a>(snap: &'a dofus_ruleset::snapshot::Snapshot, dofusdb_id: u32) -> Option<Piege<'a>> {
@@ -303,7 +305,24 @@ fn piege<'a>(snap: &'a dofus_ruleset::snapshot::Snapshot, dofusdb_id: u32) -> Op
         niveau,
         texte: spell.description_fr.as_deref().unwrap_or(""),
         variante: spell.variant_group,
+        renfort: renfort(&spell.moves),
     })
+}
+
+impl Piege<'_> {
+    /// Son renfort et les cases où il compte les ennemis, une fois posé là.
+    fn renfort_en(&self, centre: Case) -> Option<(i32, Vec<Case>)> {
+        let (base, z) = self.renfort?;
+        let (taille, taille2) = (u16::from(z.size.unwrap_or(0)), u16::from(z.size2));
+        Some((base, dofus_grid::cases_de_zone(z.shape, taille, taille2, centre, (1, 0))?))
+    }
+}
+
+/// Le renfort d'un piège : à chaque ennemi autour de lui, un sous-sort (1160) qui augmente
+/// sa propre base (293).
+fn renfort(etapes: &[RawMove]) -> Option<(i32, Zone)> {
+    let pose = etapes.iter().find(|e| e.id == 400)?;
+    pose.moves.iter().find_map(|e| Some((e.moves.iter().find(|m| m.id == 293)?.value?, e.zone?)))
 }
 
 fn element_de(nom: &str) -> Element {
@@ -429,6 +448,7 @@ fn deplace_avant(niveau: &Level) -> bool {
 /// Une ligne d'un piège : sa zone propre, ses dégâts, et son masque de cible.
 struct LignePiege {
     element: Element,
+    base: (i32, i32),
     /// Ce que la ligne rend quand la cible n'est pas au contact du Sram : les
     /// `% Dommages distance` s'y appliquent. C'est la valeur des tableaux.
     degats: (i64, i64),
@@ -448,6 +468,7 @@ impl LignePiege {
     fn vide() -> Self {
         LignePiege {
             element: Element::Neutral,
+            base: (0, 0),
             degats: (0, 0),
             degats_melee: (0, 0),
             cases: None,
@@ -456,6 +477,19 @@ impl LignePiege {
             ecartee: None,
         }
     }
+}
+
+/// Ce que rend une fourchette de base, à distance et au contact.
+fn portees(
+    element: Element,
+    base: (i32, i32),
+    profile: &DamageProfile,
+    distance: FinalMultiplier,
+    melee: FinalMultiplier,
+) -> Portees {
+    let ligne = SpellLine { element, normal: base, critical: base };
+    let rendus = |m| dofus_damage::range(&ligne, profile, m, false, &Resistance::NONE);
+    Portees { distance: rendus(distance), melee: rendus(melee) }
 }
 
 /// Les lignes d'un piège, chacune avec sa zone, passées par le pipeline complet.
@@ -478,11 +512,7 @@ fn lignes_du_piege(
         .filter(|l| !l.client_only)
         .map(|l| {
             let e = element_de(&l.element);
-            let ligne = SpellLine {
-                element: e,
-                normal: (l.range.0, l.range.1),
-                critical: (l.range.0, l.range.1),
-            };
+            let degats = portees(e, l.range, profile, distance, melee);
             let cases = l.zone.and_then(|z| {
                 dofus_grid::cases_de_zone(
                     z.shape,
@@ -494,8 +524,9 @@ fn lignes_du_piege(
             });
             LignePiege {
                 element: e,
-                degats: dofus_damage::range(&ligne, profile, distance, false, &Resistance::NONE),
-                degats_melee: dofus_damage::range(&ligne, profile, melee, false, &Resistance::NONE),
+                base: l.range,
+                degats: degats.distance,
+                degats_melee: degats.melee,
                 cases,
                 signature: l.zone.map_or_else(
                     || "-".into(),
@@ -561,6 +592,15 @@ pub fn lignes_au_centre(
         v.into_iter().filter(|l| au_centre(l)).map(|l| (l.element, l.degats)).collect()
     };
     Some((brutes(frappent), brutes(poisons)))
+}
+
+/// Les dégâts de base que chaque ennemi de ces cases ajoute à un piège posé là.
+pub fn renfort_au_centre(
+    snap: &dofus_ruleset::snapshot::Snapshot,
+    dofusdb_id: u32,
+    centre: Case,
+) -> Option<(i32, Vec<Case>)> {
+    piege(snap, dofusdb_id)?.renfort_en(centre)
 }
 
 /// Ce que le jeu exige d'une pose, lu dans la donnée du sort : la même règle
@@ -659,6 +699,11 @@ fn piege_au_sol(
     // depuis la passe `poses-detail` ; à défaut, on retombe sur la case du
     // piège, qui est le cas le plus restrictif et jamais une surestimation.
     let declenchement = declenchement(pg.niveau, centre).unwrap_or_else(|| vec![centre]);
+    let (par_ennemi, voisinage) = pg.renfort_en(centre).unwrap_or_default();
+    let renforts = |l: &LignePiege| {
+        let bases = (1..).take(voisinage.len()).map(|n| (l.base.0 + n * par_ennemi, l.base.1 + n * par_ennemi));
+        bases.map(|base| portees(l.element, base, profile, distance, melee)).collect()
+    };
     PiegePose {
         rang,
         nom: pg.nom.to_string(),
@@ -672,6 +717,7 @@ fn piege_au_sol(
                         distance: l.degats,
                         melee: l.degats_melee,
                     },
+                    renforts: renforts(l),
                     masque: l.masque.clone(),
                 })
             })
@@ -680,6 +726,7 @@ fn piege_au_sol(
         deplace_avant: deplace_avant(pg.niveau),
         poison: somme(&poison),
         declenchement,
+        voisinage,
     }
 }
 
@@ -710,6 +757,7 @@ impl Modele {
                 .map(|l| LigneDeDegats {
                     zone: l.zone.iter().map(ici).collect(),
                     degats: l.degats,
+                    renforts: l.renforts.clone(),
                     masque: l.masque.clone(),
                 })
                 .collect(),
@@ -721,6 +769,7 @@ impl Modele {
             }),
             deplace_avant: g.deplace_avant,
             poison: g.poison,
+            voisinage: g.voisinage.iter().map(ici).collect(),
         }
     }
 }
@@ -2435,6 +2484,8 @@ pub struct PiegePose {
     /// distance. Il ne tombe pas pendant la chaîne et n'entre pas dans son
     /// total : la trace le signale, c'est tout.
     pub poison: Option<(i64, i64)>,
+    /// Les cases où chaque ennemi le renforce, comptées quand il part.
+    pub voisinage: Vec<Case>,
 }
 
 /// Une ligne de dégâts d'un piège posé.
@@ -2442,6 +2493,8 @@ pub struct PiegePose {
 pub struct LigneDeDegats {
     pub zone: Vec<Case>,
     pub degats: Portees,
+    /// Les mêmes avec un ennemi dans le voisinage du piège, puis deux, et ainsi de suite.
+    pub renforts: Vec<Portees>,
     /// Le masque de la donnée, dont les conditions comptent (`v50`, `V50`) ;
     /// quant au camp, un piège ne frappe que les ennemis. Voir [`frappe`].
     pub masque: String,
@@ -2682,7 +2735,7 @@ pub enum Mouvement {
 enum Action {
     /// Les dégâts d'un piège sur une entité. `case` est là où elle se tenait
     /// quand il est parti : c'est là que ses lignes la visent.
-    Degats { piege: usize, entite: usize, case: Case },
+    Degats { piege: usize, entite: usize, case: Case, voisins: usize },
     /// Le déplacement d'une entité, dans la direction fixée au départ du
     /// piège : de son centre vers `depuis`.
     Deplacement { piege: usize, entite: usize, depuis: Case },
@@ -2913,6 +2966,8 @@ impl Resolution<'_> {
     fn effets_du_piege(&self, piege: usize) -> Vec<Action> {
         let p = &self.pieges[piege];
         let positions = &self.positions;
+        let renforce = |j: &usize| self.camps[*j] == Camp::Ennemi && p.voisinage.contains(&positions[*j]);
+        let voisins = (0..positions.len()).filter(renforce).count();
         let frappees = dans_l_ordre(
             (0..positions.len())
                 .filter(|&j| {
@@ -2941,7 +2996,7 @@ impl Resolution<'_> {
         });
         let degats = frappees
             .into_iter()
-            .map(|entite| Action::Degats { piege, entite, case: positions[entite] });
+            .map(|entite| Action::Degats { piege, entite, case: positions[entite], voisins });
         let deplacements = deplacees
             .into_iter()
             .map(|entite| Action::Deplacement { piege, entite, depuis: positions[entite] });
@@ -3008,8 +3063,8 @@ impl Resolution<'_> {
                 return false;
             }
             let partis = match effet {
-                Action::Degats { piege, entite, case } => {
-                    self.infliger(piege, entite, case);
+                Action::Degats { piege, entite, case, voisins } => {
+                    self.infliger(piege, entite, case, voisins);
                     Vec::new()
                 }
                 Action::Deplacement { piege, entite, depuis } => self.deplacer(piege, entite, depuis),
@@ -3026,7 +3081,7 @@ impl Resolution<'_> {
     /// Mêlée ou distance se juge au moment du coup, sur l'écart entre le Sram et
     /// l'entité là où ils sont : un Répulsif qui pousse avant de frapper juge la
     /// portée après la poussée.
-    fn infliger(&mut self, piege: usize, entite: usize, case: Case) {
+    fn infliger(&mut self, piege: usize, entite: usize, case: Case, voisins: usize) {
         let pieges = self.pieges;
         let p = &pieges[piege];
         let contact = self
@@ -3036,7 +3091,7 @@ impl Resolution<'_> {
             .effets
             .iter()
             .filter(|l| l.zone.contains(&case) && frappe(&l.masque, self.camps[entite]))
-            .map(|l| l.degats.selon(contact))
+            .map(|l| l.renforts[..voisins.min(l.renforts.len())].last().unwrap_or(&l.degats).selon(contact))
             .fold((0i64, 0i64), |(a, b), d| (a + d.0, b + d.1));
         if subi == (0, 0) {
             return;
@@ -3805,6 +3860,25 @@ mod tests {
         }
     }
 
+    /// Chaque ennemi à une ou deux cases du Piège Funeste ajoute 20 à sa base de 28 à 32, que
+    /// 300 de Force multiplient par quatre. Ni celui qui entre, ni un allié, ni le Sram.
+    #[test]
+    fn le_piege_funeste_compte_les_ennemis_autour_de_lui() {
+        let coup = |lanceur: (i16, i16), allies: &[(i16, i16)], ennemis: &[(i16, i16)]| {
+            let mut r = requete(&[("piege_funeste", (3, 0))]);
+            (r.lanceur, r.entree) = (Some(lanceur), Some((3, 0)));
+            (r.allies, r.ennemis) = (allies.to_vec(), ennemis.to_vec());
+            let c = reseau(&r)["chaine"].clone();
+            let coups = etapes(&c, "degats");
+            assert_eq!(coups.len(), 1, "{coups:?}");
+            (coups[0]["degats"][0].as_i64().unwrap(), coups[0]["degats"][1].as_i64().unwrap())
+        };
+        assert_eq!(coup((0, 0), &[], &[]), (112, 128));
+        assert_eq!(coup((3, 1), &[(4, 0)], &[(3, 3), (5, 1)]), (112, 128), "allié, Sram et ennemis trop loin");
+        assert_eq!(coup((0, 0), &[], &[(3, 1)]), (192, 208));
+        assert_eq!(coup((0, 0), &[], &[(3, 1), (5, 0), (4, -1)]), (352, 368));
+    }
+
     /// L'entité percutée prend la moitié, celle collée derrière elle le quart, si ce
     /// sont des ennemis : un allié ou le Sram ne prennent rien, comme pour les dégâts
     /// de piège, mais comptent dans la file.
@@ -4002,11 +4076,13 @@ mod tests {
             effets: vec![LigneDeDegats {
                 zone: vec![Case::new(x, 0)],
                 degats: Portees::uniques((10, 10)),
+                renforts: vec![],
                 masque: "A".into(),
             }],
             deplacement: None,
             deplace_avant: false,
             poison: None,
+            voisinage: vec![],
         };
         let pieges: Vec<PiegePose> = (0..3).map(|i| piege(i, i as i16)).collect();
         let terrain = Terrain {
@@ -4492,6 +4568,7 @@ mod tests {
         let ligne = |degats: i64, masque: &str| LigneDeDegats {
             zone: vec![Case::new(0, 0), Case::new(1, 0)],
             degats: Portees::uniques((degats, degats)),
+            renforts: vec![],
             masque: masque.into(),
         };
         let piege = PiegePose {
@@ -4503,6 +4580,7 @@ mod tests {
             deplacement: None,
             deplace_avant: false,
             poison: None,
+            voisinage: vec![],
         };
         let autres = [Entite {
             camp: Camp::Allie,
@@ -5343,7 +5421,7 @@ mod tests {
     #[derive(Debug, PartialEq)]
     enum Fait {
         Part(usize),
-        Coup { piege: usize, entite: usize, contact: bool },
+        Coup { piege: usize, entite: usize, contact: bool, voisins: i64 },
         Poison { piege: usize, entite: usize },
         Va { entite: usize, de: Case, vers: Case },
         Bute { piege: Option<usize>, entite: usize, cases: i32, percutee: bool },
@@ -5361,8 +5439,6 @@ mod tests {
         let build: BuildInput = serde_json::from_value(serde_json::json!({ "class": 4, "level": 200 })).unwrap();
         let profil = resolve_build(&build).unwrap().profile;
         let rien = FinalMultiplier::default();
-        // Le Piège Funeste gagne des dégâts selon ses voisins : KrozTrap ne le dit pas, les
-        // coups restent les mêmes.
         let pieges: Vec<(u32, MoveDef)> = regles
             .spells
             .iter()
@@ -5374,6 +5450,15 @@ mod tests {
             .collect();
         assert!(pieges.len() > 10, "{}", pieges.len());
         let poses: Vec<MoveDef> = pieges.iter().map(|(_, e)| e.clone()).collect();
+        // Vingt de base par voisin : ce que le coup a de plus que sa propre ligne.
+        let voisins = |pose: usize, bas: i32| {
+            let MoveKind::Trap { moves, .. } = &poses[pose].kind else { unreachable!() };
+            let ligne = |m: &MoveDef| match m.kind {
+                MoveKind::Hit { low, .. } if low <= bas => Some(i64::from(bas - low)),
+                _ => None,
+            };
+            moves.iter().filter_map(ligne).min().unwrap() / 20
+        };
         let plateau = Plateau::de(None, None).unwrap();
         let ctx = Contexte { plateau: &plateau, etat: &|_, _| None, aura: None, pieges: &poses };
         let bord = (-8..=8).flat_map(|k| [(k, -8), (k, 8), (-8, k), (8, k)]);
@@ -5383,7 +5468,7 @@ mod tests {
             graine = graine.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
             i16::try_from((graine >> 33) % u64::try_from(n).unwrap()).unwrap()
         };
-        let (mut partis, mut enchaines) = (0, 0);
+        let (mut partis, mut enchaines, mut renforces) = (0, 0, 0);
         for _ in 0..20_000 {
             // Serrés autour du lanceur, parfois contre un bord.
             let au_bord = tirer(3) == 0;
@@ -5410,7 +5495,7 @@ mod tests {
                 _ => (Mouvement::Echange, MoveKind::Swap),
             };
 
-            // KrozTrap : le corps à corps se lit dans les dégâts rendus.
+            // KrozTrap : le corps à corps et les voisins se lisent dans les dégâts rendus.
             let au_sol: Vec<PiegePose> = choisis
                 .iter()
                 .enumerate()
@@ -5418,7 +5503,9 @@ mod tests {
                     let pg = piege(&snap, pieges[k].0).unwrap();
                     let mut p = piege_au_sol(&pg, pieges[k].0, rang, centre, &profil, rien, rien);
                     for l in &mut p.effets {
-                        l.degats = Portees { distance: (1, 1), melee: (2, 2) };
+                        let avec = |n: i64| Portees { distance: (10 * n + 1, 1), melee: (10 * n + 2, 2) };
+                        l.degats = avec(0);
+                        l.renforts = (1..).take(l.renforts.len()).map(avec).collect();
                     }
                     p
                 })
@@ -5439,7 +5526,9 @@ mod tests {
                 match *e {
                     Etape::Declenche { piege, .. } => attendus.push(Fait::Part(piege)),
                     Etape::Degats { piege, entite, degats } => {
-                        attendus.push(Fait::Coup { piege, entite, contact: degats.0 == 2 });
+                        let (voisins, contact) = (degats.0 / 10, degats.0 % 10 == 2);
+                        renforces += usize::from(voisins > 0);
+                        attendus.push(Fait::Coup { piege, entite, contact, voisins });
                     }
                     Etape::Poison { piege, entite, .. } => attendus.push(Fait::Poison { piege, entite }),
                     Etape::Deplace { entite, de, vers, .. } if de != vers => {
@@ -5494,7 +5583,8 @@ mod tests {
                         faits.push(if coup.poison {
                             Fait::Poison { piege, entite }
                         } else {
-                            Fait::Coup { piege, entite, contact: case.distance(*lanceur) <= 1 }
+                            let voisins = voisins(choisis[piege].0, coup.jets.0);
+                            Fait::Coup { piege, entite, contact: case.distance(*lanceur) <= 1, voisins }
                         });
                     }
                     Eclat::Bute(b) => faits.extend(bute(Some(piege), b)),
@@ -5518,7 +5608,7 @@ mod tests {
             partis += usize::from(n > 0);
             enchaines += usize::from(n > 2);
         }
-        assert!(partis > 5_000 && enchaines > 200, "{partis} et {enchaines}");
+        assert!(partis > 5_000 && enchaines > 200 && renforces > 50, "{partis}, {enchaines} et {renforces}");
     }
 }
 

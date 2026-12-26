@@ -588,7 +588,7 @@ pub fn demander_arret() {
 const BUDGET_EXACT: u64 = 40_000_000;
 /// Celui d'une bonne rotation, quand la meilleure en demande plus. Sa finition en reprend la
 /// moitié.
-const TRAVAIL: u64 = 4 * BUDGET_EXACT;
+const TRAVAIL: u64 = 6 * BUDGET_EXACT;
 
 /// La meilleure rotation si elle tient dans le budget de ce moteur, sinon une bonne, trouvée
 /// dans ce travail ; et si c'est la meilleure. Le budget est levé ensuite.
@@ -1582,6 +1582,18 @@ fn avec_les_pieges(
     let lire = |v: serde_json::Value| -> Result<dofus_ruleset::LineDef, String> {
         serde_json::from_value(v).map_err(|e| e.to_string())
     };
+    // Les ennemis autour de la cible renforcent certains pièges : ceux du placement, sinon les
+    // déclarés, tant que la zone a de la place.
+    let placement = request.placement.as_ref().map(PlacementInput::en_placement);
+    let autres = usize::from(request.targets.unwrap_or(1).clamp(1, MAX_ENNEMIS)) - 1;
+    let renfort = |id: u32| -> i64 {
+        let centre = placement.as_ref().map_or(Case::new(0, 0), |p| p.visee);
+        let Some((base, cases)) = crate::reseau::renfort_au_centre(&snapshot, id, centre) else { return 0 };
+        let voisins = placement
+            .as_ref()
+            .map_or(autres.min(cases.len()), |p| p.ennemis.iter().filter(|e| cases.contains(e)).count());
+        i64::from(base) * voisins as i64
+    };
     let mut pieges = Vec::new();
     for (i, sort) in ruleset.spells.iter().enumerate() {
         if !request.deck.contains(&sort.id) || !sort.lines.is_empty() || !sort.effects.is_empty() {
@@ -1592,8 +1604,10 @@ fn avec_les_pieges(
         } else {
             let Some(id) = sort.dofusdb_id else { continue };
             let Some((frappent, poisons)) = crate::reseau::lignes_au_centre(&snapshot, id) else { continue };
+            let en_plus = renfort(id);
+            let renforcee = |(e, (lo, hi))| lire(ligne(e, (lo + en_plus, hi + en_plus)));
             (
-                frappent.into_iter().map(|(e, r)| lire(ligne(e, r))).collect::<Result<Vec<_>, _>>()?,
+                frappent.into_iter().map(renforcee).collect::<Result<Vec<_>, _>>()?,
                 poisons.into_iter().map(|(e, r)| lire(ligne(e, r))).collect::<Result<Vec<_>, _>>()?,
             )
         };
@@ -6500,23 +6514,45 @@ mod tests {
         // Sans réglage, un piège posé ne compte rien.
         let nu = rejouer(&classe_nue(4, &deck, serde_json::json!({})), &tours(&[&["piege_fangeux"]])).unwrap();
         assert_eq!(degats_du_sort(&nu, 0, "piege_fangeux"), 0.0);
-        // KrozTrap : le même build, le Sram à deux cases, la cible sur le piège.
+        // KrozTrap : le même build, le Sram à trois cases, la cible sur le piège.
         // Le Fangeux, et le Piège à Fragmentation, dont les trois anneaux
-        // épargnent la cible debout sur son centre.
-        for sort in ["piege_fangeux", "piege_a_fragmentation"] {
+        // épargnent la cible debout sur son centre ; le Funeste, que renforcent
+        // les ennemis à une ou deux cases de lui, déclarés ou placés, douze au plus.
+        let carre = (-2..=2).flat_map(|x| (-2..=2).map(move |y| (x, y)));
+        let pres = |&(x, y): &(i16, i16)| (1..=2).contains(&(x.abs() + y.abs()));
+        let serres: Vec<(i16, i16)> = carre.filter(pres).map(|(x, y)| (3 + x, y)).chain([(9, 9)]).collect();
+        let essais: [(&str, &[(i16, i16)], bool); 7] = [
+            ("piege_fangeux", &[], false),
+            ("piege_a_fragmentation", &[], false),
+            ("piege_funeste", &[], false),
+            ("piege_funeste", &[(3, 1), (5, 0)], false),
+            ("piege_funeste", &[(3, 1), (5, 0)], true),
+            ("piege_funeste", &[(3, 1), (6, 0)], true),
+            ("piege_funeste", &serres, false),
+        ];
+        for (sort, autres, places) in essais {
             let kroz: crate::reseau::RequeteReseau = serde_json::from_value(serde_json::json!({
                 "class": 4, "level": 200,
                 "invested": { "agility": 300, "strength": 300, "intelligence": 200, "chance": 200 },
-                "lanceur": [0, 0], "poses": [{ "sort": sort, "case": [2, 0] }], "entree": [2, 0],
+                "lanceur": [0, 0], "poses": [{ "sort": sort, "case": [3, 0] }], "entree": [3, 0],
+                "ennemis": autres,
             }))
             .unwrap();
             let v: serde_json::Value = serde_json::from_str(&crate::reseau::reseau_json(&kroz).unwrap()).unwrap();
             let (lo, hi) = (v["chaine"]["total"][0].as_f64().unwrap(), v["chaine"]["total"][1].as_f64().unwrap());
-            let r = classe_nue(4, &[sort], serde_json::json!({ "pieges_declenches": 1 }));
+            let mut r = classe_nue(4, &[sort], serde_json::json!({ "pieges_declenches": 1 }));
+            r.targets = Some(1 + autres.len() as u8);
+            r.placement = places.then(|| PlacementInput {
+                lanceur: (0, 0),
+                visee: (3, 0),
+                ennemis: std::iter::once((3, 0)).chain(autres.iter().copied()).collect(),
+                carte: None,
+                damier: None,
+            });
             let rotation = degats_du_sort(&rejouer(&r, &tours(&[&[sort]])).unwrap(), 0, sort);
             assert!(
                 lo <= rotation && rotation <= hi && (rotation - (lo + hi) / 2.0).abs() <= 1.0,
-                "{sort} : {rotation} hors de {lo}-{hi}"
+                "{sort}, {autres:?} : {rotation} hors de {lo}-{hi}"
             );
         }
     }
