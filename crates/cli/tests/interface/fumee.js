@@ -707,9 +707,10 @@ try {
     total: Number((texte('#contenu .chiffre') || '').replace(/\D/g, '')) === partage.resume.total,
     ferme: document.getElementById('rotationRecue').hidden,
   };
-  // Le lien d'un Xélor complet (objets, forgemagie, bonus, Chance), tel que
+  // Le lien d'un Xélor (objets, forgemagie, bonus, Chance, sorts cochés), tel que
   // « Copier le lien » le compose, collé dans Équipement pendant qu'un autre
-  // build est chargé : le même total.
+  // build est chargé : le même total. Six sorts : ceux cochés d'office prennent des
+  // minutes sans optimisation.
   const xelor = {
     class: 5, level: 200, invested: { chance: 398 },
     items: [34330, 31761, 32234, 24035, 31762, 17575, 34332, 32236, 34331, 13673, 0, 8698, 7043, 6980, 739, 7754, 7115],
@@ -723,6 +724,10 @@ try {
   await app.afficher('rotation');
   document.getElementById('horizon').value = '2';
   document.getElementById('horizon').dispatchEvent(new Event('input', { bubbles: true }));
+  const cocher = (sorts) => document.querySelectorAll('#listeSorts input[type=checkbox]').forEach((c) => {
+    if (c.checked !== sorts.includes(c.value)) c.click();
+  });
+  cocher(['arme', 'gelure', 'petrification', 'permutation', 'rembobinage', 'paradoxe']);
   const limiteChoisie = () => document.querySelector('.limite-par-tour input:checked')?.value ?? null;
   const limiter = (n) => document.querySelector(`.limite-par-tour input[value="${n}"]`).click();
   const [limiteDOffice, dejaModifies] = [limiteChoisie(), texte('#reglagesModifies')];
@@ -780,9 +785,7 @@ try {
   // En quatre tours, deux Synchros explosent d'elles-mêmes : une ligne sans PA ni conseil dans
   // la frise, rien à lancer dans le compagnon, qui la sait partie au tour d'après, et deux
   // lancers comptés.
-  document.querySelectorAll('#listeSorts input[type=checkbox]').forEach((c) => {
-    if (c.checked !== ['synchro', 'raulebaque'].includes(c.value)) c.click();
-  });
+  cocher(['synchro', 'raulebaque']);
   const surTours = (n) => {
     document.getElementById('horizon').value = n;
     document.getElementById('horizon').dispatchEvent(new Event('input', { bubbles: true }));

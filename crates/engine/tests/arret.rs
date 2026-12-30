@@ -19,7 +19,7 @@ fn regles() -> Ruleset {
 fn moteur(rs: &Ruleset) -> Engine {
     let deck = [
         "gelure", "ralentissement", "compte_goutte", "permutation", "petrification",
-        "clepsydre", "glas", "souvenir", "engrenage", "poussiere",
+        "glas", "souvenir", "engrenage", "poussiere",
     ];
     let build = Build {
         name: "banc".into(),
