@@ -2201,6 +2201,10 @@ pub(crate) fn preparer(
     if !ruleset.lineages.is_empty() {
         ultimes_au_niveau(&mut ruleset, &snapshot_for(build.class)?, request.lignee_niveau.unwrap_or(5).clamp(1, 5));
     }
+    if !request.geste_par_geste {
+        let notes = ruleset.player_notes(&request.deck).into_iter().map(String::from).collect();
+        noter(&mut resolved.assumptions, "Compteurs", notes);
+    }
     ruleset.pour_le_deck(&request.deck);
     // Sur la carte, ce que « Inclure les dommages de poussée » déclarait se lit :
     // l'Œil du Cauchemar suit les poussées des sorts qui butent, les Bottes du
@@ -2550,6 +2554,7 @@ pub fn reprise_json(demande: &DemandeDeReprise) -> Result<String, String> {
                     "id": c.id,
                     "name": c.spell,
                     "ap": c.ap_cost,
+                    "apart": c.apart,
                     "damage": c.damage.as_f64(),
                     "dofusdb_id": icones.get(c.id.as_str()).copied().flatten(),
                     "icone_objet": icone_objet(&c.id),
@@ -3724,7 +3729,7 @@ pub fn solve_json(request: &Request) -> Result<String, String> {
                         // Réfraction doit une part de ses chiffres à l'Aiguille.
                         let des_procs: f64 = c.procs.iter().map(|(_, d)| d.as_f64()).sum();
                         serde_json::json!({
-                            "id": c.id, "name": c.spell, "ap": c.ap_cost, "ap_left": c.ap_left,
+                            "id": c.id, "name": c.spell, "ap": c.ap_cost, "ap_left": c.ap_left, "apart": c.apart,
                             "dofusdb_id": icons.get(c.id.as_str()).copied().flatten(),
                             "icone_objet": icone_objet(&c.id),
                             "damage": c.damage.as_f64(),
@@ -4771,9 +4776,7 @@ mod tests {
 
         assert_eq!(v["build"]["elements"][3]["characteristic"], 1118);
         assert_eq!(v["rotation"]["turns"].as_array().unwrap().len(), 7);
-        // Un PA reste au deuxième tour : ses dix-huit PA, Jaune Ocre compris,
-        // ne se dépensent pas en entier avec ce deck.
-        assert_eq!(v["rotation"]["ap_wasted"], 1);
+        assert_eq!(v["rotation"]["ap_wasted"], 0);
 
         // Turn one cannot generate a Telefrag from nothing: only Permutation
         // teleports unconditionally in this deck, so it is cast before anything
@@ -5600,6 +5603,33 @@ mod tests {
         assert!(avec.len() == 1 && avec[0].contains("au contact de la cible"), "{avec:?}");
         assert_eq!(dites(&["mot_tapageur"], false), [""; 0]);
         assert_eq!(dites(&["mot_alchimique", "mot_tapageur"], true), [""; 0]);
+    }
+
+    /// La Rotation dit une fois ce qu'elle suppose des sorts du deck, et d'eux seuls ; un combat,
+    /// qui ne le suppose pas, n'en dit rien.
+    #[test]
+    fn ce_que_la_rotation_suppose_du_xelor_se_dit() {
+        let dites = |deck: &[&str], geste_par_geste: bool| -> Vec<String> {
+            let mut r = classe_nue(5, deck, serde_json::json!({}));
+            r.geste_par_geste = geste_par_geste;
+            let (.., remarques) = preparer(&r).unwrap();
+            remarques.into_iter().filter(|(sujet, _)| *sujet == "Compteurs").map(|(_, texte)| texte).collect()
+        };
+        for sort in ["permutation", "fuite_du_temps", "premonition", "remanence", "espace_temps", "instabilite"] {
+            let notes = dites(&[sort, "raulebaque"], false);
+            assert!(notes.len() == 1 && notes[0].contains("échanges de place"), "{sort} : {notes:?}");
+            assert_eq!(dites(&[sort], false), notes, "{sort}");
+        }
+        for (sort, dit) in [
+            ("synchro", &["votre Synchro"] as &[&str]),
+            ("complice", &["75 %"]),
+            ("cadran_de_xelor", &["à 4 cases", "75 %"]),
+            ("dessechement", &[]),
+        ] {
+            let notes = dites(&[sort], false);
+            assert!(notes.len() == dit.len() && notes.iter().zip(dit).all(|(n, d)| n.contains(d)), "{sort} : {notes:?}");
+        }
+        assert_eq!(dites(&["permutation", "synchro", "cadran_de_xelor"], true), [""; 0]);
     }
 
     /// Un deck complet de l'Ecaflip, quatre Dofus à effet et deux invocations : tout tient sous

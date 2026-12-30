@@ -546,3 +546,23 @@ fn seuls_les_sorts_font_repondre() {
     let coups = c.lancer("frapper", ici, &[]).unwrap().coups;
     assert_eq!((par_ennemi(&coups, 1), du_lanceur(&c, "colere")), (vec![(120, 120.0)], 1));
 }
+
+/// À 5 PA, la marque en laisse 2 et le premier coup en rend autant : le gros coup, renforcé,
+/// part encore.
+#[test]
+fn la_recherche_compte_les_pa_que_rendra_un_coup() {
+    let mut rs = essai("", &lignes(&[UN]));
+    let rendre = r#"{ "effects": [{ "effect": "gain", "resource": "colere",
+        "ap_bonus": { "amount": 2, "once_per_spell_per_turn": true } }] }"#;
+    rs.resources.iter_mut().find(|r| r.id == "marque").unwrap().when_hit = vec![serde_json::from_str(rendre).unwrap()];
+    let gros = "element: air, normal: [500, 500], critical: [500, 500]";
+    rs.spells.push(sort("gros", "", &lignes(&[gros]), "{ effect: damage }"));
+    for s in rs.spells.iter_mut().filter(|s| ["gros", "+marque"].contains(&s.id.as_str())) {
+        s.ap_cost.base = 3;
+    }
+    assert_eq!(rs.problems(), Vec::<String>::new());
+    let deck = ["+marque", "frapper", "gros"].map(String::from);
+    let build = Build { base_ap: 5, ..build(&deck) };
+    let moteur = Engine::new(&rs, build, scenario(1, Reach::Melee, 1)).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(moteur.solve().total.round(), 850);
+}

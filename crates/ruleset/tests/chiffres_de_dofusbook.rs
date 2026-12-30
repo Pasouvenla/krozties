@@ -7,6 +7,7 @@
 //! sort par sort : une borne juste sur le mauvais sort reste une erreur. Une
 //! fourchette portée par un état se rattache aux sorts qui l'appliquent.
 
+use dofus_ruleset::arbre::Arbre;
 use dofus_ruleset::{BaseBonus, LineDef, Ruleset};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -69,6 +70,15 @@ fn bornes_par_sort(breed: u32) -> BTreeMap<u64, BTreeSet<(i64, i64)>> {
             }
         }
         out.insert(sort["id"].as_u64().unwrap_or(0), s);
+    }
+    // Un sous-sort n'y a pas de fiche : ses bornes sont celles du jeu.
+    let arbre = Arbre::load(format!("{}/data/arbres/breed-{breed}.json", racine())).unwrap();
+    for sort in arbre.subspells {
+        let siennes = out.entry(sort.id.into()).or_insert_with(BTreeSet::new);
+        for e in sort.real_effects.iter().filter(|e| matches!(e.id, 91..=100)) {
+            let bas = i64::from(e.dice_num.unwrap_or(0));
+            siennes.insert((bas, bas.max(e.dice_side.unwrap_or(0).into())));
+        }
     }
     out
 }

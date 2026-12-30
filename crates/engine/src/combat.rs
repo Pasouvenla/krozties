@@ -1131,7 +1131,7 @@ impl<'r> Combat<'r> {
             let au_coup = noeud.res;
             self.part_du_lanceur(moteur, &essai.apres[du_pilote].1, &mut noeud);
             let montants = self.montants(e, Some((i, lancer)), &[], Some(visee));
-            moteur.repondre_aux_coups(&montants, sort, &au_coup, &mut noeud, |_| {});
+            moteur.repondre_aux_coups(&montants, sort, sort.reponses.iter(), &au_coup, &mut noeud, |_, _, _| {});
             self.part_du_lanceur(moteur, &noeud, &mut essai.apres[du_pilote].1);
         }
         Ok(essai)

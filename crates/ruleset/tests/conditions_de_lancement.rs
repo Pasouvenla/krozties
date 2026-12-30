@@ -100,27 +100,21 @@ fn de_la_donnee(breed: u32) -> Vec<(u32, String, Critere)> {
     out
 }
 
-/// Les 159 sorts qui portent une condition dans la donnée : chacun de ceux que
-/// les rulesets modélisent la retrouve, lisible. La Téléportation et la Faille du
-/// Xélor, absentes de son ruleset, ne peuvent pas être proposées.
+/// Chacun des 159 sorts qui portent une condition dans la donnée la retrouve dans les
+/// rulesets, lisible.
 #[test]
 fn toutes_les_conditions_de_la_donnee_sont_importees() {
     let mut total = 0;
-    let mut absents = Vec::new();
     for (classe, breed) in CLASSES {
         let donnee = de_la_donnee(breed);
         total += donnee.len();
         let rs = regles(classe, breed);
         for (id, nom, c) in &donnee {
-            match rs.spells.iter().find(|s| s.dofusdb_id == Some(*id)) {
-                None => absents.push(format!("{classe} : {nom}")),
-                Some(s) => assert_eq!(s.cast_criterion.as_ref(), Some(c), "{classe} : {nom}"),
-            }
+            let sort = rs.spells.iter().find(|s| s.dofusdb_id == Some(*id));
+            assert_eq!(sort.and_then(|s| s.cast_criterion.as_ref()), Some(c), "{classe} : {nom}");
         }
     }
     assert_eq!(total, 159, "le decompte de la donnee a change");
-    absents.sort();
-    assert_eq!(absents, ["xelor : Faille", "xelor : Téléportation"]);
 }
 
 /// Chaque état que cite la donnée est représenté par un compteur, ou déclaré

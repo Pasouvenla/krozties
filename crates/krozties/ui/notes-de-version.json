@@ -1,6 +1,26 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "La Rotation joue les 44 sorts du Xélor : il en manquait 18. Elle suppose que vos échanges de place réussissent tous, et le rappelle sous le résultat.",
+            "Téléportation, Astrolabe, Raulebaque, Rembobinage, Désynchronisation, Paradoxe, Espace-temps et Faille (Xélor) rendent 2 PA dans le tour, une fois par sort. Prémonition, Rémanence, Flou Temporel et Rembobinage lancé sur vous-même les rendent au tour suivant.",
+            "Synchro (Xélor) : le premier Téléfrag de chaque tour la renforce, puis un échange la fait exploser, pour 138 à 966 dommages Air.",
+            "Cadran de Xélor : 2 PA de plus pendant vos deux tours suivants si vous êtes Téléfrag ou sous Momification."
+          ]
+        },
+        {
+          "titre": "Corrections",
+          "lignes": [
+            "Un sort du Xélor qui pose un Téléfrag rend ses 2 PA même sur une cible déjà Téléfrag : la Rotation ne les comptait pas."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.31.0",
       "date": "2026-12-26",
       "rubriques": [

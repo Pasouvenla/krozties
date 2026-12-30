@@ -353,147 +353,203 @@
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/compte_goutte": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
+    },
+    "xelor/conservation": {
+      "effets": [
+        111
+      ],
+      "donne": "PA",
+      "raison": "Un PA par attaque ennemie subie : la cible du calcul ne joue pas."
     },
     "xelor/dessechement": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/distorsion": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/engrenage": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
+    },
+    "xelor/espace_temps": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
+    },
+    "xelor/faille": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/frappe_de_xelor": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/fuite_du_temps": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/gelure": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/gousset": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/horloge": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
+    },
+    "xelor/paradoxe": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/pendule": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/permutation": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/perturbation": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/petrification": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/poussiere": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
+    },
+    "xelor/premonition": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
+    },
+    "xelor/raulebaque": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/rayon_obscur": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/refraction": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/regulateur": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
+    },
+    "xelor/remanence": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
+    },
+    "xelor/rembobinage": {
+      "effets": [
+        1045
+      ],
+      "donne": "relance fixée",
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/rouage": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/sables_du_temps": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "xelor/souvenir": {
       "effets": [
         1045
       ],
       "donne": "relance fixée",
-      "raison": "Remet au téléfrag la relance de Téléportation et d'Astrolabe, sorts absents des règles du Xélor."
+      "raison": "Téléportation et Astrolabe remettent déjà leur relance par leur propre Téléfrag."
     },
     "zobal/grimace": {
       "effets": [
@@ -536,6 +592,9 @@
     },
     "huppermage/bonus_intelligence": {
       "raison": "La Runification et la Manifestation déclenchent les runes posées par d'autres sorts : l'arbre ne les rattache pas. Chacune donne 50 pour trois tours (sous-sort 32420)."
+    },
+    "xelor/pa_rendus": {
+      "raison": "Un cran par sort, glissé au tour suivant : le jeu les y donne par un effet différé ou à la fin de l'échange."
     }
   },
   "infobulles": {

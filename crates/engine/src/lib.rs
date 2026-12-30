@@ -524,6 +524,14 @@ impl Modifier {
     }
 }
 
+/// Voir [`dofus_ruleset::AtTurnStart`].
+#[derive(Clone, Debug)]
+struct Ouvreur {
+    requires: Option<Exigence>,
+    avant_ce_tour: bool,
+    effets: Vec<Eff>,
+}
+
 #[derive(Clone, Debug)]
 struct Resource {
     /// L'identifiant du fichier, pour pouvoir NOMMER l'état dans la sortie.
@@ -604,7 +612,7 @@ struct Resource {
     tirage_parmi: Vec<usize>,
     /// Ce qu'il change aux autres au début du tour, et sous quelle condition. Voir
     /// [`dofus_ruleset::ResourceDef::at_turn_start`].
-    ouvreur: Option<(Option<Exigence>, Vec<Eff>)>,
+    ouvreur: Option<Ouvreur>,
 }
 
 #[derive(Clone, Debug)]
@@ -805,7 +813,11 @@ struct Reponse {
     etat: usize,
     /// Seulement de près.
     de_pres: bool,
+    /// Voir [`dofus_ruleset::WhenHit::after_cast`].
+    apres_le_lancer: bool,
     effets: Vec<Eff>,
+    /// Le sort qui pose l'état : les PA que rend une réponse sont les siens.
+    poseur: usize,
 }
 
 impl Reponse {
@@ -834,6 +846,8 @@ enum Eff {
         si_bute: bool,
         /// Voir `Effect::Gain::sur`.
         sur: Option<Sur>,
+        /// Seulement quand le gain d'avant a eu lieu.
+        a_la_suite: bool,
     },
     Consume {
         resource: usize,
@@ -1052,6 +1066,8 @@ struct Spell {
     extra_casts: Option<(usize, u8, u8)>,
     /// Son lancer ne compte pas dans ceux du tour.
     rend_son_lancer: bool,
+    /// Voir [`dofus_ruleset::ModeDef::apart`].
+    ferme_le_tour: bool,
     cooldown: u8,
     /// Son rang dans `Node::relances`, si un lancer du deck change sa relance.
     suivi: Option<usize>,
@@ -1099,6 +1115,8 @@ struct Spell {
     lines: Vec<Line>,
     /// Ce que répondent à ses lignes les états de la cible, dans l'ordre des lignes.
     reponses: Vec<Reponse>,
+    /// Les PA que rend, une fois par tour, l'état qu'il pose quand un coup le frappe.
+    rendus_au_coup: i16,
     /// Les PA qu'il rend une fois par tour le sont, en combat, pour chaque cible.
     rendu_par_cible: bool,
     /// Resources whose value changes this spell's damage. Almost always empty:
@@ -1437,6 +1455,8 @@ pub struct Cast {
     /// consomme l'état.
     pub procs: Vec<(String, Damage)>,
     pub notes: Vec<String>,
+    /// Voir [`dofus_ruleset::ModeDef::apart`] : rien que le joueur ait à lancer.
+    pub apart: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -1730,8 +1750,7 @@ impl Engine {
                     r.max
                 },
                 default: r.default,
-                // Un cran de plus agit une fois de plus, ce qui n'est pas toujours mieux.
-                monotone: if r.at_turn_start.is_some() { Monotone::None } else { r.monotone },
+                monotone: if ruleset.agit_pour_le_mieux(r) { r.monotone } else { Monotone::None },
                 duration: r.duration.as_ref().map(|d| (d.turns, d.on_expire)),
                 cumuls: None,
                 gain_per_turn: r.gain_per_turn.unwrap_or(0),
@@ -1843,7 +1862,8 @@ impl Engine {
         let etats_du_lanceur = porteurs_d_etats(ruleset, Scope::Caster, poker.as_ref());
         for def in defs {
             let debut = spells.len();
-            for alt in def.alternatives() {
+            let apart = std::iter::once(false).chain(def.modes.iter().map(|m| m.apart));
+            for (alt, apart) in def.alternatives().into_iter().zip(apart) {
                 let noms = [alt.name.fr.as_str(), alt.id.as_str()];
                 let mut sort = compile_spell(
                     &alt,
@@ -1932,11 +1952,12 @@ impl Engine {
                         None => garde,
                     });
                 }
+                sort.ferme_le_tour = apart;
                 spells.push(sort);
             }
-            let groupe = (debut..spells.len()).fold(0u32, |m, i| m | (1 << i));
-            for s in &mut spells[debut..] {
-                s.groupe = groupe;
+            let groupe = (debut..spells.len()).filter(|&i| !spells[i].ferme_le_tour).fold(0u32, |m, i| m | (1 << i));
+            for (i, s) in spells.iter_mut().enumerate().skip(debut) {
+                s.groupe = if s.ferme_le_tour { 1 << i } else { groupe };
             }
         }
         // Les relances que remet la fin d'un état, en masque des sorts compilés :
@@ -2300,14 +2321,17 @@ impl Engine {
         for (etat, r) in ruleset.resources.iter().enumerate() {
             let pose = |e: &Eff| matches!(e, Eff::Gain { resource, .. } if *resource == etat);
             let declare = declares.iter().any(|(d, v)| *d == etat && *v > 0);
-            if !declare && !spells.iter().any(|s| s.effects.iter().any(pose)) {
+            let poseur = spells.iter().position(|s| s.effects.iter().any(pose));
+            if !declare && poseur.is_none() {
                 continue;
             }
+            let poseur = poseur.unwrap_or(0);
             for w in &r.when_hit {
                 let compiler = |e| compile_effect(e, &res_index, poker.as_ref(), &mut budget_names);
                 let mut effets: Vec<Eff> = w.effects.iter().map(compiler).collect();
                 effets.extend(w.spent.then_some(Eff::Reset { resource: etat, requires: None }));
-                marques.push((w.element, Reponse { ligne: 0, etat, de_pres: w.melee, effets }));
+                spells[poseur].rendus_au_coup += rendus_une_fois(&effets);
+                marques.push((w.element, Reponse { ligne: 0, etat, de_pres: w.melee, apres_le_lancer: w.after_cast, effets, poseur }));
             }
         }
         for spell in &mut spells {
@@ -2324,7 +2348,7 @@ impl Engine {
             let compiler = |e| compile_effect(e, &res_index, poker.as_ref(), &mut budget_names);
             compteur.ouvreur = r.at_turn_start.as_ref().map(|a| {
                 let requires = a.requires.as_ref().map(|c| compile_condition(c, &res_index));
-                (requires, a.effects.iter().map(compiler).collect())
+                Ouvreur { requires, avant_ce_tour: a.before_turn, effets: a.effects.iter().map(compiler).collect() }
             });
         }
 
@@ -2372,7 +2396,7 @@ impl Engine {
                         change = true;
                     }
                 }
-                for e in resources[i].ouvreur.as_ref().filter(|_| atteignable[i]).map_or(&[][..], |(_, effets)| effets) {
+                for e in resources[i].ouvreur.as_ref().filter(|_| atteignable[i]).map_or(&[][..], |o| &o.effets) {
                     if let Eff::Gain { resource, .. } = e {
                         change |= !std::mem::replace(&mut atteignable[*resource], true);
                     }
@@ -2786,7 +2810,7 @@ impl Engine {
                 };
             }
         }
-        damage += self.agir_d_eux_memes(montants, &mut opened.res, odd, |_, _| {});
+        damage += self.agir_d_eux_memes(montants, &mut opened, odd, |_, _| {});
         for (i, d) in self.poussees_de_tour(&opened.res) {
             damage += montants.poussee_de_tour(self, i, d);
         }
@@ -2826,7 +2850,7 @@ impl Engine {
     fn agir_d_eux_memes<M: Montants>(
         &self,
         montants: &M,
-        res: &mut [u8; MAX_RESOURCES],
+        State { res, timer, .. }: &mut State,
         odd: bool,
         mut dire: impl FnMut(&StateTrigger, Damage),
     ) -> Damage {
@@ -2843,7 +2867,7 @@ impl Engine {
                 frapper(&self.state_triggers[ti], res);
                 continue;
             }
-            let Some((requires, effets)) = &self.resources[i].ouvreur else { continue };
+            let Some(Ouvreur { requires, avant_ce_tour, effets }) = &self.resources[i].ouvreur else { continue };
             for _ in 0..res[i] {
                 if !condition_met(requires, res) {
                     break;
@@ -2851,8 +2875,12 @@ impl Engine {
                 for e in effets {
                     match e {
                         Eff::Gain { resource, amount, requires, .. } if condition_met(requires, res) => {
-                            let monte = res[*resource].saturating_add(*amount);
-                            res[*resource] = monte.min(self.resources[*resource].max);
+                            let r = &self.resources[*resource];
+                            // Posé pour le tour qui s'ouvre, comme un gain différé.
+                            if let Some((turns, _)) = r.duration {
+                                timer[*resource] = timer[*resource].max(turns + u8::from(!avant_ce_tour));
+                            }
+                            res[*resource] = res[*resource].saturating_add(*amount).min(r.max);
                         }
                         Eff::Reset { resource, requires } if condition_met(requires, res) => {
                             res[*resource] = self.resources[*resource].default;
@@ -2904,7 +2932,7 @@ impl Engine {
                 notes.push(note);
             }
         }
-        self.agir_d_eux_memes(&Tables, &mut { state.res }, odd, |detente, _| notes.push(detente.label.clone()));
+        self.agir_d_eux_memes(&Tables, &mut { *state }, odd, |detente, _| notes.push(detente.label.clone()));
         for (i, _) in self.poussees_de_tour(&state.res) {
             let note = format!("{} (poussée)", self.resources[i].label);
             if notes.last() != Some(&note) {
@@ -2950,7 +2978,7 @@ impl Engine {
                 };
             }
         }
-        self.agir_d_eux_memes(&Tables, &mut opened.res, odd, |detente, d| out.push((detente.source.clone(), d)));
+        self.agir_d_eux_memes(&Tables, &mut opened, odd, |detente, d| out.push((detente.source.clone(), d)));
         // Une ligne par compteur, ses poussées additionnées : les deux des
         // Bottes du Cul Botté se liraient sinon comme un doublon.
         for (i, d) in self.poussees_de_tour(&opened.res) {
@@ -3367,6 +3395,7 @@ impl Engine {
                 ap_left: next.ap,
                 damage: degats,
                 notes,
+                apart: self.spells[i].ferme_le_tour,
             });
             total += degats;
             node = next;
@@ -3489,7 +3518,10 @@ impl Engine {
         let spell = &self.spells[i];
         let mut next = *node;
         next.ap -= i16::from(cost);
-        next.used[i] += u8::from(!spell.rend_son_lancer);
+        next.used[i] = next.used[i].saturating_add(u8::from(!spell.rend_son_lancer));
+        if spell.ferme_le_tour {
+            next.used = [FERME; MAX_SPELLS];
+        }
         next.fired |= 1 << i;
         if let Some(rang) = spell.suivi {
             next.relances.poser(rang, spell.cooldown);
@@ -3526,34 +3558,36 @@ impl Engine {
         // droit.
         let mut procs: Vec<(String, Damage)> = Vec::new();
 
+        let repondre_aux_coups = |au_coup: &_, apres: bool, next: &mut Node, notes: &mut Vec<String>| {
+            let reponses = spell.reponses.iter().filter(|r| r.apres_le_lancer == apres);
+            self.repondre_aux_coups(montants, spell, reponses, au_coup, next, |r, monte, pa| {
+                if recording && monte && self.gating_mask & (1 << r) != 0 {
+                    notes.push(format!("pose {}", self.resources[r].label));
+                }
+                if recording && pa > 0 {
+                    notes.push(format!("+{pa} PA"));
+                }
+            });
+        };
+        let mut au_coup = None;
+        let mut gagne = false;
         for (k, eff) in spell.effects.iter().enumerate() {
             match eff {
                 Eff::Damage => {
                     cast_damage += montants.lignes(self, spell, &next.res, odd);
                     if !spell.reponses.is_empty() {
-                        let au_coup = next.res;
-                        self.repondre_aux_coups(montants, spell, &au_coup, &mut next, |r| {
-                            if recording && self.gating_mask & (1 << r) != 0 {
-                                notes.push(format!("pose {}", self.resources[r].label));
-                            }
-                        });
+                        let compteurs = next.res;
+                        repondre_aux_coups(&compteurs, false, &mut next, &mut notes);
+                        au_coup = Some(compteurs);
                     }
                 }
-                Eff::Gain {
-                    resource,
-                    amount,
-                    ap_bonus,
-                    budget,
-                    at_cap,
-                    requires,
-                    jusqu_a,
-                    si_critique,
-                    si_bute,
-                    sur,
-                } => {
+                Eff::Gain { resource, budget, requires, si_critique, si_bute, sur, a_la_suite, .. } => {
+                    let precedent = gagne;
+                    gagne &= *a_la_suite;
                     if montants.ferme(self, *resource)
                         || montants.sans_effet(k, *sur)
                         || (*si_bute && !montants.bute(pousse))
+                        || (*a_la_suite && !precedent)
                     {
                         continue;
                     }
@@ -3570,34 +3604,21 @@ impl Engine {
                     // Poussière frappe toujours mais ne téléporte que ce qui
                     // est déjà Téléfrag, donc n'en génère que s'il y en a un.
                     if !condition_met(requires, &next.res) {
-                        if recording {
-                            notes.push("sans génération".to_string());
-                        }
-                        continue;
-                    }
-                    let at_max = next.res[*resource] >= self.resources[*resource].max;
-                    let budget_left = match budget {
-                        Some(b) => next.budget_used[*b] < self.budget_limits[*b],
-                        None => true,
-                    };
-                    // Un compteur plafonne a un gain par tour : le bit
-                    // porte sur la RESSOURCE, pas sur le sort, quatre
-                    // sorts pouvant se partager la meme permission.
-                    let deja_monte = self.resources[*resource].gain_once_per_turn
-                        && next.gain_proc & (1 << resource) != 0;
-                    if (at_max && *at_cap == AtCap::Skip) || !budget_left || deja_monte {
-                        if recording && (budget.is_some() || deja_monte) {
+                        if recording && !a_la_suite {
                             notes.push("sans génération".to_string());
                         }
                         continue;
                     }
                     let avant = next.res[*resource];
-                    let monte = if *jusqu_a {
-                        next.res[*resource].max(*amount)
-                    } else {
-                        next.res[*resource].saturating_add(self.piochees(*resource, *amount, &next.res))
+                    let Some(pa) = self.gagner(&mut next, eff, i) else {
+                        let deja_monte = self.resources[*resource].gain_once_per_turn
+                            && next.gain_proc & (1 << resource) != 0;
+                        if recording && (budget.is_some() || deja_monte) {
+                            notes.push("sans génération".to_string());
+                        }
+                        continue;
                     };
-                    self.monter(&mut next, *resource, monte, *amount);
+                    gagne = true;
                     // Ce qui OUVRE les sorts suivants mérite d'être dit.
                     if recording
                         && self.gating_mask & (1 << resource) != 0
@@ -3605,18 +3626,8 @@ impl Engine {
                     {
                         notes.push(format!("pose {}", self.resources[*resource].label));
                     }
-                    if let Some(b) = budget {
-                        next.budget_used[*b] += 1;
-                    }
-                    if let Some((bonus, once_per_spell)) = ap_bonus {
-                        let claimed = next.ap_bonus_claimed & (1 << i) != 0;
-                        if !once_per_spell || !claimed {
-                            next.ap += i16::from(*bonus);
-                            next.ap_bonus_claimed |= 1 << i;
-                            if recording {
-                                notes.push(format!("+{bonus} PA"));
-                            }
-                        }
+                    if recording && pa > 0 {
+                        notes.push(format!("+{pa} PA"));
                     }
                 }
                 Eff::Consume {
@@ -3795,6 +3806,7 @@ impl Engine {
                         continue;
                     }
                     let armable = requires.is_none_or(|e| e.tient(&next.res));
+                    gagne = armable;
                     if armable && !montants.arme(self, *index) {
                         continue;
                     }
@@ -3814,6 +3826,10 @@ impl Engine {
                     }
                 }
             }
+        }
+
+        if let Some(au_coup) = au_coup {
+            repondre_aux_coups(&au_coup, true, &mut next, &mut notes);
         }
 
         // Les marques qui répondent au sort lui-même, une fois tous ses
@@ -3866,6 +3882,41 @@ impl Engine {
         }
     }
 
+    /// Fait ce gain, dont la condition tient : les PA qu'il rend, ou rien s'il n'a pas lieu.
+    /// Ces PA sont ceux du sort `a_qui`.
+    #[inline(always)]
+    fn gagner(&self, node: &mut Node, gain: &Eff, a_qui: usize) -> Option<u8> {
+        let Eff::Gain { resource, amount, ap_bonus, budget, at_cap, jusqu_a, .. } = gain else { return None };
+        let r = &self.resources[*resource];
+        let avant = node.res[*resource];
+        let deja_pris = node.ap_bonus_claimed & (1 << a_qui) != 0;
+        let a_rendre = ap_bonus.filter(|(_, une_fois)| !une_fois || !deja_pris).map(|(pa, _)| pa);
+        // Au plafond, un gain dont les PA sont déjà pris ne prend rien au budget.
+        let pour_rien = budget.is_some() && ap_bonus.is_some() && a_rendre.is_none();
+        // Un compteur plafonné à un gain par tour l'est pour tous les sorts qui le montent.
+        let deja_monte = r.gain_once_per_turn && node.gain_proc & (1 << resource) != 0;
+        if (avant >= r.max && (*at_cap == AtCap::Skip || pour_rien))
+            || budget.is_some_and(|b| node.budget_used[b] >= self.budget_limits[b])
+            || deja_monte
+        {
+            return None;
+        }
+        let monte = if *jusqu_a {
+            avant.max(*amount)
+        } else {
+            avant.saturating_add(self.piochees(*resource, *amount, &node.res))
+        };
+        self.monter(node, *resource, monte, *amount);
+        if let Some(b) = budget {
+            node.budget_used[*b] += 1;
+        }
+        if let Some(pa) = a_rendre {
+            node.ap += i16::from(pa);
+            node.ap_bonus_claimed |= 1 << a_qui;
+        }
+        Some(a_rendre.unwrap_or(0))
+    }
+
     /// Porte ce compteur à `valeur`, bornée à son maximum, par un gain de `amount`.
     #[inline(always)]
     fn monter(&self, node: &mut Node, compteur: usize, valeur: u8, amount: u8) {
@@ -3900,32 +3951,38 @@ impl Engine {
     }
 
     /// Ce que répondent à ce lancer les états du porteur, ligne par ligne. `au_coup` : les
-    /// compteurs quand il a frappé ; `dire` reçoit chaque compteur monté.
-    fn repondre_aux_coups<M: Montants>(
+    /// compteurs quand il a frappé ; `dire` reçoit chaque gain : son compteur, s'il a monté, et
+    /// les PA rendus.
+    fn repondre_aux_coups<'a, M: Montants>(
         &self,
         montants: &M,
         spell: &Spell,
+        reponses: impl Iterator<Item = &'a Reponse>,
         au_coup: &[u8; MAX_RESOURCES],
         next: &mut Node,
-        mut dire: impl FnMut(usize),
+        mut dire: impl FnMut(usize, bool, u8),
     ) {
-        for r in &spell.reponses {
+        for r in reponses {
             let rang = || montants.rang(spell, r.ligne, r.de_pres);
             if next.res[r.etat] == 0 || !rang().is_some_and(|k| spell.lines[r.ligne].frappe(k, au_coup)) {
                 continue;
             }
+            let mut gagne = false;
             for e in &r.effets {
                 match e {
-                    Eff::Gain { resource, amount, requires, .. } => {
-                        let une_fois = self.resources[*resource].gain_once_per_turn;
-                        let deja_monte = une_fois && next.gain_proc & (1 << resource) != 0;
-                        if deja_monte || montants.ferme(self, *resource) || !condition_met(requires, &next.res) {
+                    Eff::Gain { resource, requires, a_la_suite, .. } => {
+                        let precedent = gagne;
+                        gagne &= *a_la_suite;
+                        if (*a_la_suite && !precedent)
+                            || montants.ferme(self, *resource)
+                            || !condition_met(requires, &next.res)
+                        {
                             continue;
                         }
                         let avant = next.res[*resource];
-                        self.monter(next, *resource, avant.saturating_add(*amount), *amount);
-                        if next.res[*resource] > avant {
-                            dire(*resource);
+                        if let Some(pa) = self.gagner(next, e, r.poseur) {
+                            gagne = true;
+                            dire(*resource, next.res[*resource] > avant, pa);
                         }
                     }
                     Eff::Consume { resource, amount, requires, .. } if condition_met(requires, &next.res) => {
@@ -4495,7 +4552,7 @@ impl Engine {
         prefixe.push(courant[..lancer].to_vec());
         let mut vus = std::collections::BTreeSet::new();
         let mut out = Vec::new();
-        for s in &self.spells {
+        for s in self.spells.iter().filter(|s| !s.ferme_le_tour) {
             if !vus.insert(s.name.clone()) {
                 continue;
             }
@@ -5105,6 +5162,7 @@ fn compile_spell(
         cast_cap,
         // Posés par `Engine::new`, qui seul voit les modes d'un même sort.
         groupe: 0,
+        ferme_le_tour: false,
         quota: def.casts_per_turn,
         extra_casts,
         rend_son_lancer: def.refunds_cast,
@@ -5139,6 +5197,7 @@ fn compile_spell(
         effects,
         lines,
         reponses: Vec::new(),
+        rendus_au_coup: 0,
         rendu_par_cible: def.effects.iter().any(|e| {
             matches!(e, Effect::Gain { ap_bonus: Some(b), .. } if b.per_target)
         }),
@@ -6225,7 +6284,7 @@ fn compteurs_lus<'a>(
             lus[r] = true;
         }
     }
-    for (i, (requires, effets)) in resources.iter().enumerate().filter_map(|(i, r)| Some((i, r.ouvreur.as_ref()?))) {
+    for (i, Ouvreur { requires, effets, .. }) in resources.iter().enumerate().filter_map(|(i, r)| Some((i, r.ouvreur.as_ref()?))) {
         lus[i] = true;
         let condition = |e: &Eff| match e {
             Eff::Gain { requires, .. } | Eff::Consume { requires, .. } | Eff::Reset { requires, .. } => *requires,
@@ -6604,6 +6663,7 @@ fn compile_effect(
             in_aura: _,
             du_glyphe: _,
             sur,
+            after_gain,
         } => Eff::Gain {
             resource: res_index[resource],
             // Remplacé par la taille de la zone dans `compile_spell`, qui seul
@@ -6619,6 +6679,7 @@ fn compile_effect(
             si_critique: *on_critical,
             si_bute: *on_push_damage,
             sur: *sur,
+            a_la_suite: *after_gain,
         },
         Effect::Consume {
             resource,
@@ -6789,11 +6850,11 @@ impl Spell {
     /// Les PA que rend ce sort une fois par tour, et ceux que rend chaque lancer. Un seul
     /// de ses effets donne les premiers : le plus grand les borne.
     fn pa_rendus(&self) -> (i16, i16) {
-        self.effects.iter().fold((0, 0), |(une_fois, a_chaque_lancer), effet| match effet {
-            Eff::Gain { ap_bonus: Some((pa, true)), .. } => (une_fois.max(i16::from(*pa)), a_chaque_lancer),
-            Eff::Gain { ap_bonus: Some((pa, false)), .. } => (une_fois, a_chaque_lancer + i16::from(*pa)),
-            _ => (une_fois, a_chaque_lancer),
-        })
+        let a_chaque_lancer = self.effects.iter().map(|effet| match effet {
+            Eff::Gain { ap_bonus: Some((pa, false)), .. } => i16::from(*pa),
+            _ => 0,
+        });
+        (rendus_une_fois(&self.effects).max(self.rendus_au_coup), a_chaque_lancer.sum())
     }
 
     /// Les PA que vole chaque lancer.
@@ -6815,14 +6876,26 @@ impl Spell {
     }
 }
 
+/// Le plus de PA qu'un de ces effets rende une fois par tour.
+fn rendus_une_fois(effets: &[Eff]) -> i16 {
+    let rendus = effets.iter().filter_map(|e| match e {
+        Eff::Gain { ap_bonus: Some((pa, true)), .. } => Some(i16::from(*pa)),
+        _ => None,
+    });
+    rendus.max().unwrap_or(0)
+}
+
 /// Selon les PA qui restent, les sorts qui ne partiront plus du tour, à [`FERME`] : ceux
 /// que la recherche écarte, et les trop chers, même au plus bas de leur coût et avec tous
 /// les PA que d'autres font gagner. La dernière ligne vaut pour tout reste plus grand.
 fn sorts_fermes(spells: &[Spell]) -> Vec<[u8; MAX_SPELLS]> {
     let joues = || spells.iter().filter(|s| s.se_cherche());
     let plus_cher = joues().map(Spell::cout_au_moins).max().unwrap_or(0);
+    // Ceux que rendra un coup ne coûtent plus rien : le sort qui les vaut est déjà parti.
+    let au_coup: i32 = joues().map(|s| i32::from(s.rendus_au_coup)).sum();
     (0..=plus_cher)
         .map(|reste| {
+            let reste = reste + au_coup;
             // Les PA que gagnent les sorts à portée en mettent d'autres à portée.
             let mut pa = reste;
             loop {

@@ -132,10 +132,14 @@ fn chaque_zone_a_sa_taille() {
 /// Les zones lues sur un SOUS-SORT que l'instantané de la classe ne porte pas,
 /// chacune nommée avec sa source. Une de plus fait tomber le test ci-dessous :
 /// il faut alors venir ici et dire d'où elle vient.
-const ZONES_DE_SOUS_SORTS: &[(&str, &str)] = &[(
-    "forgelance: eclipse.schedule[disque_de_sigel].payload[0]",
-    "Disque de Sigel, sort 23836 grade 6, effet 2822 : cercle de taille 3",
-)];
+const ZONES_DE_SOUS_SORTS: &[(&str, &str)] = &[
+    (
+        "forgelance: eclipse.schedule[disque_de_sigel].payload[0]",
+        "Disque de Sigel, sort 23836 grade 6, effet 2822 : cercle de taille 3",
+    ),
+    ("xelor: synchro.modes[0].lines[0]", "Fin des Temps, sort 13271 grade 2, effet 98 : cercle de taille 3"),
+    ("xelor: synchro.modes[1].lines[0]", "Fin des Temps, sort 13271 grade 2, effet 98 : cercle de taille 3"),
+];
 
 /// ⚠️ UNE ZONE ÉCRITE N'EST PAS INVENTÉE : elle existe parmi celles que la
 /// donnée porte pour ce sort, lignes de dégâts ou autres effets. La fusion ne

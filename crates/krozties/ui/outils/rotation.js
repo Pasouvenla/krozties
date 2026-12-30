@@ -796,6 +796,14 @@ export async function rendre(cible, etat, { appeler }) {
     // (poisons, effets à retardement). Ce qui est ouvert le reste d'un calcul à
     // l'autre.
     const icone = (x) => imageDe(x) || '<span class="sans-icone"></span>';
+    // Ce qui frappe sans que le joueur lance rien.
+    const sansLancer = (x, nom) => `
+              <li class="ouverture">
+                ${icone(x)}
+                <span class="nom">${nom}</span>
+                <span class="degats">${nb(x.damage)}</span>
+                <span class="pa"></span><span class="reste"></span>
+              </li>`;
     etat.toursOuverts = etat.toursOuverts || {};
     $('detailRotation').innerHTML = `
       <div class="carte selectionnable${classeRepli(etat, 'rotation')}">
@@ -817,13 +825,9 @@ export async function rendre(cible, etat, { appeler }) {
               ${t.ap_left > 0 ? `<span class="alerte">${t.ap_left} PA perdus</span>` : ''}
               <span class="sorts-du-tour">${t.casts.map((c) => echapper(c.name)).join(', ')}</span>
             </summary>
-            <ol class="lancers">${ouverture.map((o) => `
-              <li class="ouverture">
-                ${icone(o)}
-                <span class="nom">${echapper(o.name)} <span class="moment">${o.detail ? `${echapper(o.detail)}, ` : ''}début du tour</span></span>
-                <span class="degats">${nb(o.damage)}</span>
-                <span class="pa"></span><span class="reste"></span>
-              </li>`).join('')}${t.casts.map((c, k) => `
+            <ol class="lancers">${ouverture.map((o) => sansLancer(o, `${echapper(o.name)} <span class="moment">${
+              o.detail ? `${echapper(o.detail)}, ` : ''}début du tour</span>`)).join('')}${t.casts.map((c, k) => (c.apart
+              ? sansLancer(c, echapper(c.name)) : `
               <li class="lancer" data-sort="${echapper(c.id)}" data-tour="${i}" data-lancer="${k}" tabindex="0" role="button">
                 ${icone(c)}
                 <span class="nom">${echapper(c.name)}${(c.indications || [])
@@ -832,7 +836,7 @@ export async function rendre(cible, etat, { appeler }) {
                 <span class="degats">${nb(c.damage)}</span>
                 <span class="pa">−${c.ap} PA</span>
                 <span class="reste">Reste ${c.ap_left}</span>
-              </li>`).join('')}</ol>
+              </li>`)).join('')}</ol>
             <div class="conseil" data-conseil="${i}" hidden></div>
           </details>${i === 0 ? hypotheses('tour1').map((m) => `<p class="note-tour">${echapper(majuscule(m))}.</p>`).join('') : ''}`;
         }).join('')}</div>
