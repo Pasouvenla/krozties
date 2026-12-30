@@ -586,8 +586,8 @@ pub fn demander_arret() {
 /// mécanique coûteuse est cochée se résout exactement, et une boucle aussi : deux secondes sur
 /// un seul cœur.
 const BUDGET_EXACT: u64 = 40_000_000;
-/// Celui d'une bonne rotation, quand la meilleure en demande plus. Sa finition en reprend la
-/// moitié.
+/// Celui d'une bonne rotation, quand la meilleure en demande plus. Chaque passe de sa finition
+/// en reprend la moitié.
 const TRAVAIL: u64 = 6 * BUDGET_EXACT;
 
 /// La meilleure rotation si elle tient dans le budget de ce moteur, sinon une bonne, trouvée
@@ -604,24 +604,26 @@ fn exacte_ou_approchee(moteur: &Engine, travail: u64) -> Result<(Solution, bool)
     Ok((trouvee, tenait))
 }
 
-/// La même recherche sur les seuls sorts que cette rotation joue, quand elle trouve mieux : une
-/// bonne rotation d'un deck trop large se joue mal par endroits.
+/// La même recherche sur les seuls sorts que cette rotation joue, puis sur ceux que joue la
+/// nouvelle, tant qu'il en tombe : une bonne rotation d'un deck trop large se joue mal par
+/// endroits. La meilleure de toutes reste.
 fn finir(
-    regles: &Ruleset,
-    build: &Build,
-    scenario: &Scenario,
+    deck: &[String],
     bonne: Solution,
-    travail: u64,
+    chercher: impl Fn(&[String]) -> Result<Solution, String>,
 ) -> Result<Solution, String> {
-    let joues = sorts_joues(&bonne);
-    if build.deck.iter().all(|s| joues.contains(s)) {
-        return Ok(bonne);
+    let mut deck = deck.to_vec();
+    let mut joues = sorts_joues(&bonne);
+    let mut meilleure = bonne;
+    while deck.iter().any(|s| !joues.contains(s)) {
+        deck.retain(|s| joues.contains(s));
+        let finie = chercher(&deck)?;
+        joues = sorts_joues(&finie);
+        if finie.total > meilleure.total {
+            meilleure = finie;
+        }
     }
-    let mut build = build.clone();
-    build.deck.retain(|s| joues.contains(s));
-    let moteur = Engine::new(regles, build, scenario.clone()).map_err(|e| e.to_string())?;
-    let finie = moteur.solve_approchee(travail).ok_or(ANNULE)?;
-    Ok(if finie.total > bonne.total { finie } else { bonne })
+    Ok(meilleure)
 }
 
 /// Les sorts que cette rotation joue, par leur identifiant.
@@ -2624,7 +2626,11 @@ fn run_sous(request: &Request, budget: u64, travail: u64) -> Result<Outcome, Str
         if exacte {
             (engine, solution, true)
         } else {
-            let finie = finir(&ruleset, &build_joue, &scenario_joue, solution, travail / 2)?;
+            let finie = finir(&build_joue.deck, solution, |deck| {
+                let build = Build { deck: deck.to_vec(), ..build_joue.clone() };
+                let moteur = Engine::new(&ruleset, build, scenario_joue.clone()).map_err(|e| e.to_string())?;
+                moteur.solve_approchee(travail / 2).ok_or(ANNULE.to_string())
+            })?;
             (engine, finie, false)
         }
     };
@@ -4440,13 +4446,62 @@ mod tests {
         let mal_jouee = moteur(&["gelure", "petrification"])
             .replay(&tours(&[&["gelure"], &["gelure", "petrification"], &["gelure"]]))
             .unwrap();
-        let finir = |bonne: &Solution| finir(&ruleset, &build, &scenario, bonne.clone(), TRAVAIL).unwrap().total;
+        let chercher = |deck: &[String]| {
+            let deck: Vec<&str> = deck.iter().map(String::as_str).collect();
+            Ok(moteur(&deck).solve_approchee(TRAVAIL).unwrap())
+        };
+        let finir = |bonne: &Solution| finir(&build.deck, bonne.clone(), chercher).unwrap().total;
         let des_deux_sorts = moteur(&["gelure", "petrification"]).solve();
         assert!(des_deux_sorts.total > mal_jouee.total);
         assert!(moteur(&["gelure", "petrification", "glas", "engrenage"]).solve().total > des_deux_sorts.total);
         assert_eq!(finir(&mal_jouee), des_deux_sorts.total);
         let imbattable = Solution { total: des_deux_sorts.total + des_deux_sorts.total, ..des_deux_sorts };
         assert_eq!(finir(&imbattable), imbattable.total);
+    }
+
+    /// Elle recommence sur les sorts qui restent tant qu'il en tombe, même sans mieux trouver, et
+    /// rend la meilleure de toutes.
+    #[test]
+    fn la_finition_recommence_tant_que_des_sorts_tombent() {
+        use dofus_damage::Damage;
+        use dofus_engine::{Cast, TurnPlan};
+        let rotation = |total: i64, joues: &str| {
+            let lancer = |sort: char| Cast {
+                id: sort.to_string(),
+                spell: String::new(),
+                ap_cost: 0,
+                ap_left: 0,
+                damage: Damage::ZERO,
+                procs: vec![],
+                notes: vec![],
+                apart: false,
+            };
+            let tour = TurnPlan {
+                turn: 1,
+                odd: true,
+                opening_damage: Damage::ZERO,
+                opening_sources: vec![],
+                opening: vec![],
+                damage: Damage(total),
+                casts: joues.chars().map(lancer).collect(),
+                ap_left: 0,
+            };
+            Solution { total: Damage(total), turns: vec![tour], inter_turn_states: 0 }
+        };
+        let deck = ["a", "b", "c", "d", "e"].map(String::from);
+        let cherches = std::cell::RefCell::new(Vec::new());
+        let finie = finir(&deck, rotation(6, "abcd"), |deck| {
+            cherches.borrow_mut().push(deck.concat());
+            Ok(match cherches.borrow().len() {
+                1 => rotation(5, "abc"),
+                2 => rotation(9, "ab"),
+                _ => rotation(7, "ba"),
+            })
+        });
+        assert_eq!(finie.unwrap().total, Damage(9));
+        assert_eq!(*cherches.borrow(), ["abcd", "abc", "ab"]);
+        let tout_joue = finir(&deck, rotation(3, "edcba"), |_| panic!("rien n'est tombé"));
+        assert_eq!(tout_joue.unwrap().total, Damage(3));
     }
 
     #[test]
