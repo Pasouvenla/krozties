@@ -3907,8 +3907,9 @@ impl Engine {
             avant.saturating_add(self.piochees(*resource, *amount, &node.res))
         };
         self.monter(node, *resource, monte, *amount);
-        if let Some(b) = budget {
-            node.budget_used[*b] += 1;
+        // Sans limite, compter séparerait des états qui se valent.
+        if let Some(b) = budget.filter(|b| self.budget_limits[*b] < u8::MAX) {
+            node.budget_used[b] += 1;
         }
         if let Some(pa) = a_rendre {
             node.ap += i16::from(pa);

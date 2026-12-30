@@ -312,7 +312,7 @@ resources:
 
   - id: synchro
     name: { fr: "Synchro", en: "Synchro" }
-    player_note: "votre Synchro survit, à 3 cases au plus des ennemis, jusqu'à ce qu'un échange la fasse exploser"
+    player_note: "votre Synchro survit, à 3 cases au plus des ennemis, et un sort différent la renforce à chaque tour"
     scope: caster
     max: 4
     one_per_spell: [telefrag_pose, fuite_preparee, xelor_prepare, renfort_prepare, espace_temps]
@@ -360,6 +360,11 @@ budgets:
       Combien de Téléfrags votre placement permet de poser par tour : plus haut,
       la rotation devient plus optimiste que ce qui est jouable ; plus bas, elle
       décrit un combat où l'on est gêné.
+    player:
+      label: "Téléfrags par tour"
+      choices: [1, 2, 3]
+      help: "Ceux préparés au tour d'avant s'y ajoutent."
+      completes: *echanges
 
 costly:
   - id: remise_petrification

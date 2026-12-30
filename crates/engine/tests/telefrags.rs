@@ -126,6 +126,19 @@ fn le_budget_ne_compte_que_les_telefrags_qui_servent() {
     assert_eq!(restes(2, &[&["permutation"], &["desynchronisation", "desynchronisation", "raulebaque"]]), [10, 10]);
 }
 
+/// Sans limite, le nombre de Téléfrags du tour ne sépare plus deux états qui se valent.
+#[test]
+fn sans_limite_la_recherche_ne_compte_rien() {
+    let deck = ["frappe_de_xelor", "gelure", "petrification"].map(String::from);
+    let chercher = |budget| {
+        let moteur = moteur(&xelor(), budget, deck.to_vec(), 2);
+        (moteur.solve().total, moteur.stats().nodes)
+    };
+    let ((avec, comptes), (sans, nus)) = (chercher(u8::MAX - 1), chercher(u8::MAX));
+    assert_eq!(avec, sans);
+    assert!(nus < comptes, "{nus} et {comptes}");
+}
+
 /// Ceux-là s'ajoutent au budget. Le Flou Temporel rend des PA sans Téléfrag, l'Instabilité
 /// l'inverse.
 #[test]
