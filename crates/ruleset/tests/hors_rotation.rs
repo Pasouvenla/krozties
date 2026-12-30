@@ -117,6 +117,7 @@ fn un_deck_ne_garde_que_ses_compteurs() {
             }
             rs.spells.retain(|autre| autre.id == s.id);
             rs.costly.clear();
+            rs.budgets.clear();
             // Un état ou une aura peut citer des sorts hors du deck.
             let mut manquent = rs.problems();
             manquent.retain(|p| !p.contains("unknown spell") && !p.starts_with("aura : sort"));

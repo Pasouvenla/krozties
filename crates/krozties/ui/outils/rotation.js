@@ -95,7 +95,12 @@ export async function rendre(cible, etat, { appeler }) {
   if (!reglages.etats) reglages.etats = {};
   for (const d of declares) {
     if (!(d.id in reglages.etats)) reglages.etats[d.id] = Number(d.defaut) || 0;
+    if (d.choix && !d.choix.includes(reglages.etats[d.id])) reglages.etats[d.id] = 0;
   }
+  /// Une limite par tour se choisit sous la position, à vue ; les autres, dans « Pour
+  /// aller plus loin ».
+  const limites = declares.filter((d) => d.choix);
+  const replies = declares.filter((d) => !d.choix);
   if (!reglages.coches) {
     reglages.coches = cochesParDefaut(sorts, etat.resolu);
   }
@@ -156,7 +161,13 @@ export async function rendre(cible, etat, { appeler }) {
           <div class="barre-outils">${POSITIONS.map(([v, t]) => `
             <label class="segment"><input type="radio" name="position" value="${v}"${position() === v ? ' checked' : ''}> ${t}</label>`).join('')}
           </div>
-          <p class="aide" id="aidePosition"${AIDE_POSITION[position()] ? '' : ' hidden'}>${AIDE_POSITION[position()]}</p>
+          <p class="aide" id="aidePosition"${AIDE_POSITION[position()] ? '' : ' hidden'}>${AIDE_POSITION[position()]}</p>${limites.map((d) => `
+          <p class="libelle-groupe" id="titre-${echapper(d.id)}">${echapper(d.label)}</p>
+          <div class="barre-outils limite-par-tour" role="radiogroup" aria-labelledby="titre-${echapper(d.id)}">${[...d.choix, 0].map((n) => `
+            <label class="segment"><input type="radio" name="etat-${echapper(d.id)}" data-etat="${echapper(d.id)}" value="${n}"${
+              reglages.etats[d.id] === n ? ' checked' : ''}> ${n || 'Sans limite'}</label>`).join('')}
+          </div>
+          <p class="aide">${echapper(d.aide)}</p>`).join('')}
           <p class="libelle-groupe">Résistances de la cible</p>
           <div class="barre-outils">${MODES_DE_RESISTANCE.map(([v, t]) => `
             <label class="segment"><input type="radio" name="resistances" value="${v}"${res().mode === v ? ' checked' : ''}> ${t}</label>`).join('')}
@@ -213,13 +224,13 @@ export async function rendre(cible, etat, { appeler }) {
               <div><label for="res-${d}">% Résist. ${nom}</label>
                 <input type="number" id="res-${d}" data-res-domaine="${d}" min="-100" max="100" value="${res()[d] || 0}"></div>`).join('')}
             </div>
-            ${declares.length || estRoublard ? '<h4 class="groupe">Votre combat</h4>' : ''}
-            ${declares.filter((d) => Number(d.max) > 1).length ? `<div class="reglages">${
-              declares.filter((d) => Number(d.max) > 1).map((d) => `
+            ${replies.length || estRoublard ? '<h4 class="groupe">Votre combat</h4>' : ''}
+            ${replies.filter((d) => Number(d.max) > 1).length ? `<div class="reglages">${
+              replies.filter((d) => Number(d.max) > 1).map((d) => `
               <div><label for="etat-${echapper(d.id)}">${echapper(d.label)}</label>
                 <input type="number" id="etat-${echapper(d.id)}" data-etat="${echapper(d.id)}"
                   min="0" max="${Number(d.max)}" value="${reglages.etats[d.id]}"></div>`).join('')}</div>` : ''}
-            ${declares.filter((d) => Number(d.max) === 1).map((d) => `
+            ${replies.filter((d) => Number(d.max) === 1).map((d) => `
             <label class="bascule" for="etat-${echapper(d.id)}">
               <input type="checkbox" id="etat-${echapper(d.id)}" data-etat="${echapper(d.id)}"
                 ${reglages.etats[d.id] ? 'checked' : ''}>
@@ -378,7 +389,7 @@ export async function rendre(cible, etat, { appeler }) {
       ...DOMAINES.filter(([d]) => d !== 'armes' || arme).map(([d]) => Boolean(res()[d])),
       ...ELEMENTS.map(([e]) => Boolean(res().fixes && res().fixes[e])),
       Boolean(res().critiques),
-      ...declares.map((d) => Number(reglages.etats[d.id]) !== (Number(d.defaut) || 0)),
+      ...replies.map((d) => Number(reglages.etats[d.id]) !== (Number(d.defaut) || 0)),
       ...bonusDofus.map((b) => cochee(b) !== (b.coche !== false)),
     ].filter(Boolean).length;
     $('reglagesModifies').textContent = n ? `${n} ${pluriel(n, 'modifié')}` : '';
@@ -537,7 +548,7 @@ export async function rendre(cible, etat, { appeler }) {
   }
   cible.querySelectorAll('[data-etat]').forEach((i) => {
     const d = declares.find((x) => x.id === i.dataset.etat);
-    i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', () => {
+    i.addEventListener(i.type === 'number' ? 'input' : 'change', () => {
       reglages.etats[d.id] = i.type === 'checkbox'
         ? (i.checked ? 1 : 0)
         : Math.max(0, Math.min(Number(d.max), Math.round(Number(i.value) || 0)));

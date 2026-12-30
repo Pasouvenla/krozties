@@ -260,3 +260,24 @@ fn critical_rates_vary_by_spell() {
     assert_eq!(rate("petrification"), 15);
     assert_eq!(rate("glas"), 5);
 }
+
+/// La limite que le joueur choisit monte sans dépasser le budget, et complète une phrase dite.
+#[test]
+fn la_limite_du_joueur_se_controle() {
+    let refuse = |motif: &str, faute: fn(&mut PlayerLimit)| {
+        let mut rs = xelor();
+        faute(rs.budgets[0].player.as_mut().unwrap());
+        let problemes = rs.problems();
+        assert!(problemes.iter().any(|p| p.contains(motif)), "« {motif} » attendu, {problemes:?}");
+    };
+    for faute in [
+        (|p| p.choices.clear()) as fn(&mut PlayerLimit),
+        |p| p.choices.swap(0, 1),
+        |p| p.choices[0] = 0,
+        |p| p.choices[2] = 7,
+        |p| p.choices[1] = 1,
+    ] {
+        refuse("the choices must rise from 1 to 6", faute);
+    }
+    refuse("completes a note that no resource says", |p| p.completes.push('.'));
+}

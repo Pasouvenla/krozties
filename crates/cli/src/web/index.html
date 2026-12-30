@@ -1725,7 +1725,8 @@
   // choisie : rien n'est codé en dur.
   function rendreEtatsDeclares(classe) {
     const zone = $('etatsDeclares');
-    const etats = (classe && classe.etats_declares) || [];
+    // Une limite par tour a déjà son champ, parmi les hypothèses.
+    const etats = ((classe && classe.etats_declares) || []).filter((e) => !e.choix);
     if (!etats.length) { zone.hidden = true; zone.innerHTML = ''; return; }
     zone.hidden = false;
     zone.innerHTML = etats.map((e) => {

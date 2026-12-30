@@ -201,7 +201,7 @@ pub struct Request {
     pub placement: Option<PlacementInput>,
     /// Les compteurs que le joueur renseigne lui-même, par identifiant : toute
     /// ressource du ruleset marquée `declared_by_player`, que la page affiche en
-    /// champs.
+    /// champs, et les limites par tour qu'elle propose.
     #[serde(default)]
     pub etats_declares: BTreeMap<String, u8>,
     /// La lignée choisie avant le combat, par son identifiant du jeu (11 à 16) :
@@ -2161,6 +2161,17 @@ pub(crate) fn duree_de_vie(instantane: &Snapshot, sort: u32, monstre: u32) -> Op
         .min()
 }
 
+/// Les limites par tour de la demande, avec celles que le joueur a choisies ; 0, aucune. Un
+/// combat joué n'en a pas : les places y décident.
+fn limites_par_tour(request: &Request, ruleset: &Ruleset) -> Vec<(String, u8)> {
+    if request.geste_par_geste {
+        return Vec::new();
+    }
+    let est_une_limite = |id: &str| ruleset.budgets.iter().any(|b| b.id == id);
+    let choisies = request.etats_declares.iter().filter(|(id, n)| **n > 0 && est_une_limite(id));
+    request.budgets.iter().chain(choisies).map(|(id, n)| (id.clone(), *n)).collect()
+}
+
 /// Ce que la Rotation et le rejeu partagent : le build résolu, les règles de la
 /// classe greffées de tout ce que le build et le deck y ajoutent (Dofus,
 /// invocations, mur de bombes), le scénario, et les remarques du calcul
@@ -2201,9 +2212,9 @@ pub(crate) fn preparer(
     if !ruleset.lineages.is_empty() {
         ultimes_au_niveau(&mut ruleset, &snapshot_for(build.class)?, request.lignee_niveau.unwrap_or(5).clamp(1, 5));
     }
+    let limites = limites_par_tour(request, &ruleset);
     if !request.geste_par_geste {
-        let notes = ruleset.player_notes(&request.deck).into_iter().map(String::from).collect();
-        noter(&mut resolved.assumptions, "Compteurs", notes);
+        noter(&mut resolved.assumptions, "Compteurs", ruleset.player_notes(&request.deck, &limites));
     }
     ruleset.pour_le_deck(&request.deck);
     // Sur la carte, ce que « Inclure les dommages de poussée » déclarait se lit :
@@ -2329,11 +2340,7 @@ pub(crate) fn preparer(
             percent_melee: request.resistance_melee.unwrap_or(0),
             percent_ranged: request.resistance_ranged.unwrap_or(0),
         },
-        budgets: request
-            .budgets
-            .iter()
-            .map(|(k, v)| (k.clone(), *v))
-            .collect(),
+        budgets: limites,
         dominance: true,
         mode: Mode::Expected,
         prune_spells: true,
@@ -3151,6 +3158,15 @@ pub fn classes_json() -> Result<String, String> {
                     "aide": r.note.clone().unwrap_or_default(),
                     "lignee": r.lineage,
                 }))
+                // Une limite par tour se choisit dans une liste ; 0, aucune.
+                .chain(ruleset.budgets.iter().filter_map(|b| b.player.as_ref().map(|p| serde_json::json!({
+                    "id": b.id,
+                    "label": p.label,
+                    "max": p.choices.iter().max(),
+                    "defaut": 0,
+                    "aide": p.help,
+                    "choix": p.choices,
+                }))))
                 .collect::<Vec<_>>(),
             // Les lignées que la classe choisit avant le combat : la barre du
             // personnage en fait une liste. Vide pour les autres classes.
@@ -5621,7 +5637,7 @@ mod tests {
             assert_eq!(dites(&[sort], false), notes, "{sort}");
         }
         for (sort, dit) in [
-            ("synchro", &["votre Synchro"] as &[&str]),
+            ("synchro", &["un sort différent la renforce"] as &[&str]),
             ("complice", &["75 %"]),
             ("cadran_de_xelor", &["à 4 cases", "75 %"]),
             ("dessechement", &[]),
@@ -5630,6 +5646,56 @@ mod tests {
             assert!(notes.len() == dit.len() && notes.iter().zip(dit).all(|(n, d)| n.contains(d)), "{sort} : {notes:?}");
         }
         assert_eq!(dites(&["permutation", "synchro", "cadran_de_xelor"], true), [""; 0]);
+    }
+
+    /// Le Xélor seul propose une limite par tour. 0, aucune ; celle qui est choisie vaut le
+    /// budget des règles et se dit sous le résultat.
+    #[test]
+    fn la_limite_de_telefrags_se_choisit() {
+        let v: serde_json::Value = serde_json::from_str(&classes_json().unwrap()).unwrap();
+        let proposees: Vec<_> = v["classes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|c| c["etats_declares"].as_array().unwrap().iter().map(move |e| (c["id"].clone(), e.clone())))
+            .filter(|(_, e)| !e["choix"].is_null())
+            .collect();
+        let attendue = serde_json::json!({
+            "id": "telefrag_per_turn", "label": "Téléfrags par tour", "max": 3, "defaut": 0, "choix": [1, 2, 3],
+            "aide": "Ceux préparés au tour d'avant s'y ajoutent.",
+        });
+        assert_eq!(proposees, [(serde_json::json!(5), attendue)]);
+
+        let demande = |etats: serde_json::Value, budgets: serde_json::Value| -> Request {
+            let mut r = classe_nue(5, &["permutation", "raulebaque", "rembobinage", "astrolabe", "synchro"], etats);
+            r.horizon = 2;
+            r.budgets = serde_json::from_value(budgets).unwrap();
+            r
+        };
+        let reste = |r: &Request| -> i16 {
+            let joues = rejouer(r, &tours(&[&["permutation"], &["raulebaque", "rembobinage", "astrolabe"]]));
+            joues.unwrap_or_else(|e| panic!("{e}")).turns[1].casts[2].ap_left
+        };
+        let phrases = |r: &Request| -> Vec<String> {
+            let remarques = preparer(r).unwrap().4.into_iter();
+            remarques.filter(|(sujet, _)| *sujet == "Compteurs").map(|(_, texte)| texte).collect()
+        };
+        let sans = demande(serde_json::json!({}), serde_json::json!({}));
+        let [echanges, synchro] = &phrases(&sans)[..] else { panic!("{:?}", phrases(&sans)) };
+        for n in 0..=3u8 {
+            let choisie = demande(serde_json::json!({ "telefrag_per_turn": n }), serde_json::json!({}));
+            let poses = if n == 0 { 3 } else { i16::from(n) };
+            assert_eq!(reste(&choisie), reste(&sans) - 2 * (3 - poses), "{n}");
+            if n == 0 {
+                assert_eq!(phrases(&choisie), phrases(&sans));
+                continue;
+            }
+            assert_eq!(phrases(&choisie), [format!("{echanges}, jusqu'à {n} par tour"), synchro.clone()]);
+            let du_budget = demande(serde_json::json!({}), serde_json::json!({ "telefrag_per_turn": n }));
+            assert_eq!((reste(&du_budget), phrases(&du_budget)), (reste(&choisie), phrases(&choisie)), "{n}");
+            assert_eq!(preparer(&choisie).unwrap().3.budgets, [("telefrag_per_turn".to_string(), n)]);
+            assert_eq!(preparer(&Request { geste_par_geste: true, ..choisie }).unwrap().3.budgets, []);
+        }
     }
 
     /// Un deck complet de l'Ecaflip, quatre Dofus à effet et deux invocations : tout tient sous

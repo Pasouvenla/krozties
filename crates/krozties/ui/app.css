@@ -485,6 +485,10 @@ details.pourquoi > summary:hover { background: var(--panneau); }
 .segment:has(input:checked) { background: var(--accent); color: #fff; border-color: var(--accent); }
 .segment input { position: absolute; opacity: 0; pointer-events: none; }
 .segment:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Des boutons d'un chiffre : 44 px de cible. */
+.limite-par-tour { margin-bottom: 0; }
+.limite-par-tour .segment { position: relative; justify-content: center; min-width: 44px; }
+.limite-par-tour .segment::after { content: ''; position: absolute; inset: -7px -3px; }
 
 table.mini { border-collapse: collapse; width: 100%; font-size: .84rem; }
 table.mini th, table.mini td { text-align: left; padding: .2rem .6rem .2rem 0; }

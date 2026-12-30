@@ -2079,6 +2079,21 @@ pub struct BudgetDef {
     pub default: u8,
     pub max: u8,
     pub note: String,
+    /// Le réglage que la page en fait ; absent, elle n'en propose pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player: Option<PlayerLimit>,
+}
+
+/// Une limite par tour que le joueur choisit, ou aucune.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PlayerLimit {
+    pub label: String,
+    /// Dans l'ordre croissant.
+    pub choices: Vec<u8>,
+    /// Ce que la limite ne compte pas, dit sous le réglage.
+    pub help: String,
+    /// Le [`ResourceDef::player_note`] que la limite choisie complète.
+    pub completes: String,
 }
 
 fn yes() -> bool {
@@ -2301,8 +2316,9 @@ impl Ruleset {
         }
     }
 
-    /// Ce que la Rotation suppose avec ce deck : voir [`ResourceDef::player_note`].
-    pub fn player_notes(&self, deck: &[String]) -> Vec<&str> {
+    /// Ce que la Rotation suppose avec ce deck et ces limites par tour : voir
+    /// [`ResourceDef::player_note`].
+    pub fn player_notes(&self, deck: &[String], limites: &[(String, u8)]) -> Vec<String> {
         let sorts = self.spells.iter().filter(|s| deck.contains(&s.id));
         let effets = sorts.flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
         let montes: BTreeSet<&str> = effets.filter(|e| !e.baisse()).flat_map(Effect::resources).collect();
@@ -2312,7 +2328,12 @@ impl Ruleset {
                 notes.push(note);
             }
         }
-        notes
+        let limite = |note: &str| {
+            let budget = self.budgets.iter().find(|b| b.player.as_ref().is_some_and(|p| p.completes == note))?;
+            limites.iter().find(|(id, _)| *id == budget.id).map(|(_, n)| *n)
+        };
+        let dite = |note: &str| limite(note).map_or(note.to_string(), |n| format!("{note}, jusqu'à {n} par tour"));
+        notes.into_iter().map(dite).collect()
     }
 
     /// Voir [`ResourceDef::one_per_spell`].
@@ -2980,6 +3001,17 @@ impl Ruleset {
             }
             if let Some(s) = c.spell.as_ref().filter(|s| !self.spells.iter().any(|x| x.id == **s)) {
                 out.push(format!("{ctx} refers to unknown spell `{s}`"));
+            }
+        }
+
+        for b in &self.budgets {
+            let Some(p) = &b.player else { continue };
+            let monte = p.choices.windows(2).all(|c| c[0] < c[1]);
+            if !monte || !p.choices.first().is_some_and(|n| *n > 0) || p.choices.last() > Some(&b.max) {
+                out.push(format!("budget `{}`: the choices must rise from 1 to {}", b.id, b.max));
+            }
+            if !self.resources.iter().any(|r| r.player_note.as_ref() == Some(&p.completes)) {
+                out.push(format!("budget `{}` completes a note that no resource says", b.id));
             }
         }
 

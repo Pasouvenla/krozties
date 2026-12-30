@@ -517,6 +517,14 @@ fn chaque_outil_s_affiche_sans_erreur() {
         }),
         "{r}"
     );
+    assert_eq!(
+        r["limite"],
+        serde_json::json!({
+            "nom": "Téléfrags par tour", "choix": ["1", "2", "3", "Sans limite"], "dOffice": "0", "recue": "1",
+            "dite": true, "comptee": false, "champs": 4, "repliee": false, "monte": true, "horsListe": "0",
+        }),
+        "{r}"
+    );
     // L'explosion de la Synchro n'est pas un lancer.
     assert_eq!(
         r["explosion"],

@@ -723,6 +723,11 @@ try {
   await app.afficher('rotation');
   document.getElementById('horizon').value = '2';
   document.getElementById('horizon').dispatchEvent(new Event('input', { bubbles: true }));
+  const limiteChoisie = () => document.querySelector('.limite-par-tour input:checked')?.value ?? null;
+  const limiter = (n) => document.querySelector(`.limite-par-tour input[value="${n}"]`).click();
+  const [limiteDOffice, dejaModifies] = [limiteChoisie(), texte('#reglagesModifies')];
+  limiter(1);
+  const comptee = texte('#reglagesModifies') !== dejaModifies;
   document.getElementById('calculer').click();
   await attendre(() => app.etat.build.class === 5 && document.getElementById('partager'), 60000);
   document.getElementById('partager').click();
@@ -752,6 +757,26 @@ try {
     classe: app.etat.build.class === 5,
     total: totalEnvoye > 0 && Number((texte('#contenu .chiffre') || '').replace(/\D/g, '')) === totalEnvoye,
   };
+  // La limite de Téléfrags suit le lien, se dit sous le résultat et n'est pas des réglages
+  // repliés ; sans elle, le total monte ; une valeur hors de la liste n'en est pas une.
+  const groupe = document.querySelector('.limite-par-tour');
+  resultat.limite = {
+    nom: document.getElementById(groupe.getAttribute('aria-labelledby')).textContent,
+    choix: [...groupe.querySelectorAll('label')].map((l) => l.textContent.trim()),
+    dOffice: limiteDOffice,
+    recue: limiteChoisie(),
+    dite: document.querySelector('#resumeRotation .hypotheses').textContent.includes("un Téléfrag, jusqu'à 1 par tour."),
+    comptee,
+    champs: document.querySelectorAll('[data-etat=telefrag_per_turn]').length,
+    repliee: document.getElementById('plusLoin').textContent.includes('Votre combat'),
+  };
+  limiter(0);
+  document.getElementById('calculer').click();
+  await attendre(() => !document.querySelector('#panneau.perime'), 60000);
+  resultat.limite.monte = Number((texte('#contenu .chiffre') || '').replace(/\D/g, '')) > totalEnvoye;
+  app.etat.rotation.etats.telefrag_per_turn = 5;
+  await app.afficher('rotation');
+  resultat.limite.horsListe = limiteChoisie();
   // En quatre tours, deux Synchros explosent d'elles-mêmes : une ligne sans PA ni conseil dans
   // la frise, rien à lancer dans le compagnon, qui la sait partie au tour d'après, et deux
   // lancers comptés.
