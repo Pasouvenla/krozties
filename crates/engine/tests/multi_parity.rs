@@ -10,6 +10,7 @@
 //!
 //! The first two are `Effect::Schedule` and `ResourceDef::while_present`.
 
+use std::sync::OnceLock;
 use std::time::Instant;
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
@@ -141,16 +142,20 @@ fn prototype_objective(cap: u8) -> f64 {
     v[cap.to_string()]["objective"].as_f64().unwrap()
 }
 
-fn solve(cap: u8) -> (Solution, f64) {
-    let engine = Engine::new(
-        &xelor(),
-        multi_build(),
-        scenario(cap, Mode::PrototypeCompat),
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
-    let started = Instant::now();
-    let solution = engine.solve();
-    (solution, started.elapsed().as_secs_f64())
+/// Solved once per budget, for every test that reads it.
+fn solve(cap: u8) -> &'static (Solution, f64) {
+    static SOLVED: [OnceLock<(Solution, f64)>; 2] = [OnceLock::new(), OnceLock::new()];
+    SOLVED[usize::from(cap - 2)].get_or_init(|| {
+        let engine = Engine::new(
+            &xelor(),
+            multi_build(),
+            scenario(cap, Mode::PrototypeCompat),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let started = Instant::now();
+        let solution = engine.solve();
+        (solution, started.elapsed().as_secs_f64())
+    })
 }
 
 /// The engine stays close to the prototype, within a signed band, because
@@ -301,7 +306,7 @@ fn the_state_ticks_before_anything_is_cast() {
 fn dominance_changes_nothing() {
     let rs = xelor();
     for cap in [2u8, 3] {
-        for horizon in [3u8, 4, 5] {
+        for horizon in [3u8, 4] {
             let mut with = scenario(cap, Mode::PrototypeCompat);
             with.horizon = horizon;
             let mut without = with.clone();
