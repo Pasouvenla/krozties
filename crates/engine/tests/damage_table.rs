@@ -227,3 +227,13 @@ fn a_spell_stronger_below_half_health_uses_the_healthy_target_line() {
         "et son critique est 52-58, pas 65-72"
     );
 }
+
+/// Un ennemi seul dans la Bellaura prend un des deux coups de Funérailles, celui de 61 à 65,
+/// et pas leur somme. Le facteur vaut dix, et les Dommages 90.
+#[test]
+fn a_line_waiting_for_several_enemies_stays_out_of_the_table() {
+    let rs = ruleset("bellaphone", 21);
+    let table = moteur(&rs, &["funerailles"]).damage_table("funerailles");
+    let normales: Vec<(i64, i64)> = table.iter().map(|r| r.normal).collect();
+    assert_eq!(normales, [(700, 740)]);
+}

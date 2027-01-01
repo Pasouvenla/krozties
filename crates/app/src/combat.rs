@@ -894,7 +894,7 @@ fn lit(sort: &SpellDef, compteur: &str) -> bool {
                 BaseBonus::Steps { resource, .. }
                 | BaseBonus::PerResource { resource, .. }
                 | BaseBonus::PerResourceGated { resource, .. }
-                | BaseBonus::PerExtraTargetWhile { resource, .. }
+                | BaseBonus::PerTargetWhile { resource, .. }
                 | BaseBonus::WhileResource { resource, .. } => resource == compteur,
                 _ => false,
             })
@@ -1895,6 +1895,28 @@ mod tests {
             assert_eq!(coups(debut, ennemi), [("la_gonflable_transmutee", "differe", 50)], "posée en {case:?}");
             assert_eq!(coups(debut, 1 - ennemi), []);
         }
+    }
+
+    /// Le Roquet mord la Proie quel que soit l'ennemi que frappe le sort, et ne bouge pas pour
+    /// un sort dans le vide.
+    #[test]
+    fn le_roquet_mord_la_proie() {
+        let coups_de = |(voisin, proie): ((i16, i16), (i16, i16)), roquet: bool, sort: Value| {
+            let d = demande(18, &[], &["proie", "lance_roquet", "dogue", "tibia"], (0, 0), &[voisin, proie]);
+            let prets = [lancer("proie", proie.0, proie.1), lancer("lance_roquet", 1, 1)];
+            let r = sans_refus(d, &[&prets[..1 + usize::from(roquet)], &[sort]].concat());
+            let dernier = r["gestes"].as_array().unwrap().last().unwrap();
+            [0, 1].map(|e| coups(dernier, e).iter().map(|c| c.2).sum::<i64>())
+        };
+        // 12 x 400 / 100, avec les 300 de Force du Roquet.
+        for (ou, sort) in [(((1, 0), (0, 2)), lancer("dogue", 1, 0)), (((1, 0), (0, 3)), lancer("tibia", 0, 0))] {
+            let [voisin, proie] = coups_de(ou, false, sort.clone());
+            assert!(voisin > 0 && proie == 0, "{sort}");
+            assert_eq!(coups_de(ou, true, sort), [voisin, 48]);
+        }
+        let sur_elle = |roquet| coups_de(((1, 0), (0, 2)), roquet, lancer("dogue", 0, 2))[1];
+        assert_eq!(sur_elle(true), sur_elle(false) + 48);
+        assert_eq!(coups_de(((3, 0), (0, 3)), true, lancer("tibia", 0, 0)), [0, 0], "personne n'est frappé");
     }
 
     /// Les Bottes du Cul Botté repoussent au début et à la fin du tour ce qui est au

@@ -65,6 +65,10 @@ pub struct Rang {
     /// Ce qu'elle donne à son invocateur, dans l'ordre des paliers.
     #[serde(default)]
     pub dons: Vec<Don>,
+    /// Sa propre Force, quand un sort de son invocateur l'envoie frapper hors de son tour :
+    /// elle rend la moitié de son attaque, sans rien recevoir de lui.
+    #[serde(default)]
+    pub replique: Option<i32>,
     pub attaques: Vec<Attaque>,
 }
 

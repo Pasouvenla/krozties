@@ -7794,6 +7794,7 @@
       "eau": 15,
       "air": 15
      },
+     "replique": 150,
      "attaques": [
       {
        "nom": "Accrocs",
@@ -7868,6 +7869,7 @@
       "eau": 15,
       "air": 15
      },
+     "replique": 200,
      "attaques": [
       {
        "nom": "Accrocs",
@@ -7942,6 +7944,7 @@
       "eau": 15,
       "air": 15
      },
+     "replique": 300,
      "attaques": [
       {
        "nom": "Accrocs",

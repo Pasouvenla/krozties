@@ -693,37 +693,52 @@ fn deux_cases_a_la_meme_atteinte_se_valent() {
     assert!(vus > 5, "{vus} frappes différées");
 }
 
-/// Le bonus de la Distillation compte les poisons qui ont frappé depuis le lancer
-/// précédent, pas les ennemis du lancer qu'il augmente ; chaque poison garde celui du
-/// lancer qui l'a posé.
+/// Le bonus de la Distillation compte les poisons qui viennent de frapper, pas les ennemis du
+/// lancer qu'il augmente ; chaque poison garde celui du lancer qui l'a posé. Un jet de 13 fait
+/// (13 + 4 par cran) x 9 + 56.
 #[test]
 fn la_distillation_compte_les_poisons_qui_ont_frappe() {
     let rs = regles("pandawa", 12);
     let ici = Case::new(0, 0);
     let au_loin = |e: usize| Case::new(15, e as i16);
     let ennemis = [ici, Case::new(1, 0), Case::new(0, 1)];
-    // `avant` ennemis empoisonnés au premier tour, `apres` au second.
-    let joue = |avant: usize, apres: usize| {
+    // `avant` ennemis empoisonnés au premier tour, `apres` une fois `pause` tours passés.
+    let joue = |avant: usize, pause: usize, apres: usize| {
         let sans_bonus = Build { modifiers: vec![], ..build(vec![]) };
-        let mut c = combat(&rs, &["distillation"], sans_bonus, scenario(3, None), Case::new(-6, 0), &ennemis);
+        let mut c = combat(&rs, &["distillation"], sans_bonus, scenario(9, None), Case::new(-6, 0), &ennemis);
         for e in avant..3 {
             c.placer(e, au_loin(e));
         }
         c.lancer("distillation", ici, &[]).unwrap();
-        let nu = sur(&tour_suivant(&mut c), 0);
+        let nu = sur(&tour_suivant(&mut c), 0).0;
+        for _ in 0..pause {
+            tour_suivant(&mut c);
+        }
         for e in 0..3 {
             c.placer(e, if e < apres { ennemis[e] } else { au_loin(e) });
         }
-        let coup = sur(&c.lancer("distillation", ici, &[]).unwrap().coups, 0);
-        let poison = sur(&tour_suivant(&mut c), 0);
+        let coup = sur(&c.lancer("distillation", ici, &[]).unwrap().coups, 0).0;
+        let poison = sur(&tour_suivant(&mut c), 0).0;
         (nu, coup, poison)
     };
-    let trois = joue(3, 3);
-    assert_eq!(trois, joue(3, 1), "trois poisons ont frappé, un seul ennemi est touché");
-    let un = joue(1, 1);
-    assert_eq!(un, joue(1, 3), "un poison a frappé, trois ennemis sont touchés");
-    assert_eq!(trois.0, un.0, "le poison du premier lancer est nu");
-    assert!(trois.1 > un.1 && trois.2 > un.2 && un.0 == un.2, "{trois:?} contre {un:?}");
+    let avec = |crans: i64| (173, 173 + 36 * crans, 173 + 36 * crans);
+    for apres in [1, 3] {
+        assert_eq!(joue(1, 0, apres), avec(1), "un poison a frappé, {apres} ennemis touchés");
+        assert_eq!(joue(3, 0, apres), avec(3), "trois poisons ont frappé, {apres} ennemis touchés");
+    }
+    assert_eq!(joue(2, 2, 2), avec(2), "les frappes des tours sautés ne s'ajoutent pas");
+    assert_eq!(joue(2, 3, 2), avec(0), "le poison est fini");
+
+    // L'empoisonné quitte le combat : plus rien ne frappe, plus de cran.
+    let sans_bonus = Build { modifiers: vec![], ..build(vec![]) };
+    let places = [ici, Case::new(0, 5)];
+    let mut c = combat(&rs, &["distillation"], sans_bonus, scenario(9, None), Case::new(-6, 0), &places);
+    c.lancer("distillation", ici, &[]).unwrap();
+    tour_suivant(&mut c);
+    c.retirer(0);
+    tour_suivant(&mut c);
+    c.placer(1, ici);
+    assert_eq!(sur(&c.lancer("distillation", ici, &[]).unwrap().coups, 1).0, 173);
 }
 
 /// La Bellaura est un cercle autour du lanceur, dont la taille change en cours de
@@ -782,6 +797,73 @@ fn la_bellaura_se_lit_sur_les_positions() {
     let frappe = |lignee: &str, e: usize| sur(&nouveau(lignee).lancer("reminiscence", ennemis[e], &[]).unwrap().coups, e);
     assert!(frappe("bellaura_ebene", 1) > frappe("bellaura_ivoire", 1));
     assert_eq!(frappe("bellaura_ebene", 2), frappe("bellaura_ivoire", 2));
+}
+
+/// Une ligne qui lit l'aura garde sa zone : elle ne touche que qui y est, ou attend qu'un
+/// seul ennemi y soit, où que soit la cible. Au premier tour, un jet de 11 fait
+/// (11 x 9 + 56) x 1,2.
+#[test]
+fn des_lignes_attendent_l_aura() {
+    let rs = regles("bellaphone", 21);
+    let (dedans, dehors) = (Case::new(2, 0), Case::new(3, 0));
+    let nouveau = |ennemis: &[Case]| {
+        let deck = ["funerailles", "lance_azur", "feu_noir"];
+        combat(&rs, &deck, build(vec![]), scenario(3, None), Case::new(0, 0), ennemis)
+    };
+    let coup = |sort: &str, ennemis: &[Case]| sur(&nouveau(ennemis).lancer(sort, ennemis[0], &[]).unwrap().coups, 0);
+
+    let (seul, sinon) = ((726, 769), (488, 531));
+    assert_eq!(coup("funerailles", &[dedans]), seul);
+    assert_eq!(coup("funerailles", &[dedans, Case::new(0, 5)]), seul);
+    assert_eq!(coup("funerailles", &[dehors, Case::new(0, 1)]), seul);
+    assert_eq!(coup("funerailles", &[dehors]), sinon);
+    assert_eq!(coup("funerailles", &[dedans, Case::new(0, 1)]), sinon);
+
+    assert_eq!(coup("lance_azur", &[dedans]), (348 + 153, 380 + 175));
+    assert_eq!(coup("lance_azur", &[dehors]), (348, 380));
+
+    // Le vol attend l'aura, le poison non.
+    for (case, vol) in [(dedans, (186, 207)), (dehors, (0, 0))] {
+        let mut c = nouveau(&[case]);
+        assert_eq!(sur(&c.lancer("feu_noir", case, &[]).unwrap().coups, 0), vol);
+        assert_eq!(sur(&tour_suivant(&mut c), 0), (155, 173));
+        c.lancer("feu_noir", case, &[]).unwrap();
+        assert_eq!(sur(&tour_suivant(&mut c), 0), (2 * 186, 2 * 207));
+        assert_eq!(sur(&tour_suivant(&mut c), 0), (155, 173));
+        assert_eq!(sur(&tour_suivant(&mut c), 0), (0, 0));
+    }
+}
+
+/// Une invocation frappe celui qui porte l'état qu'elle attend, où que parte le sort, sans
+/// qu'il en prenne autre chose, et seulement si le sort frappe quelqu'un.
+#[test]
+fn une_invocation_va_a_celui_qu_elle_attend() {
+    let mut rs = regles("ouginak", 18);
+    let morsure = json!({
+        "element": "neutral", "normal": [12, 13], "critical": [13, 14], "invocation": 0, "puissance_propre": 300,
+        "active_at": { "resource": "proie", "exactly": 1 },
+    });
+    for s in rs.spells.iter_mut().filter(|s| ["vertebre", "tibia"].contains(&s.id.as_str())) {
+        s.lines.push(serde_json::from_value(morsure.clone()).unwrap());
+    }
+    let (moi, voisin, loin) = (Case::new(0, 0), Case::new(1, 0), Case::new(0, 3));
+    let nouveau = || combat(&rs, &["proie", "vertebre", "tibia"], build(vec![]), scenario(3, None), moi, &[voisin, loin]);
+    for (sort, case) in [("vertebre", voisin), ("tibia", moi)] {
+        let mut c = nouveau();
+        let sans_proie = c.denombres().nth(1);
+        let i = c.sorts().iter().position(|s| s.id == sort).unwrap();
+        assert_eq!(sur(&c.estimer(i, case, &[]).unwrap(), 1), (0, 0), "{sort} : personne n'est la Proie");
+        c.lancer("proie", loin, &[]).unwrap();
+        assert_ne!(c.denombres().nth(1), sans_proie, "sa place ne vaut plus pareil");
+        let bilan = c.lancer(sort, case, &[]).unwrap();
+        assert_eq!((bilan.touches, sur(&bilan.coups, 1)), (vec![0], (48, 52)), "{sort}");
+        assert_eq!(sur(&tour_suivant(&mut c), 1), (0, 0), "{sort} ne laisse rien sur la Proie");
+    }
+    let mut c = nouveau();
+    c.lancer("proie", loin, &[]).unwrap();
+    c.placer(0, Case::new(5, 0));
+    let bilan = c.lancer("tibia", moi, &[]).unwrap();
+    assert!(bilan.touches.is_empty() && bilan.coups.is_empty(), "un sort dans le vide : {:?}", bilan.coups);
 }
 
 /// Un même lancer, trois ennemis : chacun le prend avec ses résistances, et selon
@@ -1077,6 +1159,7 @@ fn les_pm_du_tour_comptent_dans_les_degats() {
         pm.iter().map(&mut coup).collect()
     };
     let zenith = joue("iop", 8, "zenith", &[(3, 3), (3, 2), (4, 2), (3, 0), (6, 4), (6, 3), (6, 0)]);
+    assert_eq!(joue("iop", 8, "zenith", &[(0, 0)])[0], zenith[0], "aucun PM à lire");
     assert!(zenith[..4].windows(2).all(|p| p[0] < p[1]), "{zenith:?}");
     assert_eq!(zenith[1..4], zenith[4..], "la part des PM restants, pas leur nombre");
     let tourbiere = joue("enutrof", 3, "tourbiere", &[(3, 0), (3, 1), (3, 3)]);

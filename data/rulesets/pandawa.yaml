@@ -50,15 +50,13 @@ resources:
     max: 1
     default: 0
     monotone: increasing
-    # Le poison se déclenche au début du tour de la cible, donc entre deux tours
-    # du Pandawa. « Les bonus sont retirés après utilisation du sort » : le
-    # drapeau tient jusqu'au lancer suivant, qui le consomme, et ce lancer le
-    # réarme pour le tour d'après. Sans durée.
+    # Chaque frappe du poison donne un cran pour le tour qui suit. Trois frappes,
+    # donc trois tours à partir du suivant, ou jusqu'au lancer qui consomme tout.
+    duration: { turns: 2, refresh: on_apply, on_expire: reset_to_default }
     note: |
-      Drapeau de presence, pas un compteur : il dit que le poison de la
-      Distillation s'est declenche depuis le dernier lancer. Ce que vaut le
-      bonus ne se lit pas ici mais sur les lignes, `per_extra_target_while`
-      multipliant par le nombre d'ennemis annonce.
+      Drapeau de présence, pas un compteur : il dit que le poison de la
+      Distillation vient de frapper. Ce que vaut le bonus se lit sur les lignes,
+      `per_target_while` multipliant par le nombre d'ennemis annoncé.
 
       « Les dommages du sort et du poison sont augmentes pour chaque poison du
       sort declenche sur une cible (cumulable 4 fois). » Le tout premier lancer
@@ -91,7 +89,7 @@ resources:
             # deux lignes. Le bonus du lancer qui l'a posé, pas celui du moment où
             # il tombe : voir `distillation_poison_renforce`.
             base_bonus:
-              - kind: per_extra_target_while
+              - kind: per_target_while
                 resource: distillation_poison_renforce
                 amount: 4
                 cap: 4
@@ -1222,19 +1220,18 @@ spells:
       Les bonus sont retirés après utilisation du sort.
     assumptions:
       - "Effet 96 au déclencheur « TB », Eau 13-16 (17-20 en critique), durée 3, sur l'état `distillation_poison` : « applique un poison Eau de début de tour sur les cibles en zone », la seconde des deux lignes Eau, « Tous sauf lanceur - Début de tour »."
-      - "Effet 406 : le sort retire les effets qu'il a lui-meme poses. Sans mecanique modelisee derriere, il n'a rien a retirer."
+      - "Effet 406 : chaque lancer retire les crans, après les avoir comptés."
       - "Effet 1160 : lance aussi « Distillation », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
-      - "Effets 293 et 3793, +4 dégâts de base par cran, sur les deux lignes, le coup immédiat et le poison (« les dommages du sort et du poison sont augmentés »). Le cran se compte par ennemi touché au-delà du premier : le palier le plus bas s'appelle « 2 cibles sous poison » et vaut 17-20 quand le lancer nu vaut 13-16, soit un seul cran pour deux cibles. Même convention que le Muspel du Forgelance."
+      - "+4 dégâts de base par cran, quatre crans au plus, sur le coup immédiat et sur le poison. Chaque ennemi empoisonné en donne un, le premier compris, quand son poison frappe (effet 1160 au déclencheur « TB », qui lance l'effet 293). Chaque cran vaut pour le tour qui suit."
       - "Le drapeau `distillation_crans` s'arme avec un tour de retard, parce que le poison se declenche au DEBUT du tour de la cible : le tout premier lancer du combat ne peut rien avoir declenche et sort a 13-16, quel que soit le nombre d'ennemis. Un bonus replie a la compilation, comme celui du Muspel, aurait paye ce premier lancer plein tarif."
-      - "Un palier de trop est publié : de « 2 cibles sous poison » à « 6 cibles sous poison », soit cinq crans à +4, quand le texte du sort dit « cumulable 4 fois ». Le fichier suit le texte et plafonne à quatre crans, donc +16 : au-delà de cinq ennemis touchés, il sous-estime de 4 points de base. À vérifier en jeu."
+      - "Les paliers publiés vont de « 2 cibles sous poison », 17-20, à « 6 cibles sous poison », 33-36 : un ennemi et un cran de plus que la donnée, qui donne 17-20 dès le premier et s'arrête à 29-32."
       - "Le poison se fige à la pose : il garde le bonus du lancer qui l'a posé, et celui du tout premier lancer, posé à vide, reste nu à chacune de ses frappes."
-      - "⚠️ Si le Pandawa saute un tour, le drapeau tombe alors que le poison, lui, dure trois tours et continue de se declencher. Le lancer qui suit une pause sort donc nu ici, quand le jeu lui donnerait ses crans. Sous-estimation, et le solveur ne choisit de toute facon pas de sauter un tour avec le sort de degats de zone de la classe."
     lines:
       - element: water
         critical: unknown
         normal: unknown
         base_bonus:
-          - kind: per_extra_target_while
+          - kind: per_target_while
             resource: distillation_crans
             amount: 4
             cap: 4
