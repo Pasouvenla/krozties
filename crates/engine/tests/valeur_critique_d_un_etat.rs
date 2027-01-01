@@ -1,28 +1,17 @@
-//! La valeur critique d'un modificateur d'état, et l'ordre dans lequel on la
-//! choisit.
+//! La valeur critique d'un modificateur d'état : c'est le lancer qui pose l'état qui critique ou
+//! non, et qui fixe ce qu'il vaut, quel que soit le taux du sort qui frappe ensuite.
 //!
-//! Les Tirs Puissants du Crâ donnent 250 Puissance, ou 300 sur un jet critique :
-//! le solveur applique une seule valeur par lancer, la critique au seuil de
-//! `CRITICAL_EFFECT_THRESHOLD`. Le même état porte aussi quinze points de taux
-//! de coup critique : choisir entre 250 et 300 avant de les avoir ajoutés ne
-//! donne pas la même réponse qu'après. Le calcul se fait donc en deux passes :
-//! le taux d'abord, tout le reste ensuite.
+//! Les Tirs Puissants du Crâ donnent 250 Puissance, ou 300 sur un critique : le solveur applique
+//! une seule valeur, la critique au seuil de `CRITICAL_EFFECT_THRESHOLD`.
 
 use dofus_damage::{DamageProfile, ElementStats, Resistance};
 use dofus_engine::*;
 use dofus_ruleset::Ruleset;
 
-/// Un état qui relève le taux de 15 points ET donne un montant différent en
-/// critique. `critique` écrit ou non la seconde valeur. Le coup part à 70 %,
-/// sous le seuil de 78 : seul l'état le fait passer au-dessus, donc choisir le
-/// montant avant d'avoir ajouté le taux donnerait 250.
-fn banc(critique: bool) -> Ruleset {
-    let ligne = if critique {
-        "        critical_amount: 300\n"
-    } else {
-        ""
-    };
-    let yaml = format!(
+/// Un état de 250 Puissance, 300 en critique, et de quinze points de taux, posé par un sort à
+/// `poseur` % puis lu par un sort à `coup` %, dont le jet est le même en critique.
+fn degats(poseur: &str, coup: u8) -> f64 {
+    let rs = Ruleset::from_yaml(&format!(
         r#"
 schema_version: 1
 game_version: "3.1.4"
@@ -36,49 +25,36 @@ resources:
     monotone: increasing
     duration: {{ turns: 3, refresh: on_apply, on_expire: reset_to_default }}
     modifies_damage:
-      - kind: critical_rate
-        percent: 15
-      - kind: characteristic
-        amount: 250
-{ligne}spells:
+      - {{ kind: critical_rate, percent: 15 }}
+      - {{ kind: characteristic, amount: 250, critical_amount: 300 }}
+spells:
   - id: poseur
     name: {{ fr: "Poseur", en: "Setter" }}
     ap_cost: {{ base: 1 }}
     casts_per_turn: 1
-    crit: {{ base_rate: 0, can_crit: false }}
+    crit: {{ {poseur} }}
     lines: []
     effects:
-      - effect: gain
-        resource: nerf
+      - {{ effect: gain, resource: nerf }}
   - id: coup
     name: {{ fr: "Coup", en: "Hit" }}
     ap_cost: {{ base: 3 }}
     casts_per_turn: 1
-    crit: {{ base_rate: 70 }}
+    crit: {{ base_rate: {coup} }}
     lines:
-      - element: water
-        critical: [20, 20]
-        normal: [10, 10]
+      - {{ element: water, critical: [10, 10], normal: [10, 10] }}
     effects:
       - effect: damage
 "#
-    );
-    Ruleset::from_yaml(&yaml).unwrap_or_else(|e| panic!("{e}"))
-}
-
-fn degats(critique: bool) -> f64 {
+    ))
+    .unwrap_or_else(|e| panic!("{e}"));
     let build = Build {
         name: "banc".into(),
         profile: DamageProfile {
-            power: 0,
-            flat_crit_damage: 0,
-            elements: [ElementStats {
-                characteristic: 100,
-                flat_damage: 0,
-            }; 5],
+            elements: [ElementStats { characteristic: 100, flat_damage: 0 }; 5],
             ..Default::default()
         },
-        base_ap: 12,
+        base_ap: 4,
         base_mp: 3,
         crit_bonus_percent: 0,
         modifiers: vec![],
@@ -100,34 +76,20 @@ fn degats(critique: bool) -> f64 {
         mode: Mode::Expected,
         reach: Reach::Ranged,
     };
-    Engine::new(&banc(critique), build, sc)
-        .unwrap_or_else(|e| panic!("{e}"))
-        .solve()
-        .turns
-        .iter()
-        .flat_map(|t| t.casts.iter())
-        .filter(|c| c.id == "coup")
-        .map(|c| c.damage.as_f64())
-        .fold(0.0, f64::max)
+    Engine::new(&rs, build, sc).unwrap_or_else(|e| panic!("{e}")).solve().total.as_f64()
 }
 
-/// Le montant critique s'applique, au taux relevé par l'état.
+/// Dix de base, 100 de caractéristique : 45 avec 250 Puissance, 50 avec 300.
 #[test]
-fn le_montant_critique_s_applique_au_taux_releve() {
-    let sans = degats(false);
-    let avec = degats(true);
-    assert!(sans > 0.0, "le sort doit frapper, mesuré {sans}");
-    assert!(
-        avec > sans,
-        "300 de Puissance doivent battre 250 : {sans} contre {avec}"
-    );
-    // 250 contre 300 de Puissance, c'est un multiplicateur de 4,5 contre 5,0
-    // sur le jet : l'écart attendu est de l'ordre de dix pour cent, et exiger
-    // son AMPLEUR évite qu'une assertion directionnelle passe pour un point.
-    let ecart = (avec - sans) / sans;
-    assert!(
-        ecart > 0.05,
-        "l'écart doit valoir plusieurs points, mesuré {:.1} %",
-        ecart * 100.0
-    );
+fn le_sort_qui_pose_l_etat_choisit_sa_valeur() {
+    for (poseur, coup, attendu) in [
+        ("base_rate: 78", 5, 50.0),
+        ("base_rate: 77", 5, 45.0),
+        // Ni le taux de celui qui frappe, ni les quinze points que l'état donne.
+        ("base_rate: 70", 80, 45.0),
+        ("base_rate: 0, can_crit: false", 80, 45.0),
+    ] {
+        let vu = degats(poseur, coup);
+        assert!((vu - attendu).abs() < 0.01, "{poseur}, puis {coup} % : {vu} contre {attendu}");
+    }
 }

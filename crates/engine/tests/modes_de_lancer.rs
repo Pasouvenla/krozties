@@ -62,6 +62,10 @@ fn resoudre_avec(
     profile: DamageProfile,
     sc: Scenario,
 ) -> Solution {
+    moteur(rs, deck, base_ap, profile, sc).solve()
+}
+
+fn moteur(rs: &Ruleset, deck: &[&str], base_ap: u8, profile: DamageProfile, sc: Scenario) -> Engine {
     let build = Build {
         name: "banc".into(),
         profile,
@@ -71,9 +75,7 @@ fn resoudre_avec(
         modifiers: vec![],
         deck: deck.iter().map(|s| (*s).to_string()).collect(),
     };
-    Engine::new(rs, build, sc)
-        .unwrap_or_else(|e| panic!("{e}"))
-        .solve()
+    Engine::new(rs, build, sc).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn noms(tour: &TurnPlan) -> Vec<&str> {
@@ -507,6 +509,30 @@ fn pinceau_propage_puis_consomme_sur_tous_les_ennemis() {
         (consommation - attendu).abs() <= 1.5,
         "{consommation:.2} attendu vers {attendu:.2}"
     );
+}
+
+/// La Peinture de Guerre et le Mot Rituel peignent pour le Pinceau : il propage aussitôt depuis
+/// un ennemi qu'ils ont peint, et consomme les leurs. Trois ennemis, k peints : k frappes de
+/// 19-22, 23-26 en critique à 10 %, chacune à +8k de base, doublées par la caractéristique.
+#[test]
+fn pinceau_lit_la_peinture_des_autres_sorts() {
+    let rs = classe("eniripsa", 7);
+    let consommation = |avant: &[&str]| {
+        let deck = ["pinceau_tribal", "peinture_de_guerre", "mot_rituel"];
+        let tour = avant.iter().chain(&[CONSOMMER]).map(|s| s.to_string()).collect();
+        let moteur = moteur(&rs, &deck, 12, profil(), scenario(1, 3));
+        let sol = moteur.replay(&[tour]).unwrap_or_else(|e| panic!("{avant:?} : {e}"));
+        sol.turns[0].casts.last().unwrap().damage.as_f64()
+    };
+    let peints = |k: f64| k * (2.0 * (20.5 * 0.9 + 24.5 * 0.1 + 8.0 * k));
+    for (avant, k) in [
+        (&["peinture_de_guerre"][..], 1.0),
+        (&["peinture_de_guerre", "peinture_de_guerre"], 2.0),
+        (&["peinture_de_guerre", PROPAGER], 3.0),
+        (&["mot_rituel"], 3.0),
+    ] {
+        assert!((consommation(avant) - peints(k)).abs() < 0.01, "{avant:?} : {} contre {}", consommation(avant), peints(k));
+    }
 }
 
 /// Les deux compteurs de la peinture déclarent un sens : le vérifier contre la

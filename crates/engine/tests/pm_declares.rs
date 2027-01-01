@@ -103,19 +103,20 @@ fn le_zenith_descend_avec_les_pm_depenses() {
     let plein = frappe(&rs, "zenith", 0, 4);
     let moitie = frappe(&rs, "zenith", 2, 4);
     let vide = frappe(&rs, "zenith", 4, 4);
+    let seule = {
+        let mut rs = rs.clone();
+        rs.spells.iter_mut().filter(|s| s.id == "zenith").for_each(|s| s.lines.truncate(1));
+        frappe(&rs, "zenith", 0, 4)
+    };
 
-    assert!(
-        plein > moitie && moitie > vide,
-        "le Zénith perd sa seconde ligne à mesure qu'on dépense : {plein:.1} / {moitie:.1} / {vide:.1}"
-    );
-    // À PM pleins la seconde ligne vaut le double de ce qu'elle vaut à moitié,
-    // la proportion étant linéaire.
-    let seconde_pleine = plein - vide;
-    let seconde_moitie = moitie - vide;
-    assert!(
-        (seconde_pleine - 2.0 * seconde_moitie).abs() < 1.0,
-        "la proportion est linéaire : {seconde_pleine:.1} contre deux fois {seconde_moitie:.1}"
-    );
+    // Un jet de 52 à 58, ou de 64 à 70 une fois sur quatre, fois neuf, et les 56 Dommages
+    // avec : la moitié des PM garde la moitié du tout, chaque coup coupé à l'entier. Sans PM,
+    // il ne reste rien, pas même les Dommages.
+    let coups = |bas: i32, reste: i32| (bas..=bas + 6).map(|jet| (jet * 9 + 56) * reste / 4).sum::<i32>();
+    for (vu, reste) in [(plein, 4), (moitie, 2), (vide, 0)] {
+        let attendu = f64::from(3 * coups(52, reste) + coups(64, reste)) / 28.0;
+        assert!((vu - seule - attendu).abs() < 0.01, "{reste} PM sur 4 : {:.2} contre {attendu:.2}", vu - seule);
+    }
 }
 
 /// Sans PM déclarés, rien ne change pour les autres sorts.

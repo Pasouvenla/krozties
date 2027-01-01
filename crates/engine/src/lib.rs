@@ -38,7 +38,7 @@ use poker::{DuTour, Jeu, Jouees, Poker};
 use table::Table;
 use dofus_ruleset::{
     AreaDef, Aim, AtCap, Autour, BaseBonus, Condition, Critere, DamageModifier, Effect, Jet, LineDef, Maybe,
-    Monotone, OnExpire, Refresh, RequiresAt, ResourceIs, Ruleset, Scope, SpellDef,
+    Monotone, OnExpire, Refresh, RequiresAt, ResourceIs, Ruleset, Scope, SelonAura, SpellDef,
     StateTrigger as StateTriggerDef, Sur,
 };
 
@@ -478,30 +478,27 @@ pub fn reach_for(range: Option<(u8, u8)>, preference: Reach) -> Reach {
 /// no per-line bonus can express that.
 #[derive(Clone, Copy, Debug)]
 enum Modifier {
-    /// Le pourcentage, sa valeur critique quand le jeu en donne une différente,
-    /// et s'il s'agit de % de dommages finaux du lanceur, qui s'additionnent,
-    /// plutôt que de dommages subis. Le solveur applique une valeur par lancer,
-    /// celle du critique au seuil de [`dofus_ruleset::CRITICAL_EFFECT_THRESHOLD`].
-    FinalMultiplier(u32, Option<u32>, bool),
-    /// Le troisieme membre est l'element dont la caracteristique monte. Absent,
+    /// Le pourcentage, et s'il s'agit de % de dommages finaux du lanceur, qui
+    /// s'additionnent, plutôt que de dommages subis.
+    FinalMultiplier(u32, bool),
+    /// Le second membre est l'element dont la caracteristique monte. Absent,
     /// les cinq montent : c'est la Puissance, qui n'a pas d'element. Present,
     /// c'est un vol, qui en a un.
-    Characteristic(i32, Option<i32>, Option<Element>),
-    BaseDamage(i32, Option<i32>),
+    Characteristic(i32, Option<Element>),
+    BaseDamage(i32),
     /// Dommages fixes, ajoutés après l'arrondi caractéristique.
-    FlatDamage(i32, Option<i32>),
+    FlatDamage(i32),
     /// Points de taux de coup critique. Le seul modificateur qui ne touche pas
-    /// un étage du calcul mais le TIRAGE lui-même. Le second membre, la valeur
-    /// d'un lancer critique, comme pour les autres.
-    CritRate(i32, Option<i32>),
+    /// un étage du calcul mais le TIRAGE lui-même.
+    CritRate(i32),
     /// Dommages Critiques fixes, ajoutés au bonus du build.
-    CritDamage(i32, Option<i32>),
+    CritDamage(i32),
     /// Résistance Critique retirée à la CIBLE. Elle se soustrait du bonus
     /// critique de l'attaquant, donc en retirer en rend.
-    CritResistance(i32, Option<i32>),
+    CritResistance(i32),
     /// Dommages Poussée : ils ne touchent aucune ligne, seulement la formule
     /// de poussée, que le lancer recalcule quand l'un d'eux est actif.
-    PushDamage(i32, Option<i32>),
+    PushDamage(i32),
     /// Des % de dommages d'un domaine, un facteur à part : voir
     /// `DamageModifier::DomainPercent`. Ne vaut que pour un lancer de ce
     /// domaine.
@@ -516,7 +513,7 @@ impl Modifier {
         match self {
             Modifier::PushDamage(..) => false,
             // Le Neutre tire de la Force, comme la Terre.
-            Modifier::Characteristic(_, _, Some(e)) => {
+            Modifier::Characteristic(_, Some(e)) => {
                 lignes.iter().any(|l| l.element == *e || (l.element == Element::Neutral && *e == Element::Earth))
             }
             _ => true,
@@ -600,9 +597,6 @@ struct Resource {
     /// Le total dont se retire ce que ce compteur perd en fin de tour. Voir
     /// [`dofus_ruleset::ResourceDef::drains`].
     vide: Option<usize>,
-    /// La tete de chaine ou entre ce qu'un gain ajoute a ce total. Voir
-    /// [`dofus_ruleset::ResourceDef::ages_in`].
-    vieillit_dans: Option<usize>,
     /// Les sorts compiles dont la relance retombe a zero quand cet etat
     /// s'acheve de lui-meme, en masque. Voir
     /// [`dofus_ruleset::DurationDef::then_reset_cooldowns`].
@@ -622,6 +616,9 @@ struct Line {
     critical: Option<(i32, i32)>,
     /// Voir `LineDef::facteur` : multiplie avec les autres %.
     facteur: Option<u32>,
+    /// Les PM restants et ceux du tour, quand la ligne les lit et qu'il en manque : voir
+    /// `LineDef::scales_with_mp_left`.
+    part: Option<(i32, i32)>,
     /// Voir `LineDef::dommages_fixes` : les Dommages d'un objet de classe,
     /// pour ce seul sort.
     dommages_fixes: i32,
@@ -1647,18 +1644,18 @@ impl Engine {
         // fois : rien ne bouge pendant la résolution.
         let cibles = Cibles::depuis(&scenario);
         let vie = Vie::du_combat(ruleset, &build, &scenario);
-        // Un modificateur d'état tel que le moteur le lit. Une fermeture, et non
-        // une boucle en place : les paliers d'un compteur (voir
-        // `ResourceDef::paliers`) se compilent de la même façon.
-        let compiler = |m: &DamageModifier| match m {
+        // Un modificateur d'état tel que le moteur le lit, à la valeur normale ou critique
+        // que donne `taux`, celui du sort qui pose l'état. Une fermeture, et non une boucle
+        // en place : les paliers d'un compteur (voir `ResourceDef::paliers`) se compilent
+        // de la même façon.
+        let compiler = |m: &DamageModifier, taux: CritRate| match m {
             DamageModifier::FinalMultiplier {
                 percent,
                 critical_percent,
                 finaux,
                 in_aura: _,
             } => Modifier::FinalMultiplier(
-                percent.known().copied().unwrap_or(100),
-                *critical_percent,
+                magnitude(percent.known().copied().unwrap_or(100), *critical_percent, taux),
                 *finaux,
             ),
             DamageModifier::Characteristic {
@@ -1684,53 +1681,28 @@ impl Engine {
                     1
                 };
                 Modifier::Characteristic(
-                    amount.known().copied().unwrap_or(0) * fois,
-                    critical_amount.map(|c| c * fois),
+                    magnitude(amount.known().copied().unwrap_or(0), *critical_amount, taux) * fois,
                     *element,
                 )
             }
-            DamageModifier::BaseDamage {
-                amount,
-                critical_amount,
-            } => Modifier::BaseDamage(
-                amount.known().copied().unwrap_or(0),
-                *critical_amount,
-            ),
-            DamageModifier::FlatDamage {
-                amount,
-                critical_amount,
-            } => Modifier::FlatDamage(
-                amount.known().copied().unwrap_or(0),
-                *critical_amount,
-            ),
-            DamageModifier::CriticalRate {
-                percent,
-                critical_percent,
-            } => Modifier::CritRate(
-                percent.known().copied().unwrap_or(0),
-                *critical_percent,
-            ),
-            DamageModifier::CriticalDamage {
-                amount,
-                critical_amount,
-            } => Modifier::CritDamage(
-                amount.known().copied().unwrap_or(0),
-                *critical_amount,
-            ),
-            DamageModifier::CriticalResistance {
-                amount,
-                critical_amount,
-            } => Modifier::CritResistance(
-                amount.known().copied().unwrap_or(0),
-                *critical_amount,
-            ),
-            DamageModifier::PushDamage {
-                amount,
-                critical_amount,
-            } => Modifier::PushDamage(
-                amount.known().copied().unwrap_or(0),
-                *critical_amount,
-            ),
+            DamageModifier::BaseDamage { amount, critical_amount } => {
+                Modifier::BaseDamage(magnitude(amount.known().copied().unwrap_or(0), *critical_amount, taux))
+            }
+            DamageModifier::FlatDamage { amount, critical_amount } => {
+                Modifier::FlatDamage(magnitude(amount.known().copied().unwrap_or(0), *critical_amount, taux))
+            }
+            DamageModifier::CriticalRate { percent, critical_percent } => {
+                Modifier::CritRate(magnitude(percent.known().copied().unwrap_or(0), *critical_percent, taux))
+            }
+            DamageModifier::CriticalDamage { amount, critical_amount } => {
+                Modifier::CritDamage(magnitude(amount.known().copied().unwrap_or(0), *critical_amount, taux))
+            }
+            DamageModifier::CriticalResistance { amount, critical_amount } => {
+                Modifier::CritResistance(magnitude(amount.known().copied().unwrap_or(0), *critical_amount, taux))
+            }
+            DamageModifier::PushDamage { amount, critical_amount } => {
+                Modifier::PushDamage(magnitude(amount.known().copied().unwrap_or(0), *critical_amount, taux))
+            }
             DamageModifier::DomainPercent { delivery, reach, percent, less_per_mp_used } => {
                 let moins = less_per_mp_used * i32::from(scenario.pm_depenses);
                 Modifier::DomainPercent(*delivery, *reach, (*percent - moins).max(0))
@@ -1742,6 +1714,7 @@ impl Engine {
         let mut resources = Vec::new();
         for (i, r) in ruleset.resources.iter().enumerate() {
             res_index.insert(r.id.clone(), i);
+            let taux = taux_de_pose(ruleset, &r.id, scenario.mode, build.crit_bonus_percent);
             resources.push(Resource {
                 label: r.id.clone(),
                 max: if r.capped_by_targets {
@@ -1769,14 +1742,13 @@ impl Engine {
                 remis_sous: None,
                 perd_sous: None,
                 vide: None,
-                vieillit_dans: None,
                 une_cible: r.une_cible,
                 use_au_coup: r.when_hit.iter().any(|w| w.spent),
                 relances_a_l_expiration: 0,
                 tirage_parmi: Vec::new(),
                 ouvreur: None,
-                modifiers: r.modifies_damage.iter().map(&compiler).collect(),
-                paliers: r.paliers.iter().map(|p| p.iter().map(&compiler).collect()).collect(),
+                modifiers: r.modifies_damage.iter().map(|m| compiler(m, taux)).collect(),
+                paliers: r.paliers.iter().map(|p| p.iter().map(|m| compiler(m, taux)).collect()).collect(),
                 une_issue_sur: r.une_issue_sur.unwrap_or(0),
                 pa_par_valeur: r.pa_par_valeur.clone(),
                 cyclique: r.cyclique,
@@ -1796,7 +1768,6 @@ impl Engine {
             resources[i].remis_sous = r.reset_at_turn_start_while.as_ref().map(|t| res_index[t]);
             resources[i].perd_sous = r.lose_at_turn_start_while.as_ref().map(|t| res_index[t]);
             resources[i].vide = r.drains.as_ref().map(|t| res_index[t]);
-            resources[i].vieillit_dans = r.ages_in.as_ref().map(|t| res_index[t]);
             resources[i].copie = r.copies_at_turn_end.as_ref().map(|t| res_index[t]);
             resources[i].tirage_parmi = r.random_among.iter().map(|t| res_index[t]).collect();
         }
@@ -2382,15 +2353,12 @@ impl Engine {
                     })
             })
             .collect();
-        // Et ce qu'un compteur atteignable verse dans un autre en fin de tour,
-        // pose en expirant ou fait vieillir, l'est aussi, de proche en proche.
+        // Et ce qu'un compteur atteignable verse dans un autre en fin de tour
+        // ou pose en expirant l'est aussi, de proche en proche.
         loop {
             let mut change = false;
             for i in 0..resources.len() {
-                for t in [resources[i].glisse_vers, resources[i].puis, resources[i].vieillit_dans]
-                    .into_iter()
-                    .flatten()
-                {
+                for t in [resources[i].glisse_vers, resources[i].puis].into_iter().flatten() {
                     if atteignable[i] && !atteignable[t] {
                         atteignable[t] = true;
                         change = true;
@@ -2671,17 +2639,16 @@ impl Engine {
         }
     }
 
-    /// Les Dommages Poussée que les états portés ajoutent à ceux du build, à la
-    /// valeur critique au seuil habituel, lue au taux du sort qui pousse.
-    fn dommages_poussee_en_plus(&self, res: &[u8; MAX_RESOURCES], taux: CritRate) -> i32 {
+    /// Les Dommages Poussée que les états portés ajoutent à ceux du build.
+    fn dommages_poussee_en_plus(&self, res: &[u8; MAX_RESOURCES]) -> i32 {
         let mut bonus = 0;
         for (i, resource) in self.resources.iter().enumerate() {
             if res[i] == 0 {
                 continue;
             }
             for (modifier, fois) in resource.bonus(res[i]) {
-                if let Modifier::PushDamage(amount, critique) = modifier {
-                    bonus += magnitude(*amount, *critique, taux) * fois;
+                if let Modifier::PushDamage(amount) = modifier {
+                    bonus += amount * fois;
                 }
             }
         }
@@ -2689,11 +2656,11 @@ impl Engine {
     }
 
     /// Ce qu'inflige une poussée arrêtée, sous les états portés.
-    fn degats_de_poussee(&self, res: &[u8; MAX_RESOURCES], taux: CritRate, cases: i32, rang: u8) -> Bute {
+    fn degats_de_poussee(&self, res: &[u8; MAX_RESOURCES], cases: i32, rang: u8) -> Bute {
         let sous = |res: &[u8; MAX_RESOURCES]| {
             i64::from(dofus_damage::degats_de_poussee(
                 self.build.profile.level,
-                self.build.profile.push_damage + self.dommages_poussee_en_plus(res, taux),
+                self.build.profile.push_damage + self.dommages_poussee_en_plus(res),
                 0,
                 cases,
                 rang,
@@ -2914,10 +2881,7 @@ impl Engine {
             .enumerate()
             .filter(move |(i, r)| !r.poussees.is_empty() && res[*i] > 0)
             .flat_map(move |(i, r)| {
-                // Les Dommages Poussée à valeur critique se lisent au critique
-                // du build : aucun sort ne pousse ici.
-                let taux = taux_critique(0, self.build.crit_bonus_percent);
-                r.poussees.iter().map(move |cases| (i, self.degats_de_poussee(res, taux, *cases, 0).0))
+                r.poussees.iter().map(move |cases| (i, self.degats_de_poussee(res, *cases, 0).0))
             })
     }
 
@@ -3534,7 +3498,7 @@ impl Engine {
         if !poussees.is_empty() {
             for (critere, cases, rang) in poussees {
                 if critere.as_ref().is_none_or(|c| c.tient(&node.res)) {
-                    let pris = self.degats_de_poussee(&node.res, spell.crit_rate, *cases, *rang);
+                    let pris = self.degats_de_poussee(&node.res, *cases, *rang);
                     montants.poussee(spell, pris);
                     cast_damage += pris.0;
                     pousse = true;
@@ -3922,18 +3886,11 @@ impl Engine {
     #[inline(always)]
     fn monter(&self, node: &mut Node, compteur: usize, valeur: u8, amount: u8) {
         let r = &self.resources[compteur];
-        let avant = node.res[compteur];
         node.res[compteur] = valeur.min(r.max);
         node.applied |= 1 << compteur;
         if let Some(rang) = r.cumuls {
             let poses = node.frais.de(rang).saturating_add(amount);
             node.frais.poser(rang, poses.min(r.max));
-        }
-        // Ce que le total a pris, et seulement cela, entre dans la chaine qui le fait
-        // vieillir.
-        if let Some(h) = r.vieillit_dans {
-            let pris = node.res[compteur].saturating_sub(avant);
-            node.res[h] = node.res[h].saturating_add(pris).min(self.resources[h].max);
         }
         if r.gain_once_per_turn {
             node.gain_proc |= 1 << compteur;
@@ -4850,20 +4807,10 @@ fn compile_spell(
 ) -> Result<Spell, EngineError> {
     let mut missing = Vec::new();
 
-    let crit_rate = match (mode, &def.crit.base_rate) {
-        // A spell that cannot critical at all never does, whatever the build
-        // carries. This is not the same as a base rate of zero, which still
-        // takes the build's critical bonus.
-        (_, _) if !def.crit.can_crit => CritRate::NEVER,
-        (Mode::PrototypeCompat, _) => CritRate::ALWAYS,
-        (Mode::Expected, Maybe::Known(base)) => {
-            taux_critique(i32::from(*base), build.crit_bonus_percent)
-        }
-        (Mode::Expected, Maybe::Unknown(_)) => {
-            missing.push(format!("{}.crit.base_rate", def.id));
-            CritRate::NEVER
-        }
-    };
+    let crit_rate = taux_du_sort(def, mode, build.crit_bonus_percent).unwrap_or_else(|| {
+        missing.push(format!("{}.crit.base_rate", def.id));
+        CritRate::NEVER
+    });
 
     let mut lines = Vec::new();
     let tirages_du_sort = tirages(&def.lines);
@@ -5307,13 +5254,34 @@ pub fn taux_critique(base: i32, critique_du_build: i32) -> CritRate {
     }
 }
 
+/// Le taux de ce sort au critique du build, ou rien quand la donnée ne le dit pas.
+fn taux_du_sort(def: &SpellDef, mode: Mode, critique_du_build: i32) -> Option<CritRate> {
+    match (mode, &def.crit.base_rate) {
+        // A spell that cannot critical at all never does, whatever the build
+        // carries. This is not the same as a base rate of zero, which still
+        // takes the build's critical bonus.
+        (_, _) if !def.crit.can_crit => Some(CritRate::NEVER),
+        (Mode::PrototypeCompat, _) => Some(CritRate::ALWAYS),
+        (Mode::Expected, Maybe::Known(base)) => Some(taux_critique(i32::from(*base), critique_du_build)),
+        (Mode::Expected, Maybe::Unknown(_)) => None,
+    }
+}
+
+/// Le taux du sort qui pose cet état : c'est ce lancer qui critique ou non, et qui fixe ce
+/// que l'état vaut. Le plus bas quand plusieurs le posent ; sans sort, le critique du build.
+fn taux_de_pose(ruleset: &Ruleset, etat: &str, mode: Mode, critique_du_build: i32) -> CritRate {
+    let pose = |e: &Effect| matches!(e, Effect::Gain { resource, .. } if resource == etat);
+    ruleset
+        .spells
+        .iter()
+        .filter(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)).any(pose))
+        .filter_map(|s| taux_du_sort(s, mode, critique_du_build))
+        .min()
+        .unwrap_or_else(|| taux_critique(0, critique_du_build))
+}
+
 /// Le taux de coup critique d'un lancer à `crit_rate`, relevé par les états
-/// présents dans `res`. Il se connaît avant le reste de [`sous_les_etats`] :
-/// plusieurs modificateurs ont une valeur DIFFÉRENTE sur un jet critique, et le
-/// choix entre les deux se fait au seuil. Les Tirs Puissants du Crâ portent les
-/// deux à la fois, 250 Puissance ou 300 en critique ET quinze points de taux :
-/// les traiter dans une seule boucle ferait dépendre le résultat de l'ordre de
-/// déclaration.
+/// présents dans `res`.
 ///
 /// `crit_modifiable` : le taux peut-il être relevé par une ressource. Faux pour
 /// un sort qui ne critique pas.
@@ -5329,10 +5297,8 @@ fn taux_sous_les_etats(
             continue;
         }
         for (modifier, fois) in resource.bonus(res[i]) {
-            // Sa propre valeur critique se choisit au taux d'AVANT les bonus :
-            // c'est celui du lancer qui pose l'état que le seuil regarde.
-            if let Modifier::CritRate(percent, critique) = modifier {
-                crit_bonus += magnitude(*percent, *critique, crit_rate) * fois;
+            if let Modifier::CritRate(percent) = modifier {
+                crit_bonus += percent * fois;
             }
         }
     }
@@ -5343,9 +5309,9 @@ fn taux_sous_les_etats(
     }
 }
 
-/// Ce que les états présents dans `res` font au reste d'un coup, au taux que
-/// [`taux_sous_les_etats`] a donné. La rotation et [`Engine::damage_table`]
-/// passent toutes deux par ici : un état ne s'y compte que d'une façon.
+/// Ce que les états présents dans `res` font au reste d'un coup. La rotation et
+/// [`Engine::damage_table`] passent toutes deux par ici : un état ne s'y compte que
+/// d'une façon.
 struct SousLesEtats {
     mult: FinalMultiplier,
     /// Le même après un premier coup, sans les états que ce coup a retirés.
@@ -5369,7 +5335,8 @@ impl SousLesEtats {
             None if deja => self.ensuite,
             None => self.mult,
         };
-        line.facteur.map_or(base, |f| base.times(f))
+        let base = line.facteur.map_or(base, |f| base.times(f));
+        line.part.map_or(base, |(reste, total)| base.en_part(reste, total))
     }
 
     /// Le premier coup vaut-il autre chose que les suivants ?
@@ -5385,7 +5352,6 @@ impl SousLesEtats {
 }
 
 fn sous_les_etats(
-    crit_rate: CritRate,
     res: &[u8; MAX_RESOURCES],
     mult: FinalMultiplier,
     profile: &DamageProfile,
@@ -5413,16 +5379,7 @@ fn sous_les_etats(
         // deux charges.
         for (modifier, charges) in resource.bonus(res[i]) {
             match modifier {
-                Modifier::FinalMultiplier(percent, critique, finaux) => {
-                    let p = match critique {
-                        Some(c)
-                            if crit_rate.permille()
-                                >= dofus_ruleset::CRITICAL_EFFECT_THRESHOLD * 10 =>
-                        {
-                            *c
-                        }
-                        _ => *percent,
-                    };
+                Modifier::FinalMultiplier(percent, finaux) => {
                     // Les crans d'un même état s'additionnent, ils ne se
                     // composent pas : « % Dommages finaux » est une statistique
                     // du personnage, et dix projections de portail à 2 % font
@@ -5438,7 +5395,7 @@ fn sous_les_etats(
                     // Dofus et de l'équipement ; des dommages subis par la cible,
                     // eux, multiplient.
                     if charges > 0 {
-                        let bonus = (i64::from(p) - 100) * i64::from(charges);
+                        let bonus = (i64::from(*percent) - 100) * i64::from(charges);
                         let avec = |mult: FinalMultiplier| {
                             if *finaux {
                                 mult.plus_finaux(bonus)
@@ -5452,8 +5409,8 @@ fn sous_les_etats(
                         }
                     }
                 }
-                Modifier::Characteristic(amount, critique, element) => {
-                    let a = magnitude(*amount, *critique, crit_rate);
+                Modifier::Characteristic(amount, element) => {
+                    let a = *amount;
                     match element {
                         // Pas d'element : c'est de la Puissance, elle leve les
                         // cinq lignes.
@@ -5473,26 +5430,19 @@ fn sous_les_etats(
                         }
                     }
                 }
-                Modifier::BaseDamage(amount, critique) => {
-                    flat_base += magnitude(*amount, *critique, crit_rate) * charges
-                }
+                Modifier::BaseDamage(amount) => flat_base += amount * charges,
                 // Au même étage que les « Dommages » de l'équipement : après
                 // l'arrondi caractéristique, et non dedans.
-                Modifier::FlatDamage(amount, critique) => {
-                    let a = magnitude(*amount, *critique, crit_rate);
+                Modifier::FlatDamage(amount) => {
                     for stats in adjusted.elements.iter_mut() {
-                        stats.flat_damage += a * charges;
+                        stats.flat_damage += amount * charges;
                     }
                 }
                 Modifier::CritRate(..) => {} // traité dans la première passe
-                Modifier::CritDamage(amount, critique) => {
-                    adjusted.flat_crit_damage += magnitude(*amount, *critique, crit_rate) * charges
-                }
+                Modifier::CritDamage(amount) => adjusted.flat_crit_damage += amount * charges,
                 // La résistance critique se SOUSTRAIT du bonus critique de
                 // l'attaquant : en retirer à la cible en rend au lanceur.
-                Modifier::CritResistance(amount, critique) => {
-                    resistance_ajustee.critical -= magnitude(*amount, *critique, crit_rate) * charges
-                }
+                Modifier::CritResistance(amount) => resistance_ajustee.critical -= amount * charges,
                 // Hors des lignes : le lancer qui pousse le lit, voir
                 // `Engine::poussee_du_lancer`.
                 Modifier::PushDamage(..) => {}
@@ -5548,7 +5498,7 @@ fn compute_lines(
     }
     let taux_du_lancer = crit_rate;
     let crit_rate = taux_sous_les_etats(taux_du_lancer, crit_modifiable, res, resources);
-    let etats = sous_les_etats(crit_rate, res, mult, profile, resistance, resources, lancer);
+    let etats = sous_les_etats(res, mult, profile, resistance, resources, lancer);
     // Un état qu'un sort à cible unique a posé ne se porte que sur la première
     // cible d'un coup de zone : les autres prennent le coup sans lui.
     let autres = resources
@@ -5563,7 +5513,7 @@ fn compute_lines(
                 }
             }
             let taux = taux_sous_les_etats(taux_du_lancer, crit_modifiable, &sans, resources);
-            (sans, taux, sous_les_etats(taux, &sans, mult, profile, resistance, resources, lancer))
+            (sans, taux, sous_les_etats(&sans, mult, profile, resistance, resources, lancer))
         });
     let mut total = Damage::ZERO;
     // Une ligne d'avant a-t-elle déjà frappé la cible visée ?
@@ -5868,7 +5818,7 @@ fn dommages_propres(line: &Line, profil: &DamageProfile) -> Option<DamageProfile
 ///
 /// Damage lines are untouched by this: they carry both ranges and the pipeline
 /// weights them by the real rate.
-fn magnitude(normal: i32, critical: Option<i32>, rate: CritRate) -> i32 {
+fn magnitude<T>(normal: T, critical: Option<T>, rate: CritRate) -> T {
     match critical {
         Some(c) if rate.permille() >= dofus_ruleset::CRITICAL_EFFECT_THRESHOLD * 10 => c,
         _ => normal,
@@ -6445,15 +6395,26 @@ fn compile_line(
     let mut while_all = Vec::new();
     // Ce qui ne depend d'aucune ressource et se replie dans la fourchette.
     let mut fixe = 0i32;
-    let par_cible = if line.every_target {
+    // L'aura couvre tous les ennemis du scénario.
+    let un_seul = cibles.nombre() == 1;
+    let hors_de_l_aura = match line.selon_aura {
+        Some(SelonAura::UnSeulEnnemi) => !un_seul,
+        Some(SelonAura::PasUnSeulEnnemi) => un_seul,
+        Some(SelonAura::Dedans) | None => false,
+    };
+    let par_cible = if hors_de_l_aura {
+        Vec::new()
+    } else if line.every_target {
         vec![100; usize::from(cibles.nombre())]
     } else if let Some((jet, zone)) = line.jette.zip(line.area.as_ref()) {
         taux_d_un_jet(jet, zone, cibles)
     } else {
         taux_par_cible(line.area.as_ref(), cibles)
     };
-    // Les ennemis dans la zone au-dela du premier.
-    let en_plus = |cap: u8| i32::from(cap).min(i32::try_from(par_cible.len()).unwrap_or(i32::MAX).saturating_sub(1).max(0));
+    // Les ennemis dans la zone, et ceux au-dela du premier.
+    let dans_la_zone = i32::try_from(par_cible.len()).unwrap_or(i32::MAX);
+    let touches = |cap: u8| dans_la_zone.min(i32::from(cap));
+    let en_plus = |cap: u8| dans_la_zone.saturating_sub(1).clamp(0, i32::from(cap));
     for b in &line.base_bonus {
         match b {
             BaseBonus::Steps {
@@ -6499,14 +6460,14 @@ fn compile_line(
             // ne se replie PAS dans la fourchette : il rejoint les termes lus a
             // chaque noeud de la recherche, pour ne compter que les tours ou la
             // ressource est la. Sans ressource, zero.
-            BaseBonus::PerExtraTargetWhile {
+            BaseBonus::PerTargetWhile {
                 resource,
                 amount,
                 cap,
                 critical_amount,
             } => while_resource.push((
                 res_index[resource],
-                magnitude(*amount, *critical_amount, crit_rate) * en_plus(*cap),
+                magnitude(*amount, *critical_amount, crit_rate) * touches(*cap),
             )),
             BaseBonus::WhileResource { melee: true, .. } if reach != Reach::Melee => {}
             BaseBonus::WhileResource {
@@ -6523,20 +6484,9 @@ fn compile_line(
             }
         }
     }
-    // Le Zénith du Iop : sa seconde ligne vaut au prorata des PM restants,
-    // calculé ici une fois pour toutes, `pm_depenses` et `base_mp` étant fixes
-    // pour toute la résolution. La proportion est linéaire, une lecture : les
-    // sources ne donnent que les deux bornes (voir `scales_with_mp_left`).
-    let prorata = |r: Option<(i32, i32)>| {
-        if !line.scales_with_mp_left {
-            return r;
-        }
-        let restants = i32::from(base_mp.saturating_sub(pm_depenses));
-        let total = i32::from(base_mp).max(1);
-        r.map(|(a, b)| (a * restants / total, b * restants / total))
-    };
-    let normal = prorata(normal);
-    let critical = prorata(critical);
+    // Ce que les PM dépensés laissent du coup, fixe pour toute la résolution.
+    let part = (line.scales_with_mp_left && (pm_depenses > 0 || base_mp == 0))
+        .then(|| (i32::from(base_mp.saturating_sub(pm_depenses)), i32::from(base_mp)));
     let decale = |r: Option<(i32, i32)>| r.map(|(a, b)| (a + fixe, b + fixe));
     Line {
         per_resource_gated,
@@ -6544,6 +6494,7 @@ fn compile_line(
         normal: decale(normal),
         critical: decale(critical),
         facteur: line.facteur,
+        part,
         dommages_fixes: line.dommages_fixes,
         puissance_propre: line.puissance_propre,
         sans_critique: line.sans_critique,
@@ -8299,8 +8250,10 @@ impl Engine {
         let Some(spell) = self.spells.iter().find(|s| s.id == spell_id) else {
             return Vec::new();
         };
-        // Ce que prend la cible : une ligne `autour` ne la frappe pas.
-        let lignes: Vec<Line> = spell.lines.iter().filter(|l| !l.autour).cloned().collect();
+        // Ce que prend la cible : une ligne `autour` ne la frappe pas, ni celle qui attend
+        // plusieurs ennemis dans l'aura.
+        let lignes: Vec<Line> =
+            spell.lines.iter().filter(|l| !l.autour && !l.par_cible.is_empty()).cloned().collect();
         // A spell with no damage line of its own gets no table. The Xelor's
         // Aiguille is the case: it carries `lines: []` and hits through the
         // state it applies, so a table would read "Dégâts 0 - 0" where the
@@ -8397,9 +8350,7 @@ impl Engine {
             .collect();
         let mult = FinalMultiplier::from_percents(&percents).and(context);
         let depart = self.initial_state().res;
-        let taux = taux_sous_les_etats(spell.crit_rate, spell.can_crit, &depart, &self.resources);
         let etats = sous_les_etats(
-            taux,
             &depart,
             mult,
             &self.build.profile,

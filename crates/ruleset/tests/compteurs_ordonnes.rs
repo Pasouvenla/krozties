@@ -59,7 +59,6 @@ fn une_declaration_que_la_regle_dement_se_refuse() {
         ("rises without renewing its duration", Box::new(|rs| compteur(rs, SUJET).gain_per_turn = Some(1))),
         ("rises without renewing its duration", Box::new(|rs| compteur(rs, SUJET).gain_at_turn_end = Some(1))),
         ("rises without renewing its duration", Box::new(move |rs| compteur(rs, "destin").shifts_into = sujet())),
-        ("rises without renewing its duration", Box::new(move |rs| compteur(rs, "destin").ages_in = sujet())),
         ("has a duration to outlast", Box::new(|rs| compteur(rs, SUJET).monotone = Monotone::Decreasing)),
         (
             "drains another as it ends",

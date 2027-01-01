@@ -138,14 +138,6 @@ pub struct ResourceDef {
     /// calcule sur le produit des plafonds.
     #[serde(default)]
     pub drains: Option<String>,
-    /// Ce qu'un gain ajoute à ce total, une fois son plafond appliqué, entre aussi
-    /// dans ce compteur-là, la tête de la chaîne qui le fait vieillir (`shifts_into`,
-    /// puis `drains` vers ce total). Avec un plafond de cumul, chaque lancer ne
-    /// compte ainsi que ce que le total a pris, et part au bout de sa propre durée
-    /// (Brasier du Bellaphone : dix cumuls au plus, chaque lancer pour deux tours).
-    /// Lu par les gains des sorts seulement.
-    #[serde(default)]
-    pub ages_in: Option<String>,
     /// Un état de cible que seuls des sorts à cible unique posent : ses
     /// modificateurs ne valent que pour la première cible d'un coup de zone,
     /// les autres ne le portant pas (la vulnérabilité de la Marque Mortuaire du
@@ -864,9 +856,8 @@ pub struct LineDef {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub targets_capped_by: Vec<String>,
-    /// La ligne vaut au prorata des PM qu'il reste au lanceur (le Zénith du Iop : la
-    /// ligne de base sans PM, 52-58 de plus à 100 %). Entre les deux bornes, la règle
-    /// est linéaire, ce qui est une lecture.
+    /// Le coup entier, Dommages compris, vaut au prorata des PM qu'il reste au lanceur sur
+    /// ceux du tour (le Zénith du Iop : 52-58 de plus à 100 %, rien sans PM).
     #[serde(default)]
     pub scales_with_mp_left: bool,
     /// La zone que cette ligne couvre, remplie depuis l'instantané comme les
@@ -905,6 +896,10 @@ pub struct LineDef {
     /// [`AuraDef`].
     #[serde(default)]
     pub in_aura: bool,
+    /// La ligne garde sa zone, et l'aura du lanceur décide si elle frappe. Voir
+    /// [`SelonAura`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selon_aura: Option<SelonAura>,
     /// La ligne ne frappe qu'à ce nombre exact de charges, pour les paliers qui
     /// changent de largeur (la Flèche Dévorante du Crâ : 11-13, 23-27, 34-38) : un
     /// bonus décale une fourchette, il ne l'élargit pas.
@@ -988,6 +983,18 @@ pub enum Jet {
     /// Autre chose, un Tonneau, un Bambou : il occupe la case d'impact, aucun ennemi n'y
     /// est.
     Objet,
+}
+
+/// Ce qu'une ligne demande à l'aura du lanceur ([`AuraDef`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SelonAura {
+    /// Elle ne frappe que les cibles qui y sont.
+    Dedans,
+    /// Elle frappe quand un seul ennemi y est.
+    UnSeulEnnemi,
+    /// Elle frappe le reste du temps.
+    PasUnSeulEnnemi,
 }
 
 /// D'où part la zone d'une ligne qui ne frappe que les autres ennemis.
@@ -1230,10 +1237,11 @@ pub enum BaseBonus {
         #[serde(default)]
         critical_amount: Option<i32>,
     },
-    /// `PerExtraTarget`, mais seulement tant que la ressource est présente (la
-    /// Distillation du Pandawa : rien au premier lancer, aucun poison n'ayant encore
-    /// été déclenché). Le produit se range dans les termes `while_resource`.
-    PerExtraTargetWhile {
+    /// `amount` par ennemi touché, le premier compris, plafonné à `cap` crans, tant que la
+    /// ressource est présente (la Distillation du Pandawa : un cran par poison qui a
+    /// frappé, donc rien au premier lancer). Le produit se range dans les termes
+    /// `while_resource`.
+    PerTargetWhile {
         resource: String,
         amount: i32,
         cap: u8,
@@ -1262,7 +1270,7 @@ impl BaseBonus {
             BaseBonus::Steps { resource, .. }
             | BaseBonus::PerResource { resource, .. }
             | BaseBonus::WhileResource { resource, .. }
-            | BaseBonus::PerExtraTargetWhile { resource, .. } => vec![resource],
+            | BaseBonus::PerTargetWhile { resource, .. } => vec![resource],
             BaseBonus::PerResourceGated { resource, gated_by, .. } => vec![resource, gated_by],
             BaseBonus::WhileAll { resources, .. } => resources.iter().map(String::as_str).collect(),
             BaseBonus::PerExtraTarget { .. } | BaseBonus::PerMpUsed { .. } => Vec::new(),
@@ -2520,7 +2528,7 @@ impl Ruleset {
         let effets = || self.spells.iter().flat_map(|s| s.effects.iter().chain(s.modes.iter().flat_map(|m| &m.effects)));
         let monte_sans_sort = r.gain_per_turn.is_some()
             || r.gain_at_turn_end.is_some()
-            || self.resources.iter().any(|x| est_r(&x.shifts_into) || est_r(&x.ages_in));
+            || self.resources.iter().any(|x| est_r(&x.shifts_into));
         let duree = r.duration.as_ref();
         [
             (r.cyclique, "starts over past its maximum"),
@@ -2632,11 +2640,9 @@ impl Ruleset {
             (
                 r.shifts_into.is_some()
                     || r.drains.is_some()
-                    || r.ages_in.is_some()
                     || self.resources.iter().any(|x| {
                         est_r(&x.shifts_into)
                             || est_r(&x.drains)
-                            || est_r(&x.ages_in)
                             || est_r(&x.reset_at_turn_start_while)
                             || est_r(&x.lose_at_turn_start_while)
                             || x.duration.as_ref().is_some_and(|d| est_r(&d.then_gain))
@@ -2864,16 +2870,6 @@ impl Ruleset {
             }
             for x in r.one_per_spell.iter().filter(|x| self.resource(x).is_none()) {
                 out.push(format!("resource `{}` counts the spells that raise unknown resource `{x}`", r.id));
-            }
-            if let Some(t) = &r.ages_in {
-                match self.resources.iter().find(|x| &x.id == t) {
-                    None => out.push(format!("resource `{}` ages in unknown resource `{t}`", r.id)),
-                    // La tête d'une chaîne : ce qu'elle reçoit doit glisser.
-                    Some(x) if x.shifts_into.is_none() => {
-                        out.push(format!("resource `{}` ages in `{t}`, which does not shift", r.id));
-                    }
-                    Some(_) => {}
-                }
             }
             if let Some(t) = &r.copies_at_turn_end {
                 if !known.contains(t.as_str()) {
@@ -3351,6 +3347,10 @@ impl Ruleset {
                 // Leurs dégâts se calculent d'avance, sans savoir qui porte quoi.
                 if l.epargne.is_some() && !permis.contains(&Autour::CaseVisee) {
                     out.push(format!("{ou}: seule une ligne de sort épargne des ennemis (`epargne`)"));
+                }
+                let d_un_sort = permis.contains(&Autour::CaseVisee) && l.autour.is_none() && seule(l);
+                if l.selon_aura.is_some() && !(d_un_sort && self.aura.is_some()) {
+                    out.push(format!("{ou}: `selon_aura` veut une aura et une ligne de sort qui garde sa zone"));
                 }
             }
         };
