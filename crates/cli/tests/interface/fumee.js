@@ -1497,15 +1497,26 @@ try {
 
     combat.ouvert = [texte('#onglet-combat .nom'), dit(), texte('.combat [data-fait=fin]'), tous('#barreDuCombat [data-id]').length,
       texte('.combat .non-compte').split(' : ')[0]];
-    suite().click();
+    // La Rotation, déjà ouverte, a laissé ses écouteurs sur la page : un clic replie, un autre rouvre.
+    combat.panneau = [];
+    for (let i = 0; i < 3; i += 1) {
+      suite().click();
+      await pause(600);
+      combat.panneau.push(c('.suite').classList.contains('repliee'));
+    }
     await cliquer('V');
     combat.tenue = dit();
     await cliquer('-1,0');
     await fait('plus');
     await cliquer('1');
     await cliquer('2,1');
-    combat.place = [app.etat.placement.lanceur, app.etat.placement.ennemis, texte('#nombreDEnnemis')];
+    combat.place = [app.etat.placement.lanceur, [...app.etat.placement.ennemis], texte('#nombreDEnnemis')];
+    // Le menu d'un sort, resté ouvert, se ferme quand le combat commence.
+    c('#barreDuCombat [data-id]').click();
+    const menus = () => document.querySelectorAll('.menu-sort').length;
+    combat.menuFerme = [menus()];
     await fait('fin');
+    combat.menuFerme.push(menus());
     combat.commence = [points(), texte('.combat .frise-du-combat .tour'), tous('.c.marche').length > 0, Boolean(c('.contour.marche')),
       ['plus', 'moins', 'sorts', 'annuler', 'recommencer'].map((nom) => c(`[data-fait="${nom}"]`).disabled)];
     // Aucun panneau ne couvre une case, et la fiche d'un sort laisse voir la barre.
@@ -1546,12 +1557,17 @@ try {
     sol.focus();
     for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Enter']) await clavier(sol, key);
     combat.marche = [journal().pop(), points()];
-    c('[data-piece-de="1"]').click();
-    const choix = [...document.querySelectorAll('.menu-sort [role=menuitem]')];
-    combat.menu = choix.map((b) => b.textContent);
-    choix[2].click();
-    await pause(600);
-    combat.retire = [journal().pop(), tous('[data-piece]').length];
+    const auMenuDe = async (piece, i) => {
+      c(`[data-piece-de="${piece}"]`).click();
+      const choix = [...document.querySelectorAll('.menu-sort [role=menuitem]')];
+      choix[i].click();
+      await pause(600);
+      return choix.map((b) => b.textContent);
+    };
+    combat.menu = (await auMenuDe(1, 0)).slice(0, 1);
+    const visee = suite().textContent;
+    combat.menu.push(...await auMenuDe(1, 2));
+    combat.retire = [journal().pop(), tous('[data-piece]').length, visee, suite().textContent];
     // Au doigt, le premier appui montre et le second joue.
     await prendre('truanderie');
     combat.doigt = [];
@@ -1576,13 +1592,30 @@ try {
     await fait('suivre');
     suite().click();
     combat.suite = [montres > 0, app.etat.combat.gestes.length - joues];
-    // Le combat attend pendant qu'on regarde ailleurs ; un autre deck le recommence.
+    // Le combat attend pendant qu'on regarde ailleurs, même si la Rotation place ses
+    // ennemis autrement ; un autre deck le recommence.
     const avant = journal();
     await ouvrir('vue');
-    await ouvrir('combat');
-    combat.retrouve = JSON.stringify(journal()) === JSON.stringify(avant);
     await app.afficher('rotation');
     await pause(300);
+    const placer = async () => {
+      document.getElementById('avecPlacement').click();
+      await pause(300);
+    };
+    const poser = async () => {
+      document.querySelector('#contenu .case[data-x="3"][data-y="3"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await pause(300);
+    };
+    await placer();
+    await poser();
+    const poses = app.etat.placement.ennemis.length;
+    await app.afficher('kroztools');
+    await ouvrir('combat');
+    combat.retrouve = [JSON.stringify(journal()) === JSON.stringify(avant), poses, tous('[data-piece]').length];
+    await app.afficher('rotation');
+    await pause(300);
+    await poser();
+    await placer();
     basculer('peur');
     await app.afficher('kroztools');
     await pause(600);
@@ -1595,6 +1628,32 @@ try {
     window.fetch = vraiFetch;
     await fait('fin');
     combat.reprise = [dit(), texte('.combat [data-fait=fin]'), texte('.combat .frise-du-combat .tour')];
+    // Une recherche qui répond après « Recommencer » ne sert pas au combat suivant.
+    const cherchees = [];
+    window.fetch = async (...a) => {
+      if (!String(a[0]).includes('/api/suite')) return vraiFetch(...a);
+      const ennemis = JSON.parse(a[1].body).requete.placement.ennemis.length;
+      cherchees.push(ennemis);
+      await pause(4000);
+      return new Response(JSON.stringify({ gestes: [{ geste: 'marcher', case: [-2, 0], cout: 1 }], degats: 100 * ennemis, ensuite: 0 }));
+    };
+    suite().click();
+    await pause(600);
+    for (const nom of ['recommencer', 'plus', 'fin']) await fait(nom);
+    await pause(10000);
+    combat.recherche = [cherchees, texte('.combat .suite .gain b')];
+    suite().click();
+    // Sans aucune réponse encore, un clic sur le plateau laisse le message de la panne.
+    window.fetch = (...a) => (String(a[0]).includes('/api/combat') ? Promise.reject(new Error('coupé')) : vraiFetch(...a));
+    app.etat.combat = null;
+    await app.afficher('kroztools');
+    await pause(600);
+    c('.sol [data-c="0,0"]').dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'mouse' }));
+    await pause(600);
+    combat.sansReponse = [dit()];
+    window.fetch = vraiFetch;
+    await fait('fin');
+    combat.sansReponse.push(dit(), texte('.combat [data-fait=fin]'));
     // Sans équipement : une classe se choisit, et sa barre ne passe pas à la Rotation.
     const garde = [...app.etat.rotation.coches];
     Object.assign(app.etat, { build: null, resolu: null });

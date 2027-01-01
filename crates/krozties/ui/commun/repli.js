@@ -36,7 +36,9 @@ export function replier(hote, etat, cle, replie = true) {
 export function brancherRepli(hote, etat) {
   hote.addEventListener('click', (ev) => {
     const bouton = ev.target.closest('button[data-repli]');
-    if (!bouton || !hote.contains(bouton)) return;
+    // Un clic ne bascule qu'une fois, même branché par deux hôtes ou à chaque affichage.
+    if (!bouton || !hote.contains(bouton) || ev.defaultPrevented) return;
+    ev.preventDefault();
     etat.replies = etat.replies || {};
     const cle = bouton.dataset.repli;
     etat.replies[cle] = !etat.replies[cle];

@@ -87,10 +87,10 @@ export async function rendre(cible, etat, { appeler }) {
   const requete = (extra) => prep.requete({ invocations_de_classe: true, invocations_communes: true, ...extra });
 
   /// Ce qui change le calcul, hors des pièces et de ce que seule la Rotation lit : un combat
-  /// commencé avec d'autres réglages ne reprend pas.
-  const reglages = () => JSON.stringify(requete({
+  /// commencé avec d'autres réglages ne reprend pas. Triés : l'ordre des clés ne compte pas.
+  const reglages = () => JSON.stringify(Object.entries(requete({
     placement: null, targets: 1, horizon: 1, exhaustif: false, etalement: 0, pm_depenses: 0, position: 'libre', poussees_bloquees: true,
-  }));
+  })).sort());
   let avis = '';
   if (F.phase === 'combat' && F.reglages !== reglages()) {
     Object.assign(F, { phase: 'placement', gestes: [], main: null, vise: null });
@@ -302,6 +302,7 @@ export async function rendre(cible, etat, { appeler }) {
 
   const scene = creerScene($('.plateau-du-combat'), {
     surClic: (c, { doigt }) => {
+      if (!vue) return;
       // Au doigt, le premier appui montre et le second joue.
       if (doigt && !memeCase(c, survol)) { survol = c; peindre(); return; }
       if (doigt) survol = null;
@@ -451,8 +452,9 @@ export async function rendre(cible, etat, { appeler }) {
     return file;
   }
 
+  // Une copie : la Rotation déplace les mêmes pièces.
   const requeteDuPlacement = () => requete({
-    placement: { lanceur: placement.lanceur, visee: placement.ennemis[0], ennemis: placement.ennemis, ...pourLeServeur(plateau) },
+    placement: { lanceur: placement.lanceur, visee: placement.ennemis[0], ennemis: [...placement.ennemis], ...pourLeServeur(plateau) },
     targets: placement.ennemis.length,
   });
 
@@ -490,6 +492,7 @@ export async function rendre(cible, etat, { appeler }) {
     // Le sort reste en main tant qu'il peut repartir.
     const s = F.main && r.sorts.find((x) => x.id === F.main);
     if (!s || s.refus || geste.geste !== 'lancer') F.main = null;
+    if (geste.geste === 'retirer' && F.vise === geste.ennemi) F.vise = null;
     const fait = r.gestes[r.gestes.length - 1];
     montrer(r, { faits: [fait, ...(fait.debut ? [fait.debut] : [])] });
     annoncer([{ g: fait, fait }, ...(fait.debut ? [{ fait: fait.debut }] : [])].flatMap(lignesDuGeste)
@@ -602,6 +605,7 @@ export async function rendre(cible, etat, { appeler }) {
     fin: () => faire(() => {
       if (panne) return vue ? rejouer() : dresser();
       if (enJeu()) return jouer({ geste: 'fin_de_tour' });
+      fermerLeMenu();
       tenue = null;
       Object.assign(F, {
         requete: requeteDuPlacement(), reglages: reglages(), plateau, choix: { ...etat.plateau },
@@ -649,14 +653,15 @@ export async function rendre(cible, etat, { appeler }) {
 
   async function lancerLaRecherche() {
     if (recherche || !section.isConnected) return;
-    const cle = () => JSON.stringify([F.gestes, F.vise, enJeu()]);
+    const partie = F.requete;
+    const cle = () => JSON.stringify([F.gestes, F.vise]);
     const demandee = cle();
-    recherche = appeler('suite', { requete: F.requete, gestes: F.gestes, ...(F.vise === null ? {} : { ennemi: F.vise }) });
+    recherche = appeler('suite', { requete: partie, gestes: F.gestes, ...(F.vise === null ? {} : { ennemi: F.vise }) });
     let trouvee = null;
     try { trouvee = await recherche; } catch (e) { trouvee = { panne: true, gestes: [] }; }
     recherche = null;
     if (!section.isConnected || !enJeu()) return;
-    if (cle() !== demandee) { lancerLaRecherche(); return; }
+    if (F.requete !== partie || cle() !== demandee) { lancerLaRecherche(); return; }
     suite = trouvee;
     dessinerLaSuite();
     peindre();
