@@ -1,0 +1,564 @@
+{
+ "id": "2461165",
+ "forum": "Patch notes",
+ "titre": "Patch notes 3.8.3.6 du 10/12/2026",
+ "url": "https://www.dofus.com/fr/forum/2184-3-8-eveil-bellaphones/2461165-patch-notes-3-8-3-6-10-12-2026",
+ "publie": "2026-12-10T15:47:20+00:00",
+ "noeuds": [
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Corrections de bugs"
+  },
+  {
+   "balise": "p",
+   "profondeur": 0,
+   "texte": "Les bugs suivants sont corrigés"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Quêtes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de la quête \"La justice est aveugle\" le fantome de la bellaphone ivoire possède une tête de Xélor."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de la quête \"La justice est aveugle\", à l'étape communiquer avec l'esprit d'Utu, il arrive que la cinématique associée ne se déclenche pas."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de la quête \"Les fleurs du mal\", les fantômes Ivoire et Ébène possèdent bien le marqueur \"?\" au-dessus de leur tête à l'entrée du personnage sur la carte."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de la quête \"les fleurs du mal\", les dialogues du PNJ Lallaru ne s'actualisent pas si le dernier fantôme validé n'est pas celui de la Bellaphone Ébène."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans la quête \"Les fleurs du mal\", certaines actions peuvent rendre l'obtention du chrysanthème vert impossible."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Quête \"Les fleurs du mal\" : si le joueur quitte la carte avant de parler à Joris, alors il ne peut plus retourner sur la carte pour lui parler."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de la quête « Les fleurs du mal », ramasser la tulipe noire n'indique plus « Vous avez Obtenu 0 Tulipe immaculée »."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans la quête : \"Les fleurs du mal\", lors de la validation de l'objectif \"Se rendre à l'entrée du Puits des Âmes\", l'actualisation de l'objectif de quête via le picto \"?\" se fait bien à l'arrivée sur la carte de l'entrée du donjon."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans la quête \"Les fleurs du mal\", il n'est plus nécessaire de changer de carte pour consulter la stèle \"Le repos des six lignées\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de la quête de classe Bellaphone \"Patt Patrouille\", le PNJ Phillipe Hette réapparaît bien sur la carte où il a été obtenu en personnage suiveur si le personnage a effectué un combat avant d'avoir terminé l'escorte."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Quête \"Un vent de liberté\" : lorsque le joueur clique sur le coeur pou rle récupérer, ce dernier ne disparait pas."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Quête \"La Bellaphone endormie\" : si le joueur quitte la salle avec le berceau via une téléportation sans progresser dans la quete, alors, lorsqu'il revient dans la salle, il ne peut plus avancer sa quête."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors du combat final de la quête \"La Bellaphone endormie\" opposant Tiama à ses sœurs, certaines cases ne sont pas disponibles sur la carte de combat."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de la quête \"La Bellaphone endormie\", il était anormalement possible de passer derrière certains éléments de décor du souvenir d'Eresh."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Quête \"La fête de la chocopépite\" : dans le cas ou la guilde a débloqué le dernier niveau de customisation de hall de guilde, la caisse est anormalement plus cliquable pour avancer dans la quête."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de la quête \"Le serment de l'ambre\", utiliser le sort Prescience de Terrakourial permet à nouveau d'observer les glyphes sur les ilots."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Monstres"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Possessombre de l'Amertume de la Psychopompe exécute anormalement les effets du mode avancé de la résonance des âmes en mode aventure."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode aventure, les résistances de base de la famille des Prismantiques sont réduites de 25 %, de plus, le sort Cour suprême du Déni de la Juge est retiré de son kit dans ce mode de difficulté."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Fournaise de la Colère de la Protectrice nécessite à présent bien une cible pour être lancé."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Brasier Primordiale de la Colère de la Protectrice est lancé dans sa version avancée durant le mode aventure."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Brasier Primordial n'est plus manquant dans la liste des sorts de Colère de la Protectrice."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans le combat contre Zuhul, les états sur le titan sont placés trop loin de sa barre de vie."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Empoisonnement du sang du Nelween retire bien des PA à ses ennemis et non à lui-même lorsque l'un d'entre eux sous les effets du sort se soigne."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Bénédiction Moonesque du Kanniboul Ebil voit bien ses effets se dissiper à la mort du monstre."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Bellaphone"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Tour d'Ivoire et Royaume des Ombres ne se déclenchent plus anormalement plus d'une fois sur un même ennemi."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les infobulles des auras Cité Engloutie et Tour d'Ivoire des Bellaphones s'affichent correctement."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Succès"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode avancé, le succès Arène Vitrifiée nécessitant de vaincre la Colère de la protectrice dans son donjon se valide bien une fois cette dernière vaincue."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Social (Amis, Guilde et Alliance)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les nouveaux donjons apparaissent maintenant bien en mission de guilde."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "HDV & Achat PNJ"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Aupres du PNJ Fifi de Liton, le pack de la Source est désormais bien en vente."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Inventaires / Ensembles / Tenues"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les poses Rétro et Avant-gardiste des Bellaphone sont retirées de l'interface cosmétiques, ces dernières n'étant pas encore disponibles."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Autofollow / Autojoin / Autopilote"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les problèmes de désactivation de l'autofollow sont corrigés."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans le cas de l'utilisation d'un zaap après une quête ou de l'utilisation d'un élément intéractif, l'autofollow peut parfois se bloquer sur certains personnages."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Tutoriel"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de l'apprentissage du changement de lignée dans le tutoriel Bellaphone, dans le cas où une Bellaphone aurait fait le choix de se rendre à Amakna au portail vers la source, une réapparition à Astrub est mise en place afin que cette dernière ne puisse être bloquée dans le tutoriel si elle venait à mourir sans avoir sauvegardé de zaap."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le PNJ Belle Igneh du tutoriel Bellaphone ne propose plus au personnage d'être téléporté à la source si le compte n'est pas abonné."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Recherche de groupe"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans l'interface de création d'annonces, Zuhul n'est plus disponible que sous une seule itération de choix."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Cartes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Correction de transition entre les cartes [25,61] et [26,60] de la Tour d'Ivoire."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans la premiere carte de combat du donjon Emeraude, une case est en trop dans le décor."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans les zones Ebene, Ivoire et Emeraude, certains élements du décor ne sont pas correctement placés."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans certaines salles de donjons, il peut arriver que le groupe de monstres se trouve sur une case inacessible (Donjon Skeunk, Donjon Magic Riktus, ...)."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Visuels / Son"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Plusieurs animations environnementales sont manquantes dans la zone Émeraude."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "L'animation de la porte d'entrée du donjon Ordalie des Justes se joue même lorsque le personnage n'y a pas accès."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Plusieurs correctifs visuels sont appliqués aux environnements de la sous-zone \"Profondeurs Turquoise\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Divers"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode aventure, survoler l'épée d'un combat indique à présent le niveau actualisé du groupe de monstres par rapport à celui du personnage de plus haut niveau dans le combat."
+  },
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Modifications"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Bellaphone"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La description de la bellaura turquoise est corrigé indiquant bien le soin prodigué sur une partie des dommages occasionées aux ennemies dans la bellaura."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Monstres"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode aventure, les valeurs de dégâts des monstres sont revues à la baisse."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode aventure, la formule de gains de statistiques des monstres est revue."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode aventure, l'augmentation de caractéristiques était anormalement élevée entre le niveau 25 et 26, ce passage est revu."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les Résistances, les points de vie, ainsi que le coût en PA des sorts du Fardeau de l'Historienne sont revus en mode aventure et en mode avancé."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode aventure, les dégâts infligés par la syncrise du Fardeau de l'Historienne sont réduits, de plus, son sort Polymorphose n'est plus lançable qu'une fois par cible."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "L'évolutions des caractéristiques des monstres de la familles des Mandragons est revu, cette dernière était anormalement trop élevé."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La mécanique Vents d'Emeraude des Zéphyvernes passe à 60% du niveau en bouclier."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Lézalerte du Lézarlélé applique maintenant 5% d'érosion."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Lézarcélement du Lézarlélé passe à une Po max de 4, rapproche de 3, poussée 1 une fois par cible, son vol de vie est également réduit."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Griffes de Vent du Tornagon passe à 20 de malus résistance poussée."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Taekwondodo du Dodonte voit son vol de vie réduit, les dommages neutres infligés passent à 10 % des points de vie manquants du monstre."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Dodomination du Dodonte repousse à présent de une case et le malus de coup critique passe à 10%."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Plumes Tranchantes du Plumosaure repousse à présent de une case."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Ballon d'air procure à présent un bouclier de 60% du niveau du monstre."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Mélancholia de la Mélancolie de la Vagabonde passe à 5% d'érosion."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Cage aux oiseaux de la Mélancolie de la Vagabonde passe à 6 de portée maximale dans une zone de cercle taille 2."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La description du sort Cage aux Oiseaux de la Mélancolie de la Vagabonde mentionne à présent que les dommages du sort sont augmentés si cette dernière possède moins de 50 % de ses PV."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Une précision est ajoutée dans l'infobulle de la Glyphe-aura \"Braise\" des Charbosaures, indiquant qu'en mode aventure, si un personnage se trouve dans la glyphe et attaque un monstre, ce dernier passera dans l'état enflammé."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le gain en PM des Charbosaures en état Enflammé est revu afin qu'il soit moins impactant dans les combats à bas niveau."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les sorts : Réchauffe, Magmachoire et Brûlot détenus par les monstres de la famille des Charbosaures nécessitent à présent une ligne de vue pour être lancés."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le sort Brûlot du flammècheur passe à une utilisation par cible."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La taille de L'Amertume de la Psychopompe est réduite afin d'offrir une meilleure visibilité sur la carte de combat."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode aventure, le sort Krârapace du Sépulkrane passe d'un bouclier de 300% à 200% du niveau."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Combat"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans les Donjons de la Source en mode aventure, la quantité de monstres minimale dans les salles est réduite en fonction du nombre de personnages présents dans le combat :"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Arène Vitrifée et Puits des Ombrâmes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 4,
+   "texte": "possède un monstre de moins en B1 et B2"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Cachette du Vent Voyageur, Archive d'Ecorce, Ordalie des Justes et Echos Hiératiques."
+  },
+  {
+   "balise": "li",
+   "profondeur": 4,
+   "texte": "Salle 1 : 2 monstres en moins en B1-B2, 1 monstre en moins en B3"
+  },
+  {
+   "balise": "li",
+   "profondeur": 4,
+   "texte": "Salle 2 : 1 monstre en moins en B1-B2"
+  },
+  {
+   "balise": "li",
+   "profondeur": 4,
+   "texte": "Salle du Gardien : 2 monstres en moins en B1-B2, 1 monstre en moins en B3"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Quêtes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans la quête \"La justice est aveugle\", le dialogue de Joris est ajouté dans le journal de quête afin de faciliter la compréhension de l'objectif \"Participer à la discussion avec les dragons\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La quête \"Dans la gueule du Dragon\" est actualisée pour les Bellaphones."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Objets"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La formule d'obtention des équipements en fin de combat en mode aventure est revue à la baisse. Elle favorise à présent l'obtention des équipements par des personnages se rapprochant du niveau de ces derniers."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les valeurs des effets des équipements bas niveau de la source ne sont plus aléatoires. Cette modification est rétroactive."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les équipements bas niveau de la source ne sont plus forgemageables."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La quantité d'équipements bas niveau de la Source nécessaire pour fabriquer les équipements haut niveau est augmenté : 1 → 20."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les équipements bas niveau de la Source valent tous désormais 1 kama à la revente auprès d'un PNJ"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Succès"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La précision suivante est ajoutée au succès spécial du donjon de la Colère de la Protectrice : \"Achever les monstres ne fait pas échouer le challenge\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Options"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Une option est ajoutée pour choisir si l'on souhaite que l'autopilotage prenne automatiquement les zaaps ou non."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Cartes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans le donjon Archives d'écorce, la première carte de combat inclut désormais des éléments permettant de bloquer des lignes de vue. La carte de combat du gardien de donjon inclut également ce type de modification et se voit légèrement agrandie."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Imprimer"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Partager sur Facebook"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Partager sur Twitter"
+  }
+ ]
+}
