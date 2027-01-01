@@ -1,7 +1,7 @@
 //! Les frappes qui partent de la cible ou d'ailleurs et prennent les autres ennemis : ce que
 //! le chargement en refuse, et ce que la donnée en dit.
 
-use dofus_ruleset::{snapshot::Snapshot, Autour, Effect, Jet, LineDef, Ruleset, SelonAura, SpellDef, Sur};
+use dofus_ruleset::{snapshot::Snapshot, Autour, Effect, Jet, LineDef, Ruleset, SpellDef, Sur};
 
 fn charger(classe: &str, breed: u32) -> (Ruleset, Snapshot) {
     let racine = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -56,29 +56,6 @@ fn chaque_frappe_part_d_ou_elle_peut() {
     });
     differe.expect("un sort du Crâ a une frappe différée").autour = Some(Autour::Cible);
     refuse(&rs, "ne peut pas partir de là");
-}
-
-/// Lire l'aura demande d'en avoir une, et une ligne de sort qui garde sa zone.
-#[test]
-fn selon_l_aura_veut_une_aura() {
-    let (rs, _) = charger("bellaphone", 21);
-    assert_eq!(rs.problems(), Vec::<String>::new());
-    let motif = "`selon_aura` veut une aura";
-    let fautes: [fn(&mut Ruleset); 5] = [
-        |rs| rs.aura = None,
-        |rs| sort(rs, "feu_noir").lines[0].every_target = true,
-        |rs| sort(rs, "feu_noir").lines[0].in_aura = true,
-        |rs| sort(rs, "feu_noir").lines[0].autour = Some(Autour::Cible),
-        |rs| {
-            let etat = rs.resources.iter_mut().find(|r| r.id == "feu_noir").unwrap();
-            etat.while_present[0].lines[0].selon_aura = Some(SelonAura::Dedans);
-        },
-    ];
-    for faute in fautes {
-        let mut rs = rs.clone();
-        faute(&mut rs);
-        refuse(&rs, motif);
-    }
 }
 
 /// N'épargner que les porteurs d'un état demande de savoir combien ils sont, au moment du

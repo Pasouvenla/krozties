@@ -365,7 +365,7 @@ fn actuelle(regles: &Ruleset, sort: &str, champ: Champ) -> Option<Valeur> {
                     | BaseBonus::WhileAll { amount, .. }
                     | BaseBonus::PerMpUsed { amount, .. }
                     | BaseBonus::PerExtraTarget { amount, .. }
-                    | BaseBonus::PerTargetWhile { amount, .. } => Some(*amount),
+                    | BaseBonus::PerExtraTargetWhile { amount, .. } => Some(*amount),
                     BaseBonus::Steps { .. } => None,
                 })
                 .collect();

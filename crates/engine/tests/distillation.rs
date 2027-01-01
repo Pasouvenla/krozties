@@ -5,8 +5,9 @@
 //! sort déclenché sur une cible (cumulable 4 fois). » Le poison se pose au
 //! lancer et se déclenche au début du tour de la cible : le tout premier lancer
 //! du combat ne peut rien avoir déclenché et sort nu, quel que soit le nombre
-//! d'ennemis en zone. D'où `per_target_while`, qui attend qu'un poison ait
-//! frappé.
+//! d'ennemis en zone. D'où `per_extra_target_while` plutôt que
+//! `per_extra_target`, qui se replie à la compilation et paierait ce premier
+//! lancer plein tarif.
 //!
 //! Les dégâts d'un état se tabulent sur le domaine de ses compteurs : un bonus
 //! de base porté par la ligne d'un poison doit y être compté.
@@ -80,8 +81,9 @@ fn tours(rs: &Ruleset, targets: u8, horizon: u8) -> Vec<(f64, f64)> {
 
 /// Le premier lancer du combat sort NU, quel que soit le nombre d'ennemis.
 ///
-/// C'est la moitié du sort qui se joue ici : un bonus replié à la compilation aurait
-/// donné ses crans à ce lancer, alors qu'aucun poison n'a encore pu se déclencher.
+/// C'est la moitié du sort qui se joue ici : avec un `per_extra_target`
+/// ordinaire, replié à la compilation, ce lancer aurait touché ses quatre crans
+/// alors qu'aucun poison n'a encore pu se déclencher.
 #[test]
 fn le_premier_lancer_ne_touche_aucun_cran() {
     let rs = regles();
@@ -99,17 +101,17 @@ fn le_premier_lancer_ne_touche_aucun_cran() {
     }
 }
 
-/// Les lancers suivants portent UN cran par ennemi empoisonné, quatre au plus.
+/// Les lancers suivants portent UN cran par ennemi au-delà du premier.
 ///
 /// L'écart se vérifie au point près : quatre points de dégâts de base par cran,
 /// multipliés par neuf, par cible touchée. Une assertion seulement croissante
 /// passerait avec un bonus de travers.
 #[test]
-fn les_lancers_suivants_montent_dun_cran_par_ennemi() {
+fn les_lancers_suivants_montent_dun_cran_par_ennemi_supplementaire() {
     let rs = regles();
     for cibles in 1..=5u8 {
         let t = tours(&rs, cibles, 2);
-        let crans = f64::from(cibles.min(4));
+        let crans = f64::from(cibles - 1);
         let attendu = t[0].1 + CRAN * crans * f64::from(cibles);
         assert!(
             (t[1].1 - attendu).abs() < 0.01,
@@ -153,45 +155,42 @@ fn le_poison_monte_du_meme_cran_que_le_coup() {
 }
 
 /// Quatre crans est le plafond, comme le texte le dit. DofusBook affiche un
-/// palier de plus, à 33-36 : le fichier suit le jeu et s'arrête à quatre.
+/// palier de plus, « 6 cibles sous poison » à 33-36 : le fichier suit le texte
+/// du sort et s'arrête à quatre, et au-delà de cinq ennemis il sous-estime de
+/// quatre points de base.
 #[test]
 fn le_plafond_de_quatre_crans_tient() {
     let rs = regles();
-    let a_quatre = tours(&rs, 4, 2);
-    let cran_a_quatre = (a_quatre[1].1 - a_quatre[0].1) / 4.0;
-    for cibles in [5u8, 6, 7] {
+    let a_cinq = tours(&rs, 5, 2);
+    let cran_a_cinq = (a_cinq[1].1 - a_cinq[0].1) / 5.0;
+    for cibles in [6u8, 7] {
         let t = tours(&rs, cibles, 2);
         let cran = (t[1].1 - t[0].1) / f64::from(cibles);
         assert!(
-            (cran - cran_a_quatre).abs() < 0.01,
+            (cran - cran_a_cinq).abs() < 0.01,
             "à {cibles} ennemis le bonus par cible doit rester celui de quatre \
-             crans, soit {cran_a_quatre:.1}, et il vaut {cran:.1}"
+             crans, soit {cran_a_cinq:.1}, et il vaut {cran:.1}"
         );
     }
 }
 
-/// En duel, le poison du lancer précédent donne un cran : le coup monte dès le deuxième tour,
-/// et le poison qu'il pose au troisième.
+/// En duel le sort ne monte jamais, et c'est voulu.
+///
+/// Un seul ennemi, donc aucun ennemi au-delà du premier, donc aucun cran : le
+/// Pandawa qui tape seul voit les 13-16 du lancer nu à tous les tours. Contrôle
+/// du contrôle des trois tests précédents, qui pourraient tous passer avec un
+/// bonus qui s'appliquerait sans regarder le nombre de cibles.
 #[test]
-fn en_duel_la_distillation_monte_dun_cran() {
-    let t = tours(&regles(), 1, 4);
+fn en_duel_la_distillation_ne_monte_pas() {
+    let rs = regles();
+    let t = tours(&rs, 1, 4);
     let nu = t[0].1;
-    let attendus = [(0.0, nu), (nu, nu + CRAN), (nu + CRAN, nu + CRAN), (nu + CRAN, nu + CRAN)];
-    for (tour, (lu, attendu)) in t.iter().zip(attendus).enumerate() {
-        assert!((lu.0 - attendu.0).abs() < 0.01 && (lu.1 - attendu.1).abs() < 0.01, "tour {} : {lu:?}, {attendu:?}", tour + 1);
-    }
-}
-
-/// Le poison frappe trois fois et chaque cran ne vaut que le tour qui suit : le sort relancé au
-/// quatrième tour les a encore, au cinquième il est nu.
-#[test]
-fn les_crans_tombent_avec_le_poison() {
-    for (relance, crans) in [(3, 3.0), (4, 0.0)] {
-        let mut rs = regles();
-        rs.spells.iter_mut().filter(|s| s.id == "distillation").for_each(|s| s.cooldown_turns = relance);
-        let t = tours(&rs, 3, relance + 1);
-        let (premier, second) = (t[0].1, t[usize::from(relance)].1);
-        assert!((second - premier - CRAN * crans * 3.0).abs() < 0.01, "relance de {relance} : {t:?}");
+    for (i, (ouverture, lancer)) in t.iter().enumerate().skip(1) {
+        assert!(
+            (lancer - nu).abs() < 0.01 && (ouverture - nu).abs() < 0.01,
+            "tour {} : rien ne doit bouger en duel, {ouverture:.1} / {lancer:.1} contre {nu:.1}",
+            i + 1
+        );
     }
 }
 

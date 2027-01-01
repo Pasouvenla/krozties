@@ -1274,40 +1274,6 @@ fn avec_les_invocations(
         ruleset.resources.push(
             serde_json::from_value(if j.commune { compteur } else { mortel(compteur) }).map_err(|e| e.to_string())?,
         );
-        // Le Roquet, au contact de la Proie, la mord une fois par sort de dégâts et par coup de
-        // Vertèbre.
-        if let Some((force, attaque)) = j.rang.replique.zip(j.tour.first()) {
-            let moitie = |(a, b): (i32, i32)| (a / 2, b / 2);
-            let morsures = |fois: &str| -> Vec<serde_json::Value> {
-                let morsure = |l: &crate::invocations::LigneJouee| {
-                    serde_json::json!({
-                        "element": l.element, "normal": moitie(l.normal), "critical": moitie(l.critique),
-                        "taux_critique": attaque.taux_critique, "invocation": 0, "puissance_propre": force,
-                        "repeats_per": [fois],
-                    })
-                };
-                attaque.lignes.iter().map(morsure).collect()
-            };
-            let mut au_lancer = Vec::new();
-            for mut l in morsures(&id) {
-                l["active_at"] = serde_json::json!({ "resource": "proie", "exactly": 1 });
-                au_lancer.push(serde_json::from_value::<dofus_ruleset::LineDef>(l).map_err(|e| e.to_string())?);
-            }
-            for s in ruleset.spells.iter_mut().filter(|s| s.tags.iter().any(|t| t == "accrocs")) {
-                s.lines.extend(au_lancer.iter().cloned());
-            }
-            let au_poison = serde_json::from_value(serde_json::json!({
-                "trigger": "turn_start", "lines": morsures("vertebre"),
-                "requires": { "kind": "all", "all": [
-                    { "kind": "target_has", "resource": "proie" }, { "kind": "caster_has", "resource": id },
-                ] },
-            }))
-            .map_err(|e| e.to_string())?;
-            if let Some(r) = ruleset.resources.iter_mut().find(|r| r.id == "vertebre") {
-                r.while_present.push(au_poison);
-            }
-            notes.push(format!("{} : supposé au contact de la Proie, il la mord une fois par sort de dégâts", j.nom));
-        }
         // Elle joue après son invocateur : ce que son attaque lui donne sert dès son tour suivant.
         if let Some((don, attaque)) = don_d_attaque(j.rang, &j.tour) {
             let duree = don.duree.unwrap_or(1);
@@ -2974,8 +2940,8 @@ pub fn classes_json() -> Result<String, String> {
                             }
                             B::PerMpUsed { .. } => "par PM utilisé".to_string(),
                             B::PerExtraTarget { .. } => "par cible en plus".to_string(),
-                            B::PerTargetWhile { resource, .. } => {
-                                format!("par cible avec {}", nom(resource))
+                            B::PerExtraTargetWhile { resource, .. } => {
+                                format!("par cible en plus avec {}", nom(resource))
                             }
                             B::Steps { .. } | B::WhileAll { .. } => String::new(),
                         };
@@ -3000,7 +2966,7 @@ pub fn classes_json() -> Result<String, String> {
                                 critical_amount,
                                 ..
                             }
-                            | B::PerTargetWhile {
+                            | B::PerExtraTargetWhile {
                                 amount,
                                 critical_amount,
                                 ..
@@ -6063,41 +6029,6 @@ mod tests {
         t.iter().map(|l| l.iter().map(|s| s.to_string()).collect()).collect()
     }
 
-    /// Le Roquet mord la Proie une fois par sort de dégâts, sur un ennemi ou sur trois : 12-13
-    /// Neutre, 13-14 en critique à 20 %, avec ses 300 de Force et rien de son maître. Chaque
-    /// coup de Vertèbre le fait mordre aussi.
-    #[test]
-    fn le_roquet_mord_a_chaque_sort_de_degats() {
-        let joue = |cibles: usize, lancers: &[&[&str]]| {
-            let r: Request = serde_json::from_value(serde_json::json!({
-                "class": 18, "level": 200, "items": vec![0; 17], "targets": cibles, "horizon": lancers.len(),
-                "deck": ["proie", "lance_roquet", "dogue", "tibia", "vertebre"],
-                "invested": { "strength": 1000, "chance": 1000 }, "ajout": { "stat": "pa", "montant": 5 },
-            }))
-            .unwrap();
-            rejouer(&r, &tours(lancers)).unwrap_or_else(|e| panic!("{e}"))
-        };
-        let du_tour_1 = |cibles, lancers: &[&str]| joue(cibles, &[lancers]).turns[0].damage.as_f64();
-        // (48 + 52) / 2 et (52 + 56) / 2.
-        let morsure = 50.0 * 0.8 + 54.0 * 0.2;
-        for cibles in [1, 3] {
-            for sort in ["dogue", "tibia"] {
-                let seul = du_tour_1(cibles, &["proie", sort]);
-                let ecart = du_tour_1(cibles, &["proie", "lance_roquet", sort]) - seul;
-                assert!((ecart - morsure).abs() < 0.01, "{sort} sur {cibles} : {ecart}");
-                assert_eq!(du_tour_1(cibles, &["lance_roquet", sort]), du_tour_1(cibles, &[sort]), "sans Proie");
-            }
-        }
-        let ouverture = |premier: &[&str]| {
-            let s = joue(1, &[premier, &[]]);
-            s.turns[1].opening_sources.iter().map(|(_, d)| d.as_f64()).sum::<f64>()
-        };
-        let du_roquet = ouverture(&["proie", "lance_roquet"]);
-        let du_poison = ouverture(&["proie", "vertebre"]);
-        let ensemble = ouverture(&["proie", "lance_roquet", "vertebre"]);
-        assert!((ensemble - du_roquet - du_poison - morsure).abs() < 0.01, "{ensemble}, {du_roquet}, {du_poison}");
-    }
-
     /// Les dégâts du Fouet à chaque tour où il part, et qui frappe en début de
     /// tour.
     fn fouets_et_ouvertures(s: &dofus_engine::Solution) -> (Vec<f64>, Vec<Vec<String>>) {
@@ -7322,8 +7253,9 @@ mod tests {
 
     /// Brasier donne 30 Puissance par entité dans la Bellaura, le lanceur compris,
     /// pour ce tour et le suivant : 90 à deux ennemis. Deux lancers de suite se
-    /// cumulent, dix cumuls au plus ; au plafond, les nouveaux remplacent les plus
-    /// anciens. Les cumuls d'un lancer comptent déjà pour ses propres dommages.
+    /// cumulent, dix cumuls au plus ; au plafond, le second ne prend que la place
+    /// qui reste et la garde ses deux tours. Les cumuls d'un lancer comptent déjà
+    /// pour ses propres dommages.
     #[test]
     fn brasier_donne_sa_puissance_par_entite() {
         let rejoue = |cibles: u8, puissance: i32, etats: serde_json::Value, joues: &[&[&str]]| {
@@ -7355,7 +7287,8 @@ mod tests {
         assert_eq!(degats(&deux, 1, "plongeon"), plongeon(2, 180), "deux lancers");
         assert_eq!(degats(&deux, 2, "plongeon"), plongeon(2, 90), "le premier parti");
 
-        // Cinq ennemis : six cumuls par lancer, dont le second chasse deux du premier.
+        // Cinq ennemis : six cumuls par lancer, dont le second ne prend que quatre,
+        // et le troisième de nouveau six.
         let plein = rejoue(
             5,
             0,
@@ -7363,8 +7296,8 @@ mod tests {
             &[&["brasier"], &["brasier", "plongeon"], &["plongeon", "brasier"], &["plongeon"]],
         );
         assert_eq!(degats(&plein, 1, "plongeon"), plongeon(5, 300), "dix cumuls au plus");
-        assert_eq!(degats(&plein, 2, "plongeon"), plongeon(5, 180), "le second garde ses six");
-        assert_eq!(degats(&plein, 3, "plongeon"), plongeon(5, 180), "le troisième aussi");
+        assert_eq!(degats(&plein, 2, "plongeon"), plongeon(5, 120), "le second garde ses quatre");
+        assert_eq!(degats(&plein, 3, "plongeon"), plongeon(5, 180), "le troisième ses six");
 
         // À huit cumuls déjà posés, le lancer atteint le plafond avant de frapper.
         let brasier = |deja: u8| {
@@ -7555,8 +7488,8 @@ mod tests {
 
         let deux = rejoue(0, &[&["feu_sacre", "feu_sacre"], &["feu_sacre", "plongeon"], &["plongeon"]]);
         assert_eq!(lancers(&deux, 0, "feu_sacre"), vec![seul("feu_sacre", 0), seul("feu_sacre", 70)]);
-        assert_eq!(lancers(&deux, 1, "plongeon"), vec![seul("plongeon", 140)], "deux cumuls au plus");
-        assert_eq!(lancers(&deux, 2, "plongeon"), vec![seul("plongeon", 70)], "le troisième a chassé un des premiers");
+        assert_eq!(lancers(&deux, 1, "plongeon"), vec![seul("plongeon", 140)], "deux cumuls, le troisième refusé");
+        assert_eq!(lancers(&deux, 2, "plongeon"), vec![seul("plongeon", 0)], "le refusé ne vit pas");
     }
 
     /// Réminiscence sur une cible dans la Bellaura donne 1 PA au lanceur pour ce
@@ -7751,28 +7684,6 @@ mod tests {
         let sans = |p| coup(&bellaphone_ocre(&[&["brasier"]], puissance(p)), 0, "brasier");
         assert_eq!(coup(&avec, 0, "brasier"), sans(120));
         assert!(sans(120) > sans(0));
-    }
-
-    /// À 300 d'élément, chaque point de base en vaut quatre. Toutes les cibles sont dans la
-    /// Bellaura : Funérailles frappe de 61 à 65 un ennemi seul, de 39 à 43 au milieu
-    /// d'autres ; Lance Azur ajoute ses 8 à 10 Eau ; Feu Noir vole 11 à 13 tout de suite,
-    /// puis à la fin des deux tours suivants, une fois par lancer.
-    #[test]
-    fn la_bellaura_donne_leur_second_coup_a_trois_sorts() {
-        let joue = |joues: &[&[&str]], cibles: u8| {
-            let deck = ["funerailles", "lance_azur", "feu_noir"];
-            bellaphone_ocre(joues, serde_json::json!({ "deck": deck, "targets": cibles, "etalement": 2 }))
-        };
-        assert_eq!(coup(&joue(&[&["funerailles"]], 1), 0, "funerailles"), 262.0);
-        assert_eq!(coup(&joue(&[&["funerailles"]], 2), 0, "funerailles"), 170.8);
-        assert_eq!(coup(&joue(&[&["lance_azur"]], 1), 0, "lance_azur"), 112.2 + 37.2);
-        let ouvertures = |lancers: &[&[&str]], cibles: u8| -> Vec<f64> {
-            joue(lancers, cibles).turns.iter().map(|t| t.opening_damage.as_f64()).collect()
-        };
-        let (un, trois) = (["feu_noir"], ["feu_noir"; 3]);
-        assert_eq!(coup(&joue(&[&un], 1), 0, "feu_noir"), 48.6);
-        assert_eq!(ouvertures(&[&un, &un, &[], &[], &[]], 1), [0.0, 48.6, 97.2, 48.6, 0.0]);
-        assert_eq!(ouvertures(&[&trois, &[], &[], &[]], 3), [0.0, 145.8, 145.8, 0.0]);
     }
 
     /// Ovation redonne le PA de la Bellaura Ocre par entité, quatre fois au plus :

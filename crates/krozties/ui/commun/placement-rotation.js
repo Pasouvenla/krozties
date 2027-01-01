@@ -11,7 +11,7 @@ import {
   bilanDuRecalage, chargerCartes, choisir, garderLeSol, plateauActif, pourLeServeur, recaler, selecteur,
 } from './plateaux.js';
 
-const placementDe = (etat) => etat.placement || (etat.placement = { lanceur: [-4, 0], visee: [0, 0], ennemis: [[0, 0]] });
+export const placementDe = (etat) => etat.placement || (etat.placement = { lanceur: [-4, 0], visee: [0, 0], ennemis: [[0, 0]] });
 
 export const actif = (etat) => Boolean(etat.rotation && etat.rotation.placement);
 

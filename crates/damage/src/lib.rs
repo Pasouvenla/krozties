@@ -208,26 +208,16 @@ pub struct FinalMultiplier {
     den: i128,
     /// La somme des % de dommages finaux : 30 pour +10 % et +20 %.
     finaux: i64,
-    /// Ce qui reste du coup, sur son total, avant les résistances : voir
-    /// [`FinalMultiplier::en_part`].
-    part: Option<(i32, i32)>,
 }
 
 impl FinalMultiplier {
-    pub const NEUTRAL: FinalMultiplier = FinalMultiplier { num: 1, den: 1, finaux: 0, part: None };
+    pub const NEUTRAL: FinalMultiplier = FinalMultiplier { num: 1, den: 1, finaux: 0 };
 
     /// Build from whole percentages, where 110 means +10%; they add up, so 110 and
     /// 120 make +30%. Pass only the modifiers whose condition holds this turn.
     pub fn from_percents(percents: &[u32]) -> FinalMultiplier {
         let finaux = percents.iter().map(|&p| i64::from(p) - 100).sum();
-        FinalMultiplier { finaux, ..FinalMultiplier::NEUTRAL }
-    }
-
-    /// Ne garde du coup que `reste` sur `total`, Dommages compris, coupé à l'entier avant
-    /// les résistances : ce que font les PM restants du lanceur.
-    #[must_use]
-    pub fn en_part(self, reste: i32, total: i32) -> FinalMultiplier {
-        FinalMultiplier { part: Some((reste, total.max(1))), ..self }
+        FinalMultiplier { num: 1, den: 1, finaux }
     }
 
     /// Ajoute des % de dommages finaux, qui rejoignent la même somme : ceux
@@ -243,7 +233,7 @@ impl FinalMultiplier {
         FinalMultiplier {
             num: self.num * i128::from(percent),
             den: self.den * 100,
-            ..self
+            finaux: self.finaux,
         }
     }
 
@@ -257,7 +247,7 @@ impl FinalMultiplier {
         FinalMultiplier {
             num: self.num * i128::from((100 + bonus).max(0)),
             den: self.den * 100,
-            ..self
+            finaux: self.finaux,
         }
     }
 
@@ -268,7 +258,6 @@ impl FinalMultiplier {
             num: self.num * other.num,
             den: self.den * other.den,
             finaux: self.finaux + other.finaux,
-            part: self.part.or(other.part),
         }
     }
 
@@ -482,9 +471,6 @@ pub fn resolve(
     let mut inner = scaled + i64::from(stats.flat_damage);
     if critical {
         inner += i64::from(profile.flat_crit_damage.max(0));
-    }
-    if let Some((reste, total)) = multiplier.part {
-        inner = floor_div(i128::from(inner) * i128::from(reste), i128::from(total));
     }
 
     multiplier.apply(resistance.apply(inner, element, critical))

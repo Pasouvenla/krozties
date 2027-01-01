@@ -454,23 +454,6 @@ fn en_combat_le_pinceau_sur_soi_compte_les_ennemis_peints() {
     assert_eq!(coups(&[un, deux]), [(0, (35, 38)), (1, (35, 38))]);
 }
 
-/// Il lit aussi la Peinture que deux autres sorts posent : sur leur cible, ou sur leur couronne.
-#[test]
-fn en_combat_le_pinceau_lit_la_peinture_des_autres_sorts() {
-    let eni = regles("eniripsa", 7);
-    let (soi, un, deux) = (Case::new(0, 0), Case::new(3, 0), Case::new(0, 2));
-    let coups = |sort: &str, case: Case| {
-        let mut c = combat(&eni, &["pinceau_tribal", "peinture_de_guerre", "mot_rituel"], &[un, deux]);
-        c.debut_de_tour().unwrap();
-        c.lancer(sort, case, &[]).unwrap();
-        let bilan = c.lancer("Pinceau Tribal (sur soi)", soi, &[]).unwrap();
-        bilan.coups.iter().map(|c| (c.ennemi, c.normal)).collect::<Vec<_>>()
-    };
-    assert_eq!(coups("peinture_de_guerre", deux), [(1, (27, 30))]);
-    assert_eq!(coups("mot_rituel", soi), [(0, (27, 30))], "la couronne est à trois cases");
-    assert_eq!(coups("mot_rituel", Case::new(1, 0)), [(1, (27, 30))]);
-}
-
 /// La rune d'un autre ennemi ne permet pas un sort qui en vise une.
 #[test]
 fn en_combat_un_sort_vise_ne_lit_que_sa_case() {

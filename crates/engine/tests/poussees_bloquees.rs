@@ -338,7 +338,7 @@ spells:
     name: {{ fr: "Poser", en: "Set" }}
     ap_cost: {{ base: 1 }}
     casts_per_turn: 1
-    crit: {{ base_rate: 0 }}
+    crit: {{ base_rate: 0, can_crit: false }}
     lines: []
     effects:
       - {{ effect: gain, resource: elan }}
@@ -346,7 +346,7 @@ spells:
     name: {{ fr: "Pousser", en: "Push" }}
     ap_cost: {{ base: 1 }}
     casts_per_turn: 1
-    crit: {{ base_rate: 0, can_crit: false }}
+    crit: {{ base_rate: 0 }}
     pushes:
       - {{ cells: 2 }}
     lines: []

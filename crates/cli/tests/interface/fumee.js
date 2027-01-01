@@ -236,7 +236,7 @@ try {
   }
 
   // Chaque onglet de KrozTools qui s'ouvre, par un clic comme le joueur.
-  for (const onglet of ['zone', 'trap', 'boom', 'portal', 'vue']) {
+  for (const onglet of ['zone', 'trap', 'boom', 'portal', 'vue', 'combat']) {
     document.getElementById(`onglet-${onglet}`).click();
     await pause(600);
     resultat.onglets[onglet] = {
@@ -1456,6 +1456,153 @@ try {
     bandeau: document.getElementById('bandeauBeta').hidden,
     refus: refusBeta,
   };
+
+  // Un combat, geste par geste, sur le deck de la Rotation.
+  {
+    const build = { class: 4, level: 200, invested: { strength: 300 } };
+    app.etat.build = build;
+    app.etat.resolu = await appeler('resoudre', build);
+    await app.afficher('rotation');
+    await pause(300);
+    const deck = ['truanderie', 'peur', 'piege_mortel', 'piege_sournois'];
+    choisir(deck);
+    app.etat.placement = null;
+    await app.afficher('kroztools');
+    const ouvrir = async (onglet) => { document.getElementById(`onglet-${onglet}`).click(); await pause(600); };
+    await ouvrir('combat');
+
+    const c = (sel) => document.querySelector(`.combat ${sel}`);
+    const tous = (sel) => [...document.querySelectorAll(`.combat ${sel}`)];
+    const dit = () => c('.dit').textContent;
+    const journal = () => tous('.journal li').map((l) => l.textContent);
+    const fait = async (nom) => { c(`[data-fait="${nom}"]`).click(); await pause(600); };
+    const clavier = async (el, key, options = {}) => {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }));
+      await pause(600);
+    };
+    // La souris touche ce qui est vraiment sous elle, au milieu de la case ou de la pièce.
+    const souris = (cible, types, pointerType = 'mouse') => {
+      const r = c(cible.length === 1 ? `[data-piece="${cible}"] .prise` : `.sol [data-c="${cible}"]`).getBoundingClientRect();
+      const [clientX, clientY] = [r.x + r.width / 2, r.y + r.height / 2];
+      types.forEach((type) => document.elementFromPoint(clientX, clientY)
+        .dispatchEvent(new PointerEvent(type, { bubbles: true, clientX, clientY, pointerType })));
+    };
+    const cliquer = async (cible) => { souris(cible, ['pointermove', 'click']); await pause(600); };
+    const prendre = async (id) => { c(`#barreDuCombat [data-id="${id}"]`).click(); await pause(600); };
+    const etiquettes = () => tous('.etiquette-de-combat').map((e) => [...e.querySelectorAll('text')].map((x) => x.textContent).join(' '));
+    const points = () => c('.points').getAttribute('aria-label').replace(/\s/g, ' ');
+    const suite = () => document.querySelector('.combat [data-repli="combat-suite"]');
+    const combat = {};
+    resultat.combat = combat;
+
+    combat.ouvert = [texte('#onglet-combat .nom'), dit(), texte('.combat [data-fait=fin]'), tous('#barreDuCombat [data-id]').length,
+      texte('.combat .non-compte').split(' : ')[0]];
+    suite().click();
+    await cliquer('V');
+    combat.tenue = dit();
+    await cliquer('-1,0');
+    await fait('plus');
+    await cliquer('1');
+    await cliquer('2,1');
+    combat.place = [app.etat.placement.lanceur, app.etat.placement.ennemis, texte('#nombreDEnnemis')];
+    await fait('fin');
+    combat.commence = [points(), texte('.combat .frise-du-combat .tour'), tous('.c.marche').length > 0, Boolean(c('.contour.marche')),
+      ['plus', 'moins', 'sorts', 'annuler', 'recommencer'].map((nom) => c(`[data-fait="${nom}"]`).disabled)];
+    // Aucun panneau ne couvre une case, et la fiche d'un sort laisse voir la barre.
+    combat.degage = tous('.sol .c').every((el) => {
+      const r = el.getBoundingClientRect();
+      return c('.sol-de-combat').contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    c('#barreDuCombat [data-id]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    await pause(600);
+    const bulle = document.querySelector('.infobulle');
+    combat.fiche = [texte('.infobulle h4'), bulle.getBoundingClientRect().bottom < c('#barreDuCombat').getBoundingClientRect().top];
+    bulle.hidden = true;
+    // Le deuxième ennemi cache le milieu de la case du piège.
+    await prendre('piege_sournois');
+    await cliquer('1,0');
+    await prendre('truanderie');
+    souris('0', ['pointermove']);
+    combat.annonce = etiquettes();
+    await cliquer('0');
+    // Un sort refusé repose celui qu'on tenait.
+    await prendre('peur');
+    await prendre('piege_mortel');
+    combat.refuse = [dit(), app.etat.combat.main];
+    await prendre('peur');
+    await cliquer('3,0');
+    combat.premierTour = [journal(), points()];
+    await clavier(document.body, 'F1');
+    const apres = journal().length;
+    await clavier(document.body, 'z', { ctrlKey: true });
+    combat.annule = [journal().length - apres, texte('.combat .frise-du-combat .tour')];
+    await fait('fin');
+    // Au clavier : un sort pris et reposé, puis trois cases à gauche de la dernière visée.
+    await clavier(document.body, '1', { code: 'Digit1' });
+    const enMain = app.etat.combat.main;
+    await clavier(document.body, 'Escape');
+    combat.touches = [enMain, app.etat.combat.main];
+    const sol = c('.sol-de-combat');
+    sol.focus();
+    for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Enter']) await clavier(sol, key);
+    combat.marche = [journal().pop(), points()];
+    c('[data-piece-de="1"]').click();
+    const choix = [...document.querySelectorAll('.menu-sort [role=menuitem]')];
+    combat.menu = choix.map((b) => b.textContent);
+    choix[2].click();
+    await pause(600);
+    combat.retire = [journal().pop(), tous('[data-piece]').length];
+    // Au doigt, le premier appui montre et le second joue.
+    await prendre('truanderie');
+    combat.doigt = [];
+    for (let i = 0; i < 2; i += 1) {
+      const avant = app.etat.combat.gestes.length;
+      souris('0', ['pointerdown', 'pointerup', 'click'], 'touch');
+      await pause(600);
+      combat.doigt.push([app.etat.combat.gestes.length - avant, etiquettes().length]);
+    }
+    // Les dégâts affichés, et ceux du même combat demandé à part.
+    const aPart = await appeler('combat', {
+      requete: { ...build, deck, horizon: 3, placement: { lanceur: [-1, 0], visee: [0, 0], ennemis: [[0, 0], [2, 1]], damier: 15 } },
+      gestes: app.etat.combat.gestes,
+    });
+    const coups = aPart.gestes.flatMap((g) => [...(g.coups || []), ...((g.debut || {}).coups || [])]);
+    combat.total = [texte('.combat .totaux > div:nth-child(2) dd'), String(Math.round(coups.reduce((s, x) => s + x.degats, 0)))];
+    // La meilleure suite se cherche au panneau déplié, et son bouton joue le premier geste.
+    suite().click();
+    await attendre(() => c('[data-fait=suivre]'), 30000);
+    const joues = app.etat.combat.gestes.length;
+    const montres = tous('.suite .icones .icone').length;
+    await fait('suivre');
+    suite().click();
+    combat.suite = [montres > 0, app.etat.combat.gestes.length - joues];
+    // Le combat attend pendant qu'on regarde ailleurs ; un autre deck le recommence.
+    const avant = journal();
+    await ouvrir('vue');
+    await ouvrir('combat');
+    combat.retrouve = JSON.stringify(journal()) === JSON.stringify(avant);
+    await app.afficher('rotation');
+    await pause(300);
+    basculer('peur');
+    await app.afficher('kroztools');
+    await pause(600);
+    combat.recommence = [dit(), texte('.combat [data-fait=fin]')];
+    // Le calcul tombe, puis revient.
+    const vraiFetch = window.fetch;
+    window.fetch = (...a) => (String(a[0]).includes('/api/combat') ? Promise.reject(new Error('coupé')) : vraiFetch(...a));
+    await fait('fin');
+    combat.panne = [dit(), texte('.combat [data-fait=fin]')];
+    window.fetch = vraiFetch;
+    await fait('fin');
+    combat.reprise = [dit(), texte('.combat [data-fait=fin]'), texte('.combat .frise-du-combat .tour')];
+    // Sans équipement : une classe se choisit, et sa barre ne passe pas à la Rotation.
+    const garde = [...app.etat.rotation.coches];
+    Object.assign(app.etat, { build: null, resolu: null });
+    await app.afficher('kroztools');
+    await pause(600);
+    combat.sansBuild = [document.querySelectorAll('#classeDuCombat option').length, tous('#barreDuCombat [data-id]').length > 10,
+      JSON.stringify([...app.etat.rotation.coches]) === JSON.stringify(garde)];
+  }
 } catch (e) {
   erreurs.push(`exception : ${e.message}`);
 }

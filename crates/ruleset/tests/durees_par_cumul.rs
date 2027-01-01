@@ -96,10 +96,12 @@ fn ce_qui_donne_ou_retire_des_cumuls_sans_lancer_se_refuse() {
             vec![
                 Box::new(move |rs| sujet(rs).shifts_into = autre()),
                 Box::new(move |rs| sujet(rs).drains = autre()),
+                Box::new(move |rs| sujet(rs).ages_in = autre()),
                 Box::new(move |rs| sujet(rs).reset_at_turn_start_while = autre()),
                 Box::new(move |rs| sujet(rs).lose_at_turn_start_while = autre()),
                 Box::new(move |rs| compteur(rs, AUTRE).shifts_into = id()),
                 Box::new(move |rs| compteur(rs, AUTRE).drains = id()),
+                Box::new(move |rs| compteur(rs, AUTRE).ages_in = id()),
                 Box::new(move |rs| compteur(rs, AUTRE).reset_at_turn_start_while = id()),
                 Box::new(move |rs| compteur(rs, AUTRE).lose_at_turn_start_while = id()),
                 Box::new(move |rs| compteur(rs, "horloge").duration.as_mut().unwrap().then_gain = id()),

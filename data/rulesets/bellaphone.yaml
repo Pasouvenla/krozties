@@ -191,16 +191,18 @@ resources:
     note: |
       La Puissance du lancer d'Inspiration suivant, quand le précédent tient encore.
 
-  # Brasier : le sous-sort 33250 (effet 1160, « a,A,ICH ») part de chaque entité
+  # Brasier (33218) : son sous-sort 33250 (effet 1160) part de chaque entité
   # dans la Bellaura, le lanceur compris, et donne 30 Puissance au lanceur
-  # pour deux tours, dix cumuls au plus (`maxStack`).
+  # pour deux tours, dix cumuls au plus (`maxStack`). Le total porte la
+  # Puissance ; la chaîne fait vieillir chaque lancer à part, pour ce qu'il a
+  # pris sous le plafond.
   - id: brasier_puissance
     scope: caster
     max: 10
     default: 0
     monotone: increasing
     dofusdb_source: 33218
-    duration: { turns: 1, refresh: per_stack, on_expire: reset_to_default }
+    ages_in: brasier_lancer
     modifies_damage:
       # Effet 138 du sous-sort, `diceNum` 30 : par cumul.
       - kind: characteristic
@@ -208,16 +210,33 @@ resources:
     note: |
       La Puissance de Brasier : 30 par entité dans la Bellaura, le lanceur compris, pour deux tours, dix cumuls au plus.
 
+  - id: brasier_lancer
+    scope: caster
+    max: 10
+    default: 0
+    shifts_into: brasier_lancer_precedent
+    note: |
+      Les cumuls de Brasier pris ce tour-ci. Voir `brasier_puissance`.
+
+  - id: brasier_lancer_precedent
+    scope: caster
+    max: 10
+    default: 0
+    drains: brasier_puissance
+    note: |
+      Les cumuls de Brasier pris au tour précédent : ils vivent leur second et dernier tour, puis quittent le total.
+
   # Feu Sacré sur une cible dans la Bellaura : le sous-sort 33432, grade 7,
   # donne 70 Puissance au lanceur pour deux tours, deux cumuls au plus
-  # (`maxStack`).
+  # (`maxStack`). Même mécanique que Brasier : un total, et une chaîne qui
+  # fait vieillir chaque lancer.
   - id: feu_sacre_puissance
     scope: caster
     max: 2
     default: 0
     monotone: increasing
     dofusdb_source: 33215
-    duration: { turns: 1, refresh: per_stack, on_expire: reset_to_default }
+    ages_in: feu_sacre_lancer
     modifies_damage:
       # Effet 138 du sous-sort, `diceNum` 70 : par cumul.
       - kind: characteristic
@@ -225,23 +244,21 @@ resources:
     note: |
       La Puissance de Feu Sacré : 70 par lancer sur une cible dans la Bellaura, pour deux tours, deux cumuls au plus.
 
-  # Une frappe par cumul. Deux cumuls par cible dans le jeu (`maxStack`), que
-  # un lancer par tour et par cible ne dépasse pas : six, trois cibles par tour.
-  - id: feu_noir
-    scope: target
-    max: 6
+  - id: feu_sacre_lancer
+    scope: caster
+    max: 2
     default: 0
-    monotone: increasing
-    duration: { turns: 1, refresh: per_stack, on_expire: reset_to_default }
-    while_present:
-      - trigger: turn_start
-        lines:
-          - best_element: true
-            critical: [14, 16]
-            normal: [11, 13]
-            repeats_per: [feu_noir]
+    shifts_into: feu_sacre_lancer_precedent
     note: |
-      Le poison de Feu Noir, à la fin de chacun des deux prochains tours de la cible.
+      Les cumuls de Feu Sacré pris ce tour-ci. Voir `feu_sacre_puissance`.
+
+  - id: feu_sacre_lancer_precedent
+    scope: caster
+    max: 2
+    default: 0
+    drains: feu_sacre_puissance
+    note: |
+      Les cumuls de Feu Sacré pris au tour précédent : ils vivent leur second et dernier tour, puis quittent le total.
 
   # Réminiscence sur une cible dans la Bellaura : le sous-sort 33700, grade 3,
   # donne 1 PA au lanceur pour deux tours, sans cumul (`maxStack` 1).
@@ -544,7 +561,7 @@ spells:
       Augmente également la Puissance du lanceur si la cible est dans la Bellaura.
     assumptions:
       - "Effets 1160 et 792 : le sous-sort 33432 pose l'état Feu Sacré (Bellaura) sur le lanceur quand la cible est dans la Bellaura, puis, grade 7, lui donne 70 Puissance pour deux tours et retire l'état. Toutes vos cibles sont comptées dans la Bellaura, comme pour Brasier."
-      - "Les 70 Puissance arrivent après les dommages du sort (ordre 4 contre 1) : un lancer ne profite pas de son propre cumul. Au plafond de deux, le nouveau cumul remplace le plus ancien."
+      - "Les 70 Puissance arrivent après les dommages du sort (ordre 4 contre 1) : un lancer ne profite pas de son propre cumul. Au plafond de deux, le cumul en trop est refusé."
     lines:
       - element: fire
     effects:
@@ -648,17 +665,7 @@ spells:
       Applique un poison de fin de tour volant de la vie dans le meilleur élément du lanceur.
 
       Vole également de la vie dans le meilleur élément du lanceur si la cible est dans la Bellaura.
-    assumptions:
-      - "Effet 2828, le vol à l'impact : sur une cible dans la Bellaura seulement (« ICH »). La Rotation y compte toutes vos cibles."
-    lines:
-      - best_element: true
-        selon_aura: dedans
-        critical: [14, 16]
-        normal: [11, 13]
-    effects:
-      - effect: damage
-      - effect: gain
-        resource: feu_noir
+    effects: []
   - id: inspiration
     dofusdb_id: 33235
     name: { fr: "Inspiration", en: "Inspiration" }
@@ -1004,14 +1011,9 @@ spells:
 
       Les dommages sont plus importants si la cible est le seul ennemi dans la Bellaura.
     assumptions:
-      - "Effet 2822 : 61 à 65 quand un seul ennemi est dans la Bellaura (compteur 33278), 39 à 43 sinon. La Rotation y compte toutes vos cibles."
+      - "Le coup de 61 à 65, quand la cible est le seul ennemi dans la Bellaura, n'est pas compté : seul celui de 39 à 43."
     lines:
       - best_element: true
-        selon_aura: un_seul_ennemi
-        normal: [61, 65]
-        critical: [73, 78]
-      - best_element: true
-        selon_aura: pas_un_seul_ennemi
         normal: [39, 43]
         critical: [47, 52]
     effects:
@@ -1027,11 +1029,9 @@ spells:
 
       Occasionne des dommages Eau supplémentaires aux ennemis à la fois dans la zone d'effet et dans la Bellaura.
     assumptions:
-      - "La seconde ligne ne touche que les cibles dans la Bellaura (« ICH »). La Rotation y compte toutes vos cibles."
+      - "La ligne de 8 à 10 Eau en plus, sur un ennemi à la fois dans la zone et dans la Bellaura, n'est pas comptée."
     lines:
       - element: water
-      - element: water
-        selon_aura: dedans
     effects:
       - effect: damage
   - id: brasier
@@ -1046,7 +1046,7 @@ spells:
       Réduit la taille de la Bellaura pour le tour en cours.
     assumptions:
       - "Effet 138 du sort, 30 Puissance au lanceur : pour l'infobulle seulement (`forClientOnly`). La Puissance vient du sous-sort 33250 (effet 1160), lancé depuis chaque entité dans la Bellaura (« a,A,ICH »), le lanceur compris, que le masque n'exclut pas comme le fait celui d'Ovation : 30 par entité, pour deux tours, dix cumuls au plus. Comptés dans la Bellaura : toutes vos cibles, et les Piliers de la Terre posés le même tour au contact du lanceur. Aucun autre allié."
-      - "Au plafond de dix cumuls, chaque nouveau cumul remplace le plus ancien."
+      - "Au plafond de dix cumuls, un nouveau lancer ne prend que la place qui reste, et ses cumuls partent au bout de leurs deux tours."
     lines:
       - element: fire
     effects:

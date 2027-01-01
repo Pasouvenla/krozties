@@ -162,7 +162,7 @@ fn un_plafond_ne_depasse_pas_les_paliers_de_la_source() {
                         BaseBonus::PerExtraTarget { .. } | BaseBonus::PerMpUsed { .. } => None,
                         // La ressource n'est ici qu'un drapeau de présence : son `cap`
                         // compte des ennemis, pas des paliers de charge.
-                        BaseBonus::PerTargetWhile { .. } | BaseBonus::WhileAll { .. } => None,
+                        BaseBonus::PerExtraTargetWhile { .. } | BaseBonus::WhileAll { .. } => None,
                     })
                     .collect();
                 // Les compteurs qu'un même lancer traverse portent chacun leur palier.

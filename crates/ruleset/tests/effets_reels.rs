@@ -219,7 +219,7 @@ fn compteurs_des_effets(regles: &Value, effets: &[&Value]) -> BTreeSet<String> {
             gagnees.extend(suite.as_str().map(String::from));
         }
         for (id, x) in &ressources {
-            if x["drains"].as_str() == Some(r.as_str()) {
+            if x["ages_in"].as_str() == Some(r.as_str()) || x["drains"].as_str() == Some(r.as_str()) {
                 gagnees.insert((*id).into());
             }
         }
@@ -345,38 +345,6 @@ fn dons_dans_le_jeu(arbre: &Arbre, sort: u32) -> BTreeSet<(u32, i64, Option<u64>
         .filter(|(_, masque)| touche_l_invocateur(masque))
         .map(|(e, masque)| (e.id, i64::from(e.dice_num.unwrap_or(0)), palier(masque)))
         .collect()
-}
-
-/// Les sorts étiquetés sont ceux qui font mordre le Roquet dans le jeu, Vertèbre à chaque coup
-/// de son poison, et il mord alors pour la moitié de son attaque.
-#[test]
-fn les_sorts_qui_font_mordre_le_roquet_sont_ceux_du_jeu() {
-    const MORSURE: u32 = 24004;
-    let ouginak = classes().into_iter().find(|c| c.nom == "ouginak").unwrap();
-    let morsures = || ouginak.arbre.subspells.iter().filter(|s| s.id == MORSURE);
-    let mord = |sort: u32| {
-        let atteints = ouginak.arbre.atteints(sort);
-        morsures().flat_map(|m| &m.real_effects).any(|e| atteints.iter().any(|a| std::ptr::eq(a.effet, e)))
-    };
-    let mut mordent = 0;
-    for s in ouginak.regles["spells"].as_array().unwrap() {
-        let dit = s["id"] == "vertebre" || s["tags"].as_array().is_some_and(|t| t.iter().any(|t| t == "accrocs"));
-        assert_eq!(dit, mord(s["dofusdb_id"].as_u64().unwrap() as u32), "{}", s["id"]);
-        mordent += usize::from(dit);
-    }
-    assert!(mordent > 20, "seulement {mordent} sorts lus");
-
-    let chemin = format!("{}/data/snapshots/invocations.json", racine());
-    let releve: Value = serde_json::from_str(&std::fs::read_to_string(&chemin).unwrap()).unwrap();
-    let roquet = releve["invocations"].as_array().unwrap().iter().find(|i| i["nom"] == "Lance-roquet").unwrap();
-    for (rang, morsure) in roquet["rangs"].as_array().unwrap().iter().zip(morsures()) {
-        let attaque = &rang["attaques"][0]["effets"][0];
-        let moitie = |k: usize| attaque[k].as_i64().map(|n| n as i32 / 2);
-        let sur_un_monstre = &morsure.real_effects[0];
-        assert_eq!((rang["rang"].as_u64(), moitie(2)), (Some(u64::from(morsure.grade)), sur_un_monstre.dice_num));
-        assert_eq!(moitie(3), sur_un_monstre.dice_side);
-        assert!(rang["replique"].as_i64().is_some_and(|force| force > 0), "{rang}");
-    }
 }
 
 /// Les états que le lanceur ne porte pas dans ce calcul.
@@ -737,13 +705,14 @@ fn modificateurs(r: &Value) -> impl Iterator<Item = &Value> {
 }
 
 /// Combien de tours ce compteur tient après celui de la pose, en passant s'il le faut
-/// d'un compteur à l'autre : `None`, sans fin.
+/// d'un compteur à l'autre, ou par la chaîne qui le fait vieillir : `None`, sans fin.
 fn tours_de(r: &Value, regles: &Value) -> Option<i64> {
-    let suivant = |r: &Value| {
-        let id = r["shifts_into"].as_str()?;
+    let lie = |r: &Value, lien: &str| {
+        let id = r[lien].as_str()?;
         regles["resources"].as_array()?.iter().find(|x| x["id"] == id)
     };
-    match suivant(r) {
+    let suivant = |r: &Value| lie(r, "shifts_into");
+    match suivant(lie(r, "ages_in").unwrap_or(r)) {
         Some(s) => Some(std::iter::successors(Some(s), |r| suivant(r)).count() as i64),
         None => r["duration"]["turns"].as_i64(),
     }

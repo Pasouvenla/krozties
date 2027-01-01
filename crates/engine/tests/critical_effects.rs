@@ -278,7 +278,7 @@ spells:
     name: {{ fr: "Poser", en: "Set" }}
     ap_cost: {{ base: 1 }}
     casts_per_turn: 1
-    crit: {{ base_rate: 25 }}
+    crit: {{ base_rate: 0, can_crit: false }}
     lines: []
     effects:
       - {{ effect: gain, resource: etat }}

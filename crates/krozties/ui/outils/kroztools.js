@@ -1,6 +1,5 @@
-// KrozTools : les simulateurs sur damier, un onglet par outil (KrozZone, KrozTrap,
-// KrozBoom, KrozPortal, KrozSight). Un onglet sans module reste grisé et marqué
-// « à venir ». Chaque outil est son propre module ; ce fichier ne tient que le
+// KrozTools : les simulateurs sur damier, un onglet par outil. Un onglet sans module reste
+// grisé et marqué « à venir ». Chaque outil est son propre module ; ce fichier ne tient que le
 // bandeau et l'onglet ouvert.
 
 import { garderOuverture } from '../commun/ouverture.js';
@@ -11,6 +10,7 @@ const ONGLETS = [
   { id: 'boom', nom: 'KrozBoom', quoi: 'Bombes du Roublard', module: () => import('./bombes.js') },
   { id: 'portal', nom: 'KrozPortal', quoi: "Portails de l'Éliotrope", module: () => import('./portails.js') },
   { id: 'vue', nom: 'KrozSight', quoi: 'Ligne de vue', module: () => import('./vue.js') },
+  { id: 'combat', nom: 'KrozFight', quoi: 'Combat', module: () => import('./combat.js'), plein: true },
 ];
 
 export async function rendre(cible, etat, contexte) {
@@ -45,6 +45,8 @@ export async function rendre(cible, etat, contexte) {
       if (choisi && focaliser) b.focus();
     });
     panneau.setAttribute('aria-labelledby', `onglet-${onglet.id}`);
+    // Un outil en plein écran prend toute la zone ; le bandeau se réduit aux noms.
+    cible.firstElementChild.classList.toggle('plein', Boolean(onglet.plein));
     panneau.innerHTML = '<p class="aide">Chargement…</p>';
     const mod = await onglet.module();
     // Un clic sur un autre onglet pendant le chargement l'emporte.

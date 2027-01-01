@@ -133,6 +133,7 @@ fn chaque_outil_s_affiche_sans_erreur() {
                 "--no-default-browser-check",
                 "--use-mock-keychain",
                 &format!("--user-data-dir={}", profil.display()),
+                "--window-size=1280,860",
                 "--virtual-time-budget=600000",
                 "--dump-dom",
                 &format!("http://127.0.0.1:{port}/fumee.html"),
@@ -282,7 +283,7 @@ fn chaque_outil_s_affiche_sans_erreur() {
     }
     // KrozZone, KrozTrap, KrozPortal et KrozSight s'ouvrent chacun dans leur
     // onglet ; KrozBoom, pas encore écrit, reste grisé.
-    for onglet in ["zone", "trap", "boom", "portal", "vue"] {
+    for onglet in ["zone", "trap", "boom", "portal", "vue", "combat"] {
         assert_eq!(r["onglets"][onglet]["choisi"], "true", "{onglet} : {r}");
         assert!(
             r["onglets"][onglet]["elements"].as_u64().unwrap_or(0) > 50,
@@ -692,6 +693,40 @@ fn chaque_outil_s_affiche_sans_erreur() {
         }),
         "{}",
         r["barre"]
+    );
+    // Un combat : placé, joué à la souris, au clavier et au menu, annulé, quitté puis retrouvé.
+    assert_eq!(
+        r["combat"],
+        serde_json::json!({
+            "ouvert": ["KrozFight", "Cliquez sur une pièce, puis sur sa case.", "Prêt", 4, "Non compté"],
+            "tenue": "Choisissez la case : Vous.",
+            "place": [[-1, 0], [[0, 0], [2, 1]], "2"],
+            "commence": ["1 050 points de vie, 7 PA, 3 PM", "Tour 1", true, true, [true, true, true, true, false]],
+            "degage": true,
+            "fiche": ["Truanderie", true],
+            "annonce": ["Ennemi 1 −113 104 à 116"],
+            "premierTour": [
+                ["Tour 1", "Vous lancez Piège Sournois", "Vous lancez Truanderie", "Ennemi 1 : −113", "Vous lancez Peur",
+                 "Ennemi 1 : −32 Piège Sournois"],
+                "1 050 points de vie, 0 PA, 3 PM",
+            ],
+            "refuse": ["Piège Mortel : 3 PA, il en reste 2.", null],
+            "annule": [-1, "Tour 1"],
+            "touches": ["truanderie", null],
+            "marche": ["Vous marchez, 1 PM", "1 050 points de vie, 7 PA, 2 PM"],
+            "menu": ["Viser dans la meilleure suite", "Déplacer", "Retirer du combat"],
+            "retire": ["Ennemi 2 retiré", 2],
+            "doigt": [[0, 1], [1, 0]],
+            "total": ["281", "281"],
+            "suite": [true, 1],
+            "retrouve": true,
+            "recommence": ["Votre build ou vos réglages ont changé : le combat recommence.", "Prêt"],
+            "panne": ["Le calcul n'a pas abouti : coupé", "Réessayer"],
+            "reprise": ["", "Fin de tour", "Tour 1"],
+            "sansBuild": [20, true, true],
+        }),
+        "{}",
+        r["combat"]
     );
     // Le concepteur : un plan de deux tours, qu'on parcourt dans les deux sens
     // jusqu'au déclenchement, où il dit ses entrées.

@@ -115,9 +115,8 @@ resources:
     monotone: increasing
     duration: { turns: 1, refresh: on_apply, on_expire: reset_to_default }
     note: |
-      Combien d'ennemis portent la Peinture, que posent le Pinceau Tribal, la
-      Peinture de Guerre et le Mot Rituel, et que le premier consomme. Plafonné au
-      nombre d'ennemis du scénario. La
+      Combien d'ennemis portent la Peinture du Pinceau Tribal, que la rotation
+      pose et consomme elle-même, plafonné au nombre d'ennemis du scénario. La
       Peinture dure deux tours (effet 950, état 4440) ; le compteur n'a qu'une
       durée pour tous les ennemis, remise à neuf à chaque pose. Le lancer sur soi
       monte de 8 dégâts de base par ennemi peint, cinq au plus : 19-22 nu, puis
@@ -1094,7 +1093,6 @@ spells:
       Pose un glyphe-aura qui peint les entités en zone.
       Occasionne également des dommages Terre aux ennemis dans la zone d'effet et soigne les alliés à l'intérieur de la zone.
     assumptions:
-      - "Le glyphe-aura peint aussitôt les ennemis de sa couronne, pour deux tours : la même Peinture que le Pinceau Tribal."
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
       - "Effet 1160, « Alchi-Rhétorique » : le sort remplit la Fiole de Terre en frappant, voir `mot_alchimique`."
       - "Les déplacements et les poses au sol de ce sort, téléportation, poussée, attirance, glyphe ou piège, ne sont pas modélisés : ce calculateur ne simule pas la grille. Ses dégâts, eux, sont exacts."
@@ -1104,9 +1102,6 @@ spells:
         normal: unknown
     effects:
       - effect: damage
-      - effect: gain
-        resource: peintures
-        up_to_zone: true
       - *rendre_un_pa
       - *oublier
       - *exploser_terre
@@ -1324,7 +1319,7 @@ spells:
     assumptions:
       - "Effet 3000, soins Terre : ce calculateur mesure les degats portes, pas les points de vie rendus. Aucun chiffre n'en depend."
       - "Effet 417, -N Resistance Poussee : la poussee n'est pas un element de degats et aucun sort n'en tire de dommages ici."
-      - "La Peinture dure deux tours, et c'est celle que lit le Pinceau Tribal. Le sort vise un ennemi qui n'est pas encore peint, s'il en reste."
+      - "Effets 950/951 : ce sort applique « {{spell,26214,3::Peinture}} » (4440). AUCUN sort de la classe ne lit ces etats dans son masque de cible, et ils ne portent aucun drapeau touchant aux degats : ils ne changent donc aucun chiffre ici."
       - "Effet 1160, « Alchi-Rhétorique » : lancé sur la Fiole, il la remplit de Terre et la peint sans frapper d'ennemi. Peinte, elle explose à la fin du tour si rien ne l'a vidée."
     lines:
       - element: earth
@@ -1332,8 +1327,6 @@ spells:
         normal: unknown
     effects:
       - effect: damage
-      - effect: gain
-        resource: peintures
     mode_name: { fr: "sur un ennemi", en: "on an enemy" }
     modes:
       - name: { fr: "sur la Fiole", en: "on the Vial" }
