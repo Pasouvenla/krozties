@@ -834,7 +834,8 @@ table.mini .attenue { color: var(--doux); }
 
 .hud { display: flex; justify-content: center; gap: .5rem; min-width: 0; }
 .hud > div { display: grid; align-content: center; padding: .5rem; background: var(--fond); border: 1px solid var(--trait); border-radius: var(--rayon); }
-.hud .cadre-places { flex: 0 1 546px; }
+/* Un pixel de marge : les boutons se resserrent avant les places. */
+.hud .cadre-places { flex: 0 1 547px; }
 .points { position: relative; flex: 0 0 130px; min-height: 122px; }
 .points svg { position: absolute; }
 .points .vie { left: 28px; top: 8px; width: 72px; } .points .pa { left: 12px; top: 65px; width: 48px; } .points .pm { left: 68px; top: 65px; width: 48px; }
@@ -844,7 +845,7 @@ table.mini .attenue { color: var(--doux); }
 .combat .pm path, .icone.marche path { fill: #2f8554; stroke: #2f8554; stroke-width: 3; stroke-linejoin: round; }
 .combat :is(.points, .icone.marche) text { font: 700 16px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #fff; text-anchor: middle; font-variant-numeric: tabular-nums; }
 .icone.marche text { font-size: 22px; }
-.hud .fin { flex: 0 0 168px; grid-template-rows: 1fr 44px; align-content: stretch; gap: .5rem; }
+.hud .fin { flex: 0 1000 168px; min-width: 140px; grid-template-rows: 1fr 44px; align-content: stretch; gap: .5rem; }
 .hud .fin .fort { font-size: 1rem; }
 
 .combat .place { position: relative; }

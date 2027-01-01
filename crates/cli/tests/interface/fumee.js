@@ -1523,6 +1523,11 @@ try {
     combat.menuFerme = [menus()];
     await fait('fin');
     combat.menuFerme.push(menus());
+    // À la largeur minimale de la fenêtre, les boutons se resserrent avant les places.
+    const section = document.querySelector('.combat');
+    section.style.width = '860px';
+    combat.parRang = tous('#barreDuCombat [data-place]').filter((e, i, l) => e.offsetTop === l[0].offsetTop).length;
+    section.style.width = '';
     combat.commence = [points(), texte('.combat .frise-du-combat .tour'), tous('.c.marche').length > 0, Boolean(c('.contour.marche')),
       ['plus', 'moins', 'sorts', 'annuler', 'recommencer'].map((nom) => c(`[data-fait="${nom}"]`).disabled)];
     // Aucun panneau ne couvre une case, et la fiche d'un sort laisse voir la barre.

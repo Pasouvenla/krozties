@@ -707,6 +707,7 @@ fn chaque_outil_s_affiche_sans_erreur() {
             "place": [[-1, 0], [[0, 0], [2, 1]], "2"],
             "commence": ["1 050 points de vie, 7 PA, 3 PM", "Tour 1", true, true, [true, true, true, true, false]],
             "menuFerme": [1, 0],
+            "parRang": 12,
             "degage": true,
             "fiche": ["Truanderie", true],
             "annonce": ["Ennemi 1 −113 104 à 116"],
