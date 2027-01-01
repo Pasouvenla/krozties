@@ -101,7 +101,7 @@ export async function rendre(cible, etat, { appeler, afficher }) {
       <p class="sous">Avec les réglages de la Rotation : ${horizon} ${pluriel(horizon, 'tour')}, ${cibles} ${
         pluriel(cibles, 'ennemi')}, position ${POSITIONS[position] || POSITIONS.libre}, ${
         contre ? `contre ${echapper(contre)}` : 'cible sans résistance'}, ${
-        memesSorts ? 'les sorts cochés dans la Rotation' : 'les sorts de l\'orientation de chaque build'}.</p>
+        memesSorts ? 'les sorts de votre barre' : 'les sorts de l\'orientation de chaque build'}.</p>
       <div class="choix-builds">
         ${selecteur('A', a, persos(null), null)}
         ${selecteur('B', b, persos(a.p.classe), a.p.id === b.p.id ? a.b.id : null)}

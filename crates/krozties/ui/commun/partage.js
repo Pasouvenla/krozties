@@ -106,13 +106,14 @@ export function lireUneReception({ texte, lien }) {
   if (d.version > 3) throw new Error('Cette rotation vient d\'une version plus récente : mettez Krozties à jour pour l\'ouvrir.');
   const coches = Array.isArray(d.reglages.coches)
     ? new Set(d.reglages.coches.filter((id) => typeof id === 'string')) : null;
+  const barre = Array.isArray(d.reglages.barre) ? d.reglages.barre : null;
   const placement = d.placement && Array.isArray(d.placement.lanceur) && Array.isArray(d.placement.ennemis)
     ? d.placement : null;
   const lignee = d.lignee && Number.isInteger(d.lignee.id)
     ? { id: d.lignee.id, niveau: [1, 2, 3, 4, 5].includes(d.lignee.niveau) ? d.lignee.niveau : 5 } : null;
   return {
     build: d.build,
-    reglages: { ...d.reglages, coches, placement: Boolean(placement) },
+    reglages: { ...d.reglages, coches, barre, placement: Boolean(placement) },
     bonus: lesBonus(d.bonus),
     placement,
     lignee,

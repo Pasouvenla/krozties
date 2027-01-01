@@ -597,12 +597,10 @@ table.mini .attenue { color: var(--doux); }
 
 .vue-rotation { display: grid; gap: 1rem; align-items: start;
                 grid-template-columns: minmax(0, 1fr); }
-/* Deux colonnes jusqu'à la fenêtre la plus étroite (900 px) : sur une seule,
-   « Calculer » et le résultat tombaient sous toute la liste des sorts. */
+/* Deux colonnes jusqu'à la fenêtre la plus étroite (900 px). */
 @media (min-width: 56rem) {
   .vue-rotation { grid-template-columns: minmax(0, 1fr) 17rem; }
-  /* Le panneau reste en vue pendant qu'on coche : le prototype obligeait à
-     descendre, cliquer, puis remonter lire. */
+  /* Le panneau reste en vue quand la page défile. */
   .panneau { position: sticky; top: 0; }
 }
 @media (min-width: 62rem) {
@@ -676,20 +674,71 @@ table.mini .attenue { color: var(--doux); }
 .paliers .bascule, .bonus-dofus .bascule { margin: .5rem 0 0; }
 .paliers .palier-aide, .bonus-dofus .palier-aide { margin: .1rem 0 .4rem 1.4rem; }
 
-/* Un encart par emplacement de sort, ses variantes dedans, comme la fiche du
-   build ; ce qui borne chaque sort se lit sous son nom. */
-.sorts { display: grid; gap: .5rem;
-         grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
-.sorts .sort { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: .45rem;
-               align-items: center; margin: 0; padding: .25rem .3rem; border-radius: 4px;
-               font-weight: 400; cursor: pointer; }
-.sorts .sort:hover { background: var(--panneau); }
-.sorts .sort.coche { background: var(--accent-clair); }
-.sorts img, .sorts .vide { width: 26px; height: 26px; border-radius: 4px; }
-.sorts .vide { background: var(--panneau); }
-.sorts .quoi { display: grid; }
-.sorts .quoi b { font-size: .84rem; font-weight: 600; }
-.sorts .quoi small { font-size: .72rem; color: var(--doux); }
+/* La barre de sorts : douze places par rang, six quand la largeur manque. Ses boutons se
+   tiennent à droite, ou dessous. */
+.barre-de-sorts { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 -.25rem; }
+.cadre-places { flex: 1000 1 264px; min-width: 0; container-type: inline-size; }
+.places { display: grid; grid-template-columns: repeat(6, 44px); justify-content: start; }
+@container (min-width: 528px) { .places { grid-template-columns: repeat(12, 44px); } }
+.place, .choix-sort { width: 44px; height: 44px; margin: 0; padding: 0; display: grid; place-items: center;
+                      border: 2px solid transparent; border-radius: var(--rayon); background: none;
+                      color: inherit; font: inherit; cursor: pointer; }
+.place img, .place .sans-image, .choix-sort img, .choix-sort .sans-image { width: 36px; height: 36px; border-radius: 4px; }
+.sans-image { display: grid; place-items: center; background: var(--panneau); font-size: .75rem; }
+.place.vide::before { content: ''; width: 36px; height: 36px; border-radius: 4px; background: var(--panneau); }
+.place:hover, .choix-sort:hover { border-color: var(--cheveux); }
+/* « Déplacer » : toutes les places attendent le sort. */
+.en-deplacement .place { border-color: var(--trait); }
+.en-deplacement .place.prise { border: 2px dashed var(--cuivre); }
+.place:focus-visible, .choix-sort:focus-visible { outline-offset: -2px; }
+.barre-de-sorts .actions, .fenetre-sorts .actions { flex: 1 1 9.25rem; display: flex; flex-wrap: wrap;
+                                                    gap: .5rem; align-content: flex-start; }
+:is(.barre-de-sorts, .fenetre-sorts) .action { flex: 1 1 auto; max-width: 14rem; min-height: 44px; padding: 0 .75rem; }
+.pop.menu-sort { position: fixed; z-index: 60; padding: .25rem; gap: 0; }
+.pop.menu-sort button { min-height: 44px; display: flex; align-items: center; gap: .5rem; padding: 0 .75rem;
+                    font-size: .875rem; }
+.pop.menu-sort button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.menu-sort img { width: 28px; height: 28px; border-radius: 4px; }
+.sort-glisse { position: fixed; z-index: 70; margin: -18px 0 0 -18px; pointer-events: none; }
+.sort-glisse img { display: block; width: 36px; height: 36px; border-radius: 4px; }
+
+/* La fenêtre des sorts : les paires, la fiche du sort survolé, et la barre dessous. */
+.fenetre-sorts { width: min(824px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0;
+                 border: 1px solid var(--cheveux); border-radius: var(--rayon); overflow: hidden;
+                 background: var(--fond); color: var(--encre); }
+.fenetre-sorts[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.fenetre-sorts::backdrop { background: rgba(10, 12, 13, .6); }
+.fenetre-sorts .bandeau { display: flex; justify-content: space-between; gap: 1rem; padding: .25rem .75rem;
+                          background: var(--cadre); border-bottom: 1px solid var(--cheveux); font-weight: 700; }
+.fenetre-sorts .bandeau h3 { margin: 0; font-size: .875rem; }
+.fenetre-sorts .corps { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 1rem; padding: .75rem;
+                        min-height: 0; }
+.fenetre-sorts .paires { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem .75rem;
+                         align-content: start; overflow-y: auto; }
+.paire { display: flex; flex-wrap: wrap; column-gap: .25rem; align-content: flex-start; }
+.paire .nom { flex: 1 0 100%; font-size: .75rem; line-height: 1rem; }
+.paire .nom.hors { color: var(--doux); }
+.choix-sort img, .choix-sort .sans-image { opacity: .45; }
+.choix-sort:hover img { opacity: .8; }
+.choix-sort[aria-pressed="true"] { border-color: var(--cuivre); }
+.choix-sort[aria-pressed="true"] :is(img, .sans-image) { opacity: 1; }
+.fenetre-sorts .fiche-sort { margin: 0; padding: 0 0 0 1rem; border: 0; border-left: 1px solid var(--trait);
+                             font-size: .875rem; overflow-y: auto; }
+.fenetre-sorts .fiche-sort > :is(img, .sans-image) { float: left; width: 44px; height: 44px; border-radius: 4px;
+                                                     margin: 0 .75rem .5rem 0; }
+.fenetre-sorts .fiche-sort h4 { font-size: 1rem; }
+.fenetre-sorts .fiche-sort > :is(.contraintes, .critique, .description, dl) { clear: left; }
+.fenetre-sorts .fiche-sort :is(.calcul, .contraintes, .critique, .question) { font-size: .75rem; }
+.fenetre-sorts .pied { display: flex; flex-wrap: wrap; gap: .75rem; padding: .75rem; border-top: 1px solid var(--trait); }
+.fenetre-sorts .actions { flex-basis: 12rem; }
+.fenetre-sorts [data-fait="orientation"] { flex-basis: 100%; }
+@media (max-width: 44rem) {
+  .fenetre-sorts .corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .fenetre-sorts .paires { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fenetre-sorts .fiche-sort { max-height: 12rem; padding: .5rem 0 0; border-left: 0; border-top: 1px solid var(--trait); }
+  .fenetre-sorts .cadre-places { display: none; }
+  .fenetre-sorts .action { max-width: none; }
+}
 
 /*
  * La frise : un palier par tour, une ligne par lancer ; les colonnes de chiffres
@@ -910,18 +959,6 @@ table.mini.valeurs .taux { text-align: right; font-weight: 600; white-space: now
 .faits dt { color: var(--doux); white-space: nowrap; }
 .faits dd { margin: 0; }
 .faits .cout { color: var(--doux); font-size: .78rem; font-variant-numeric: tabular-nums; }
-
-/* ---------------------------------------------- paires de variantes */
-
-/*
- * Deux variantes ne s'équipent pas ensemble : les paires sont dessinées comme
- * des paires, et la paire entière rougit quand les deux sont cochées.
- */
-.paire { display: grid; gap: .2rem; align-content: start; border: 1px dashed var(--cheveux);
-         border-radius: var(--rayon); padding: .3rem .4rem; background: var(--fond); }
-.paire.actif { border-style: solid; }
-.paire.conflit { border: 1px solid var(--alerte); background: #f8ebe7; }
-.paire.conflit .sort.coche { background: #f0d6cf; }
 
 /* ------------------------------------------- fiche du build */
 

@@ -1,4 +1,4 @@
-// Les sorts qu'un build peut jouer, et ceux que la Rotation coche d'office.
+// Les sorts qu'un build peut jouer, et ceux que la Rotation met d'office dans la barre.
 
 import { FR_ELEMENT } from './format.js';
 
@@ -46,12 +46,15 @@ export function orientation(sorts, resolu) {
   return [...sorts.filter(vaut).sort((a, b) => parPa(b) - parPa(a)), ...sorts.filter(neutre)];
 }
 
+/// L'emplacement d'un sort : ses variantes ont le même, et le jeu n'en laisse équiper qu'une.
+export const cleDePaire = (s) => (s.variant_group != null ? `g${s.variant_group}` : `s${s.id}`);
+
 /// Un défaut ne peut pas être injouable : on garde la première variante de
 /// chaque paire, et le joueur change celle qu'il veut.
 export function uneParPaire(liste) {
   const vus = new Set();
   return liste.filter((s) => {
-    const clef = s.variant_group != null ? `g${s.variant_group}` : `s${s.id}`;
+    const clef = cleDePaire(s);
     if (vus.has(clef)) return false;
     vus.add(clef);
     return true;

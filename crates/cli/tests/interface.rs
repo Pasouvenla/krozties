@@ -312,28 +312,22 @@ fn chaque_outil_s_affiche_sans_erreur() {
     let titre = r["invocations"]["titre"].as_str().unwrap_or("");
     assert!(titre.contains("Tofu") && titre.contains("50 %"), "{r}");
     assert_eq!(r["invocations"]["beco"], serde_json::json!(["21 à 23", "25 à 28", "2"]), "{r}");
-    // L'Arakne, commune à toutes les classes, n'a d'encart que cochée.
+    // L'Arakne, commune à toutes les classes, n'a d'encart que dans la barre.
     assert_eq!(r["invocations"]["arakne"], serde_json::json!([0, 1]), "{r}");
     // Un clic sur un lancer de la rotation : ce que chaque sort vaudrait à sa
     // place, le sort joué compris et marqué.
     assert!(r["conseil"]["lignes"].as_u64().unwrap_or(0) >= 1, "{r}");
     assert_eq!(r["conseil"]["joue"], 1, "{r}");
-    // Après le calcul, la liste des sorts se replie et le détail commence en
-    // haut de la page (sous toute la liste, il passait les 1 400 px) ; un
-    // nouvel affichage, sans résultat, la rouvre.
-    assert_eq!(
-        (&r["repli"]["apresCalcul"], &r["repli"]["rouverte"]),
-        (&serde_json::json!(true), &serde_json::json!(true)),
-        "{}",
-        r["repli"]
-    );
-    assert!(r["repli"]["haut"].as_i64().is_some_and(|h| h < 400), "{}", r["repli"]);
-    // L'arme du build au deck, cochée d'office (elle frappe dans l'élément du
+    // Après le calcul, le détail commence en haut de la page ; un sort déplacé dans la barre
+    // garde le résultat à jour.
+    assert!(r["apresCalcul"]["haut"].as_i64().is_some_and(|h| h < 400), "{}", r["apresCalcul"]);
+    assert_eq!(r["apresCalcul"]["range"], serde_json::json!([9, false]), "{r}");
+    // L'arme du build, d'office dans la barre (elle frappe dans l'élément du
     // build), la Maîtrise normale par défaut, sa fiche, et des coups d'arme
     // dans la rotation.
     assert_eq!(
         r["arme"],
-        serde_json::json!({ "au_deck": true, "cochee": true, "maitrise": "300", "titre": "Hachebarde de Guerre", "lancee": r["arme"]["lancee"] }),
+        serde_json::json!({ "dans_la_barre": true, "maitrise": "300", "titre": "Hachebarde de Guerre", "lancee": r["arme"]["lancee"] }),
         "{r}"
     );
     assert!(r["arme"]["lancee"].as_u64().unwrap_or(0) >= 1, "l'arme doit frapper : {r}");
@@ -354,11 +348,11 @@ fn chaque_outil_s_affiche_sans_erreur() {
         remarques.iter().any(|r| r.starts_with("Couronne de Brâm Barbe-Monde : +2 % de dommages finaux")),
         "{remarques:?}"
     );
-    // Le sort qu'un objet ajoute à la barre, au deck et coché d'office : il
+    // Le sort qu'un objet ajoute, d'office dans la barre : il
     // frappe dans l'élément du build.
     assert_eq!(
         r["sortDObjet"],
-        serde_json::json!({ "au_deck": true, "cochee": true, "titre": "Pelle Fantomatique du Dopeul" }),
+        serde_json::json!({ "dans_la_barre": true, "titre": "Pelle Fantomatique du Dopeul" }),
         "{r}"
     );
     // La fiche d'un objet au survol : le Dofus Ocre, son effet spécial compté
@@ -498,6 +492,7 @@ fn chaque_outil_s_affiche_sans_erreur() {
             "classe": true,
             "horizon": true,
             "coches": true,
+            "place": 9,
             "total": true,
             "ferme": true,
         }),
@@ -674,6 +669,30 @@ fn chaque_outil_s_affiche_sans_erreur() {
     }
     let d_office = |id: &str| r["eniripsa"].as_array().unwrap().contains(&id.into());
     assert!(d_office("mot_alchimique") && !d_office("mot_d_amitie"), "{}", r["eniripsa"]);
+    // La barre de sorts : chaque geste, puis un deck reçu avec deux variantes d'une paire.
+    assert_eq!(
+        r["barre"],
+        serde_json::json!({
+            "choisis": ["truanderie sournoiserie", "2 dans la barre"],
+            "remplace": ["chausse_trappe sournoiserie", "true", "false"],
+            "fiche": "Sournoiserie",
+            "retire": "chausse_trappe",
+            "menu": ["Remplacer par Truanderie", "Déplacer", "Retirer de la barre"],
+            "remplaceAuMenu": "truanderie sournoiserie",
+            "consigne": "Choisissez la place de Truanderie",
+            "deplace": ". sournoiserie . truanderie",
+            "remplaceSurPlace": ". sournoiserie . chausse_trappe",
+            "renonce": [". sournoiserie . truanderie", true],
+            "glisse": [". truanderie . sournoiserie", ". sournoiserie . truanderie", "truanderie sournoiserie"],
+            "fleches": ["1", true, true, 1],
+            "retireAuMenu": "truanderie",
+            "vide": [".", true, "Choisissez au moins un sort."],
+            "recue": ["sournoiserie chausse_trappe", false, "2 dans la barre"],
+            "pleine": [25, 36],
+        }),
+        "{}",
+        r["barre"]
+    );
     // Le concepteur : un plan de deux tours, qu'on parcourt dans les deux sens
     // jusqu'au déclenchement, où il dit ses entrées.
     let plan = &r["reseau"]["plan"];

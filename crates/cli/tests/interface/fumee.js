@@ -28,6 +28,28 @@ async function attendre(condition, max) {
   return false;
 }
 
+// La barre de sorts de la Rotation : ses places, et un deck choisi dans sa fenêtre, un clic par
+// sort.
+const places = () => [...document.querySelectorAll('#barreSorts .place')].map((p) => p.dataset.id || null);
+const fenetreDesSorts = (sel) => document.querySelector(`.fenetre-sorts ${sel}`);
+function basculer(...sorts) {
+  document.getElementById('choisirSorts').click();
+  sorts.forEach((id) => fenetreDesSorts(`.choix-sort[data-id="${id}"]`).click());
+  fenetreDesSorts('[data-fait=fermer]').click();
+}
+function choisir(sorts) {
+  document.getElementById('viderSorts').click();
+  basculer(...sorts);
+}
+const place = (i) => document.querySelector(`#barreSorts [data-place="${i}"]`);
+// Ouvre le menu d'une place, y choisit la ligne qui commence par `debut`, et les rend toutes.
+function auMenu(i, debut) {
+  place(i).click();
+  const choix = [...document.querySelectorAll('.menu-sort [role=menuitem]')];
+  choix.find((b) => b.textContent.startsWith(debut)).click();
+  return choix.map((b) => b.textContent);
+}
+
 const resultat = { outils: {}, onglets: {}, reseau: {}, portail: {}, carte: {}, erreurs };
 try {
   const app = await import('/app.js');
@@ -407,9 +429,76 @@ try {
   app.etat.resolu = await appeler('resoudre', eau);
   await app.afficher('rotation');
   await pause(300);
-  document.getElementById('orientation').click();
-  await pause(300);
+  document.getElementById('viderSorts').click();
+  document.getElementById('choisirSorts').click();
+  fenetreDesSorts('[data-fait=orientation]').click();
+  fenetreDesSorts('[data-fait=fermer]').click();
   resultat.orientation = [...app.etat.rotation.coches].sort();
+
+  // La barre de sorts, geste par geste : une seule variante par paire, des places qu'on range
+  // au menu, à la souris ou au clavier, et le calcul fermé quand elle est vide.
+  {
+    const compteur = () => document.getElementById('compteurSorts').textContent;
+    const rangee = () => places().map((id) => id || '.').join(' ').replace(/( \.)+$/, '');
+    const touche = (el, key) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const pointeur = (el, type, cible) => {
+      const c = cible.getBoundingClientRect();
+      el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerType: 'mouse',
+        clientX: c.x + c.width / 2, clientY: c.y + c.height / 2 }));
+    };
+    const barre = {};
+    choisir(['truanderie', 'sournoiserie']);
+    barre.choisis = [rangee(), compteur()];
+    document.getElementById('choisirSorts').click();
+    const aMettre = (id) => fenetreDesSorts(`.choix-sort[data-id="${id}"]`);
+    aMettre('chausse_trappe').click();
+    barre.remplace = [rangee(), aMettre('chausse_trappe').getAttribute('aria-pressed'), aMettre('truanderie').getAttribute('aria-pressed')];
+    aMettre('sournoiserie').focus();
+    barre.fiche = texte('.fenetre-sorts .fiche-sort h4');
+    aMettre('sournoiserie').click();
+    barre.retire = rangee();
+    aMettre('sournoiserie').click();
+    fenetreDesSorts('[data-fait=fermer]').click();
+    barre.menu = auMenu(0, 'Remplacer');
+    barre.remplaceAuMenu = rangee();
+    auMenu(0, 'Déplacer');
+    barre.consigne = compteur();
+    place(3).click();
+    barre.deplace = rangee();
+    auMenu(3, 'Remplacer');
+    barre.remplaceSurPlace = rangee();
+    auMenu(3, 'Remplacer');
+    auMenu(3, 'Déplacer');
+    touche(place(3), 'Escape');
+    place(5).click();
+    barre.renonce = [rangee(), Boolean(fenetreDesSorts('.paires'))];
+    fenetreDesSorts('[data-fait=fermer]').click();
+    const glisser = (de, vers) => {
+      pointeur(place(de), 'pointerdown', place(de));
+      pointeur(window, 'pointermove', place(vers));
+      pointeur(window, 'pointerup', place(vers));
+      return rangee();
+    };
+    barre.glisse = [glisser(3, 1), glisser(3, 1), glisser(3, 0)];
+    place(0).focus();
+    touche(place(0), 'ArrowRight');
+    const aDroite = document.activeElement.dataset.place;
+    touche(document.activeElement, 'ArrowDown');
+    const dessous = document.activeElement;
+    barre.fleches = [aDroite, dessous.getBoundingClientRect().top > place(1).getBoundingClientRect().top,
+      dessous.getBoundingClientRect().left === place(1).getBoundingClientRect().left,
+      document.querySelectorAll('#barreSorts [tabindex="0"]').length];
+    auMenu(1, 'Retirer');
+    barre.retireAuMenu = rangee();
+    document.getElementById('viderSorts').click();
+    barre.vide = [rangee(), document.getElementById('calculer').disabled, texte('#etatCalcul')];
+    // Un deck reçu avec deux variantes d'une paire, un sort inconnu et un rang troué.
+    app.etat.rotation.coches = new Set(['truanderie', 'chausse_trappe', 'sournoiserie', 'inconnu']);
+    app.etat.rotation.barre = [null, 'chausse_trappe', 'inconnu', 7];
+    await app.afficher('rotation');
+    barre.recue = [rangee(), app.etat.rotation.coches.has('truanderie'), compteur()];
+    resultat.barre = barre;
+  }
   // De ses deux variantes, un Eniripsa Feu a d'office la Fiole, qui explose en Feu.
   const { cochesParDefaut } = await import('/commun/deck.js');
   const eniripsa = await appeler('resoudre', { class: 7, level: 200, invested: { intelligence: 390 } });
@@ -524,13 +613,12 @@ try {
     titre: `${texte('#carteInvocations .encart > h4')} | ${texte('#carteInvocations .encart .sort-source')}`,
     beco: ligneBeco && [...ligneBeco.children].slice(1).map((td) => td.textContent),
   };
-  // Une commune ne s'affiche que cochée : l'Arakne, décochée puis cochée.
-  const caseArakne = document.querySelector('#listeSorts input[value="invocation_de_l_arakne"]');
+  // Une commune ne s'affiche que dans la barre : l'Arakne, retirée puis remise.
   const arakne = () => [...document.querySelectorAll('#carteInvocations .encart > h4')]
     .filter((h) => h.firstChild.textContent.trim() === 'Arakne').length;
-  if (caseArakne.checked) caseArakne.click();
+  if (places().includes('invocation_de_l_arakne')) basculer('invocation_de_l_arakne');
   const sansArakne = arakne();
-  caseArakne.click();
+  basculer('invocation_de_l_arakne');
   resultat.invocations.arakne = [sansArakne, arakne()];
 
   // Les conseils par tour : une rotation de deux tours sur quatre sorts, un
@@ -540,21 +628,23 @@ try {
   const horizon = document.getElementById('horizon');
   horizon.value = '2';
   horizon.dispatchEvent(new Event('input', { bubbles: true }));
-  [...document.querySelectorAll('#contenu label.sort input[type=checkbox]')].forEach((c, i) => {
-    if (c.checked !== (i % 2 === 0 && i < 8)) c.click();
-  });
+  document.getElementById('choisirSorts').click();
+  const quatrePaires = [...document.querySelectorAll('.fenetre-sorts .paire')].slice(0, 4);
+  fenetreDesSorts('[data-fait=fermer]').click();
+  choisir(quatrePaires.map((p) => p.querySelector('button').dataset.id));
   document.getElementById('calculer').click();
   await attendre(() => document.querySelector('#detailRotation .lancer[data-tour]'), 60000);
-  // Après le calcul, la liste des sorts se replie à son bandeau : le détail de
-  // la rotation commence en haut de la page, pas sous toute la liste.
+  // Le détail commence en haut de la page. Ranger la barre ne périme pas le résultat, en
+  // retirer un sort, si.
   const contenu = document.getElementById('contenu');
-  // Le repli s'anime : il s'achève en quelques centaines de millisecondes.
-  await attendre(() => document.getElementById('listeSorts').closest('.carte').classList.contains('repliee'), 3000);
-  resultat.repli = {
-    apresCalcul: document.getElementById('listeSorts').closest('.carte').classList.contains('repliee'),
+  const perime = () => document.getElementById('panneau').classList.contains('perime');
+  resultat.apresCalcul = {
     haut: Math.round(document.getElementById('detailRotation').getBoundingClientRect().top
       - contenu.getBoundingClientRect().top + contenu.scrollTop),
   };
+  auMenu(0, 'Déplacer');
+  place(9).click();
+  resultat.apresCalcul.range = [places().indexOf(quatrePaires[0].querySelector('button').dataset.id), perime()];
   // Les graphiques du résultat : le rythme et ses trois repères, les dégâts par
   // PA, une tige et une icône par sort classé.
   const figurePA = (document.querySelector('#graphiques .g-tige') || document.body).closest('figure');
@@ -704,12 +794,13 @@ try {
     classe: app.etat.build.class === partage.build.class,
     horizon: app.etat.rotation.horizon === partage.reglages.horizon,
     coches: app.etat.rotation.coches instanceof Set && app.etat.rotation.coches.size === partage.reglages.coches.length,
+    place: places().indexOf(quatrePaires[0].querySelector('button').dataset.id),
     total: Number((texte('#contenu .chiffre') || '').replace(/\D/g, '')) === partage.resume.total,
     ferme: document.getElementById('rotationRecue').hidden,
   };
   // Le lien d'un Xélor (objets, forgemagie, bonus, Chance, sorts cochés), tel que
   // « Copier le lien » le compose, collé dans Équipement pendant qu'un autre
-  // build est chargé : le même total. Six sorts : ceux cochés d'office prennent des
+  // build est chargé : le même total. Six sorts : ceux mis d'office prennent des
   // minutes sans optimisation.
   const xelor = {
     class: 5, level: 200, invested: { chance: 398 },
@@ -724,10 +815,7 @@ try {
   await app.afficher('rotation');
   document.getElementById('horizon').value = '2';
   document.getElementById('horizon').dispatchEvent(new Event('input', { bubbles: true }));
-  const cocher = (sorts) => document.querySelectorAll('#listeSorts input[type=checkbox]').forEach((c) => {
-    if (c.checked !== sorts.includes(c.value)) c.click();
-  });
-  cocher(['arme', 'gelure', 'petrification', 'permutation', 'rembobinage', 'paradoxe']);
+  choisir(['arme', 'gelure', 'petrification', 'permutation', 'rembobinage', 'paradoxe']);
   const limiteChoisie = () => document.querySelector('.limite-par-tour input:checked')?.value ?? null;
   const limiter = (n) => document.querySelector(`.limite-par-tour input[value="${n}"]`).click();
   const [limiteDOffice, dejaModifies] = [limiteChoisie(), texte('#reglagesModifies')];
@@ -785,7 +873,7 @@ try {
   // En quatre tours, deux Synchros explosent d'elles-mêmes : une ligne sans PA ni conseil dans
   // la frise, rien à lancer dans le compagnon, qui la sait partie au tour d'après, et deux
   // lancers comptés.
-  cocher(['synchro', 'raulebaque']);
+  choisir(['synchro', 'raulebaque']);
   const surTours = (n) => {
     document.getElementById('horizon').value = n;
     document.getElementById('horizon').dispatchEvent(new Event('input', { bubbles: true }));
@@ -1064,8 +1152,15 @@ try {
     resultat.piliers.reglage.push(Boolean(document.querySelector('[data-etat=piliers_intacts]')));
   }
   app.etat.lignee = 14;
-  // La Rotation, sur quatre sorts cochés dont l'ultime de Pourpre.
+  // Ses vingt-cinq emplacements ouvrent un troisième rang.
   await app.afficher('rotation');
+  const { paires } = await import('/commun/barre.js');
+  const toutes = paires(app.etat.classes.classes.find((c) => c.id === 21).spells
+    .filter((s) => s.lignee == null || s.lignee === 14));
+  app.etat.rotation.coches = new Set(toutes.map(([s]) => s.id));
+  await app.afficher('rotation');
+  resultat.barre.pleine = [places().filter(Boolean).length, places().length];
+  // La Rotation, sur quatre sorts dont l'ultime de Pourpre.
   const cochesEnvoyees = ['plongeon', 'creuset_ecarlate', 'brasier', 'pyrolyse'];
   app.etat.rotation.coches = new Set(cochesEnvoyees);
   await app.afficher('rotation');
@@ -1147,16 +1242,12 @@ try {
   app.etat.resolu = await appeler('resoudre', ouginak);
   await app.afficher('rotation');
   await pause(400);
-  // Un nouvel affichage, sans résultat, rouvre la liste.
-  resultat.repli.rouverte = !document.getElementById('listeSorts').closest('.carte').classList.contains('repliee');
-  const caseArme = document.querySelector('#contenu label.sort[data-sort="arme"] input');
   const ficheArme = document.createElement('div');
   ficheArme.innerHTML = ficheDeSort(app.etat.resolu.arme, {
     critique: app.etat.resolu.crit, tables: app.etat.resolu.damage_tables, certain: 78,
   });
   resultat.arme = {
-    au_deck: Boolean(caseArme),
-    cochee: Boolean(caseArme && caseArme.checked),
+    dans_la_barre: places().includes('arme'),
     maitrise: (document.getElementById('maitrise') || {}).value || null,
     titre: (ficheArme.querySelector('h4') || {}).textContent || null,
   };
@@ -1208,14 +1299,12 @@ try {
   app.etat.resolu = await appeler('resoudre', craFeu);
   await app.afficher('rotation');
   await pause(400);
-  const casePelle = document.querySelector('#contenu label.sort[data-sort="sort_d_objet_2056"] input');
   const fichePelle = document.createElement('div');
   fichePelle.innerHTML = ficheDeSort((app.etat.resolu.sorts_d_objets || [])[0] || {}, {
     critique: app.etat.resolu.crit, tables: app.etat.resolu.damage_tables, certain: 78,
   });
   resultat.sortDObjet = {
-    au_deck: Boolean(casePelle),
-    cochee: Boolean(casePelle && casePelle.checked),
+    dans_la_barre: places().includes('sort_d_objet_2056'),
     titre: (fichePelle.querySelector('h4') || {}).textContent || null,
   };
 
@@ -1348,8 +1437,10 @@ try {
   await pause(300);
   const ULTIMES = ['Pic des Tempêtes', 'Piliers de la Terre', 'Cité Engloutie', 'Creuset Écarlate', "Tour d'Ivoire",
     'Royaume des Ombres'];
-  resultat.copieBuild.ultimes = [...document.querySelectorAll('#listeSorts .sort b')].map((b) => b.textContent)
-    .filter((n) => ULTIMES.includes(n));
+  document.getElementById('choisirSorts').click();
+  resultat.copieBuild.ultimes = [...document.querySelectorAll('.fenetre-sorts .choix-sort')]
+    .map((b) => b.getAttribute('aria-label').split(',')[0]).filter((n) => ULTIMES.includes(n));
+  fenetreDesSorts('[data-fait=fermer]').click();
   localStorage.removeItem(CLE_PERSOS);
 
   // Sans bêta à calculer dans cette version, l'entête ne propose pas de donnée,
