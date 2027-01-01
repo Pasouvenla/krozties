@@ -2852,7 +2852,9 @@ impl Engine {
                         Eff::Reset { resource, requires } if condition_met(requires, res) => {
                             res[*resource] = self.resources[*resource].default;
                         }
-                        Eff::Consume { resource, amount, requires, .. } if condition_met(requires, res) => {
+                        Eff::Consume { resource, amount, requires, .. }
+                            if res[*resource] > 0 && condition_met(requires, res) =>
+                        {
                             res[*resource] = res[*resource].saturating_sub(*amount);
                             let perdu = TriggerKind::Consumed(*resource);
                             self.state_triggers.iter().filter(|t| t.kind == perdu).for_each(|t| frapper(t, res));
@@ -3600,7 +3602,11 @@ impl Engine {
                     requires,
                     sur,
                 } => {
-                    if montants.sans_effet(k, *sur) || !condition_met(requires, &next.res) {
+                    // Rien à retirer : rien n'y répond.
+                    if next.res[*resource] == 0
+                        || montants.sans_effet(k, *sur)
+                        || !condition_met(requires, &next.res)
+                    {
                         continue;
                     }
                     let avant = next.res[*resource];

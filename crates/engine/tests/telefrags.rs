@@ -15,6 +15,9 @@ const DEPLACENT_L_ENNEMI: [&str; 13] = [
     "rouage", "sables_du_temps", "raulebaque", "desynchronisation", "paradoxe",
 ];
 
+/// Ceux qui se lancent aussi sur une cible sans Téléfrag.
+const RETIRENT_S_IL_Y_EST: [&str; 4] = ["dessechement", "gousset", "rayon_obscur", "regulateur"];
+
 fn xelor() -> Ruleset {
     let racine = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
     let mut rs = Ruleset::load(format!("{racine}/data/rulesets/xelor.yaml")).unwrap_or_else(|e| panic!("{e}"));
@@ -117,6 +120,32 @@ fn un_telefrag_rend_deux_pa_une_fois_par_sort_et_par_tour() {
     assert_eq!(mentions(&["espace_temps", "ralentissement"])[1], ["+2 PA"]);
     // Sur une cible déjà Téléfrag aussi.
     assert_eq!(restes(6, &[&["permutation"], &["raulebaque", "rembobinage", "astrolabe"]]), [10, 12]);
+}
+
+/// Trois de base en plus dans les quatre éléments du Glas, pour chaque Téléfrag retiré.
+#[test]
+fn un_telefrag_retire_donne_un_cran_de_glas() {
+    for sort in ["petrification", "clepsydre", "refraction", "horloge"].iter().chain(&RETIRENT_S_IL_Y_EST) {
+        assert_eq!(dernier(&[&["rouage", sort, "glas"]]), 4 * (3 + 3), "{sort}");
+    }
+    for sort in RETIRENT_S_IL_Y_EST {
+        assert!(refuse(&[&[sort, "glas"]]), "{sort} sans Téléfrag");
+    }
+}
+
+/// Lancé sans Téléfrag à retirer, un sort ne réveille pas l'Aiguille et n'avance pas le Sablier.
+#[test]
+fn sans_telefrag_rien_ne_repond_au_retrait() {
+    for sort in RETIRENT_S_IL_Y_EST {
+        assert_eq!(dernier(&[&["aiguille", sort]]), dernier(&[&[sort]]), "{sort}");
+        assert!(dernier(&[&["aiguille", "rouage", sort]]) > dernier(&[&["rouage", sort]]), "{sort}");
+        let ouvertures = |tour: &[&str]| -> Vec<bool> {
+            let joues = jouer(6, &[tour, &[], &[]]).unwrap_or_else(|e| panic!("{e}"));
+            joues.iter().map(|t| t.opening_damage.round() > 0).collect()
+        };
+        assert_eq!(ouvertures(&["sablier", sort]), [false, false, true], "{sort}");
+        assert_eq!(ouvertures(&["sablier", "rouage", sort]), [false, true, false], "{sort}");
+    }
 }
 
 /// Un sort qui a déjà rendu ses PA à une cible déjà Téléfrag n'y prend rien.
