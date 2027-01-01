@@ -641,6 +641,12 @@ try {
   resultat.apresCalcul = {
     haut: Math.round(document.getElementById('detailRotation').getBoundingClientRect().top
       - contenu.getBoundingClientRect().top + contenu.scrollTop),
+    // Douze places par rang, six quand la largeur manque.
+    parRang: ['600px', '500px', ''].map((largeur) => {
+      document.getElementById('barreSorts').closest('.carte').style.width = largeur;
+      return [...document.querySelectorAll('#barreSorts [data-place]')]
+        .filter((e, i, tous) => e.offsetTop === tous[0].offsetTop).length;
+    }),
   };
   auMenu(0, 'Déplacer');
   place(9).click();

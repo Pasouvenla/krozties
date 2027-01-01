@@ -134,6 +134,8 @@ fn chaque_outil_s_affiche_sans_erreur() {
                 "--use-mock-keychain",
                 &format!("--user-data-dir={}", profil.display()),
                 "--window-size=1280,860",
+                // Les barres de défilement prennent leur place partout, comme sous Windows.
+                "--disable-features=OverlayScrollbar",
                 "--virtual-time-budget=600000",
                 "--dump-dom",
                 &format!("http://127.0.0.1:{port}/fumee.html"),
@@ -323,6 +325,7 @@ fn chaque_outil_s_affiche_sans_erreur() {
     // garde le résultat à jour.
     assert!(r["apresCalcul"]["haut"].as_i64().is_some_and(|h| h < 400), "{}", r["apresCalcul"]);
     assert_eq!(r["apresCalcul"]["range"], serde_json::json!([9, false]), "{r}");
+    assert_eq!(r["apresCalcul"]["parRang"], serde_json::json!([12, 6, 12]), "{r}");
     // L'arme du build, d'office dans la barre (elle frappe dans l'élément du
     // build), la Maîtrise normale par défaut, sa fiche, et des coups d'arme
     // dans la rotation.
