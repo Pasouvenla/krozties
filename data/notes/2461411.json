@@ -1,0 +1,414 @@
+{
+ "id": "2461411",
+ "forum": "Patch notes",
+ "titre": "Patch notes 3.8.4.9 du 15/12/2026",
+ "url": "https://www.dofus.com/fr/forum/2184-3-8-eveil-bellaphones/2461411-patch-notes-3-8-4-9-15-12-2026",
+ "publie": "2026-12-15T10:47:22+00:00",
+ "noeuds": [
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Corrections de bugs"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Quêtes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de la quête \"La mémoire de l'eau\" à l'étape du combat à vagues, il n'est plus nécessaire de lancer et abandonner le combat au préalable pour réaliser facilement l'objectif en groupe."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Monstres"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les dégats des Syncrises en mode aventure ne sont plus anormalement trop élevés."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans l'interface des envoutements des Charbosaures, l'effet indiquant que le monstre est enflammé indique désormais bien le nombre de tours restants avant qu'il ne perde l'état."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans le bestiaire, le sort de début de combat de Tiama possède désormais bien une description."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les états des différentes lumières des Prismantiques s'appliquent désormais correctement dans tous les cas de figure."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode avancé, la description des sorts des Thalassydres ne comporte plus de numéro d'identifiant des sorts."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lorsqu'un brasillon invoqué par un Ignécaille lance son attaque, il ne fait plus disparaitre visuellement le second."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Bellaphone"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La Bellaura Ocre n'arrête plus le déplacement des personnages lorsqu'ils passent dedans."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lorsque la taille de la Bellaura Ocre évolue, elle ne change plus anormalement de couleur."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La Bellaura Ocre n'applique plus ses effets si le lanceur est mort."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Succès"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le succès spécial des donjons \"Mélancolie de la Vagabonde\" ainsi que \"Déni de la Juge\" fonctionnent désormais correctement."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le Flux de Tiama ne fait plus automatiquement échouer le succès spécial \"Echoes Logiques\" au tour 2."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les invocations ne font plus échouer le succès spécial \"Echoes Logiques\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Infliger des dégâts aux Braisillons ne fait plus échouer le succès spécial \"Pyrophilie\"."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le succès spécial \"Syncrise en folie\" ne se valide plus automatiquement à la fin du combat"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Options"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans certains cas, l'ensemble des raccourcis du jeu ne sont plus fonctionnels. Ce problème est désormais corrigé."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Autofollow / Autojoin / Autopilote"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "L'autofollow ne se bloque plus après avoir interagi avec un PNJ"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Combat"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En combat, il arrive que les personnages des joueurs dans la timeline aient un visuel différent du vrai personnage (invocation, monstres, ...)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Objet"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La description de l'effet des Dracorunes affiche bien nominalement l'élément de destination."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le bonus d'expérience du Dofus de la Source s'applique correctement à l'expérience obtenue."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les descriptions sont bien ajoutées sur les panoplies de récompenses de la saison 13."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Songes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les bonus et malus liés à l'érosion en songes sont corrigés."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "L'image de fond de l'interface de score de Songes s'affiche à présent correctement."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les sorts de début de combat du Nelween et du Kaniboul Ebil fonctionnent désormais correctement en Songes."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Inventaires / Ensembles / Tenues"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors d'un changement d'ensemble, il arrive parfois que, dans l'interface de sélection de sorts, un sort et sa variante soient sélectionnés. Ce problème est désormais corrigé."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les poses Rétro et Avant-gardiste des Bellaphone sont retirées de l'interface cosmétique, ces dernières n'étant pas encore disponibles"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Recherche de groupe"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "L'interface de recherche de groupes s'ouvre désormais correctement pour les personnages entre le niveau 20 et 39."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans l'interface de recherche de groupe, en recherche automatique, la recherche s'effectue à présent bien sur le nom du gardien au lieu du nom du donjon en lui-même."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Classes / Compagnons"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lorsqu'un éliotrope lance un sort à travers un portail, le message dans le chat mentionnant que le personnage lance le portail Eliotrope n'est plus affiché."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Social (Amis, Guilde et Alliance)"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les nouveaux donjons apparaissent désormais correctement en mission de guilde."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Cartes"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans certaines salles de donjons, il peut arriver que le groupe de monstres se trouve sur une case inaccessible (Donjon Nagate, Donjon Barbéryl, ...). Ce problème est désormais corrigé."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Visuels / Son"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le son de l'attitude Jongler ne se joue plus en boucle."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les effets sonores manquants sur Tiama sont ajoutés."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "L'animation d'apparition de PNJ comme le Golème Turquoise ne se déclenche plus à chaque réponse de dialogue."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode aventure contre le titan, les animations des sorts de Joris fonctionnent désormais toutes correctement."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La nouvelle attitude \"Arsenal\" a désormais bien un son."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Divers"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les PNJ disponibles en fin du donjon des échos Hiératiques ne téléportent plus les personnages en Astrub."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors du passage au niveau 50, l'infobulle au survol de « Rejoindre » affiche bien « Rejoindre une alliance » sur la pop-up associée."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Sur l'écran de création de personnage, le texte dans les boutons ne dépasse plus de ces derniers peu importe les paramètres d'affichage utilisés."
+  },
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Modifications"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Objets"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "La Panoplie des naufragés Dixiens ainsi que toutes les panoplies bas niveau de la Source confèrent plus de vitalité."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Monstres"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "En mode aventure, le sort \"Souffle Tempétueux\" du Zéphyvernes applique un malus de 5% d'érosion."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Dans la description du sort initial des Mondragons, les informations indiquant comment changer le cycle d'un monstre sont ajoutées."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Plusieurs modifications fonctionnelles sont apportées aux Mandragons :"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "L'invulnérabilité est remplacée par une réduction des dégâts subis."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Chaque monstre avec une forme similaire augmente son pourcentage de dégâts reçus."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Un corniféroce n'est plus invoqué lorsqu'un Mandragons commence son tour seul."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "La forme du Fardeau de l'historienne est à présent induite par le monstre le plus proche de cette dernière."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Le Fardeau de l'historienne ne possède plus de seuils de points de vie."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Les points de vie des monstres sont augmentés de 30 % en mode avancé exclusivement."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Plusieurs modifications en mode aventure sont appliquées aux Charbosaures :"
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "L'Ignécaille ainsi que la Colère de la Protectrice voient leurs points de vie réduits."
+  },
+  {
+   "balise": "li",
+   "profondeur": 3,
+   "texte": "Les effets du sort Torpécaille du Lézardent ne peuvent plus se cumuler."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Kolizéum"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le podium Kolizéum est mis à jour."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Divers"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Le PNJ Champion des dragons en [20,67] inclut désormais une réponse permettant de retourner au portail d'Amakna."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les guides concernant les zaaps, zaapis, les banques ainsi que les pages personnages sont mis à jour."
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Les donjons de Nowel ne permettent plus d'y obtenir leurs propres clés en fin de combat."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Imprimer"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Partager sur Facebook"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Partager sur Twitter"
+  }
+ ]
+}
