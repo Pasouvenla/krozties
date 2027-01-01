@@ -1,6 +1,6 @@
 // Les réglages de la Rotation, gardés sur cet ordinateur d'un lancement à
 // l'autre : tours, ennemis, position, résistances de la cible, invocations et
-// ceux de « Pour aller plus loin ». Les sorts cochés et le mur de bombes
+// ceux de « Pour aller plus loin ». Les sorts de la barre et le mur de bombes
 // suivent la classe du build chargé, ils ne se gardent pas.
 
 import { neutres } from './resistances.js';
@@ -41,6 +41,8 @@ export function reglagesRotation(etat) {
   if (!etat.rotation) {
     etat.rotation = {
       coches: null,
+      /// Les mêmes sorts, rangés dans les places de la barre (voir `barre.js`).
+      barre: null,
       horizon: 7,
       pmDepenses: 0,
       /// La Maîtrise d'arme, en Puissance : la normale par défaut.

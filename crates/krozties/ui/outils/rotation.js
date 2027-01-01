@@ -3,8 +3,9 @@
 import { COULEUR_ELEMENT, echapper, majuscule, nb, pluriel } from '../commun/format.js';
 import { parPA, rythme, selonCibles } from '../commun/graphique.js';
 import { aMesurer, CRANS, dessiner as dessinerLesValeurs, lire as lireLesValeurs, orientationDu } from '../commun/valeurs.js';
-import { brancherRepli, classeRepli, replier, titreRepliable } from '../commun/repli.js';
+import { brancherRepli, classeRepli, titreRepliable } from '../commun/repli.js';
 import { borne, decrire, DOMAINES, ELEMENTS, fixe, neutres, versMoteur } from '../commun/resistances.js';
+import { brancherBarre } from '../commun/barre.js';
 import { cochesParDefaut, MAX_SORTS, pourLaLignee, sortsDuBuild } from '../commun/deck.js';
 import * as discord from '../commun/discord.js';
 import { ouvrirLeCompagnon, publier as publierPourLeCompagnon } from '../commun/suivi.js';
@@ -66,6 +67,7 @@ export async function rendre(cible, etat, { appeler }) {
   if (reglages.classe !== (classe && classe.id)) {
     reglages.classe = classe && classe.id;
     reglages.coches = null;
+    reglages.barre = null;
     reglages.mur = null;
   }
   const declares = pourLaLignee((classe && classe.etats_declares) || [], ligneeCourante(etat));
@@ -119,24 +121,22 @@ export async function rendre(cible, etat, { appeler }) {
   let enCours = false;
   let perime = false;
 
-  // La liste des sorts s'ouvre à chaque affichage : sans résultat, repliée,
-  // la page n'aurait rien à montrer.
-  if (etat.replies) etat.replies.sorts = false;
-
   cible.innerHTML = `
     <section class="outil">
       <h2>Rotation</h2>
-      <p class="sous">Cochez les sorts à inclure dans la rotation.</p>
+      <p class="sous">Choisissez les sorts à inclure dans la rotation.</p>
 
       <div class="vue-rotation">
         <div>
           <div class="carte${classeRepli(etat, 'sorts')}">
-            ${titreRepliable(etat, 'sorts', 'Sorts', ' <span id="compteurSorts" class="aide"></span>')}
-            <div class="barre-outils">
-              <button type="button" class="action discret" id="toutDecocher">Tout décocher</button>
-              <button type="button" class="action discret" id="orientation">Limiter à l'orientation</button>
+            ${titreRepliable(etat, 'sorts', 'Sorts', ' <span id="compteurSorts" class="aide" role="status"></span>')}
+            <div class="barre-de-sorts">
+              <div class="cadre-places"><div id="barreSorts"></div></div>
+              <div class="actions">
+                <button type="button" class="action discret" id="choisirSorts">Choisir les sorts</button>
+                <button type="button" class="action discret" id="viderSorts">Vider</button>
+              </div>
             </div>
-            <div class="sorts" id="listeSorts"></div>
           </div>
           ${encartPlacement(etat)}
           <div id="detailRotation" style="margin-top:1rem"></div>
@@ -280,97 +280,21 @@ export async function rendre(cible, etat, { appeler }) {
 
   const $ = (id) => cible.querySelector(`#${id}`);
 
-  /// Les sorts vont par paires de variantes, et le jeu n'en laisse équiper qu'une :
-  /// `variant_group` porte l'appariement.
-  const paires = (() => {
-    const groupes = new Map();
-    for (const s of sorts) {
-      const clef = s.variant_group != null ? `g${s.variant_group}` : `s${s.id}`;
-      if (!groupes.has(clef)) groupes.set(clef, []);
-      groupes.get(clef).push(s);
-    }
-    return [...groupes.values()];
-  })();
-
-  /// Les paires dont les DEUX variantes sont cochées. C'est la seule erreur que
-  /// cet écran peut voir sans lancer le calcul.
-  const enConflit = () => paires.filter(
-    (g) => g.length > 1 && g.every((s) => reglages.coches.has(s.id)),
-  );
-
-  function dessinerSorts() {
-    // Ce qui borne le sort, nommé sur sa ligne : rien à titrer en colonne.
-    const bornes = (s) => [
-      `${s.ap} PA`,
-      // 63 tours : la donnée du jeu pour « une fois par combat ».
-      s.cooldown >= 63 ? 'une fois par combat' : s.cooldown ? `relance ${s.cooldown} ${pluriel(s.cooldown, 'tour')}` : '',
-      s.casts_per_turn ? `${s.casts_per_turn} par tour` : '',
-      s.casts_per_target ? `${s.casts_per_target} par cible` : '',
-    ].filter(Boolean).join(' · ');
-    const carte = (s) => `
-      <label class="sort${reglages.coches.has(s.id) ? ' coche' : ''}" data-sort="${echapper(s.id)}">
-        <input type="checkbox" value="${echapper(s.id)}" ${reglages.coches.has(s.id) ? 'checked' : ''}>
-        ${imageDe(s) || '<span class="vide"></span>'}
-        <span class="quoi"><b>${echapper(s.name)}</b><small>${bornes(s)}</small></span>
-      </label>`;
-
-    // Un encart par emplacement, ses variantes dedans, comme la fiche du build.
-    $('listeSorts').innerHTML = paires.map((g) => {
-      const conflit = g.length > 1 && g.every((s) => reglages.coches.has(s.id));
-      const actif = g.some((s) => reglages.coches.has(s.id));
-      return `<div class="paire${actif ? ' actif' : ''}${conflit ? ' conflit' : ''}"
-        data-groupe="${echapper(g[0].variant_group != null ? String(g[0].variant_group) : g[0].id)}"
-        ${conflit ? `title="Décochez ${echapper(g.map((s) => s.name).join(' ou '))}."` : ''}
-        >${g.map(carte).join('')}</div>`;
-    }).join('');
-
-    $('listeSorts').querySelectorAll('input').forEach((i) => {
-      i.addEventListener('change', () => {
-        if (i.checked) reglages.coches.add(i.value); else reglages.coches.delete(i.value);
-        i.closest('label').classList.toggle('coche', i.checked);
-        // La paire entière change d'état, pas la case : c'est la RELATION entre
-        // les deux qui est fautive.
-        const paire = i.closest('.paire');
-        const cases = [...paire.querySelectorAll('input')];
-        paire.classList.toggle('conflit', cases.length > 1 && cases.every((c) => c.checked));
-        paire.classList.toggle('actif', cases.some((c) => c.checked));
-        majCompteur();
-        marquerPerime();
-        dessinerInvocations();
-      });
-    });
-    dessinerInvocations();
-    majCompteur();
-  }
-
-  function majCompteur() {
-    const n = reglages.coches.size;
-    const trop = Math.max(0, n - MAX_SORTS);
-    const conflits = enConflit();
-    $('compteurSorts').innerHTML = trop
-      ? `· <span class="alerte">${n} cochés, ${trop} de trop</span>`
-      : `· ${n} coché${n > 1 ? 's' : ''}`
-        + (conflits.length
-          ? `, <span class="alerte">${conflits.length} variante${conflits.length > 1 ? 's' : ''} en trop</span>`
-          : '');
-    // Refuser tôt. Une paire de variantes cochée des deux côtés ferme le bouton : la
-    // rotation serait injouable.
-    $('calculer').disabled = enCours || n === 0 || trop > 0 || conflits.length > 0;
+  /// Sans sort, ou au-delà de ce que le moteur prend, le calcul se refuse tôt.
+  function majCalculer() {
+    const n = barreDeSorts.nombre();
+    $('calculer').disabled = enCours || n === 0 || n > MAX_SORTS;
     direPourquoiFerme();
   }
 
   /// Un chiffre affiché dit s'il correspond encore aux réglages, et le bouton grisé
   /// dit pourquoi il l'est.
   function direPourquoiFerme() {
-    const n = reglages.coches.size;
-    const conflits = enConflit();
+    const n = barreDeSorts.nombre();
     const etat = $('etatCalcul');
     if (enCours) return;
-    if (conflits.length) {
-      etat.innerHTML = `<span class="alerte">Décochez `
-        + `${conflits.map((g) => g.map((x) => echapper(x.name)).join(' ou ')).join(', ')}.</span>`;
-    } else if (n === 0) {
-      etat.textContent = 'Cochez au moins un sort.';
+    if (n === 0) {
+      etat.textContent = 'Choisissez au moins un sort.';
     } else if (n > MAX_SORTS) {
       etat.innerHTML = `<span class="alerte">Gardez ${MAX_SORTS} sorts au plus.</span>`;
     } else if (!resultat) {
@@ -555,13 +479,16 @@ export async function rendre(cible, etat, { appeler }) {
       marquerPerime();
     });
   });
-  $('toutDecocher').addEventListener('click', () => {
-    reglages.coches.clear(); dessinerSorts(); marquerPerime();
+  const barreDeSorts = brancherBarre($('barreSorts'), {
+    sorts,
+    reglages,
+    resolu: etat.resolu,
+    certain: etat.classes && etat.classes.limites && etat.classes.limites.critique_certain,
+    compteur: $('compteurSorts'),
+    change: () => { majCalculer(); marquerPerime(); dessinerInvocations(); },
   });
-  $('orientation').addEventListener('click', () => {
-    reglages.coches = cochesParDefaut(sorts, etat.resolu);
-    dessinerSorts(); marquerPerime();
-  });
+  $('choisirSorts').addEventListener('click', barreDeSorts.ouvrir);
+  $('viderSorts').addEventListener('click', barreDeSorts.vider);
 
   /// Une seule définition de la charge : la courbe repart des mêmes réglages que
   /// le total.
@@ -569,7 +496,7 @@ export async function rendre(cible, etat, { appeler }) {
     ...etat.build,
     // L'arme ou le sort d'objet d'un build précédent de la même classe ne
     // part pas : ce build-ci ne les porte peut-être pas.
-    // Un sort coché hors de la liste, l'ultime d'une autre lignée, ne part pas.
+    // Un sort hors de la liste, l'ultime d'une autre lignée, ne part pas.
     deck: [...reglages.coches].filter((id) => (id !== 'arme' || arme)
       && (!id.startsWith('sort_d_objet_') || sortsDObjets.some((s) => s.id === id))
       && sorts.some((s) => s.id === id)),
@@ -600,7 +527,7 @@ export async function rendre(cible, etat, { appeler }) {
 
   $('calculer').addEventListener('click', async () => {
     enCours = true;
-    majCompteur();
+    majCalculer();
     const depart = performance.now();
     // Deux rythmes : le chrono bat vite ; l'avancement, demandé au moteur, plus
     // rarement.
@@ -647,10 +574,6 @@ export async function rendre(cible, etat, { appeler }) {
       if ($('hypothesesMur')) {
         $('hypothesesMur').innerHTML = hypotheses('mur').map((m) => `${echapper(majuscule(m))}.`).join('<br>');
       }
-      // Le résultat remonte sous la liste, repliée à son bandeau ; un clic sur
-      // le bandeau la rouvre.
-      replier(cible, etat, 'sorts');
-      $('listeSorts').closest('.carte').scrollIntoView({ block: 'nearest' });
     } catch (e) {
       erreur = e.message === 'calcul annulé'
         ? 'Calcul annulé.'
@@ -662,8 +585,8 @@ export async function rendre(cible, etat, { appeler }) {
       $('annuler').hidden = true;
       $('calculer').hidden = false;
       enCours = false;
-      majCompteur();
-      // Après le compteur, qui vide la ligne tant qu'aucune rotation n'est
+      majCalculer();
+      // Après `majCalculer`, qui vide la ligne tant qu'aucune rotation n'est
       // affichée : posée avant, l'erreur disparaissait aussitôt.
       if (erreur) $('etatCalcul').innerHTML = erreur;
     }
@@ -1056,9 +979,9 @@ export async function rendre(cible, etat, { appeler }) {
   }
 
   /// Les invocations du build, un encart chacune : celles de sa classe, et les
-  /// communes que le deck coche. Ni les % de dommages ni les dommages critiques
-  /// de l'invocateur ne s'y appliquent. La réponse se garde : cocher une commune
-  /// la fait apparaître sans redemander.
+  /// communes que la barre porte. Ni les % de dommages ni les dommages critiques
+  /// de l'invocateur ne s'y appliquent. La réponse se garde : une commune ajoutée
+  /// apparaît sans redemander.
   let invocationsDuBuild = null;
   async function remplirInvocations() {
     if (!etat.build) return;
@@ -1118,7 +1041,7 @@ export async function rendre(cible, etat, { appeler }) {
     || (communes.length && !reglages.invocationsCommunes)
     ? ' Cochez-les dans le panneau, sous « Invocations », pour qu\'elles jouent dans la rotation.' : ''}</p>
       ${propres.length ? `<div class="grille-encarts">${propres.map(encart).join('')}</div>` : ''}
-      ${communes.length ? `<p class="groupe-encarts">Communes à toutes les classes, cochées</p>
+      ${communes.length ? `<p class="groupe-encarts">Communes à toutes les classes, dans votre barre</p>
         <div class="grille-encarts">${communes.map(encart).join('')}</div>` : ''}`;
     hote.hidden = false;
   }
@@ -1127,6 +1050,6 @@ export async function rendre(cible, etat, { appeler }) {
   // la page.
   brancherRepli(cible, etat);
   majModifies();
-  dessinerSorts();
+  majCalculer();
   remplirInvocations();
 }

@@ -1,6 +1,18 @@
 {
   "versions": [
     {
+      "version": "prochaine",
+      "rubriques": [
+        {
+          "titre": "Nouveautés",
+          "lignes": [
+            "Rotation : vos sorts se rangent dans une barre, comme en jeu. « Choisir les sorts » ouvre la fenêtre des paires, avec la fiche de chaque sort ; une paire n'y met qu'une variante.",
+            "Barre de sorts : cliquez un sort pour le remplacer par l'autre variante, le déplacer ou le retirer, ou glissez-le sur une autre place."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.32.0",
       "date": "2027-01-01",
       "rubriques": [
