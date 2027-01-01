@@ -1275,8 +1275,9 @@ fn avec_les_invocations(
             serde_json::from_value(if j.commune { compteur } else { mortel(compteur) }).map_err(|e| e.to_string())?,
         );
         // Le Roquet, au contact de la Proie, la mord une fois par sort de dégâts et par coup de
-        // Vertèbre.
-        if let Some((force, attaque)) = j.rang.replique.zip(j.tour.first()) {
+        // Vertèbre. Sans sort qui la désigne, il ne mord pas.
+        let proie = ruleset.resource("proie").is_some();
+        if let Some((force, attaque)) = j.rang.replique.filter(|_| proie).zip(j.tour.first()) {
             let moitie = |(a, b): (i32, i32)| (a / 2, b / 2);
             let morsures = |fois: &str| -> Vec<serde_json::Value> {
                 let morsure = |l: &crate::invocations::LigneJouee| {
@@ -6096,6 +6097,23 @@ mod tests {
         let du_poison = ouverture(&["proie", "vertebre"]);
         let ensemble = ouverture(&["proie", "lance_roquet", "vertebre"]);
         assert!((ensemble - du_roquet - du_poison - morsure).abs() < 0.01, "{ensemble}, {du_roquet}, {du_poison}");
+    }
+
+    /// Dans un deck où rien ne pose la Proie, le Roquet ne mord pas, ni au sort ni au poison.
+    #[test]
+    fn sans_proie_le_roquet_ne_mord_pas() {
+        let joue = |deck: &[&str]| {
+            let r = classe_nue(18, deck, serde_json::json!({}));
+            let (_, resolu, ..) = preparer(&r).unwrap();
+            assert!(!resolu.assumptions.iter().any(|a| format!("{a:?}").contains("Proie")), "{deck:?}");
+            let s = rejouer(&r, &tours(&[deck, &[]])).unwrap_or_else(|e| panic!("{e}"));
+            s.turns.iter().map(|t| t.damage.as_f64() + t.opening_damage.as_f64()).sum::<f64>()
+        };
+        let du_roquet = joue(&["lance_roquet"]);
+        for sort in ["dogue", "vertebre"] {
+            let ecart = joue(&["lance_roquet", sort]) - du_roquet - joue(&[sort]);
+            assert!(du_roquet > 0.0 && ecart.abs() < 0.01, "{sort} : {ecart}");
+        }
     }
 
     /// Les dégâts du Fouet à chaque tour où il part, et qui frappe en début de
