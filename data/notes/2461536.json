@@ -1,0 +1,44 @@
+{
+ "id": "2461536",
+ "forum": "Patch notes",
+ "titre": "Patch notes 3.8.4.9 du 17/12/2026",
+ "url": "https://www.dofus.com/fr/forum/2184-3-8-eveil-bellaphones/2461536-patch-notes-3-8-4-9-17-12-2026",
+ "publie": "2026-12-17T14:47:22+00:00",
+ "noeuds": [
+  {
+   "balise": "h2",
+   "profondeur": 0,
+   "texte": "Corrections de bugs"
+  },
+  {
+   "balise": "p",
+   "profondeur": 0,
+   "texte": "Les bugs suivants sont corrigés"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Combat"
+  },
+  {
+   "balise": "li",
+   "profondeur": 2,
+   "texte": "Lors de l'enchaînement rapide de plusieurs sorts, tous les sorts se lancent désormais correctement."
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Imprimer"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Partager sur Facebook"
+  },
+  {
+   "balise": "li",
+   "profondeur": 1,
+   "texte": "Partager sur Twitter"
+  }
+ ]
+}
