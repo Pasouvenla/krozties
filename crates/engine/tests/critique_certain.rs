@@ -101,7 +101,7 @@ fn un_sort_qui_ne_critique_pas_ne_critique_jamais() {
 }
 
 /// Le seuil des valeurs critiques des effets est le même : 78 %. Un état qui
-/// ne vaut rien en normal et 100 de caractéristique en critique, lu par un sort
+/// ne vaut rien en normal et 100 de caractéristique en critique, posé par un sort
 /// à 5 % de base. À 77 au build, le taux vaut 82 % : sous le critique sûr, mais
 /// au-dessus du seuil, donc la valeur critique.
 #[test]
@@ -125,7 +125,7 @@ spells:
     name: { fr: "Poser", en: "Set" }
     ap_cost: { base: 1 }
     casts_per_turn: 1
-    crit: { base_rate: 0, can_crit: false }
+    crit: { base_rate: 5 }
     lines: []
     effects:
       - { effect: gain, resource: elan }
@@ -133,7 +133,7 @@ spells:
     name: { fr: "Frapper", en: "Hit" }
     ap_cost: { base: 1 }
     casts_per_turn: 1
-    crit: { base_rate: 5 }
+    crit: { base_rate: 0, can_crit: false }
     lines:
       - { element: water, critical: [10, 10], normal: [10, 10] }
     effects:
