@@ -265,6 +265,7 @@ mod tests {
     use super::*;
     use crate::solve::resolve_build;
     use dofus_build::BuildInput;
+    use dofus_grid::{tir::visee_permise, Case};
 
     fn porte(classe: u32, arme: u32, fm: Option<&str>) -> Resolved {
         let mut build = BuildInput { class: classe, level: 200, ..Default::default() };
@@ -293,6 +294,16 @@ mod tests {
         assert_eq!(lignes, ["None true Known((37, 43)) Known((47, 53))", "None true Known((10, 13)) Known((20, 23))"]);
         assert!(s.lines.iter().all(|l| l.puissance_propre == 300));
         assert!(s.lines[0].area.is_none(), "une hache frappe une case");
+    }
+
+    /// Une hache frappe à une case, en diagonale aussi : huit cases autour du lanceur.
+    #[test]
+    fn la_hache_frappe_en_diagonale() {
+        let hache = sort(&porte(8, 13896, None), 300, Reach::Melee).expect("l'arme");
+        let contraintes = crate::grille::visee_du_sort(&hache, 0, &[]).0.expect("sa portée");
+        let autour = (-3..=3).flat_map(|x| (-3..=3).map(move |y| Case::new(x, y)));
+        let visables = autour.filter(|&c| visee_permise(Case::new(0, 0), c, contraintes).is_ok());
+        assert_eq!(visables.count(), 8);
     }
 
     /// Un marteau frappe en croix, cinq cases à 10 % de dégressivité.

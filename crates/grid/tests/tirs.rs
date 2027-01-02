@@ -314,6 +314,35 @@ fn le_rectangle_de_l_epieu_sismique_fait_ses_douze_cases_devant_le_lanceur() {
     );
 }
 
+/// En diagonale, la portée compte les pas : une case de portée y atteint la case juste en
+/// diagonale. Un sort qui vise librement compte toujours les cases.
+#[test]
+fn la_portee_en_diagonale_compte_les_pas() {
+    let l = Case::new(3, -2);
+    let a = |dx: i16, dy: i16, en_ligne: bool, portee: (u16, u16)| {
+        visee_permise(
+            l,
+            Case::new(3 + dx, dy - 2),
+            Contraintes { portee_min: portee.0, portee_max: portee.1, en_ligne, en_diagonale: true },
+        )
+    };
+    let loin = |distance, maximum| Err(Refus::TropLoin { distance, maximum });
+    for (sx, sy) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
+        for en_ligne in [false, true] {
+            assert_eq!(a(sx, sy, en_ligne, (1, 1)), Ok(()), "{sx},{sy}");
+            assert_eq!(a(2 * sx, 2 * sy, en_ligne, (1, 1)), loin(2, 1), "{sx},{sy}");
+            assert_eq!(a(8 * sx, 8 * sy, en_ligne, (2, 8)), Ok(()), "{sx},{sy}");
+            assert_eq!(a(sx, sy, en_ligne, (2, 8)), Err(Refus::TropPres { distance: 1, minimum: 2 }), "{sx},{sy}");
+        }
+    }
+    // Sur l'axe et en biais, rien ne change.
+    assert_eq!(a(1, 0, false, (1, 1)), Err(Refus::HorsAxe));
+    assert_eq!(a(3, 0, true, (1, 3)), Ok(()));
+    assert_eq!(a(4, 0, true, (1, 3)), loin(4, 3));
+    assert_eq!(a(2, 1, true, (1, 3)), Err(Refus::HorsAxe));
+    assert_eq!(visee_permise(l, Case::new(5, 0), Contraintes::libre(1, 3)), loin(4, 3));
+}
+
 #[test]
 fn chaque_refus_se_provoque_par_le_defaut_qu_il_nomme() {
     let l = Case::new(0, 0);
