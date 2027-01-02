@@ -4,9 +4,9 @@ import { COULEUR_ELEMENT, echapper, majuscule, nb, pluriel } from '../commun/for
 import { parPA, rythme, selonCibles } from '../commun/graphique.js';
 import { aMesurer, CRANS, dessiner as dessinerLesValeurs, lire as lireLesValeurs, orientationDu } from '../commun/valeurs.js';
 import { brancherRepli, classeRepli, titreRepliable } from '../commun/repli.js';
-import { borne, decrire, DOMAINES, ELEMENTS, fixe, neutres, versMoteur } from '../commun/resistances.js';
+import { borne, decrire, DOMAINES, ELEMENTS, fixe, neutres } from '../commun/resistances.js';
 import { brancherBarre } from '../commun/barre.js';
-import { cochesParDefaut, MAX_SORTS, pourLaLignee, sortsDuBuild } from '../commun/deck.js';
+import { MAX_SORTS } from '../commun/deck.js';
 import * as discord from '../commun/discord.js';
 import { ouvrirLeCompagnon, publier as publierPourLeCompagnon } from '../commun/suivi.js';
 import { brancherLesReglages, reglages as reglagesDesTouches, signalerLesPrises } from '../commun/touches.js';
@@ -16,10 +16,10 @@ import {
   actif as placementActif, brancher as brancherLePlacement, encart as encartPlacement,
   pourLaRequete as placementPourLaRequete,
 } from '../commun/placement-rotation.js';
-import { garder, reglagesRotation } from '../commun/reglages-rotation.js';
+import { garder } from '../commun/reglages-rotation.js';
+import { preparer } from '../commun/requete.js';
 import { ligneeCourante, niveauDeLigneeCourant } from '../commun/personnages.js';
 
-const ROUBLARD = 13;
 const NOMS_DES_BOMBES = { feu: 'Explobombes', air: 'Tornabombes', eau: 'Bombes à Eau', terre: 'Sismobombes' };
 const ROMAINS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
 
@@ -27,16 +27,9 @@ export async function rendre(cible, etat, { appeler }) {
   /// Le même plafond que le damier, donné par le moteur.
   const MAX_ENNEMIS = (etat.classes && etat.classes.limites
     && etat.classes.limites.ennemis) || 1;
-  const classe = (etat.classes && etat.classes.classes || [])
-    .find((c) => c.id === (etat.resolu && etat.resolu.class));
-  /// L'arme du build, un sort de plus au deck, avec l'icône de l'objet.
-  const arme = (etat.resolu && etat.resolu.arme) || null;
-  /// Les sorts que des objets du build ajoutent à la barre, avec l'icône de leur
-  /// objet.
-  const sortsDObjets = (etat.resolu && etat.resolu.sorts_d_objets) || [];
-  /// Les sorts du build, avec ce que ses objets de classe leur changent : leur
-  /// coût en PA d'abord, que le deck affiche et classe.
-  const sorts = pourLaLignee(sortsDuBuild(classe, etat.resolu), ligneeCourante(etat), niveauDeLigneeCourant(etat));
+  const {
+    classe, arme, sorts, reglages, declares, estRoublard, mur, requete: charge,
+  } = preparer(etat);
   /// L'image d'un sort ou de l'arme, à la taille demandée.
   const imageDe = (x, taille) => {
     const dim = taille ? ` width="${taille}" height="${taille}"` : '';
@@ -47,7 +40,6 @@ export async function rendre(cible, etat, { appeler }) {
   /// que la case du calcul exhaustif.
   const couteuses = (classe && classe.couteuses) || [];
 
-  const reglages = reglagesRotation(etat);
   if (reglages.cibles > MAX_ENNEMIS) reglages.cibles = MAX_ENNEMIS;
   const res = () => reglages.resistances || (reglages.resistances = neutres());
   const MODES_DE_RESISTANCE = [['aucune', 'Aucune'], ['uniformes', 'Uniformes'], ['elements', 'Par élément']];
@@ -59,18 +51,6 @@ export async function rendre(cible, etat, { appeler }) {
     melee: 'Les sorts qui exigent 2 cases ou plus sortent de la rotation.',
   };
   const position = () => reglages.position || 'libre';
-  /// Les réglages que la CLASSE fait déclarer, découverts dans ses règles :
-  /// la vie restante du Sacrieur, la poussée du Steamer, le glyphe-aura du
-  /// Féca. Chacun part de son défaut, et garde ce que le joueur y a mis.
-  // Après la déclaration de `reglages`. Le deck est celui d'une classe : un build
-  // d'une autre classe repart de ses défauts.
-  if (reglages.classe !== (classe && classe.id)) {
-    reglages.classe = classe && classe.id;
-    reglages.coches = null;
-    reglages.barre = null;
-    reglages.mur = null;
-  }
-  const declares = pourLaLignee((classe && classe.etats_declares) || [], ligneeCourante(etat));
   /// Les bonus de Dofus qui dépendent du combat, ceux du build chargé : une case
   /// décochée les écarte du calcul. L'écart vit dans `etat`, que KrozZone suit
   /// aussi.
@@ -80,32 +60,10 @@ export async function rendre(cible, etat, { appeler }) {
   /// Cauchemar, qu'un ennemi déclenche).
   const inclus = () => etat.bonusInclus || [];
   const cochee = (b) => (b.coche === false ? inclus().includes(b.nom) : !ecartes().includes(b.nom));
-  /// Le mur de bombes que Plombage redéclenche, pour le Roublard : celui que le
-  /// joueur règle ici, sinon le premier élément dont KrozBoom a posé deux bombes,
-  /// sinon deux Explobombes tout juste posées.
-  const estRoublard = Boolean(classe && classe.id === ROUBLARD);
-  const murDeKrozBoom = () => {
-    const bombes = (etat.boom && etat.boom.bombes) || [];
-    const paire = bombes.find((b) => bombes.filter((a) => a.element === b.element).length >= 2);
-    if (!paire) return { element: 'feu', combos: [1, 1] };
-    return {
-      element: paire.element,
-      combos: bombes.filter((b) => b.element === paire.element).slice(0, 3).map((b) => b.combo),
-    };
-  };
-  const mur = () => reglages.mur || murDeKrozBoom();
-  if (!reglages.etats) reglages.etats = {};
-  for (const d of declares) {
-    if (!(d.id in reglages.etats)) reglages.etats[d.id] = Number(d.defaut) || 0;
-    if (d.choix && !d.choix.includes(reglages.etats[d.id])) reglages.etats[d.id] = 0;
-  }
   /// Une limite par tour se choisit sous la position, à vue ; les autres, dans « Pour
   /// aller plus loin ».
   const limites = declares.filter((d) => d.choix);
   const replies = declares.filter((d) => !d.choix);
-  if (!reglages.coches) {
-    reglages.coches = cochesParDefaut(sorts, etat.resolu);
-  }
   let resultat = null;
   // Le critique du build que le calcul a pris, Dofus compris : c'est lui qui
   // décide si tout est compté en coup critique.
@@ -484,42 +442,11 @@ export async function rendre(cible, etat, { appeler }) {
     reglages,
     resolu: etat.resolu,
     certain: etat.classes && etat.classes.limites && etat.classes.limites.critique_certain,
-    compteur: $('compteurSorts'),
+    dire: (texte) => { $('compteurSorts').textContent = texte; },
     change: () => { majCalculer(); marquerPerime(); dessinerInvocations(); },
   });
   $('choisirSorts').addEventListener('click', barreDeSorts.ouvrir);
   $('viderSorts').addEventListener('click', barreDeSorts.vider);
-
-  /// Une seule définition de la charge : la courbe repart des mêmes réglages que
-  /// le total.
-  const charge = (extra) => ({
-    ...etat.build,
-    // L'arme ou le sort d'objet d'un build précédent de la même classe ne
-    // part pas : ce build-ci ne les porte peut-être pas.
-    // Un sort hors de la liste, l'ultime d'une autre lignée, ne part pas.
-    deck: [...reglages.coches].filter((id) => (id !== 'arme' || arme)
-      && (!id.startsWith('sort_d_objet_') || sortsDObjets.some((s) => s.id === id))
-      && sorts.some((s) => s.id === id)),
-    horizon: reglages.horizon,
-    pm_depenses: reglages.pmDepenses,
-    maitrise_d_arme: reglages.maitrise ?? 300,
-    position: position(),
-    poussees_bloquees: Boolean(reglages.pousseesBloquees),
-    targets: placementActif(etat) ? Math.max(1, etat.placement.ennemis.length) : reglages.cibles,
-    etalement: reglages.etalement,
-    exhaustif: reglages.exhaustif,
-    invocations_de_classe: reglages.invocationsDeClasse !== false,
-    invocations_communes: Boolean(reglages.invocationsCommunes),
-    etats_declares: Object.fromEntries(declares.map((d) => [d.id, reglages.etats[d.id]])),
-    lignee: ligneeCourante(etat),
-    lignee_niveau: niveauDeLigneeCourant(etat),
-    bonus_ecartes: ecartes(),
-    bonus_inclus: inclus(),
-    ...(estRoublard ? { mur_de_bombes: mur() } : {}),
-    ...(placementActif(etat) ? { placement: placementPourLaRequete(etat) } : {}),
-    ...versMoteur(res(), Boolean(arme)),
-    ...extra,
-  });
 
   // Un cran au-delà du réglage, avec un plancher à quatre et le plafond du
   // moteur.

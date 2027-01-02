@@ -38,6 +38,7 @@ export function brancherInfobulles({ sort, objet }) {
     }
     if (!html) { cacher(); return; }
     bulle.innerHTML = html;
+    bulle.classList.toggle('en-jeu', Boolean(cible.closest('.en-jeu')));
     bulle.hidden = false;
     placer(cible);
   };
@@ -67,14 +68,20 @@ export function brancherInfobulles({ sort, objet }) {
 
 /// À droite de l'élément si la place existe, à gauche sinon, dessous en
 /// dernier recours : jamais sur les éléments voisins d'une liste, et jamais
-/// hors de la fenêtre.
+/// hors de la fenêtre. Pour un sort de la barre, au-dessus d'elle ou dessous.
 function placer(cible) {
   const c = cible.getBoundingClientRect();
   const b = bulle.getBoundingClientRect();
   const marge = 12;
+  const barre = cible.closest('.places')?.getBoundingClientRect();
+  const hors = barre && [barre.top - marge - b.height, barre.bottom + marge]
+    .find((haut) => haut >= marge && haut + b.height <= window.innerHeight - marge);
   let x;
   let y = c.top;
-  if (c.right + marge + b.width <= window.innerWidth - marge) x = c.right + marge;
+  if (hors !== undefined) {
+    x = Math.min((c.left + c.right - b.width) / 2, window.innerWidth - b.width - marge);
+    y = hors;
+  } else if (c.right + marge + b.width <= window.innerWidth - marge) x = c.right + marge;
   else if (c.left - marge - b.width >= marge) x = c.left - marge - b.width;
   else {
     x = Math.min(c.left, window.innerWidth - b.width - marge);

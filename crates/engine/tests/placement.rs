@@ -248,6 +248,23 @@ fn la_fourche_se_place_sur_la_grille() {
     );
 }
 
+/// Le Tumulte compte le premier ennemi de sa zone, la Flèche Massacrante ceux d'après.
+#[test]
+fn le_bonus_par_ennemi_part_du_bon_ennemi() {
+    let (tumulte, massacrante) = (0.8 * 20.0 + 0.2 * 24.0, 0.85 * 27.0 + 0.15 * 32.5);
+    for (classe, breed, sort, moyenne, cran, compris) in
+        [("iop", 8, "tumulte", tumulte, 20.0, 1), ("cra", 9, "fleche_massacrante", massacrante, 10.0, 0)]
+    {
+        let rs = regles(classe, breed);
+        for ennemis in 1..=5u8 {
+            let crans = f64::from((ennemis - 1 + compris).min(4));
+            let attendu = f64::from(ennemis) * (9.0 * (moyenne + cran * crans) + 56.0);
+            let trouve = total(&rs, sort, scenario(ennemis, 0, None));
+            assert!((trouve - attendu).abs() < 0.01, "{sort}, {ennemis} ennemis : {trouve:.2}, attendu {attendu:.2}");
+        }
+    }
+}
+
 /// Un bonus par ennemi touché compte ceux que la zone prend, pas tous ceux du combat.
 #[test]
 fn le_bonus_par_ennemi_touche_ne_compte_que_la_zone() {

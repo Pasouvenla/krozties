@@ -7,12 +7,19 @@
           "titre": "Nouveautés",
           "lignes": [
             "Rotation : vos sorts se rangent dans une barre, comme en jeu. « Choisir les sorts » ouvre la fenêtre des paires, avec la fiche de chaque sort ; une paire n'y met qu'une variante.",
-            "Barre de sorts : cliquez un sort pour le remplacer par l'autre variante, le déplacer ou le retirer, ou glissez-le sur une autre place."
+            "Barre de sorts : cliquez un sort pour le remplacer par l'autre variante, le déplacer ou le retirer, ou glissez-le sur une autre place.",
+            "KrozFight rejoint les KrozTools : jouez vos tours vous-même, sur le damier ou sur une carte de boss, avec votre barre de sorts et jusqu'à huit ennemis.",
+            "KrozFight annonce les dégâts d'un sort avant son lancer, tient le journal du combat et annule vos gestes un par un.",
+            "KrozFight : « Meilleure suite » cherche comment finir votre tour. Son bouton joue le premier geste proposé.",
+            "KrozFight au clavier : les touches du premier rang prennent un sort, Échap le repose, F1 finit le tour et Ctrl+Z annule.",
+            "KrozFight ne compte pas encore le tacle, la vie, les soins ni les boucliers. Sa ligne « Non compté » dit ce qui manque pour votre classe."
           ]
         },
         {
           "titre": "Corrections",
           "lignes": [
+            "Les encarts de la Rotation se replient et se rouvrent à chaque clic, même quand vous revenez sur la page.",
+            "Sur une carte et dans KrozZone, la portée en diagonale se compte en pas, comme en jeu : Fente (Forgelance) touche la case juste en diagonale, et Espingole (Roublard), Courant (Steamer) ou Flèche Vagabonde (Crâ) portent plus loin.",
             "Le Roquet (Ouginak) mord la Proie à chacun de vos sorts de dégâts, pour 48 à 52 dommages Neutre au niveau 200 : la Rotation ne le comptait pas.",
             "Feu Noir (Bellaphone) inflige ses dommages, ceux du coup dans la Bellaura et ceux de son poison pendant deux tours : la Rotation n'en comptait aucun.",
             "Funérailles (Bellaphone) frappe à 61-65 de base quand un seul ennemi est dans la Bellaura, et Lance Azur y ajoute 8 à 10 dégâts de base Eau.",
@@ -21,7 +28,9 @@
             "Peinture de Guerre et Mot Rituel (Eniripsa) peignent aussi vos ennemis : Pinceau Tribal en profite, surtout contre plusieurs cibles.",
             "Zénith (Iop) et Flèche du Jugement (Crâ) : les PM dépensés réduisent tout le coup, dommages fixes compris, et plus seulement les dégâts de base.",
             "Puissance (Iop), Tirs Puissants (Crâ), Kraps, Yams et Griffe Joueuse (Ecaflip) : la valeur critique de leur bonus dépend du taux de critique de ce sort, plus de celui du sort qui frappe ensuite. Les Dommages Poussée la prennent aussi.",
-            "Dessèchement, Gousset, Rayon Obscur et Régulateur (Xélor) : le Téléfrag qu'ils retirent renforce Glas. Sur une cible sans Téléfrag, ils n'avancent plus le Sablier de Xélor et ne déclenchent plus l'Aiguille."
+            "Dessèchement, Gousset, Rayon Obscur et Régulateur (Xélor) : le Téléfrag qu'ils retirent renforce Glas. Sur une cible sans Téléfrag, ils n'avancent plus le Sablier de Xélor et ne déclenchent plus l'Aiguille.",
+            "Tumulte (Iop) gagne ses 20 dégâts de base dès le premier ennemi touché : 39 à 41 contre une seule cible, au lieu de 19 à 21.",
+            "Un poison, ou tout autre état posé sur l'ennemi qui le frappe (Injection Toxique, Vertèbre, Flèche Tyrannique, Éboulement, Sentence), garde les bonus de dégâts que vous aviez en le lançant. La Rotation n'en comptait aucun."
           ]
         }
       ]

@@ -99,9 +99,12 @@ fn orientation(forme: char, lanceur: Case, visee: Case) -> Option<(i16, i16)> {
     Some(direction.unwrap_or((1, 0)))
 }
 
-/// La visée respecte-t-elle la portée et l'axe.
+/// La visée respecte-t-elle la portée et l'axe. Un sort qui se lance en diagonale y compte
+/// sa portée en pas : la case juste en diagonale est à 1, et non à 2.
 pub fn visee_permise(lanceur: Case, visee: Case, c: Contraintes) -> Result<(), Refus> {
-    let distance = lanceur.distance(visee);
+    let (dx, dy) = (visee.x - lanceur.x, visee.y - lanceur.y);
+    let sur_diagonale = c.en_diagonale && dx.unsigned_abs() == dy.unsigned_abs();
+    let distance = if sur_diagonale { dx.unsigned_abs() } else { lanceur.distance(visee) };
     if distance < c.portee_min {
         return Err(Refus::TropPres {
             distance,
@@ -117,13 +120,11 @@ pub fn visee_permise(lanceur: Case, visee: Case, c: Contraintes) -> Result<(), R
     if !c.en_ligne && !c.en_diagonale {
         return Ok(());
     }
-    let (dx, dy) = (visee.x - lanceur.x, visee.y - lanceur.y);
     // Se viser soi-même satisfait tous les axes : il n'y a pas de biais.
     if dx == 0 && dy == 0 {
         return Ok(());
     }
     let sur_axe = c.en_ligne && (dx == 0 || dy == 0);
-    let sur_diagonale = c.en_diagonale && dx.abs() == dy.abs();
     if sur_axe || sur_diagonale {
         Ok(())
     } else {

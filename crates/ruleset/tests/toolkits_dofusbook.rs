@@ -159,7 +159,7 @@ fn un_plafond_ne_depasse_pas_les_paliers_de_la_source() {
                         | BaseBonus::WhileResource { resource, .. } => Some(resource.as_str()),
                         // Ces deux-la lisent un reglage du scenario, pas une
                         // ressource : ils n'ont pas de plafond a confronter.
-                        BaseBonus::PerExtraTarget { .. } | BaseBonus::PerMpUsed { .. } => None,
+                        BaseBonus::PerExtraTarget { .. } | BaseBonus::PerTarget { .. } | BaseBonus::PerMpUsed { .. } => None,
                         // La ressource n'est ici qu'un drapeau de présence : son `cap`
                         // compte des ennemis, pas des paliers de charge.
                         BaseBonus::PerTargetWhile { .. } | BaseBonus::WhileAll { .. } => None,

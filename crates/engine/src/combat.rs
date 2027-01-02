@@ -11,6 +11,7 @@
 
 use std::cell::RefCell;
 use std::hash::{BuildHasher, Hash, Hasher};
+use std::ops::Range;
 use std::rc::Rc;
 
 use dofus_ruleset::{PoseAuSol, RequiresAt, Scope, StateEffect};
@@ -219,6 +220,28 @@ struct Amorti {
     taux: u32,
 }
 
+/// Une pose d'un état sur l'ennemi, et les bonus qu'avait alors le lanceur : ses coups les
+/// gardent. Un état en a une, ou une par cumul.
+#[derive(Clone, Hash)]
+struct Application {
+    /// Qui le porte ; pour un glyphe, personne.
+    suivi: usize,
+    etat: usize,
+    /// Les compteurs du lanceur qui changent ces coups.
+    res: [u8; MAX_RESOURCES],
+    impair: bool,
+    /// Les PM du tour et ceux déjà dépensés, si un de ces compteurs les suit.
+    pm: (u8, u8),
+    par_ennemi: Vec<ParEnnemiTouche>,
+}
+
+/// Les poses de cet état sur ce porteur, de la plus ancienne à la dernière.
+fn siennes(applications: &[Application], suivi: usize, etat: usize) -> Range<usize> {
+    let debut = applications.partition_point(|a| (a.suivi, a.etat) < (suivi, etat));
+    let combien = applications[debut..].iter().take_while(|a| (a.suivi, a.etat) == (suivi, etat)).count();
+    debut..debut + combien
+}
+
 /// D'où frappe un état : son porteur, ou la case du glyphe.
 struct Foyer {
     lanceur: Case,
@@ -302,6 +325,13 @@ pub struct Combat<'r> {
     etats_d_un_ennemi: Map<u32, Vec<Porteur>>,
     par_ennemi: Vec<ParEnnemiTouche>,
     par_frappe: Vec<ParFrappe>,
+    /// Pour chaque état qui garde les bonus de son lancer, les compteurs du lanceur qui en
+    /// donnent.
+    gardent: Vec<Option<Vec<usize>>>,
+    /// Les états dont chaque cumul a sa propre durée.
+    cumulent: Masque,
+    /// Les compteurs dont le bonus suit les PM du tour.
+    suivent_les_pm: Masque,
     /// Les compteurs dont dépendent les dégâts de chaque sort.
     lus: Vec<Vec<usize>>,
     /// Des dégâts suivent-ils les PM du tour ?
@@ -323,6 +353,7 @@ pub struct Combat<'r> {
     au_sol: Vec<AuSol>,
     glyphes: Vec<Glyphe>,
     amortis: Vec<Amorti>,
+    applications: Vec<Application>,
     /// L'aura couvre tout le terrain jusqu'au tour suivant.
     aura_partout: bool,
     /// L'ennemi qui porte l'aura jusqu'au tour suivant.
@@ -350,6 +381,7 @@ pub struct Moment {
     au_sol: Vec<AuSol>,
     glyphes: Vec<Glyphe>,
     amortis: Vec<Amorti>,
+    applications: Vec<Application>,
     aura_partout: bool,
     aura_sur: Option<usize>,
 }
@@ -501,6 +533,9 @@ impl<'r> Combat<'r> {
             etats_d_un_ennemi: porteurs_d_etats(regles, Scope::Target, None),
             par_ennemi,
             par_frappe,
+            gardent: vec![None; regles.resources.len()],
+            cumulent: 0,
+            suivent_les_pm: masque(&|r| r.modifies_damage.iter().chain(r.paliers.iter().flatten()).any(suit_les_pm)),
             lus: Vec::new(),
             repond: false,
             moteurs: RefCell::default(),
@@ -515,6 +550,7 @@ impl<'r> Combat<'r> {
             au_sol: Vec::new(),
             glyphes: Vec::new(),
             amortis: Vec::new(),
+            applications: Vec::new(),
             aura_partout: false,
             aura_sur: None,
             attendu_seul: false,
@@ -530,6 +566,12 @@ impl<'r> Combat<'r> {
         debug_assert_eq!(moteur.schedules.len(), combat.charges.len());
         combat.etats_du_lanceur = porteurs_d_etats(regles, Scope::Caster, moteur.poker.as_ref());
         combat.lus = moteur.spells.iter().map(|s| compteurs_lus(s, regles)).collect();
+        for t in &moteur.state_triggers {
+            if let Some(bonus) = &t.bonus {
+                combat.gardent[t.state].get_or_insert_with(Vec::new).extend(bonus);
+            }
+        }
+        combat.cumulent = masque(&|r| r.duration.as_ref().is_some_and(|d| d.refresh == Refresh::PerStack));
         // Un piège part après le lancer, pas pendant.
         let au_lancer = |t: &StateTrigger| !matches!(t.kind, TriggerKind::TurnStart | TriggerKind::Piege);
         combat.repond = moteur.state_triggers.iter().any(au_lancer)
@@ -549,8 +591,17 @@ impl<'r> Combat<'r> {
     /// Le moteur d'un coup qui touche `touches` ennemis : ce que les règles donnent
     /// par ennemi touché en dépend, comme la mêlée et les PM déjà dépensés.
     fn moteur(&self, touches: usize, portee: Reach) -> Result<Rc<Engine>, EngineError> {
+        let pm = if self.lit_les_pm { (self.pm_du_tour, self.pm_depenses) } else { (0, 0) };
+        self.moteur_aux_pm(touches, portee, pm)
+    }
+
+    fn moteur_aux_pm(
+        &self,
+        touches: usize,
+        portee: Reach,
+        (pm_du_tour, pm_depenses): (u8, u8),
+    ) -> Result<Rc<Engine>, EngineError> {
         let touches = u8::try_from(touches).unwrap_or(u8::MAX).max(1);
-        let (pm_du_tour, pm_depenses) = if self.lit_les_pm { (self.pm_du_tour, self.pm_depenses) } else { (0, 0) };
         let cle = (touches, portee == Reach::Melee, pm_du_tour, pm_depenses);
         if let Some(m) = self.moteurs.borrow().get(&cle) {
             return Ok(Rc::clone(m));
@@ -606,6 +657,7 @@ impl<'r> Combat<'r> {
             au_sol: self.au_sol.clone(),
             glyphes: self.glyphes.clone(),
             amortis: self.amortis.clone(),
+            applications: self.applications.clone(),
             aura_partout: self.aura_partout,
             aura_sur: self.aura_sur,
         }
@@ -627,6 +679,7 @@ impl<'r> Combat<'r> {
             au_sol,
             glyphes,
             amortis,
+            applications,
             aura_partout,
             aura_sur,
         } = moment;
@@ -643,6 +696,7 @@ impl<'r> Combat<'r> {
         self.au_sol.clone_from(au_sol);
         self.glyphes.clone_from(glyphes);
         self.amortis.clone_from(amortis);
+        self.applications.clone_from(applications);
         self.aura_partout = *aura_partout;
         self.aura_sur = *aura_sur;
     }
@@ -655,7 +709,7 @@ impl<'r> Combat<'r> {
         for e in &self.ennemis {
             (e.case, e.present).hash(h);
         }
-        (&self.suivis, &self.au_sol, &self.glyphes, &self.amortis).hash(h);
+        (&self.suivis, &self.au_sol, &self.glyphes, &self.amortis, &self.applications).hash(h);
         (self.aura_partout, self.aura_sur).hash(h);
     }
 
@@ -862,6 +916,46 @@ impl<'r> Combat<'r> {
         self.glyphes.retain(|g| res[g.etat] > 0);
     }
 
+    // -- ce qu'un état garde de son lancer -------------------------------------
+
+    /// `combien` de cet état viennent d'être posés sous ces compteurs : il retient les bonus
+    /// du lanceur, s'il les garde. Les poses restent rangées par porteur, puis par état.
+    fn retenir(
+        &self,
+        applications: &mut Vec<Application>,
+        suivi: usize,
+        etat: usize,
+        combien: u8,
+        res: &[u8; MAX_RESOURCES],
+    ) {
+        let Some(bonus) = &self.gardent[etat] else { return };
+        let suivi = if self.des_glyphes & (1 << etat) != 0 { self.personne() } else { suivi };
+        let mut gardes = [0; MAX_RESOURCES];
+        bonus.iter().for_each(|&r| gardes[r] = res[r]);
+        let suit_les_pm = bonus.iter().any(|&r| gardes[r] > 0 && self.suivent_les_pm & (1 << r) != 0);
+        let neuve = Application {
+            suivi,
+            etat,
+            res: gardes,
+            impair: self.impair(),
+            pm: if suit_les_pm { (self.pm_du_tour, self.pm_depenses) } else { (0, 0) },
+            par_ennemi: self.par_ennemi.iter().filter(|p| gardes[p.compteur] > 0).copied().collect(),
+        };
+        let siennes = siennes(applications, suivi, etat);
+        applications.splice(siennes.end..siennes.end, std::iter::repeat_n(neuve, combien.into()));
+        let partent = (siennes.len() + usize::from(combien)).saturating_sub(self.poses_de(etat, res));
+        applications.drain(siennes.start..siennes.start + partent);
+    }
+
+    /// Combien de ses poses un état compte encore : la dernière, ou une par cumul.
+    fn poses_de(&self, etat: usize, res: &[u8; MAX_RESOURCES]) -> usize {
+        if self.cumulent & (1 << etat) != 0 {
+            res[etat].into()
+        } else {
+            1
+        }
+    }
+
     // -- lancer ----------------------------------------------------------------
 
     /// Les sorts du deck, un par façon de les lancer.
@@ -1000,6 +1094,7 @@ impl<'r> Combat<'r> {
             for n in self.suivis.iter().map(|s| &s.noeud) {
                 (n.res, n.gain_proc, n.budget_used, n.state_proc, n.pending).hash(h);
             }
+            self.applications.hash(h);
             return;
         }
         // La part du lanceur est la même chez chacun.
@@ -1030,7 +1125,7 @@ impl<'r> Combat<'r> {
             }
         }
 
-        let Essai { coups, apres, posees } = self.essayer(&moteur, i, &lancer, visee, butees, cout)?;
+        let Essai { coups, apres, posees, applications } = self.essayer(&moteur, i, &lancer, visee, butees, cout)?;
         let du_lanceur = apres
             .iter()
             .find(|(e, _)| *e == lancer.pilote)
@@ -1044,6 +1139,7 @@ impl<'r> Combat<'r> {
             self.part_du_lanceur(&moteur, &du_lanceur, &mut noeud);
             self.suivis[k].noeud = noeud;
         }
+        self.applications = applications.unwrap_or(std::mem::take(&mut self.applications));
         if let Some(cible) = lancer.compte_pour {
             self.suivis[cible].lances[i] += 1;
         }
@@ -1119,8 +1215,11 @@ impl<'r> Combat<'r> {
         }
         for &e in &atteints {
             let premier = essai.apres.is_empty();
-            let montants =
-                SurUnEnnemi { pour_le_sol: premier, ..self.montants(e, Some((i, lancer)), butees, Some(visee)) };
+            let montants = SurUnEnnemi {
+                pour_le_sol: premier,
+                applications: RefCell::new(essai.applications.take()),
+                ..self.montants(e, Some((i, lancer)), butees, Some(visee))
+            };
             let mut avant = self.suivis[e].noeud;
             let mut cout = cout;
             // Ce que chaque ennemi donne au lanceur s'ajoute, d'un lancer payé et compté une fois.
@@ -1133,6 +1232,7 @@ impl<'r> Combat<'r> {
             if e == lancer.pilote {
                 essai.posees = montants.au_sol.take();
             }
+            essai.applications = montants.applications.take();
             let relevees = montants.releve.into_inner();
             essai.coups.extend(self.coups_releves(relevees, e, impair)?);
             essai.apres.push((e, fait.next));
@@ -1201,9 +1301,10 @@ impl<'r> Combat<'r> {
             }
             let montants = self.montants(e, None, butees, None);
             moteur.repondre(TriggerKind::Poussee, &montants, &mut noeud, impair, |_, _| {});
-            let relevees = montants.releve.into_inner();
+            let (relevees, applications) = (montants.releve.into_inner(), montants.applications.into_inner());
             coups.extend(self.coups_releves(relevees, e, impair)?);
             self.suivis[e].noeud = noeud;
+            self.applications = applications.unwrap_or(std::mem::take(&mut self.applications));
             for k in 0..self.suivis.len() {
                 let mut autre = self.suivis[k].noeud;
                 self.part_du_lanceur(&moteur, &noeud, &mut autre);
@@ -1238,13 +1339,15 @@ impl<'r> Combat<'r> {
             res: noeud.res,
             une_fois: false,
             deja: true,
+            pose: None,
         };
         let mut coups = vec![self.frapper(&moteur, &frappe, ennemi, impair).coup(ennemi, source, Origine::Piege)];
         let montants = self.montants(ennemi, None, &[], None);
         moteur.repondre(TriggerKind::Piege, &montants, &mut noeud, impair, |_, _| {});
-        let relevees = montants.releve.into_inner();
+        let (relevees, applications) = (montants.releve.into_inner(), montants.applications.into_inner());
         coups.extend(self.coups_releves(relevees, ennemi, impair)?);
         self.suivis[ennemi].noeud = noeud;
+        self.applications = applications.unwrap_or(std::mem::take(&mut self.applications));
         Ok(coups)
     }
 
@@ -1257,6 +1360,10 @@ impl<'r> Combat<'r> {
         let noeud = &mut self.suivis[ennemi].noeud;
         noeud.res[r] = noeud.res[r].saturating_add(montant).min(self.regles.resources[r].max);
         noeud.applied |= 1 << r;
+        let res = noeud.res;
+        let mut applications = std::mem::take(&mut self.applications);
+        self.retenir(&mut applications, ennemi, r, montant, &res);
+        self.applications = applications;
         self.compter_les_porteurs();
     }
 
@@ -1330,6 +1437,7 @@ impl<'r> Combat<'r> {
                 res: self.suivis[e].noeud.res,
                 une_fois: false,
                 deja: true,
+                pose: None,
             };
             self.frapper(&moteur, &frappe, e, self.impair()).coup(e, source, Origine::Etat)
         };
@@ -1697,14 +1805,20 @@ impl<'r> Combat<'r> {
             pour_le_sol: suivi == self.personne(),
             au_sol: RefCell::new(Vec::new()),
             releve: RefCell::new(Vec::new()),
+            applications: RefCell::new(None),
         }
     }
 
     /// Les compteurs du moteur, chaque bonus par ennemi touché au nombre du lancer
     /// qui l'a donné, et sans ceux de l'aura sur un ennemi qui n'y est pas.
-    fn compteurs_du_moment<'m>(&self, moteur: &'m Engine, ennemi: usize) -> std::borrow::Cow<'m, [Resource]> {
+    fn compteurs_du_moment<'m>(
+        &self,
+        moteur: &'m Engine,
+        ennemi: usize,
+        par_ennemi: &[ParEnnemiTouche],
+    ) -> std::borrow::Cow<'m, [Resource]> {
         let hors_de_l_aura = !self.dans_l_aura(ennemi);
-        if self.par_ennemi.is_empty() && !hors_de_l_aura {
+        if par_ennemi.is_empty() && !hors_de_l_aura {
             return std::borrow::Cow::Borrowed(&moteur.resources);
         }
         let mut compteurs = moteur.resources.clone();
@@ -1715,7 +1829,7 @@ impl<'r> Combat<'r> {
                     .retain(|_| !matches!(defs.next(), Some(DamageModifier::FinalMultiplier { in_aura: true, .. })));
             }
         }
-        for p in &self.par_ennemi {
+        for p in par_ennemi {
             let defs = &self.regles.resources[p.compteur].modifies_damage;
             for (m, def) in compteurs[p.compteur].modifiers.iter_mut().zip(defs) {
                 if let (
@@ -1770,10 +1884,13 @@ impl<'r> Combat<'r> {
             delivery: frappe.livraison,
             reach: portee_du_coup(self.lanceur, e.case),
         };
+        // Le coup d'un état garde ce que son lancer avait.
+        let (impair, par_ennemi) =
+            frappe.pose.map_or((impair, &self.par_ennemi), |pose| (pose.impair, &pose.par_ennemi));
         let mult = self
             .multiplicateur(impair)
             .and(FinalMultiplier::for_cast(&self.build.profile, &e.resistance, contexte));
-        let compteurs = self.compteurs_du_moment(moteur, ennemi);
+        let compteurs = self.compteurs_du_moment(moteur, ennemi, par_ennemi);
         let taux_critique = taux_sous_les_etats(frappe.critique, frappe.critique_modifiable, &frappe.res, &compteurs);
         let etats = sous_les_etats(
             &frappe.res,
@@ -1876,6 +1993,7 @@ impl<'r> Combat<'r> {
         foyer: &Foyer,
         res: &[u8; MAX_RESOURCES],
         impair: bool,
+        poses: &[Application],
     ) -> Result<Vec<Coup>, Refus> {
         let def = &self.regles.resources[etat].while_present[effet];
         let mut atteintes = self.atteintes(&def.lines, foyer.lanceur, foyer.centre.into(), false, foyer.porteur);
@@ -1888,46 +2006,54 @@ impl<'r> Combat<'r> {
             Some((p, porteur)) => p.figees[porteur],
             None => atteintes.iter().map(Vec::len).max().unwrap_or(1),
         };
-        let moteur = self.moteur(combien, Reach::Ranged)?;
-        let Some(detente) = moteur.state_triggers.iter().find(|t| t.state == etat && t.effect == effet) else {
-            return Ok(Vec::new());
-        };
-        // Un état frappe sans les autres : seul son palier se lit.
-        let mut seul = [0u8; MAX_RESOURCES];
-        if let Some(p) = detente.palier {
-            seul[p] = res[p];
-        }
         let mut touches: Vec<usize> = Vec::new();
         for &(e, _) in atteintes.iter().flatten() {
             if !touches.contains(&e) {
                 touches.push(e);
             }
         }
-        Ok(touches
-            .into_iter()
-            .map(|e| {
+        // Un état frappe sans les autres : seuls son palier et les bonus qu'il garde se lisent.
+        // Chaque cumul frappe pour les siens.
+        let par_cumul = !poses.is_empty() && self.cumulent & (1 << etat) != 0;
+        let poses: Vec<Option<&Application>> = if poses.is_empty() { vec![None] } else { poses.iter().map(Some).collect() };
+        let mut coups: Vec<(String, Montant)> = Vec::new();
+        for pose in poses {
+            let moteur = match pose {
+                Some(pose) => self.moteur_aux_pm(combien, Reach::Ranged, pose.pm)?,
+                None => self.moteur(combien, Reach::Ranged)?,
+            };
+            let Some(detente) = moteur.state_triggers.iter().find(|t| t.state == etat && t.effect == effet) else {
+                return Ok(Vec::new());
+            };
+            let mut lus = pose.map_or([0; MAX_RESOURCES], |pose| pose.res);
+            if let Some(p) = detente.palier {
+                lus[p] = if par_cumul { 1 } else { res[p] };
+            }
+            for (rang, &e) in touches.iter().enumerate() {
                 let taux: Vec<Option<(usize, u32)>> = atteintes
                     .iter()
                     .map(|t| t.iter().enumerate().find(|(_, (x, _))| *x == e).map(|(rang, (_, taux))| (rang, *taux)))
                     .collect();
-                let m = self.frapper(
-                    &moteur,
-                    &Frappe {
-                        lignes: &detente.lines,
-                        taux: &taux,
-                        critique: detente.crit_rate,
-                        critique_modifiable: false,
-                        livraison: Delivery::Spell,
-                        res: seul,
-                        une_fois: false,
-                        deja: true,
-                    },
-                    e,
-                    impair,
-                );
-                m.coup(e, &detente.source, Origine::Etat)
-            })
-            .collect())
+                let frappe = Frappe {
+                    lignes: &detente.lines,
+                    taux: &taux,
+                    critique: detente.crit_rate,
+                    critique_modifiable: pose.is_some() && detente.crit_rate != CritRate::NEVER,
+                    livraison: Delivery::Spell,
+                    res: lus,
+                    une_fois: false,
+                    deja: true,
+                    pose,
+                };
+                let montant = self.frapper(&moteur, &frappe, e, impair);
+                match coups.get_mut(rang) {
+                    Some((_, somme)) => *somme = std::mem::take(somme).plus(montant),
+                    None => coups.push((detente.source.clone(), montant)),
+                }
+            }
+        }
+        let coups = touches.into_iter().zip(coups);
+        Ok(coups.map(|(e, (source, montant))| montant.coup(e, &source, Origine::Etat)).collect())
     }
 
     /// Une charge qui échoit : sur l'ennemi qui la porte, ou dans sa zone au sol.
@@ -1964,6 +2090,7 @@ impl<'r> Combat<'r> {
                         res: [0; MAX_RESOURCES],
                         une_fois: false,
                         deja: true,
+                        pose: None,
                     },
                     e,
                     impair,
@@ -1985,9 +2112,9 @@ impl<'r> Combat<'r> {
         for r in relevees {
             match r {
                 Relevee::Coup(c) => coups.push(c),
-                Relevee::Etat { etat, effet, res } => {
+                Relevee::Etat { etat, effet, res, poses } => {
                     if let Some(foyer) = self.foyer(etat, suivi) {
-                        coups.extend(self.frappe_d_etat(etat, effet, &foyer, &res, impair)?);
+                        coups.extend(self.frappe_d_etat(etat, effet, &foyer, &res, impair, &poses)?);
                     }
                 }
                 Relevee::Charge(charge) => {
@@ -2169,18 +2296,21 @@ impl<'r> Combat<'r> {
     }
 }
 
-/// Un bonus des règles ou une ligne de ces sorts suit-il les PM du tour ?
-fn lisent_les_pm(regles: &Ruleset, sorts: &[SpellDef]) -> bool {
-    let bonus = |m: &DamageModifier| match m {
+fn suit_les_pm(m: &DamageModifier) -> bool {
+    match m {
         DamageModifier::Characteristic { per_mp_used, .. } => *per_mp_used,
         DamageModifier::DomainPercent { less_per_mp_used, .. } => *less_per_mp_used != 0,
         _ => false,
-    };
+    }
+}
+
+/// Un bonus des règles ou une ligne de ces sorts suit-il les PM du tour ?
+fn lisent_les_pm(regles: &Ruleset, sorts: &[SpellDef]) -> bool {
     let ligne =
         |l: &LineDef| l.scales_with_mp_left || l.base_bonus.iter().any(|b| matches!(b, BaseBonus::PerMpUsed { .. }));
     let differee = |e: &Effect| matches!(e, Effect::Schedule { payload, .. } if payload.iter().any(ligne));
     regles.resources.iter().any(|r| {
-        r.modifies_damage.iter().chain(r.paliers.iter().flatten()).any(bonus)
+        r.modifies_damage.iter().chain(r.paliers.iter().flatten()).any(suit_les_pm)
             || r.while_present.iter().flat_map(|w| &w.lines).any(ligne)
     }) || sorts.iter().any(|s| s.lines.iter().any(ligne) || s.effects.iter().any(differee))
 }
@@ -2236,6 +2366,8 @@ struct Essai {
     apres: Vec<(usize, Node)>,
     /// Les frappes différées qu'il pose au sol.
     posees: Vec<usize>,
+    /// Ce que gardent les états de chacun, si ce lancer en pose un.
+    applications: Option<Vec<Application>>,
 }
 
 impl Visee {
@@ -2293,6 +2425,8 @@ struct Frappe<'a> {
     une_fois: bool,
     /// Ni un sort ni l'arme : ce que l'ennemi doit au premier coup n'y compte pas.
     deja: bool,
+    /// Pour le coup d'un état qui les garde, les bonus de son lancer.
+    pose: Option<&'a Application>,
 }
 
 #[derive(Default)]
@@ -2316,6 +2450,15 @@ impl Montant {
         }
     }
 
+    fn plus(self, autre: Montant) -> Montant {
+        let somme = |(a, b): ((i64, i64), (i64, i64))| (a.0 + b.0, a.1 + b.1);
+        Montant {
+            attendu: self.attendu + autre.attendu,
+            normal: somme((self.normal, autre.normal)),
+            critique: self.critique.zip(autre.critique).map(somme),
+        }
+    }
+
     fn coup(self, ennemi: usize, source: &str, origine: Origine) -> Coup {
         Coup {
             ennemi,
@@ -2335,6 +2478,8 @@ enum Relevee {
         etat: usize,
         effet: usize,
         res: [u8; MAX_RESOURCES],
+        /// Ce qu'il garde de ses lancers.
+        poses: Vec<Application>,
     },
     Charge(usize),
 }
@@ -2363,6 +2508,8 @@ struct SurUnEnnemi<'c, 'r> {
     pour_le_sol: bool,
     au_sol: RefCell<Vec<usize>>,
     releve: RefCell<Vec<Relevee>>,
+    /// Celles du combat, dès que ce geste y ajoute.
+    applications: RefCell<Option<Vec<Application>>>,
 }
 
 impl Montants for SurUnEnnemi<'_, '_> {
@@ -2390,6 +2537,7 @@ impl Montants for SurUnEnnemi<'_, '_> {
                 res,
                 une_fois: denombre.is_some(),
                 deja: false,
+                pose: None,
             },
             self.suivi,
             impair,
@@ -2407,13 +2555,32 @@ impl Montants for SurUnEnnemi<'_, '_> {
         let glyphe = self.combat.des_glyphes & (1 << detente.state) != 0;
         let releve = if glyphe { self.pour_le_sol } else { self.present };
         if releve {
+            let porteur = if glyphe { self.combat.personne() } else { self.suivi };
+            let neuves = self.applications.borrow();
+            let toutes = neuves.as_ref().unwrap_or(&self.combat.applications);
+            let siennes = &toutes[siennes(toutes, porteur, detente.state)];
+            let parties = siennes.len().saturating_sub(self.combat.poses_de(detente.state, res));
             self.releve.borrow_mut().push(Relevee::Etat {
                 etat: detente.state,
                 effet: detente.effect,
                 res: *res,
+                poses: siennes[parties..].to_vec(),
             });
         }
         Damage::ZERO
+    }
+
+    fn d_avant(&self, _: &Engine, _: &StateTrigger, _: &[u8; MAX_RESOURCES], _: &[u8; MAX_RESOURCES]) -> Damage {
+        Damage::ZERO
+    }
+
+    fn garder(&self, _: &Engine, etat: usize, combien: u8, node: &mut Node, _: bool) {
+        let combat = self.combat;
+        if combat.gardent[etat].is_some() {
+            let mut applications = self.applications.borrow_mut();
+            let toutes = applications.get_or_insert_with(|| combat.applications.clone());
+            combat.retenir(toutes, self.suivi, etat, combien, &node.res);
+        }
     }
 
     fn charge(&self, moteur: &Engine, charge: usize, _: bool) -> Damage {
@@ -2541,7 +2708,7 @@ mod tests {
             c.empreinte(&mut h);
             h.finish()
         };
-        let changer: [fn(&mut Combat); 17] = [
+        let changer: [fn(&mut Combat); 18] = [
             |c| c.par_ennemi.push(ParEnnemiTouche { compteur: 0, unite: 1, plafond: 1, touches: 1 }),
             |c| c.par_frappe.push(ParFrappe { compteur: 0, etat: 1, frappes: 1, figees: vec![] }),
             |c| c.tour += 1,
@@ -2557,6 +2724,10 @@ mod tests {
             |c| c.au_sol.push(AuSol { charge: 0, lanceur: c.lanceur, visee: c.lanceur, reste: 1 }),
             |c| c.glyphes.push(Glyphe { etat: 0, lanceur: c.lanceur, visee: c.lanceur }),
             |c| c.amortis.push(Amorti { ennemi: 0, etat: 0, taux: 90 }),
+            |c| {
+                let (res, pm, par_ennemi) = ([0; MAX_RESOURCES], (0, 0), vec![]);
+                c.applications.push(Application { suivi: 0, etat: 0, res, impair: true, pm, par_ennemi });
+            },
             |c| c.aura_partout = true,
             |c| c.aura_sur = Some(1),
         ];

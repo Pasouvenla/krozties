@@ -5,7 +5,7 @@ use std::collections::hash_map::{Entry, HashMap};
 use std::hash::{BuildHasher, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use dofus_damage::{DamageProfile, ElementStats, Resistance};
+use dofus_damage::{DamageProfile, ElementStats, Resistance, SCALE};
 use dofus_engine::combat::{Atteinte, Butee, Combat, Coup, Ennemi, Origine, Refus};
 use dofus_engine::*;
 use dofus_grid::tir::{tir, Contraintes};
@@ -211,7 +211,7 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
                 let ouverture = combat.debut_de_tour().unwrap();
                 combat.compter_les_pm(3, 1);
                 let recu: i64 = ouverture.iter().map(|c| c.degats.0).sum();
-                if recu != tour.opening_damage.0 {
+                if !proches(recu, tour.opening_damage.0) {
                     ecarts.push(format!(
                         "{classe}, ouverture du tour {} : {} contre {} ({:?})",
                         tour.turn,
@@ -227,7 +227,7 @@ fn la_rotation_rejouee_geste_par_geste_donne_les_memes_degats() {
                         Err(refus) => ecarts.push(format!("{classe}, tour {}, {} : {refus:?}", tour.turn, cast.spell)),
                         Ok(bilan) => {
                             let recu: i64 = bilan.coups.iter().map(|c| c.degats.0).sum();
-                            if recu != cast.damage.0 || bilan.pa != cast.ap_left || bilan.cout != cast.ap_cost {
+                            if !proches(recu, cast.damage.0) || bilan.pa != cast.ap_left || bilan.cout != cast.ap_cost {
                                 ecarts.push(format!(
                                     "{classe}, tour {}, {} : {} dégâts et {} PA contre {} et {} ({:?})",
                                     tour.turn,
@@ -355,6 +355,177 @@ fn trop_de_compteurs_est_refuse() {
     assert_eq!(refuses(2 * MAX_RESOURCES), [true, true]);
 }
 
+/// Un poison frappe avec les bonus qu'avait son lancer : ni ceux qui viennent après, ni la fin
+/// des siens n'y changent rien, et chaque cumul a les siens. Un jet de 32 fait 32 x 9 + 56,
+/// x 1,2 pour un lancer d'un tour impair.
+#[test]
+fn un_poison_garde_les_bonus_qu_avait_son_lancer() {
+    let (moi, lui) = (Case::new(0, 0), Case::new(0, 4));
+    let jouer = |classe: &str, breed: u32, tours: &[&[&str]]| -> Vec<(i64, i64)> {
+        let rs = regles(classe, breed);
+        let mut deck = tours.concat();
+        deck.sort_unstable();
+        deck.dedup();
+        let mut c = combat(&rs, &deck, build(vec![]), scenario(5, None), moi, &[lui]);
+        let mut tour = |sorts: &&[&str]| {
+            for sort in *sorts {
+                let sur_soi = c.sorts().iter().any(|s| s.id == *sort && s.on_self);
+                c.lancer(sort, if sur_soi { moi } else { lui }, &[]).unwrap();
+            }
+            sur(&tour_suivant(&mut c), 0)
+        };
+        tours.iter().map(&mut tour).collect()
+    };
+    let (sans, avec) = ((412, 456), (392, 434));
+    assert_eq!(
+        jouer("ouginak", 18, &[&["vertebre", "battue"], &["vertebre"], &[], &[]]),
+        [sans, (sans.0 + avec.0, sans.1 + avec.1), avec, (0, 0)]
+    );
+    let avec = (393, 436);
+    assert_eq!(jouer("sram", 4, &[&["manigance", "injection_toxique"], &[], &[], &[]]), [avec, avec, avec, (0, 0)]);
+    assert_eq!(jouer("sram", 4, &[&["injection_toxique", "manigance"]]), [(369, 412)]);
+}
+
+/// Il garde aussi ce que ces bonus comptaient alors : les PM dépensés, les ennemis touchés.
+#[test]
+fn un_poison_garde_les_pm_et_les_ennemis_de_son_lancer() {
+    let (moi, loin, pres) = (Case::new(0, 0), Case::new(0, 6), Case::new(0, 1));
+    let cra = regles("cra", 9);
+    let poison = |avant: u8, apres: u8| {
+        let deck = ["sentinelle", "fleche_harcelante"];
+        let mut c = combat(&cra, &deck, build(vec![]), scenario(5, None), moi, &[loin]);
+        tour_suivant(&mut c);
+        c.lancer("sentinelle", moi, &[]).unwrap();
+        c.compter_les_pm(3, avant);
+        c.lancer("fleche_harcelante", loin, &[]).unwrap();
+        c.compter_les_pm(3, apres);
+        sur(&tour_suivant(&mut c), 0)
+    };
+    assert_eq!(poison(0, 3), poison(0, 0));
+    assert!(poison(3, 3) < poison(0, 0));
+
+    let forgelance = regles("forgelance", 20);
+    // Un obstacle l'arrête sur ce lancer même, ou ensuite.
+    let eclat = |autre: Case, aussitot: bool| {
+        let deck = ["terre_du_milieu", "noa"];
+        let mut c = combat(&forgelance, &deck, build(vec![]), scenario(5, None), moi, &[pres, autre]);
+        c.lancer("terre_du_milieu", moi, &[]).unwrap();
+        let butee = [Butee { ennemi: 0, cases: 1, rang: 0 }];
+        let mut coups = c.lancer("noa", pres, if aussitot { &butee } else { &[] }).unwrap().coups;
+        if !aussitot {
+            coups = c.pousser("bottes", &butee).unwrap();
+        }
+        coups.iter().find(|c| c.origine == Origine::Etat).unwrap().normal
+    };
+    // Derrière le lanceur : touché par Terre du Milieu, pas par l'éclat.
+    let derriere = Case::new(0, -1);
+    assert!(eclat(derriere, false) > eclat(Case::new(9, 9), false));
+    assert_eq!(eclat(derriere, true), eclat(derriere, false));
+}
+
+/// Sur la fiche d'un poison, un critique déclaré change son taux.
+#[test]
+fn un_critique_declare_se_lit_sur_la_fiche_d_un_poison() {
+    let taux = |valeur: u8| {
+        let mut rs = regles("cra", 9);
+        rs.resources.iter_mut().find(|r| r.id == "tirs_puissants").unwrap().declared_by_player = true;
+        let regle = Scenario { etats_declares: vec![("tirs_puissants".into(), valeur)], ..scenario(1, None) };
+        let moteur = Engine::new(&rs, build(vec!["fleche_harcelante".into()]), regle).unwrap();
+        moteur.state_damage_table("fleche_harcelante")[0].crit_permille
+    };
+    assert_eq!(taux(1) - taux(0), 150);
+}
+
+/// Chaque sort qui pose un état frappant l'ennemi, avec ceux qui donnent un bonus au lanceur :
+/// des suites de lancers au hasard font les mêmes dégâts dans la rotation et en combat, que le
+/// bonus vienne avant ou après la pose, qu'il soit encore là ou non.
+#[test]
+fn un_etat_garde_les_bonus_de_son_lancer_des_deux_cotes() {
+    let (mut vus, mut hasard, mut ecarts) = (0, 9_601u64, Vec::new());
+    let mut tirer = |n: usize| {
+        hasard = hasard.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (hasard >> 33) as usize % n
+    };
+    for (classe, breed) in CLASSES {
+        let rs = regles(classe, *breed);
+        let ou = place(&rs);
+        let compteur = |id: &str| rs.resources.iter().find(|r| r.id == id).unwrap();
+        let donne = |s: &SpellDef, veut: &dyn Fn(&ResourceDef) -> bool| {
+            s.effects.iter().any(|e| matches!(e, Effect::Gain { resource, .. } if veut(compteur(resource))))
+        };
+        let frappe = |r: &ResourceDef| r.scope == Scope::Target && r.while_present.iter().any(|w| !w.lines.is_empty());
+        let aide = |r: &ResourceDef| r.scope != Scope::Target && !(r.modifies_damage.is_empty() && r.paliers.is_empty());
+        let aident: Vec<&SpellDef> = rs.spells.iter().filter(|s| donne(s, &aide)).collect();
+        for poison in rs.spells.iter().filter(|s| donne(s, &frappe)) {
+            let autres = aident.iter().filter(|s| s.id != poison.id).take(8).map(|s| s.id.clone());
+            let deck: Vec<String> = std::iter::once(poison.id.clone()).chain(autres).collect();
+            let chez_lui = |s: &SpellDef| s.range.is_some_and(|(_, au_plus)| au_plus == 0);
+            let case = |s: &SpellDef| if chez_lui(s) { ou.lanceur } else { visee(s, ou.lanceur) };
+            let visees: HashMap<String, Case> =
+                rs.spells.iter().filter(|s| deck.contains(&s.id)).map(|s| (s.id.clone(), case(s))).collect();
+            let placement = Placement {
+                lanceur: ou.lanceur,
+                visee: Case::new(0, 0),
+                ennemis: vec![Case::new(0, 0)],
+                visees: visees.clone().into_iter().collect(),
+                jets: Default::default(),
+                arrivees: Default::default(),
+                a_portee: Default::default(),
+                poussees: Default::default(),
+            };
+            let regle = |placement| Scenario { reach: ou.portee, ..scenario(4, placement) };
+            let Ok(moteur) = Engine::new(&rs, build(deck.clone()), regle(Some(placement))) else {
+                continue;
+            };
+            for _ in 0..4 {
+                let mut combat =
+                    Combat::new(&rs, build(deck.clone()), regle(None), ou.lanceur, vec![ennemi(Case::new(0, 0))]).unwrap();
+                let (mut tours, mut recus) = (Vec::new(), Vec::new());
+                for _ in 0..4 {
+                    let somme = |coups: &[Coup]| coups.iter().map(|c| c.degats.0).sum::<i64>();
+                    recus.push(somme(&combat.debut_de_tour().unwrap()));
+                    let mut tour = Vec::new();
+                    loop {
+                        let partent = |s: &&SpellDef| combat.permis(&s.name.fr, visees[&s.id]).is_ok();
+                        let possibles: Vec<(String, String)> =
+                            combat.sorts().iter().filter(partent).map(|s| (s.id.clone(), s.name.fr.clone())).collect();
+                        if possibles.is_empty() || tirer(8) == 0 {
+                            break;
+                        }
+                        let (id, nom) = &possibles[tirer(possibles.len())];
+                        recus.push(somme(&combat.lancer(nom, visees[id], &[]).unwrap().coups));
+                        tour.push(nom.clone());
+                    }
+                    combat.fin_de_tour().unwrap();
+                    tours.push(tour);
+                }
+                let solution = match moteur.replay(&tours) {
+                    Ok(solution) => solution,
+                    Err(refus) => {
+                        ecarts.push(format!("{classe}, {} : {refus}", poison.id));
+                        continue;
+                    }
+                };
+                let attendus = solution.turns.iter().flat_map(|t| {
+                    std::iter::once(t.opening_damage.0).chain(t.casts.iter().map(|c| c.damage.0))
+                });
+                let attendus: Vec<i64> = attendus.collect();
+                vus += attendus.len();
+                if attendus.len() != recus.len() || attendus.iter().zip(&recus).any(|(a, b)| !proches(*a, *b)) {
+                    ecarts.push(format!("{classe}, {} : {tours:?}\n  combat   {recus:?}\n  rotation {attendus:?}", poison.id));
+                }
+            }
+        }
+    }
+    assert!(ecarts.is_empty(), "{} écarts sur {vus} montants :\n{}", ecarts.len(), ecarts.join("\n"));
+    assert!(vus > 1000, "{vus} montants seulement");
+}
+
+/// La rotation arrondit ce qu'un poison garde de son lancer.
+fn proches(a: i64, b: i64) -> bool {
+    (a - b).abs() <= SCALE / 20
+}
+
 /// Chaque sort seul, sur trois ennemis que sa zone prend ou non : ce que chacun
 /// encaisse fait le total de la rotation. Les limites par cible sont levées, la
 /// rotation les comptant pour toutes ses cibles à la fois.
@@ -396,7 +567,7 @@ fn chaque_sort_compte_trois_ennemis_comme_la_rotation() {
             let mut combat = Combat::new(&rs, build(deck), regle(None), ou.lanceur, ennemis).unwrap();
             for tour in &solution.turns {
                 let recu: i64 = combat.debut_de_tour().unwrap().iter().map(|c| c.degats.0).sum();
-                if recu != tour.opening_damage.0 {
+                if !proches(recu, tour.opening_damage.0) {
                     ecarts.push(format!(
                         "{classe}, {}, ouverture du tour {} : {} contre {}",
                         sort.id,
@@ -424,7 +595,7 @@ fn chaque_sort_compte_trois_ennemis_comme_la_rotation() {
                         Ok(bilan) => {
                             a_plusieurs += u32::from(bilan.touches.len() > 1);
                             let recu: i64 = bilan.coups.iter().map(|c| c.degats.0).sum();
-                            if recu != cast.damage.0 || bilan.pa != cast.ap_left {
+                            if !proches(recu, cast.damage.0) || bilan.pa != cast.ap_left {
                                 ecarts.push(format!(
                                     "{classe}, tour {}, {} : {} dégâts et {} PA contre {} et {}, sur {:?}",
                                     tour.turn,
@@ -822,13 +993,13 @@ fn des_lignes_attendent_l_aura() {
     assert_eq!(coup("lance_azur", &[dedans]), (348 + 153, 380 + 175));
     assert_eq!(coup("lance_azur", &[dehors]), (348, 380));
 
-    // Le vol attend l'aura, le poison non.
+    // Le vol attend l'aura, le poison non. Chaque cumul garde les bonus du tour qui l'a posé.
     for (case, vol) in [(dedans, (186, 207)), (dehors, (0, 0))] {
         let mut c = nouveau(&[case]);
         assert_eq!(sur(&c.lancer("feu_noir", case, &[]).unwrap().coups, 0), vol);
-        assert_eq!(sur(&tour_suivant(&mut c), 0), (155, 173));
+        assert_eq!(sur(&tour_suivant(&mut c), 0), (186, 207));
         c.lancer("feu_noir", case, &[]).unwrap();
-        assert_eq!(sur(&tour_suivant(&mut c), 0), (2 * 186, 2 * 207));
+        assert_eq!(sur(&tour_suivant(&mut c), 0), (186 + 155, 207 + 173));
         assert_eq!(sur(&tour_suivant(&mut c), 0), (155, 173));
         assert_eq!(sur(&tour_suivant(&mut c), 0), (0, 0));
     }
@@ -1134,6 +1305,16 @@ fn un_degat_de_piege_monte_les_toxines() {
     // Sans piège, il s'éteint après son second tic.
     let restes: Vec<bool> = (0..3).map(|_| !tour_suivant(&mut c).is_empty()).collect();
     assert_eq!((restes, porte(&c, 0)), (vec![true, true, false], None));
+    // Monté par un piège, il prend les bonus du moment.
+    let deck = ["toxines", "manigance"];
+    let mut c = combat(&rs, &deck, build(vec![]), scenario(1, None), Case::new(0, 0), &[cible]);
+    c.lancer("toxines", cible, &[]).unwrap();
+    c.lancer("manigance", cible, &[]).unwrap();
+    let avant = c.moment();
+    assert_eq!(sur(&tour_suivant(&mut c), 0), (142, 164));
+    c.revenir(&avant);
+    piege(&mut c, 0);
+    assert_eq!(sur(&tour_suivant(&mut c), 0), (231, 253));
 }
 
 /// Une ligne « selon les PM restants » ou « pour chaque PM utilisé » suit ceux du tour,

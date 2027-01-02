@@ -2975,6 +2975,7 @@ pub fn classes_json() -> Result<String, String> {
                             }
                             B::PerMpUsed { .. } => "par PM utilisé".to_string(),
                             B::PerExtraTarget { .. } => "par cible en plus".to_string(),
+                            B::PerTarget { .. } => "par cible".to_string(),
                             B::PerTargetWhile { resource, .. } => {
                                 format!("par cible avec {}", nom(resource))
                             }
@@ -2992,6 +2993,11 @@ pub fn classes_json() -> Result<String, String> {
                                 ..
                             }
                             | B::PerExtraTarget {
+                                amount,
+                                critical_amount,
+                                ..
+                            }
+                            | B::PerTarget {
                                 amount,
                                 critical_amount,
                                 ..
