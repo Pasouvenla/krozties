@@ -3,8 +3,10 @@
 // des places (`reglages.barre`) ne change pas le résultat.
 
 import { cleDePaire, cochesParDefaut } from './deck.js';
+import { flecher } from './fleches.js';
 import { echapper } from './format.js';
 import { ficheDeSort } from './infobulle.js';
+import { fermerLeMenu, ouvrirUnMenu } from './menu.js';
 
 const PAR_RANG = 12;
 /// Deux rangs, et un troisième quand il en faut plus.
@@ -59,42 +61,16 @@ export function imageDuSort(s) {
     : `<span class="sans-image">${echapper(s.name.slice(0, 2))}</span>`;
 }
 
-/// Un groupe de boutons qui ne prend qu'un arrêt de tabulation : les flèches vont au voisin à
-/// l'écran, Début et Fin aux deux bouts.
-export function flecher(hote, selecteur) {
-  const actifs = () => [...hote.querySelectorAll(selecteur)];
-  hote.addEventListener('focusin', (e) => {
-    const ici = e.target.closest(selecteur);
-    if (ici) actifs().forEach((b) => { b.tabIndex = b === ici ? 0 : -1; });
-  });
-  hote.addEventListener('keydown', (e) => {
-    const ici = e.target.closest(selecteur);
-    if (!ici || e.altKey || e.ctrlKey || e.metaKey) return;
-    const tous = actifs();
-    const rang = tous.indexOf(ici);
-    let vers = null;
-    if (e.key === 'ArrowLeft') vers = tous[rang - 1];
-    else if (e.key === 'ArrowRight') vers = tous[rang + 1];
-    else if (e.key === 'Home') [vers] = tous;
-    else if (e.key === 'End') vers = tous[tous.length - 1];
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      const c = (b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
-      const [x, y] = c(ici);
-      const sens = e.key === 'ArrowUp' ? -1 : 1;
-      const ecart = (b) => { const [u, v] = c(b); return Math.abs(v - y) * 1000 + Math.abs(u - x); };
-      vers = tous.filter((b) => (c(b)[1] - y) * sens > 4).sort((a, b) => ecart(a) - ecart(b))[0];
-    } else return;
-    e.preventDefault();
-    if (vers) vers.focus();
-  });
-}
-
-/// Branche la barre dans `hote`. `compteur` dit combien de sorts elle porte ; `change`
-/// répond quand ses sorts changent, pas quand ils se déplacent. `tenue` habille la fenêtre.
-export function brancherBarre(hote, { sorts, reglages, resolu, certain, compteur, change, tenue = '' }) {
+/// Branche la barre dans `hote`. `dire` reçoit ce qu'elle porte, ou la place qu'elle attend ;
+/// `change` répond quand ses sorts changent, pas quand ils se déplacent. `tenue` habille la
+/// fenêtre et le menu. `jouer`, pour un combat : tant que `jouer.actif()`, un clic prend le sort
+/// (`jouer.prendre(id)`) au lieu d'ouvrir son menu, et `jouer.habiller(place, id)` montre où il
+/// en est.
+export function brancherBarre(hote, { sorts, reglages, resolu, certain, dire, change, tenue = '', jouer = null }) {
   const parId = new Map(sorts.map((s) => [s.id, s]));
+  const enJeu = () => Boolean(jouer && jouer.actif());
   let fenetre = null;
-  let menu = null;
+  let dit = null;
   /// La place dont le sort se déplace, une fois « Déplacer » choisi.
   let prise = null;
 
@@ -111,21 +87,24 @@ export function brancherBarre(hote, { sorts, reglages, resolu, certain, compteur
     ici.innerHTML = Array.from({ length: n }, (_, i) => {
       const s = parId.get(barre[i]);
       const attributs = s
-        ? ` data-id="${echapper(s.id)}" aria-haspopup="menu" aria-label="${echapper(s.name)}, ${s.ap} PA"${
+        ? ` data-id="${echapper(s.id)}"${enJeu() ? '' : ' aria-haspopup="menu"'} aria-label="${echapper(s.name)}, ${s.ap} PA"${
           ici === hote ? ` data-sort="${echapper(s.id)}"` : ''}`
         : ` aria-label="Place ${i + 1}, vide"`;
       return `<button type="button" class="place${s ? '' : ' vide'}${prise === i ? ' prise' : ''}" data-place="${i}"
         tabindex="${i === (arret < n ? arret : 0) ? 0 : -1}"${attributs}>${s ? imageDuSort(s) : ''}</button>`;
     }).join('');
     ici.classList.toggle('en-deplacement', prise !== null);
+    if (enJeu() && ici === hote) ici.querySelectorAll('.place[data-id]').forEach((p) => jouer.habiller(p, p.dataset.id));
     if (focus !== null) ici.querySelector(`[data-place="${Math.min(Number(focus), n - 1)}"]`).focus();
   }
 
   function dessinerCompte() {
     const texte = prise === null ? `${nombre()} dans la barre`
       : `Choisissez la place de ${parId.get(reglages.barre[prise]).name}`;
-    [compteur, fenetre && fenetre.querySelector('.compte')].filter(Boolean)
-      .forEach((c) => { if (c.textContent !== texte) c.textContent = texte; });
+    const compte = fenetre && fenetre.querySelector('.compte');
+    if (compte) compte.textContent = texte;
+    if (texte !== dit) dire(texte, prise !== null);
+    dit = texte;
   }
 
   function dessinerChoix() {
@@ -220,58 +199,18 @@ export function brancherBarre(hote, { sorts, reglages, resolu, certain, compteur
 
   // ------------------------------------------------------------------ menu
 
-  function fermerLeMenu(rendreLeFocus) {
-    if (!menu) return;
-    const { element, bouton, fiche, auDehors } = menu;
-    menu = null;
-    document.removeEventListener('pointerdown', auDehors, true);
-    window.removeEventListener('resize', auDehors);
-    element.remove();
-    if (fiche) bouton.dataset.sort = fiche;
-    if (rendreLeFocus && bouton.isConnected) bouton.focus();
-  }
-
   function ouvrirLeMenu(bouton) {
-    fermerLeMenu(false);
     const place = Number(bouton.dataset.place);
     const s = parId.get(bouton.dataset.id);
     const autres = sorts.filter((x) => x !== s && cleDePaire(x) === cleDePaire(s));
-    const element = document.createElement('div');
-    element.className = 'pop menu-sort';
-    element.setAttribute('role', 'menu');
-    element.setAttribute('aria-label', s.name);
-    element.innerHTML = `${autres.map((x) => `
-      <button type="button" role="menuitem" data-remplacer="${echapper(x.id)}">${imageDuSort(x)}Remplacer par ${echapper(x.name)}</button>`).join('')}
-      <button type="button" role="menuitem" data-fait="deplacer">Déplacer</button>
-      <button type="button" role="menuitem" data-fait="retirer">Retirer de la barre</button>`;
-    (bouton.closest('dialog') || document.body).appendChild(element);
-    const b = bouton.getBoundingClientRect();
-    const m = element.getBoundingClientRect();
-    element.style.left = `${Math.max(8, Math.min(b.left, window.innerWidth - m.width - 8))}px`;
-    element.style.top = `${b.bottom + 4 + m.height <= window.innerHeight - 8 ? b.bottom + 4 : Math.max(8, b.top - 4 - m.height)}px`;
-    const auDehors = (e) => { if (!element.contains(e.target)) fermerLeMenu(false); };
     // Le menu prend la place de l'infobulle du sort.
-    menu = { element, bouton, fiche: bouton.dataset.sort, auDehors };
+    const { sort } = bouton.dataset;
+    ouvrirUnMenu(bouton, s.name, [
+      ...autres.map((x) => ({ texte: `Remplacer par ${x.name}`, image: imageDuSort(x), fait: () => mettre(x.id) })),
+      { texte: 'Déplacer', fait: () => prendre(place) },
+      { texte: 'Retirer de la barre', fait: () => retirer(s.id) },
+    ], { tenue, fin: () => { if (sort) bouton.dataset.sort = sort; } });
     delete bouton.dataset.sort;
-    document.addEventListener('pointerdown', auDehors, true);
-    window.addEventListener('resize', auDehors);
-
-    element.addEventListener('click', (e) => {
-      const choix = e.target.closest('[role=menuitem]');
-      if (!choix) return;
-      fermerLeMenu(true);
-      if (choix.dataset.remplacer) mettre(choix.dataset.remplacer);
-      else if (choix.dataset.fait === 'retirer') retirer(s.id);
-      else prendre(place);
-    });
-    element.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' && e.key !== 'Tab') return;
-      e.preventDefault();
-      e.stopPropagation();
-      fermerLeMenu(true);
-    });
-    flecher(element, '[role=menuitem]');
-    element.querySelector('[role=menuitem]').focus();
   }
 
   // ------------------------------------------------------------------ souris et clavier
@@ -287,7 +226,7 @@ export function brancherBarre(hote, { sorts, reglages, resolu, certain, compteur
     const suivre = (m) => {
       if (!image && Math.hypot(m.clientX - x0, m.clientY - y0) < SEUIL) return;
       if (!image) {
-        fermerLeMenu(false);
+        fermerLeMenu();
         image = document.createElement('div');
         image.className = 'sort-glisse';
         image.innerHTML = imageDuSort(parId.get(id));
@@ -326,6 +265,7 @@ export function brancherBarre(hote, { sorts, reglages, resolu, certain, compteur
       const place = e.target.closest('.place');
       if (!place) return;
       if (prise !== null) deplacer(prise, Number(place.dataset.place));
+      else if (enJeu()) { if (place.dataset.id) jouer.prendre(place.dataset.id); }
       else if (place.dataset.id) ouvrirLeMenu(place);
       else if (ici === hote) ouvrir();
     });
@@ -341,7 +281,7 @@ export function brancherBarre(hote, { sorts, reglages, resolu, certain, compteur
     const fermer = () => {
       if (!fenetre) return;
       fenetre = null;
-      fermerLeMenu(false);
+      fermerLeMenu();
       reposer();
       d.close();
       d.remove();

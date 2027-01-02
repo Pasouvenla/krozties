@@ -57,10 +57,10 @@ export function contourZone(cases) {
 const HAUTEUR_MUR = 16;
 
 /// Du fond vers l'avant : l'ordre de dessin EST la profondeur, comme en jeu.
-const parProfondeur = (a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0];
+export const parProfondeur = (a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0];
 
 /// Un mur en bloc : ses deux faces visibles, puis son dessus.
-function bloc(x, y, classes) {
+export function bloc(x, y, classes) {
   const [cx, cy] = versEcran(x, y);
   const w = LARGEUR_CASE / 2;
   const h = HAUTEUR_CASE / 2;

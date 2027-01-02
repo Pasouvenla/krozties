@@ -7,12 +7,18 @@
           "titre": "Nouveautés",
           "lignes": [
             "Rotation : vos sorts se rangent dans une barre, comme en jeu. « Choisir les sorts » ouvre la fenêtre des paires, avec la fiche de chaque sort ; une paire n'y met qu'une variante.",
-            "Barre de sorts : cliquez un sort pour le remplacer par l'autre variante, le déplacer ou le retirer, ou glissez-le sur une autre place."
+            "Barre de sorts : cliquez un sort pour le remplacer par l'autre variante, le déplacer ou le retirer, ou glissez-le sur une autre place.",
+            "KrozFight rejoint les KrozTools : jouez vos tours vous-même, sur le damier ou sur une carte de boss, avec votre barre de sorts et jusqu'à huit ennemis.",
+            "KrozFight annonce les dégâts d'un sort avant son lancer, tient le journal du combat et annule vos gestes un par un.",
+            "KrozFight : « Meilleure suite » cherche comment finir votre tour. Son bouton joue le premier geste proposé.",
+            "KrozFight au clavier : les touches du premier rang prennent un sort, Échap le repose, F1 finit le tour et Ctrl+Z annule.",
+            "KrozFight ne compte pas encore le tacle, la vie, les soins ni les boucliers. Sa ligne « Non compté » dit ce qui manque pour votre classe."
           ]
         },
         {
           "titre": "Corrections",
           "lignes": [
+            "Les encarts de la Rotation se replient et se rouvrent à chaque clic, même quand vous revenez sur la page.",
             "Le Roquet (Ouginak) mord la Proie à chacun de vos sorts de dégâts, pour 48 à 52 dommages Neutre au niveau 200 : la Rotation ne le comptait pas.",
             "Feu Noir (Bellaphone) inflige ses dommages, ceux du coup dans la Bellaura et ceux de son poison pendant deux tours : la Rotation n'en comptait aucun.",
             "Funérailles (Bellaphone) frappe à 61-65 de base quand un seul ennemi est dans la Bellaura, et Lance Azur y ajoute 8 à 10 dégâts de base Eau.",

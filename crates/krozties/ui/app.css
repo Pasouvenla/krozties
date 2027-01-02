@@ -676,10 +676,10 @@ table.mini .attenue { color: var(--doux); }
 
 /* La barre de sorts : douze places par rang, six quand la largeur manque. Ses boutons se
    tiennent à droite, ou dessous. */
-.barre-de-sorts { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 -.25rem; }
+.barre-de-sorts { container-type: inline-size; display: flex; flex-wrap: wrap; row-gap: .25rem; margin-left: -.25rem; }
 .cadre-places { flex: 1000 1 264px; min-width: 0; container-type: inline-size; }
 .places { display: grid; grid-template-columns: repeat(6, 44px); justify-content: start; }
-@container (min-width: 528px) { .places { grid-template-columns: repeat(12, 44px); } }
+@container (min-width: 528px) { .cadre-places { flex-basis: 528px; } .places { grid-template-columns: repeat(12, 44px); } }
 .place, .choix-sort { width: 44px; height: 44px; margin: 0; padding: 0; display: grid; place-items: center;
                       border: 2px solid transparent; border-radius: var(--rayon); background: none;
                       color: inherit; font: inherit; cursor: pointer; }
@@ -694,6 +694,8 @@ table.mini .attenue { color: var(--doux); }
 .barre-de-sorts .actions, .fenetre-sorts .actions { flex: 1 1 9.25rem; display: flex; flex-wrap: wrap;
                                                     gap: .5rem; align-content: flex-start; }
 :is(.barre-de-sorts, .fenetre-sorts) .action { flex: 1 1 auto; max-width: 14rem; min-height: 44px; padding: 0 .75rem; }
+.barre-de-sorts .actions { flex-basis: 8.5rem; margin-left: .25rem; }
+.barre-de-sorts .action { padding: 0 .5rem; font-size: .875rem; }
 .pop.menu-sort { position: fixed; z-index: 60; padding: .25rem; gap: 0; }
 .pop.menu-sort button { min-height: 44px; display: flex; align-items: center; gap: .5rem; padding: 0 .75rem;
                     font-size: .875rem; }
@@ -738,6 +740,203 @@ table.mini .attenue { color: var(--doux); }
   .fenetre-sorts .fiche-sort { max-height: 12rem; padding: .5rem 0 0; border-left: 0; border-top: 1px solid var(--trait); }
   .fenetre-sorts .cadre-places { display: none; }
   .fenetre-sorts .action { max-width: none; }
+}
+
+/* ------------------------------------------------------------- le combat */
+
+/* Un outil qui prend toute la zone de contenu, sous un bandeau d'onglets réduit aux noms. */
+#contenu:has(> .plein) { padding: 0; }
+.outil.plein { max-width: none; height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.plein > h2, .plein .onglets .quoi { display: none; }
+.plein .onglets { margin: 0; padding: 0 .75rem; background: var(--fond); }
+.plein .onglets [role=tab] { min-height: 44px; align-content: center; padding: 0 .75rem; }
+.plein .onglets [role=tab] .nom { font-size: .875rem; }
+.plein #panneauKroz { min-height: 0; }
+
+/* Les couleurs du jeu, pour le combat, sa fenêtre des sorts, son menu et ses infobulles. */
+.en-jeu { --encre: #efeadd; --doux: #c2bead; --trait: #4a565a; --cheveux: #4a565a; --fond: #23292b;
+          --panneau: #2f373a; --ground: #15191b; --cadre: #2f373a; --doux-cadre: #c2bead; --accent: #efeadd;
+          --accent-clair: #2f373a; --cuivre: #f2b56b; --alerte: #f29a82; --fort: #ad5c29;
+          --terre: #dcae70; --feu: #f29a82; --eau: #86bdec; --air: #93d391; --neutre: #d0ccc0;
+          color: var(--encre); color-scheme: dark; }
+.en-jeu button.action { border-color: #6f7d81; background: var(--panneau); color: var(--encre); }
+.en-jeu button.action.fort, .en-jeu button.action[data-fait="fermer"] { border-color: var(--fort); background: var(--fort); color: #fff; }
+.en-jeu button.action:hover:not([disabled]) { border-color: var(--doux); }
+.en-jeu .carte > h3 { margin: 0; font-size: .875rem; line-height: 20px; letter-spacing: 0; text-transform: none; }
+.en-jeu :is(.terre, .feu, .eau, .air, .neutre) { color: var(--teinte); fill: var(--teinte); }
+.en-jeu .terre { --teinte: var(--terre); } .en-jeu .feu { --teinte: var(--feu); } .en-jeu .eau { --teinte: var(--eau); }
+.en-jeu .air { --teinte: var(--air); } .en-jeu .neutre { --teinte: var(--neutre); }
+
+.combat { height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
+          gap: .5rem .75rem; padding: .5rem .75rem; background: var(--ground); font-size: .875rem; line-height: 20px; }
+.combat > * { grid-column: 1 / -1; }
+.combat > .reglages-du-combat { grid-area: 1 / 1; }
+.combat > .dit { grid-area: 1 / 2; align-self: center; }
+.combat p { margin: 0; }
+.non-compte { color: var(--doux); font-size: .75rem; line-height: 16px; text-align: center; }
+.combat .lecture { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.combat button.action { min-height: 44px; padding: 0 1rem; }
+
+.reglages-du-combat { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.reglages-du-combat :is(label, .pas) { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: inherit; font-weight: 400; }
+.reglages-du-combat select { border-color: #6f7d81; width: auto; min-width: 0; max-width: 12rem; height: 44px; padding: 0 .75rem; border-radius: var(--rayon); }
+.reglages-du-combat .pas b { min-width: 1.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.reglages-du-combat .pas button.action { width: 44px; padding: 0; }
+
+.scene { position: relative; min-width: 0; min-height: 0; }
+.plateau-du-combat { position: absolute; inset: 0; overflow: auto; }
+.coin { position: absolute; top: 0; left: 0; width: 232px; display: grid; grid-template-rows: 32px minmax(0, 1fr);
+        max-height: 204px; padding: 0; }
+.coin.droite { left: auto; right: 0; max-height: 172px; }
+.coin.bas { top: auto; bottom: 0; height: 168px; max-height: 168px; }
+.coin.repliee { display: block; height: auto; overflow: visible; }
+.coin > .titre-repli { align-items: stretch; }
+.coin > h3.titre-repli > button { position: relative; gap: .5rem; padding: 0 .75rem; }
+.coin > .titre-repli > button::after { content: ''; position: absolute; inset: 0 0 auto; height: 44px; }
+.coin .corps { padding: .5rem .75rem; overflow: auto; }
+.totaux { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; text-align: center; }
+.totaux > div { display: flex; flex-direction: column-reverse; }
+.totaux dt { font-size: .75rem; line-height: 16px; color: var(--doux); }
+.totaux dd { margin: 0; font-size: 1.25rem; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.parts { list-style: none; margin: .5rem 0 0; padding: .5rem 0 0; border-top: 1px solid var(--trait); display: grid; gap: .25rem; }
+.parts li { display: grid; grid-template-columns: 20px 1fr 48px; gap: .5rem; align-items: center; }
+.parts i { height: 8px; border-radius: 2px; background: #5f9ccc; }
+.parts li > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.combat .icone { display: block; }
+.combat .icone :is(img, .sans-image, svg) { display: block; width: 100%; aspect-ratio: 1; border-radius: 4px; }
+.icones { display: flex; flex-wrap: wrap; gap: .25rem; }
+.icones .icone { width: 28px; }
+.gain { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .5rem; font-variant-numeric: tabular-nums; }
+.gain small { display: block; font-size: .75rem; line-height: 16px; color: var(--doux); }
+.journal ul { list-style: none; margin: 0; padding: 0; }
+.journal .tour { color: var(--air); font-weight: 600; }
+.journal li span { color: var(--doux); }
+
+.frise-du-combat { position: absolute; top: 0; left: 50%; transform: translateX(-50%); max-width: calc(100% - 488px);
+                   display: flex; gap: .25rem; padding: .25rem .5rem; overflow-x: auto; scrollbar-width: thin;
+                   background: var(--fond); border: 1px solid var(--trait); border-top: 0; border-radius: 0 0 var(--rayon) var(--rayon); }
+.frise-du-combat .tour { flex: none; width: 44px; align-self: center; text-align: center; }
+.frise-du-combat .tour span { display: block; font-size: .75rem; line-height: 16px; color: var(--doux); }
+.frise-du-combat .tour b { display: block; font-size: 1.25rem; line-height: 24px; }
+.portrait { flex: none; width: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.portrait .cadre { position: relative; display: block; height: 48px; border: 2px solid transparent; border-radius: 4px; overflow: hidden; }
+.portrait .cadre :is(img, svg) { display: block; width: 44px; height: 44px; }
+.portrait .cadre b { position: absolute; right: 0; bottom: 0; min-width: 16px; border-radius: 4px 0 0; background: #15191b;
+                     font-size: .75rem; line-height: 16px; }
+.portrait.moi .cadre { background: #3f6b8d; border-color: #fff; }
+.portrait.ennemi .cadre { background: #7d4a42; }
+.portrait:hover .cadre { border-color: var(--doux); }
+.portrait.vise .cadre { border-color: var(--cuivre); }
+.portrait:focus-visible { outline-offset: 0; }
+.portrait .etats { display: flex; justify-content: center; gap: 4px; height: 20px; padding-top: 4px; }
+.portrait .etats img { width: 16px; height: 16px; border-radius: 2px; }
+.portrait .etats small { font-size: .75rem; line-height: 16px; }
+
+.hud { display: flex; justify-content: center; gap: .5rem; min-width: 0; }
+.hud > div { display: grid; align-content: center; padding: .5rem; background: var(--fond); border: 1px solid var(--trait); border-radius: var(--rayon); }
+/* Un pixel de marge : les boutons se resserrent avant les places. */
+.hud .cadre-places { flex: 0 1 547px; }
+.points { position: relative; flex: 0 0 130px; min-height: 122px; }
+.points svg { position: absolute; }
+.points .vie { left: 28px; top: 8px; width: 72px; } .points .pa { left: 12px; top: 65px; width: 48px; } .points .pm { left: 68px; top: 65px; width: 48px; }
+.points path { stroke-linejoin: round; }
+.points .vie path { fill: #cc4a38; }
+.points .pa path { fill: #337aad; stroke: #337aad; stroke-width: 5; }
+.combat .pm path, .icone.marche path { fill: #2f8554; stroke: #2f8554; stroke-width: 3; stroke-linejoin: round; }
+.combat :is(.points, .icone.marche) text { font: 700 16px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #fff; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.icone.marche text { font-size: 22px; }
+.hud .fin { flex: 0 1000 168px; min-width: 140px; grid-template-rows: 1fr 44px; align-content: stretch; gap: .5rem; }
+.hud .fin .fort { font-size: 1rem; }
+
+.combat .place { position: relative; }
+.combat .place[aria-pressed="true"] { border-color: var(--cuivre); background: var(--panneau); }
+.place.indisponible :is(img, .sans-image) { filter: grayscale(1) brightness(.6); }
+.place .relance { position: absolute; left: 4px; top: 4px; min-width: 16px; padding: 0 4px; border-radius: 4px;
+                  background: #15191b; color: #fff; font-size: .75rem; line-height: 16px; font-weight: 700; }
+
+/* Le plateau : ses couleurs disent ce qu'un clic fait. `--inverse` garde aux textes leur
+   taille à l'écran. */
+.sol-de-combat { display: block; }
+.sol-de-combat:focus { outline: none; }
+.sol-de-combat .c { fill: #cfc3a0; stroke: #ad9f78; stroke-width: 1; }
+.sol-de-combat .c[data-pair="1"] { fill: #c6b994; }
+.sol-de-combat .c.masquee { fill: #b4bfc4; }
+.sol-de-combat .c.portee { fill: #7ba6d8; }
+.sol-de-combat .c.portee[data-pair="1"] { fill: #719dd0; }
+.sol-de-combat .c.tir { fill: #3f7fc0; }
+.sol-de-combat .c.marche { fill: #97c486; }
+.sol-de-combat .c.marche[data-pair="1"] { fill: #8dbb7c; }
+.sol-de-combat .c.chemin { fill: #5f9e50; }
+.sol-de-combat .c.vise { fill: #c4523d; }
+.sol-de-combat .bloc .dessus { fill: #6a6151; }
+.sol-de-combat .bloc .gauche { fill: #4f4739; }
+.sol-de-combat .bloc .droite { fill: #3d362b; }
+.sol-de-combat :is(.murs, .dessous, .dessus, .vols, .corps) { pointer-events: none; }
+.sol-de-combat .prise { fill: transparent; }
+.sol-de-combat :is(.c, .prise) { cursor: pointer; }
+.nappe polygon { fill: #a23b2a; fill-opacity: .3; }
+.nappe path { fill: none; stroke: #56150b; stroke-width: 1.5; }
+.nappe.glyphe polygon { fill: #2f73a3; } .nappe.glyphe path { stroke: #0d3350; }
+.nappe.differe path { stroke-dasharray: 4 3; }
+.sol-de-combat .contour { fill: none; stroke: #56636a; stroke-width: 1.5; stroke-linecap: round; }
+.sol-de-combat .contour.portee { stroke: #1f4672; } .sol-de-combat .contour.tir { stroke: #10315a; }
+.sol-de-combat .contour.marche { stroke: #33632a; } .sol-de-combat .contour.chemin { stroke: #1f4417; }
+.sol-de-combat .contour.vise { stroke: #56150b; }
+.sol-de-combat .trajet { fill: none; stroke: #56150b; stroke-width: 2; stroke-dasharray: 5 4; }
+.sol-de-combat .conseil { fill: none; stroke: #6e2c06; stroke-width: 3; }
+.sol-de-combat .repere { fill: none; stroke: #15191b; stroke-width: 2; }
+.sol-de-combat .curseur { fill: none; stroke: #15191b; stroke-width: 3; }
+.sol-de-combat .ombre { opacity: .5; }
+.sol-de-combat .socle { fill-opacity: .25; stroke-width: 2; }
+.sol-de-combat .moi .socle { fill: #2f73a3; stroke: #0d3350; }
+.sol-de-combat .ennemi .socle { fill: #a23b2a; stroke: #5e190e; }
+.sol-de-combat .portee .corps { transform: translateY(-26px); }
+.sol-de-combat .portee .socle { display: none; }
+.silhouette .cape { fill: #1b3146; } .silhouette .visage { fill: #e6d8bc; }
+.sol-de-combat .fixe { transform: scale(var(--inverse, 1)); }
+.sol-de-combat text { text-anchor: middle; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 600; fill: #fff; }
+.sol-de-combat .rang rect { fill: #15191b; }
+.sol-de-combat .rang text { font-size: 12px; }
+.etiquette-de-combat rect { fill: #15191b; fill-opacity: .92; }
+.etiquette-de-combat text { font-size: 14px; }
+.sol-de-combat .vol { font-size: 20px; font-weight: 700; fill: #ff8a70; paint-order: stroke; stroke: #15191b; stroke-width: 4px; stroke-linejoin: round; }
+
+/* La consigne n'a plus sa place à côté des réglages : elle se pose au bas du plateau. */
+@media (max-width: 72rem) {
+  .combat > .dit { grid-area: 2 / 1 / 3 / -1; align-self: end; justify-self: center; z-index: 1; padding: .25rem .75rem;
+                   background: #15191b; border-radius: 4px; pointer-events: none; }
+  .combat > .dit:empty { display: none; }
+}
+
+/* Trop étroit ou trop bas pour des panneaux posés sur le plateau : ils passent dessous, la page
+   défile, et les sorts restent en bas de l'écran. */
+@media (max-width: 60rem), (max-height: 44rem) {
+  .outil.plein, .combat { height: auto; }
+  .combat, .combat > .dit { display: flex; }
+  .combat { flex-direction: column; }
+  .scene { display: contents; }
+  .plateau-du-combat { position: static; }
+  .frise-du-combat { position: static; transform: none; align-self: center; max-width: 100%; border-top: 1px solid var(--trait);
+                     border-radius: var(--rayon); }
+  .coin, .coin.droite, .coin.bas { position: static; width: auto; height: auto; max-height: none; }
+  .journal .corps { max-height: 168px; }
+  .reglages-du-combat { order: 1; } .frise-du-combat { order: 2; } .plateau-du-combat { order: 3; }
+  .combat > .dit { order: 4; align-self: center; position: sticky; bottom: calc(var(--rail, 0px) + var(--hud, 0px) + 4px); }
+  .hud { order: 5; position: sticky; z-index: 2; bottom: var(--rail, 0px); background: var(--ground); }
+  .coin.droite { order: 6; } .coin { order: 7; } .coin.bas { order: 8; } .non-compte { order: 9; }
+}
+@media (max-width: 44rem) {
+  .hud { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: .5rem; background: var(--fond);
+         border: 1px solid var(--trait); border-radius: var(--rayon); }
+  .hud > div { padding: 0; border: 0; }
+  .hud .points { display: flex; align-items: center; gap: .25rem; min-height: 0; }
+  .points svg, .points :is(.vie, .pa, .pm) { position: static; width: 44px; }
+  .points .vie text { font-size: 20px; }
+  .hud .fin { grid-template: 44px / 1fr auto; }
+  .hud .fin .action { padding: 0 .5rem; }
+  .hud .cadre-places { grid-column: 1 / -1; grid-row: 2; }
+  .hud .places { justify-content: center; }
+  .en-combat .place.vide { display: none; }
 }
 
 /*

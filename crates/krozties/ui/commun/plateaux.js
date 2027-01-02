@@ -58,8 +58,9 @@ export function plateauActif(etat, avecCartes = true) {
 /// Ce que le serveur lit : la carte, ou le côté du damier.
 export const pourLeServeur = (p) => (p.carte != null ? { carte: p.carte } : { damier: p.cote });
 
-/// La liste déroulante : les damiers, puis les cartes par catégorie.
-export function selecteur(id, etat, avecCartes = true) {
+/// La liste déroulante : les damiers, puis les cartes par catégorie. `bref` : la taille seule
+/// des damiers, sans ce qu'elle a de moyen.
+export function selecteur(id, etat, avecCartes = true, bref = false) {
   const c = choix(etat);
   const cartes = avecCartes ? (etat.cartesDeBoss || []) : [];
   const valeur = c.carte != null && cartes.some((k) => k.id === c.carte)
@@ -67,7 +68,7 @@ export function selecteur(id, etat, avecCartes = true) {
   const option = (v, texte) =>
     `<option value="${v}"${v === valeur ? ' selected' : ''}>${echapper(texte)}</option>`;
   const damiers = COTES.map((n) => option(`damier:${n}`,
-    `${n} × ${n}${n === COTE_DEFAUT ? ', taille moyenne des cartes de boss' : ''}`)).join('');
+    `${n} × ${n}${n === COTE_DEFAUT && !bref ? ', taille moyenne des cartes de boss' : ''}`)).join('');
   const categories = [...new Set(cartes.map((k) => k.categorie))];
   const groupes = categories.map((categorie) => `<optgroup label="${echapper(categorie)}">${
     cartes.filter((k) => k.categorie === categorie)
