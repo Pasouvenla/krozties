@@ -1226,6 +1226,24 @@ mod tests {
         );
     }
 
+    /// Aucun sort n'a une portée qui ne mène nulle part. En diagonale, elle compte les pas :
+    /// une case en donne quatre à Fente, et huit à Pivot, qui part aussi en ligne.
+    #[test]
+    fn chaque_sort_a_une_case_ou_se_lancer() {
+        let sol = Plateau::de(None, None).unwrap().sol();
+        for classe in (1..=18u32).chain([20, 21]) {
+            for def in load_ruleset(classe).unwrap().spells.iter().flat_map(SpellDef::alternatives) {
+                let Some(c) = visee_du_sort(&def, 0, &[]).0 else { continue };
+                let cases = sol.iter().filter(|&&v| visee_permise(Case::new(0, 0), v, c).is_ok()).count();
+                match def.id.as_str() {
+                    "fente" => assert_eq!(cases, 4),
+                    "pivot" => assert_eq!(cases, 8),
+                    _ => assert!(cases > 0, "classe {classe}, {}", def.id),
+                }
+            }
+        }
+    }
+
     /// Une arme qui repousse bute sur la carte comme un sort : la Flamberge du Dark Vlad,
     /// deux cases, avec les Dommages Poussée qu'elle donne.
     #[test]
@@ -1592,7 +1610,7 @@ mod tests {
             .count();
         let axe = &s["portee"];
         if axe["bornes"].is_array() && cases.len() != attendues {
-            // Un sort en ligne ou en diagonale en garde moins, jamais plus.
+            // Un sort en ligne en garde moins, jamais plus.
             assert!(cases.len() < attendues);
         }
     }
