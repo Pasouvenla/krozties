@@ -889,14 +889,14 @@ spells:
       N'affecte pas le lanceur.
     assumptions:
       - "Effet 1160 : lance aussi « Tumulte », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
-      - "Effet 293, +20 dégâts de base par ennemi touché au-delà du premier, plafonné à quatre crans : 19-21, puis « 2 ennemis dans la zone d'effet » 39-41, « 3 ennemis » 59-61, « 4 ennemis » 79-81 et « 5 ennemis » 99-101 ; le coup critique monte du même montant, 23-25 puis 43-45. Le cran se lit sur le réglage « Ennemis touchés », comme pour la Flèche Massacrante du Crâ et le Muspel du Forgelance."
-      - "Sur cinq ennemis, le sort vaut cinq fois sa ligne de base."
+      - "Effet 293, +20 dégâts de base par ennemi touché, le premier compris, plafonné à quatre crans : « 1 ennemi dans la zone d'effet » 39-41, « 2 ennemis » 59-61, « 3 ennemis » 79-81 et « 4 ennemis » 99-101 ; le coup critique monte du même montant, 23-25 puis 43-45. Le cran se lit sur le réglage « Ennemis touchés ». La Flèche Massacrante du Crâ et le Muspel du Forgelance, eux, ne comptent pas le premier."
+      - "19-21 ne s'inflige donc à aucun ennemi : c'est ce que prend un allié seul dans la zone."
     lines:
       - element: fire
         critical: unknown
         normal: unknown
         base_bonus:
-          - kind: per_extra_target
+          - kind: per_target
             amount: 20
             cap: 4
     effects:

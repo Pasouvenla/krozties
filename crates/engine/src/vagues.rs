@@ -11,6 +11,7 @@
 //! [`Engine::approcher`] ne garde, elle, que les états les plus prometteurs : elle va
 //! vite, et peut manquer la meilleure suite.
 
+use super::gardes::RANGS;
 use super::*;
 use std::hash::BuildHasher;
 
@@ -119,6 +120,8 @@ struct Profil {
     /// Voir [`Jouees::combinaisons`]. Les rejouer n'ajoute rien : mieux vaut les avoir en
     /// moins, à Puissance égale.
     jouees: [u32; 2],
+    /// Voir [`Engine::situer_les_gardes`].
+    gardes: [i16; RANGS],
 }
 
 const DUREES: usize = MAX_RESOURCES;
@@ -134,6 +137,7 @@ impl Profil {
     fn surpasse(&self, autre: &Profil, poker: Option<&Poker>) -> bool {
         // Sans sortie anticipée : le compilateur compare alors plusieurs octets à la fois.
         self.octets.iter().zip(&autre.octets).fold(true, |tient, (a, b)| tient & (a >= b))
+            && self.gardes.iter().zip(&autre.gardes).fold(true, |tient, (a, b)| tient & (a >= b))
             && poker.is_none_or(|p| {
                 let avance = |d: usize| self.octets[d] - autre.octets[d];
                 // Ce que l'autre y gagnerait en les jouant à son tour.
@@ -147,6 +151,7 @@ impl Profil {
         Profil {
             octets: std::array::from_fn(|d| self.octets[d].max(autre.octets[d])),
             jouees: std::array::from_fn(|t| self.jouees[t] & autre.jouees[t]),
+            gardes: std::array::from_fn(|g| self.gardes[g].max(autre.gardes[g])),
         }
     }
 }
@@ -781,7 +786,8 @@ impl Engine {
     /// et son profil parmi eux.
     fn situer(&self, etat: &State) -> (State, Profil) {
         let mut groupe = State { carry: 0, cooldown: [0; MAX_SPELLS], ..*etat };
-        let mut profil = Profil { octets: [0; PROFIL], jouees: [0; 2] };
+        let gardes = self.situer_les_gardes(etat, &mut groupe);
+        let mut profil = Profil { octets: [0; PROFIL], jouees: [0; 2], gardes };
         let octets = &mut profil.octets;
         for (d, relance) in etat.cooldown.iter().enumerate() {
             octets[RELANCES + d] = u8::MAX - relance;
@@ -862,6 +868,7 @@ impl Engine {
                 duree => etat.timer[i] = duree - S_ACHEVE,
             }
         }
+        self.remettre_les_gardes(&profil.gardes, &mut etat);
         etat
     }
 }
@@ -884,6 +891,13 @@ pub(crate) mod tests {
     pub(crate) fn moteur(rs: &Ruleset, deck: &[&str], dominance: bool) -> Engine {
         let deck: Vec<String> = deck.iter().map(|s| s.to_string()).collect();
         banc(rs, &deck, 4, dominance).unwrap_or_else(|e| panic!("{deck:?} : {e}"))
+    }
+
+    /// Le sommet du groupe de ces états.
+    pub(crate) fn sommet(moteur: &Engine, etats: &[State]) -> State {
+        let (groupe, premier) = moteur.situer(&etats[0]);
+        let profil = etats[1..].iter().fold(premier, |profil, etat| profil.reunir(&moteur.situer(etat).1));
+        moteur.du_profil(&groupe, &profil)
     }
 
     /// Des decks de chaque classe : ceux qu'on lui choisit, et d'autres tirés au sort, toujours
@@ -932,9 +946,14 @@ pub(crate) mod tests {
         Some((chemin, tours.iter().map(|t| t.casts.len()).sum()))
     }
 
-    /// Une durée, un report de PA, une charge en vol, un état sans ordre, une glyphe armée, et
-    /// ce que les Mains jouées vaudront encore : chacun change la suite d'un de ces decks.
+    /// Une durée, un report de PA, une charge en vol, un état sans ordre, une glyphe armée, ce
+    /// que les Mains jouées vaudront encore, et ce que les poisons gardent des bonus de leur
+    /// lancer : chacun change la suite d'un de ces decks.
     const CHOISIS: &[(&str, &[&str])] = &[
+        ("enutrof", &["eboulement", "opportunite", "orpaillage", "pelle_de_fortune"]),
+        ("sram", &["arnaque", "arsenic", "injection_toxique", "manigance"]),
+        ("cra", &["fleche_assaillante", "fleche_harcelante", "fleche_tyrannique", "tirs_puissants"]),
+        ("ouginak", &["arcanin", "battue", "rogne", "vertebre"]),
         ("iop", &["epee_destructrice", "epee_divine", "fureur"]),
         ("xelor", &["clepsydre", "gelure", "poussiere", "rayon_obscur"]),
         ("xelor", &["distorsion", "gelure", "rouage", "sablier"]),
@@ -1088,7 +1107,7 @@ pub(crate) mod tests {
             let mut octets = [0; PROFIL];
             octets[dimension] = vaut;
             let poids = Poids { dimension, bas: 2, haut: 4, vaut: [100, 300], dure };
-            poids.part(&Profil { octets, jouees: [0; 2] }, restent)
+            poids.part(&Profil { octets, jouees: [0; 2], gardes: [0; RANGS] }, restent)
         };
         assert_eq!([0, 2, 3, 4, 6].map(|vaut| part(0, false, vaut, 1)), [0, 0, 50, 100, 200]);
         assert_eq!([1, 2, 3, 5].map(|restent| part(0, false, 4, restent)), [100, 300, 300, 300]);

@@ -15,6 +15,7 @@
 #![forbid(unsafe_code)]
 
 pub mod combat;
+mod gardes;
 mod howard;
 mod poker;
 mod table;
@@ -34,6 +35,7 @@ use dofus_damage::{
     Delivery, Element, FinalMultiplier, Resistance, SpellLine, SCALE,
 };
 pub use dofus_grid::Case;
+use gardes::Gardes;
 use poker::{DuTour, Jeu, Jouees, Poker};
 use table::Table;
 use dofus_ruleset::{
@@ -975,6 +977,13 @@ struct StateTrigger {
     /// Ses lignes compilées et leur taux de critique, pour les fourchettes
     /// que KrozZone affiche : `damage_odd` n'en garde que l'espérance.
     lines: Vec<Line>,
+    /// Les mêmes chez chacun de ses porteurs, quand plusieurs ennemis le portent.
+    porteurs: Vec<Vec<Line>>,
+    /// Posé sur l'ennemi, il garde les bonus de son lancer : ces compteurs du lanceur en
+    /// donnent.
+    bonus: Option<Vec<usize>>,
+    /// La place de ce qu'il en garde, parmi [`Gardes`].
+    garde: Option<usize>,
     crit_rate: CritRate,
     kind: TriggerKind,
     /// Charges de l'état dépensées à chaque déclenchement. Zéro pour une
@@ -1368,6 +1377,16 @@ type Bute = (Damage, (i64, i64));
 trait Montants {
     fn lignes(&self, moteur: &Engine, sort: &Spell, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage;
     fn detente(&self, moteur: &Engine, detente: &StateTrigger, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage;
+    /// Ce qu'y ajoutent les bonus qu'un poison garde des tours d'avant.
+    fn d_avant(
+        &self,
+        moteur: &Engine,
+        detente: &StateTrigger,
+        res: &[u8; MAX_RESOURCES],
+        timer: &[u8; MAX_RESOURCES],
+    ) -> Damage;
+    /// `combien` de cet état viennent d'être posés : il garde les bonus du moment.
+    fn garder(&self, moteur: &Engine, etat: usize, combien: u8, node: &mut Node, impair: bool);
     fn charge(&self, moteur: &Engine, charge: usize, impair: bool) -> Damage;
     fn poussees<'a>(&'a self, sort: &'a Spell) -> &'a [Poussee];
     /// Une poussée de ce lancer vient de buter.
@@ -1414,8 +1433,24 @@ impl Montants for Tables {
         moteur.line_damage(sort, res, impair)
     }
     #[inline(always)]
-    fn detente(&self, _: &Engine, detente: &StateTrigger, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage {
-        detente.damage(res, impair)
+    fn detente(&self, moteur: &Engine, detente: &StateTrigger, res: &[u8; MAX_RESOURCES], impair: bool) -> Damage {
+        detente.damage(res, impair) + moteur.bonus_du_tour(detente, res)
+    }
+    #[inline(always)]
+    fn d_avant(
+        &self,
+        moteur: &Engine,
+        detente: &StateTrigger,
+        res: &[u8; MAX_RESOURCES],
+        timer: &[u8; MAX_RESOURCES],
+    ) -> Damage {
+        moteur.bonus_d_avant(detente, res, timer)
+    }
+    #[inline(always)]
+    fn garder(&self, moteur: &Engine, etat: usize, combien: u8, node: &mut Node, impair: bool) {
+        if moteur.gardes.etats & (1 << etat) != 0 {
+            moteur.garder_les_bonus(etat, combien, node, impair);
+        }
     }
     #[inline(always)]
     fn charge(&self, moteur: &Engine, charge: usize, impair: bool) -> Damage {
@@ -1631,6 +1666,7 @@ pub struct Engine {
     /// Les compteurs qu'un autre remplit en glissant à la fin du tour.
     glissement_cibles: Masque,
     poker: Option<Arc<Poker>>,
+    gardes: Gardes,
     stats: Counters,
     /// Le nombre de nœuds au-delà duquel la recherche renonce, `u64::MAX` sans
     /// budget. Voir [`Engine::sous_budget`].
@@ -2017,8 +2053,10 @@ impl Engine {
             .iter()
             .filter(|m| m.when != When::OddTurns)
             .map(|m| m.percent)
-            .chain(des_reglages)
+            .chain(des_reglages.clone())
             .collect();
+        let a_tous_les_tours = build.modifiers.iter().filter(|m| m.when == When::Always).map(|m| m.percent);
+        let toujours: Vec<u32> = a_tous_les_tours.chain(des_reglages).collect();
 
         let duration_mask = resources
             .iter()
@@ -2229,6 +2267,9 @@ impl Engine {
                 state_triggers.push(StateTrigger {
                     effect: effect_index,
                     lines,
+                    porteurs,
+                    bonus: None,
+                    garde: None,
                     crit_rate,
                     requires: effect
                         .requires
@@ -2553,7 +2594,7 @@ impl Engine {
         }
         let ticking = ouvertures.iter().fold(0, |m: Masque, (i, _)| m | (1 << i));
 
-        Ok(Engine {
+        let mut moteur = Engine {
             cherches: (0..spells.len()).filter(|&i| spells[i].se_cherche()).collect(),
             fermes: sorts_fermes(&spells),
             au_plus: std::array::from_fn(|i| spells.get(i).map_or(0, Spell::lancers_au_plus)),
@@ -2593,7 +2634,10 @@ impl Engine {
             stats: Counters::default(),
             budget: std::sync::atomic::AtomicU64::new(u64::MAX),
             outcomes_cache: std::sync::Mutex::new(Map::default()),
-        })
+            gardes: Gardes::aucune([even_ambient, odd_ambient], lancer_ambiant),
+        };
+        moteur.preparer_les_gardes(ruleset, &atteignable, FinalMultiplier::from_percents(&toujours).and(ambient));
+        Ok(moteur)
     }
 
     fn initial_state(&self) -> State {
@@ -2808,6 +2852,7 @@ impl Engine {
                 opened.res[i] = opened.res[i].saturating_sub(opened.res[garde]);
             }
         }
+        self.ouvrir_les_gardes(&mut opened);
         (damage, opened)
     }
 
@@ -2822,16 +2867,16 @@ impl Engine {
         mut dire: impl FnMut(&StateTrigger, Damage),
     ) -> Damage {
         let mut degats = Damage::ZERO;
-        let mut frapper = |detente: &StateTrigger, res: &[u8; MAX_RESOURCES]| {
+        let mut frapper = |detente: &StateTrigger, res: &[u8; MAX_RESOURCES], timer: &[u8; MAX_RESOURCES]| {
             if res[detente.state] > 0 && condition_met(&detente.requires, res) {
-                let siens = montants.detente(self, detente, res, odd);
+                let siens = montants.detente(self, detente, res, odd) + montants.d_avant(self, detente, res, timer);
                 degats += siens;
                 dire(detente, siens);
             }
         };
         for &(i, detente) in &self.ouvertures {
             if let Some(ti) = detente {
-                frapper(&self.state_triggers[ti], res);
+                frapper(&self.state_triggers[ti], res, timer);
                 continue;
             }
             let Some(Ouvreur { requires, avant_ce_tour, effets }) = &self.resources[i].ouvreur else { continue };
@@ -2852,10 +2897,12 @@ impl Engine {
                         Eff::Reset { resource, requires } if condition_met(requires, res) => {
                             res[*resource] = self.resources[*resource].default;
                         }
-                        Eff::Consume { resource, amount, requires, .. } if condition_met(requires, res) => {
+                        Eff::Consume { resource, amount, requires, .. }
+                            if res[*resource] > 0 && condition_met(requires, res) =>
+                        {
                             res[*resource] = res[*resource].saturating_sub(*amount);
                             let perdu = TriggerKind::Consumed(*resource);
-                            self.state_triggers.iter().filter(|t| t.kind == perdu).for_each(|t| frapper(t, res));
+                            self.state_triggers.iter().filter(|t| t.kind == perdu).for_each(|t| frapper(t, res, timer));
                         }
                         _ => {}
                     }
@@ -3431,6 +3478,7 @@ impl Engine {
         }
         node.applied &= self.duration_mask;
         node.fired &= self.cooldown_mask;
+        self.oublier_les_gardes(&mut node.res, dernier);
         if dernier {
             node.frais = Frais::default();
             node.carry = 0;
@@ -3545,7 +3593,7 @@ impl Engine {
                         au_coup = Some(compteurs);
                     }
                 }
-                Eff::Gain { resource, budget, requires, si_critique, si_bute, sur, a_la_suite, .. } => {
+                Eff::Gain { resource, amount, budget, requires, si_critique, si_bute, sur, a_la_suite, .. } => {
                     let precedent = gagne;
                     gagne &= *a_la_suite;
                     if montants.ferme(self, *resource)
@@ -3583,6 +3631,7 @@ impl Engine {
                         continue;
                     };
                     gagne = true;
+                    montants.garder(self, *resource, *amount, &mut next, odd);
                     // Ce qui OUVRE les sorts suivants mérite d'être dit.
                     if recording
                         && self.gating_mask & (1 << resource) != 0
@@ -3600,7 +3649,11 @@ impl Engine {
                     requires,
                     sur,
                 } => {
-                    if montants.sans_effet(k, *sur) || !condition_met(requires, &next.res) {
+                    // Rien à retirer : rien n'y répond.
+                    if next.res[*resource] == 0
+                        || montants.sans_effet(k, *sur)
+                        || !condition_met(requires, &next.res)
+                    {
                         continue;
                     }
                     let avant = next.res[*resource];
@@ -3986,6 +4039,7 @@ impl Engine {
                 let monte = next.res[trigger.state].saturating_add(trigger.gains);
                 next.res[trigger.state] = monte.min(self.resources[trigger.state].max);
                 next.applied |= 1 << trigger.state;
+                montants.garder(self, trigger.state, trigger.gains, next, odd);
             }
             dire(trigger, du_proc);
         }
@@ -4145,6 +4199,7 @@ impl Engine {
         if let Some(poker) = &self.poker {
             s.jouees = poker.tour_suivant(&previous.jouees, &outcome.main, &mut s.res);
         }
+        self.vieillir_les_gardes(previous, outcome, &mut s);
         s
     }
 
@@ -4211,7 +4266,7 @@ impl Engine {
                 Monotone::Decreasing => x <= y,
                 Monotone::None => x == y && (chez_a == chez_b || x == r.default),
             }
-        })
+        }) && self.gardent_autant(a, b)
     }
 
     pub fn stats(&self) -> Stats {
@@ -6456,6 +6511,11 @@ fn compile_line(
                 cap,
                 critical_amount,
             } => fixe += magnitude(*amount, *critical_amount, crit_rate) * en_plus(*cap),
+            BaseBonus::PerTarget {
+                amount,
+                cap,
+                critical_amount,
+            } => fixe += magnitude(*amount, *critical_amount, crit_rate) * touches(*cap),
             // Le produit se calcule ici, comme pour `PerExtraTarget`, mais il
             // ne se replie PAS dans la fourchette : il rejoint les termes lus a
             // chaque noeud de la recherche, pour ne compter que les tours ou la
@@ -8141,15 +8201,20 @@ impl Engine {
     ///
     /// Le multiplicateur est celui qu'`Engine::new` donne aux détentes : les
     /// modificateurs des tours impairs, et le contexte d'un lancer à la
-    /// position habituelle du joueur, un état n'ayant pas de portée à lui. Un
+    /// position habituelle du joueur, un état n'ayant pas de portée à lui. Posé sur
+    /// l'ennemi, l'état garde les bonus que le joueur déclare. Un
     /// test vérifie, sur toutes les classes, que le montant que la rotation
     /// compte à chaque coup tombe au milieu de la fourchette affichée.
     pub fn state_damage_table(&self, spell_id: &str) -> Vec<StateDamageRow> {
-        let etats = self.hors_du_lancer(true);
+        let depart = self.initial_state().res;
         self.state_triggers
             .iter()
             .filter(|t| t.source == spell_id && t.lines.iter().any(|l| l.jette != Some(Jet::Objet)))
             .map(|t| {
+                let mut gardes = [0u8; MAX_RESOURCES];
+                t.bonus.iter().flatten().for_each(|&r| gardes[r] = depart[r]);
+                let etats = self.hors_du_lancer(true, &gardes);
+                let critique = taux_sous_les_etats(t.crit_rate, t.crit_rate != CritRate::NEVER, &gardes, &self.resources);
                 // Un réglage du joueur que ses lignes lisent garde sa valeur, comme
                 // dans la rotation : les Piliers de la Terre restés intacts.
                 let mut res = [0u8; MAX_RESOURCES];
@@ -8168,7 +8233,7 @@ impl Engine {
                 StateDamageRow {
                     state: self.resources[t.state].label.clone(),
                     effect: t.effect,
-                    crit_permille: t.crit_rate.permille(),
+                    crit_permille: critique.permille(),
                     normal,
                     critical,
                     by_element,
@@ -8185,7 +8250,7 @@ impl Engine {
             .iter()
             .filter(|s| s.source == spell_id && !s.lines.is_empty())
             .map(|s| {
-                let etats = self.hors_du_lancer(s.delay % 2 == 0);
+                let etats = self.hors_du_lancer(s.delay % 2 == 0, &[0u8; MAX_RESOURCES]);
                 let (normal, critical, by_element) = self.fourchettes(
                     &s.lines,
                     s.crit_rate != CritRate::NEVER,
@@ -8205,9 +8270,8 @@ impl Engine {
     }
 
     /// Le contexte d'un coup qui tombe hors d'un lancer, celui d'un état ou d'une
-    /// frappe différée, à un tour impair ou pair : aucun état déclaré, la rotation
-    /// le précalcule sans eux.
-    fn hors_du_lancer(&self, impair: bool) -> SousLesEtats {
+    /// frappe différée, à un tour impair ou pair, sous ces seuls compteurs.
+    fn hors_du_lancer(&self, impair: bool, res: &[u8; MAX_RESOURCES]) -> SousLesEtats {
         let absent = if impair { When::EvenTurns } else { When::OddTurns };
         let percents: Vec<u32> = self
             .build
@@ -8216,23 +8280,13 @@ impl Engine {
             .filter(|m| m.when != absent)
             .map(|m| m.percent)
             .collect();
-        let mult = FinalMultiplier::from_percents(&percents).and(FinalMultiplier::for_cast(
-            &self.build.profile,
-            &self.scenario.resistance,
-            CastContext {
-                delivery: Delivery::Spell,
-                reach: self.scenario.reach,
-            },
-        ));
-        SousLesEtats {
-            mult,
-            ensuite: mult,
-            profile: self.build.profile,
-            repos: self.build.profile,
-            flat_base: 0,
-            resistance: self.scenario.resistance,
-            jets_au_minimum: false,
-        }
+        let lancer = CastContext {
+            delivery: Delivery::Spell,
+            reach: self.scenario.reach,
+        };
+        let context = FinalMultiplier::for_cast(&self.build.profile, &self.scenario.resistance, lancer);
+        let mult = FinalMultiplier::from_percents(&percents).and(context);
+        sous_les_etats(res, mult, &self.build.profile, &self.scenario.resistance, &self.resources, lancer)
     }
 
     /// Le taux d'un lancer à `taux`, relevé par les états du départ du combat comme
@@ -8522,8 +8576,13 @@ mod coups_d_etat {
                             moteur.declares.iter().find(|(d, _)| *d == r).map_or(0, |(_, v)| usize::from(*v))
                         }
                     });
-                    let compte = Some(t.damage_odd[k.min(t.damage_odd.len() - 1)]).filter(|d| *d != Damage::ZERO);
-                    let compte = compte.or(t.damage_odd.iter().copied().max()).unwrap().as_f64();
+                    let au_cran = |k: usize| {
+                        let mut res = moteur.initial_state().res;
+                        t.palier.into_iter().for_each(|r| res[r] = k as u8);
+                        moteur.coup_pose(t, &res, true)
+                    };
+                    let compte = Some(au_cran(k.min(t.damage_odd.len() - 1))).filter(|d| *d != Damage::ZERO);
+                    let compte = compte.or((0..t.damage_odd.len()).map(au_cran).max()).unwrap().as_f64();
                     let milieu = (row.normal.0 + row.normal.1) as f64 / 2.0;
                     assert!(
                         row.normal.0 > 0 && (compte - milieu).abs() <= 1.0,

@@ -311,6 +311,7 @@ fn montants(b: &BaseBonus) -> Vec<i32> {
         | BaseBonus::PerResourceGated { amount, .. }
         | BaseBonus::PerMpUsed { amount, .. }
         | BaseBonus::PerExtraTarget { amount, .. }
+        | BaseBonus::PerTarget { amount, .. }
         | BaseBonus::PerTargetWhile { amount, .. }
         | BaseBonus::WhileResource { amount, .. }
         | BaseBonus::WhileAll { amount, .. } => vec![*amount],

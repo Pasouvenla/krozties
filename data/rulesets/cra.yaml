@@ -999,7 +999,7 @@ spells:
       Augmente les dommages du sort pour chaque entité dans la zone d'effet et occasionne des dommages Terre en zone.
     assumptions:
       - "Effet 1160 : lance aussi « Flèche Massacrante », sans aucune ligne de degats, etat, deplacement ou pose au sol. Aucun chiffre de ce calculateur n'en depend."
-      - "Effet 293, +12 dégâts de base par ennemi touché au-delà du premier, plafonné à quatre crans : 25-29, puis « 2 ennemis dans la zone d'effet » 37-41, « 3 ennemis » 49-53, « 4 ennemis » 61-65 et « 5 ennemis » 73-77 ; le coup critique monte du même montant, 30-35 puis 42-47. Le cran se lit sur le réglage « Ennemis touchés », comme pour le Muspel du Forgelance."
+      - "Effet 293, +10 dégâts de base par ennemi touché au-delà du premier, plafonné à quatre crans : 25-29, puis « 2 ennemis dans la zone d'effet » 35-39, « 3 ennemis » 45-49, « 4 ennemis » 55-59 et « 5 ennemis » 65-69 ; le coup critique monte du même montant, 30-35 puis 40-45. Le cran se lit sur le réglage « Ennemis touchés », comme pour le Muspel du Forgelance."
       - "Effet 406 : le sort retire les effets du sous-sort 32461, celui-là même qui compte les entités de la zone. C'est la remise à zéro du compteur entre deux lancers, et le comptage est déjà porté par le bonus ci-dessus."
     lines:
       - element: earth

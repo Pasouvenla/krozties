@@ -115,6 +115,9 @@ fn chaque_cran_agit_une_fois() {
     // Un effet lit aussi sa propre condition.
     let une_seule = BRAISE.replace("cendre }]", "cendre, requires: { kind: none_of, none_of: [cendre] } }]");
     assert_eq!(second_tour(&[&une_seule, CENDRE, FOYER], &[s, s, a, a]), (2.0, 20.0));
+    // Et rien ne brûle quand il n'y avait pas de foyer à prendre.
+    let sans_condition = BRAISE.replace("      requires: { kind: caster_has, resource: foyer }\n", "");
+    assert_eq!(second_tour(&[&sans_condition, CENDRE, FOYER], &[s]), (0.0, 20.0));
 }
 
 /// Un compteur agit avant ceux qui le suivent dans les règles, et après ses propres dégâts.

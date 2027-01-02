@@ -832,6 +832,9 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+      - effect: gain
+        resource: glas_stacks
+        requires: { kind: target_has, resource: telefrag }
       - effect: consume
         resource: telefrag
 
@@ -932,6 +935,9 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+      - effect: gain
+        resource: glas_stacks
+        requires: { kind: target_has, resource: telefrag }
       - effect: consume
         resource: telefrag
       # Arme APRES la consommation, et sans effet sur l'ordre : la condition ne
@@ -1024,6 +1030,9 @@ spells:
       # Lu APRES les degats : le bonus par Telefrag se calcule "avant
       # d'appliquer les effets", donc la consommation vient ensuite. L'inverse
       # ferait perdre les 12 points au moment meme ou ils comptent.
+      - effect: gain
+        resource: glas_stacks
+        requires: { kind: target_has, resource: telefrag }
       - effect: consume
         resource: telefrag
 
@@ -1070,6 +1079,9 @@ spells:
         normal: unknown
     effects:
       - effect: damage
+      - effect: gain
+        resource: glas_stacks
+        requires: { kind: target_has, resource: telefrag }
       - effect: consume
         resource: telefrag
 

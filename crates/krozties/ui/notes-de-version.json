@@ -27,7 +27,10 @@
             "Distillation (Pandawa) gagne un cran par ennemi empoisonné, le premier compris, et les perd au bout de deux tours.",
             "Peinture de Guerre et Mot Rituel (Eniripsa) peignent aussi vos ennemis : Pinceau Tribal en profite, surtout contre plusieurs cibles.",
             "Zénith (Iop) et Flèche du Jugement (Crâ) : les PM dépensés réduisent tout le coup, dommages fixes compris, et plus seulement les dégâts de base.",
-            "Puissance (Iop), Tirs Puissants (Crâ), Kraps, Yams et Griffe Joueuse (Ecaflip) : la valeur critique de leur bonus dépend du taux de critique de ce sort, plus de celui du sort qui frappe ensuite. Les Dommages Poussée la prennent aussi."
+            "Puissance (Iop), Tirs Puissants (Crâ), Kraps, Yams et Griffe Joueuse (Ecaflip) : la valeur critique de leur bonus dépend du taux de critique de ce sort, plus de celui du sort qui frappe ensuite. Les Dommages Poussée la prennent aussi.",
+            "Dessèchement, Gousset, Rayon Obscur et Régulateur (Xélor) : le Téléfrag qu'ils retirent renforce Glas. Sur une cible sans Téléfrag, ils n'avancent plus le Sablier de Xélor et ne déclenchent plus l'Aiguille.",
+            "Tumulte (Iop) gagne ses 20 dégâts de base dès le premier ennemi touché : 39 à 41 contre une seule cible, au lieu de 19 à 21.",
+            "Les poisons (Injection Toxique, Flèche Tyrannique, Vertèbre) et les états posés sur l'ennemi qui font des dégâts (Éboulement, Sentence) gardent les bonus de dégâts que vous aviez en les lançant. La Rotation n'en comptait aucun."
           ]
         }
       ]

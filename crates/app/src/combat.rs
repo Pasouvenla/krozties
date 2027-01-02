@@ -1507,6 +1507,16 @@ mod tests {
         assert_eq!(telefrag(&r), [false, true]);
     }
 
+    /// Un cran de Glas pour le Téléfrag de celui que le sort frappe, pas pour celui d'un autre.
+    #[test]
+    fn le_glas_compte_le_telefrag_de_la_cible() {
+        for (cible, part) in [((0, 0), true), ((-2, 3), false)] {
+            let d = demande(5, &[], &["pendule", "dessechement", "glas"], (-2, 0), &[(0, 0), (-2, 3)]);
+            let r = sans_refus(d, &[fin(), lancer("pendule", 0, 0), lancer("dessechement", cible.0, cible.1)]);
+            assert_eq!(refus_dans_la_barre(&r, "glas").is_null(), part, "{cible:?}");
+        }
+    }
+
     /// La zone montrée avant de lancer est celle que le sort frappe, ce qu'il prend autour
     /// compris.
     #[test]

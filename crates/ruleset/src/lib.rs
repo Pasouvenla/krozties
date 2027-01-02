@@ -1237,6 +1237,14 @@ pub enum BaseBonus {
         #[serde(default)]
         critical_amount: Option<i32>,
     },
+    /// `amount` par ennemi touché, le premier compris, plafonné à `cap` crans (le Tumulte
+    /// du Iop). Résolu comme `PerExtraTarget`.
+    PerTarget {
+        amount: i32,
+        cap: u8,
+        #[serde(default)]
+        critical_amount: Option<i32>,
+    },
     /// `amount` par ennemi touché, le premier compris, plafonné à `cap` crans, tant que la
     /// ressource est présente (la Distillation du Pandawa : un cran par poison qui a
     /// frappé, donc rien au premier lancer). Le produit se range dans les termes
@@ -1273,7 +1281,7 @@ impl BaseBonus {
             | BaseBonus::PerTargetWhile { resource, .. } => vec![resource],
             BaseBonus::PerResourceGated { resource, gated_by, .. } => vec![resource, gated_by],
             BaseBonus::WhileAll { resources, .. } => resources.iter().map(String::as_str).collect(),
-            BaseBonus::PerExtraTarget { .. } | BaseBonus::PerMpUsed { .. } => Vec::new(),
+            BaseBonus::PerExtraTarget { .. } | BaseBonus::PerTarget { .. } | BaseBonus::PerMpUsed { .. } => Vec::new(),
         }
     }
 }
